@@ -27,7 +27,7 @@ vec3 centerline(float s) {
 	vec3 through = normalize(gate-mouth+vec3(0.0001));
 	if (s < 0.36) {
 		float t = s/0.36;
-		vec3 surface = cubic(mouth, mix(mouth,gate,0.36)+vec3(0,0.035,0.04),
+		vec3 surface = cubic(mouth, mouth+vec3(0,0.036,0.44)*length(gate-mouth),
 			gate-through*length(gate-mouth)*0.26, gate, t);
 		return surface + vec3(0.023,0.071,0.0)*sin(PI*t)*sin(PI*t)*sin(5.0*t-pulse*4.4)*opened*sway;
 	}
@@ -79,7 +79,8 @@ void vertex() {
 	float radius;
 	if (claw_index < 0.0) {
 		float stretch = s / 0.84;
-		radius = mix(0.09,0.046,stretch)*(1.0+0.081*sin(stretch*65.0-pulse*6.0));
+		radius = mix(0.088,0.046,stretch)*(1.0+0.081*sin(stretch*65.0-pulse*6.0));
+		radius += 0.046*(1.0-smoothstep(0.0,0.19,stretch));
 		radius += 0.042*smoothstep(0.72,0.84,s);
 		// Fold the last sixteen rings over the lip and back into the throat.
 		// The ring at the bottom closes the lumen even during a head-on lunge.
@@ -88,14 +89,15 @@ void vertex() {
 			vec3 axis = wrist_axis();
 			vec3 right = normalize(cross(axis,vec3(0,1,0)));
 			normal = right*cos(angle) + cross(axis,right)*sin(angle);
-			center = tip + axis * opened * (0.059*sin(PI*rim) + 0.009*sin(9.0*angle)*sin(PI*rim));
-			radius = (0.088 + 0.009*sin(9.0*angle)*sin(PI*rim)) * (1.0-smoothstep(0.22,1.0,rim));
+			float pleat = sin(9.0*angle+0.52*sin(5.0*angle)+0.6*sin(pulse*3.0));
+			center = tip + axis * opened * (0.055+0.014*pleat)*sin(PI*rim);
+			radius = (0.088 + 0.012*pleat*sin(PI*rim)) * (1.0-smoothstep(0.22,1.0,rim));
 			float roll = 2.82 * smoothstep(0.1,0.86,rim);
 			fold_normal = MODELVIEW_NORMAL_MATRIX*(cos(roll)*normal+sin(roll)*axis);
 		}
 		if (stretch > 0.36) { radius *= opened; }
 	} else {
-		radius = mix(0.033,0.0007,pow(s,1.66))*opened;
+		radius = (mix(0.033,0.0007,pow(s,1.66))+0.021*(1.0-smoothstep(0.0,0.32,s)))*opened;
 		radius *= 1.0 + 0.32*exp(-140.0*(s-0.31)*(s-0.31)) + 0.055*sin(56.0*s);
 		center = mix(tip,center,opened);
 	}
@@ -106,24 +108,31 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(fold_normal);
 	float cord = pow(abs(cos(UV.x*TAU*3.0 + 1.1*sin(lengthwise*13.0-pulse*1.7))),6.0);
-	vec3 flesh = mix(vec3(0.094,0.008,0.024),vec3(0.55,0.065,0.091),0.24+cord*0.65);
+	vec3 flesh = mix(vec3(0.063,0.006,0.018),vec3(0.51,0.087,0.076),0.24+cord*0.65);
 	float papilla = length((fract(vec2(UV.x*2.0,lengthwise*16.0)+0.5)-0.5)*vec2(2.8,1.0));
 	flesh *= 0.76+0.24*smoothstep(0.05,0.17,papilla);
+	// Keep the wet grain running along the shaft as it stretches through the pane.
+	float fold = UV.x*TAU*13.0+lengthwise*7.0+1.6*sin(lengthwise*37.0-pulse*3.0);
+	float fiber = sin(fold+0.7*sin(UV.x*TAU*5.0+lengthwise*91.0));
+	float wrinkle = sin(5.0*fold+1.2*sin(lengthwise*143.0));
+	flesh *= 0.93+0.11*fiber+0.08*wrinkle;
+	n = normalize(n+vec3(0.048*fiber,0.028*wrinkle,0.0));
 	if (claw_index >= 0.0) {
 		float ridges = 0.5+0.5*cos(UV.x*TAU*7.0+lengthwise*5.0);
-		flesh = mix(vec3(0.071,0.013,0.034),vec3(0.67,0.38,0.18),smoothstep(0.28,0.51,lengthwise));
+		flesh = mix(flesh,vec3(0.67,0.38,0.18),smoothstep(0.30,0.63,lengthwise));
 		flesh = mix(flesh,vec3(1.0,0.86,0.59),smoothstep(0.49,0.86,lengthwise));
 		flesh *= 0.61+0.39*ridges;
 	} else if (lengthwise > 0.84) {
 		float r = (lengthwise-0.84)/0.16;
-		float cusp = abs(fract(UV.x*18.0)-0.5);
-		float enamel = smoothstep(0.45,0.56,r)*(1.0-smoothstep(0.69,0.73,r+0.56*cusp));
+		float cusp = abs(fract(UV.x*13.0+0.23*sin(UV.x*TAU*5.0))-0.5);
+		float enamel = smoothstep(0.46,0.58,r)*(1.0-smoothstep(0.72,0.79,r+0.78*cusp));
 		flesh = mix(flesh,vec3(0.018,0.001,0.004),smoothstep(0.31,0.64,r));
-		flesh = mix(flesh,vec3(0.81,0.47,0.24),enamel);
+		flesh = mix(flesh,vec3(0.76,0.41,0.21),enamel);
 	}
 	vec3 key = normalize(vec3(-0.46,0.68,0.65));
-	float gloss = pow(max(dot(n,normalize(key+VIEW)),0.0),25.0);
+	float gloss = pow(max(dot(n,normalize(key+VIEW)),0.0),49.0)*(0.63+0.22*fiber);
 	vec3 col = flesh*(0.43+0.65*max(dot(n,key),0.0))+vec3(0.95,0.82,0.78)*gloss;
 	col += vec3(0.27,0.59,0.65)*pow(1.0-clamp(abs(dot(n,VIEW)),0.0,1.0),4.0)*0.49;
+	if (claw_index < 0.0) { col *= 0.14+0.86*smoothstep(0.0,0.22,lengthwise); }
 	ALBEDO = OUTPUT_IS_SRGB ? pow(col,vec3(1.0/2.2)) : col;
 }

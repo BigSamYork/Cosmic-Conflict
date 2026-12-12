@@ -12,6 +12,7 @@ const BREACH_TIME := 1.65 # Seconds after latch.
 const BODY_DEPTH := 1.45
 const CLOSE_DEPTH := 1.20
 const MOUTH := Vector3(0, 0.05, 0.44)
+const THROAT := Vector3(0, 0.05, 0.18)
 const CENTER_MOUTH := Vector2(0.475, 0.318)
 # Local Z of the flattened toe pads on the pilot-facing side of the mesh.
 const PAD_PLANE := 0.49
@@ -48,7 +49,7 @@ func launch(camera: Camera3D, at: Vector3, tilt: float, reduced: bool) -> void:
 	add_child(body)
 	add_child(toe_prints)
 	var pad := QuadMesh.new()
-	pad.size = Vector2(0.39, 0.49)
+	pad.size = Vector2(0.34, 0.38)
 	film.shader = preload("res://shaders/canopy_contact.gdshader")
 	pad.material = film
 	# The eight toe centres come from the ventral mesh in build_walkers.py.
@@ -189,8 +190,8 @@ func _pose_legs(t: float, reach: float, release: float, strain: float) -> void:
 	skin.set_shader_parameter(&"legs", legs)
 
 func _lobe_motion(t: float, side: float) -> Vector3:
-	# The free ends lag the impact, then pick up the tongue's side-to-side
-	# pull. Different periods keep the two lobes from swinging in lockstep.
+	# Each side of the lower mantle lags the impact, then picks up the
+	# tongue's side-to-side pull. The skin shader blends across the midline.
 	var landed := maxf(t, 0.0)
 	var rate := 11.0 + 0.9 * side
 	var landing := exp(-2.4 * landed) * sin(rate * landed)
@@ -241,12 +242,12 @@ func _advance_tongue(t: float, rect: Rect2, side: float, half_height: float, dep
 	var aim := rect.position + rect.size * (aim_center + sweep * sway)
 	var tip := pilot.to_local(pilot.project_position(aim, lerpf(0.72, 0.324, grasp)))
 	var local := transform.affine_inverse()
-	var gate := MOUTH.lerp(local * hole, press)
+	var gate := THROAT.lerp(local * hole, press)
 	var thrust := smoothstep(0.0, 0.34 if reduced_motion else 0.14, since) * retract
 	# The aim depth already accounts for extension. Keep the wrist inside
 	# the cockpit between strikes until the final withdrawal.
 	var end := gate.lerp(local * tip, thrust)
-	muscle.set_shader_parameter(&"mouth", MOUTH)
+	muscle.set_shader_parameter(&"mouth", THROAT)
 	muscle.set_shader_parameter(&"gate", gate)
 	muscle.set_shader_parameter(&"tip", end)
 	muscle.set_shader_parameter(&"eye", local * Vector3.ZERO)

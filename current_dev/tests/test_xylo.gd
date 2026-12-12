@@ -14,6 +14,25 @@ func run() -> void:
 	print("XYLO_TEST_FAILURES=", failures)
 	quit(failures)
 
+func connected_skin(mesh: ArrayMesh) -> bool:
+	var surface := MeshDataTool.new()
+	if surface.create_from_surface(mesh, 0) != OK or surface.get_vertex_count() == 0:
+		return false
+	var visited := PackedByteArray()
+	visited.resize(surface.get_vertex_count())
+	var pending: Array[int] = [0]
+	visited[0] = 1
+	while not pending.is_empty():
+		var vertex := pending.pop_back() as int
+		for edge in surface.get_vertex_edges(vertex):
+			var next := surface.get_edge_vertex(edge, 0)
+			if next == vertex:
+				next = surface.get_edge_vertex(edge, 1)
+			if not visited[next]:
+				visited[next] = 1
+				pending.append(next)
+	return not visited.has(0)
+
 func verify_migration() -> void:
 	var old := CampaignState.new()
 	old.phase = "orbit"
@@ -179,6 +198,7 @@ func verify_world() -> void:
 	game._strike(contact, 1)
 	check(game.parasites.size() == 1 and game.parasites[0].global_position.is_equal_approx(brood.global_position), "Destroying the egg releases one creature from the explosion")
 	var parasite: CanopyParasite = game.parasites[0]
+	check(connected_skin(parasite.body.mesh), "The imported mouth, mantle, arms and tail form one connected skin")
 	var hull_before: float = game.flight.hull
 	var shields_before: float = game.flight.shields
 	var damage_before: float = game.campaign.hull_damage
