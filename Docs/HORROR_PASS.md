@@ -38,7 +38,7 @@ Astra’s machines believe an uploaded mind counts as a rescue. The pilot still 
 - [x] 23. Rewrite and record twelve arrivals around a rescue system that counts copies as survivors.
 - [x] 24. Record three progressive damage reactions per boss that reveal what is inside.
 - [x] 25. Connect the six rescue missions and the ending through human dispatches.
-- [x] 26. Stage a visual interruption when the opening beacon steals Lark's voice.
+- [x] 26. Reveal the stolen voice through the radio identification as the beacon gives its jump order.
 - [x] 27. Synchronize boss captions to recorded speech and distinguish the hostile channel.
 - [x] 28. Turn the opening distress rhythm into a cockpit scare.
 - [x] 29. Stage a second distinct visual intrusion during a boss encounter.
@@ -46,7 +46,7 @@ Astra’s machines believe an uploaded mind counts as a rescue. The pilot still 
 
 ## What to look for
 
-The opening's stolen clearance briefly exposes the inspection lens. It returns on the approach to the Vulcan Siege Runner and the Stealth Dreadnought Nyx. On approach to the Glacier Bore-Mech or the Storm Ark, listen for three taps traveling across the cockpit. A palm hits on the third tap and leaves a print in the condensation. The sights and warning instruments stay in front of both effects.
+The blockade stays in view as the blue LARK label changes to an amber SPOOFED BEACON. Lark comes back on her own channel to warn Vale. The inspection lens appears only on approach to the Vulcan Siege Runner and the Stealth Dreadnought Nyx. On approach to the Glacier Bore-Mech or the Storm Ark, listen for three taps traveling across the cockpit. A palm hits on the third tap and leaves a print in the condensation. The sights and warning instruments stay in front of both effects.
 
 The friendly channel now sits below the sightline so the clinic keeper can speak without obscuring the parasite's mouth. The hostile channel sits just below the upper instrument. Its captions follow the recorded starts of the sentences. Reducing effects suppresses both cockpit interruptions, including their sound cues. Muting audio leaves the visual beats in place.
 

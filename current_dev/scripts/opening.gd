@@ -26,15 +26,12 @@ var sound_on := true
 var voice_on := true
 var reduced := false
 var radio_bus := ""
-var interference := preload("res://scripts/signal_interference.gd").new()
 @onready var stage = $Stage
 @onready var dialogue: AudioStreamPlayer = $Dialogue
 @onready var hull: AudioStreamPlayer = $Hull
 @onready var score: AudioStreamPlayer = $Score
 
 func _ready() -> void:
-	$Overlay.add_child(interference)
-	$Overlay.move_child(interference, 0)
 	book = JSON.parse_string(FileAccess.get_file_as_string(SCRIPT_PATH))
 	# Meet the colonies in the chosen order, not in a roll call before launch.
 	cues = book.cues.filter(func(line: Dictionary) -> bool: return line.shot not in stage.FEEDS)
@@ -78,7 +75,7 @@ func _next_cue() -> void:
 		if cue.shot == "departure":
 			stage.mount_holo_table(feed_views)
 	var actor: Dictionary = book.cast[cue.speaker]
-	$Overlay/Speaker.text = String(cue.get("source", actor.name)).to_upper()
+	$Overlay/Speaker.text = String(actor.name).to_upper()
 	$Overlay/Speaker.modulate = BLUE if cue.speaker == "lark" else AMBER
 	$Overlay/Title.visible = index == 0
 	$Overlay/Caption.text = ""
@@ -94,8 +91,6 @@ func _next_cue() -> void:
 	var speech_length := dialogue.stream.get_length() / dialogue.pitch_scale
 	_paginate(cue.text, speech_length)
 	var speech_end := lead + speech_length
-	if cue.id == "beacon" and not reduced:
-		interference.intercept(cue.id, speech_end, sound_on)
 	duration = speech_end + (1.35 if index == cues.size() - 1 else 0.20)
 	knocks.clear()
 	next_knock = 0
@@ -115,7 +110,6 @@ func _process(delta: float) -> void:
 func _update_frame(delta: float) -> void:
 	clock += delta
 	stage.advance(delta)
-	interference.advance(delta, false)
 	if $Overlay/Feeds.visible:
 		feed_tick += delta
 		if feed_tick >= 0.24:
@@ -142,6 +136,10 @@ func _update_frame(delta: float) -> void:
 		while caption_page + 1 < page_starts.size() and speech_time >= page_starts[caption_page + 1]:
 			caption_page += 1
 			$Overlay/Caption.text = caption_pages[caption_page]
+			# The relay identifies the forgery as it gives the jump order.
+			if caption_page == 1 and cue.has("source"):
+				$Overlay/Speaker.text = String(cue.source).to_upper()
+				$Overlay/Speaker.modulate = AMBER
 	var first_in_shot: bool = index == 0 or cues[index - 1].shot != cue.shot
 	var last_in_shot: bool = index == cues.size() - 1 or cues[index + 1].shot != cue.shot
 	var dark := 1.0 - smoothstep(0, LEAD, clock) if first_in_shot else 0.0
@@ -153,7 +151,7 @@ func _update_frame(delta: float) -> void:
 		var envelope := smoothstep(0, 0.45, clock) if index == 0 else 1.0
 		if index == cues.size() - 1:
 			envelope *= 1.0 - smoothstep(duration - 1.35, duration, clock)
-		score.volume_db = linear_to_db(maxf(0.0001, music_gain * envelope * dialogue_duck * interference.score_gain))
+		score.volume_db = linear_to_db(maxf(0.0001, music_gain * envelope * dialogue_duck))
 
 func _paginate(line: String, speech_length: float) -> void:
 	caption_pages.clear()

@@ -27,8 +27,6 @@ func intercept(id: String, seconds: float, sound_on: bool) -> void:
 	# Only selected transmissions break through. Land the impact just after
 	# the last word, even when a line is rerecorded with a different cadence.
 	match id:
-		"beacon":
-			_begin(false, seconds - 1.12, Vector2(0.52, 0.43), 0.55, sound_on)
 		"ignis_ground_arrival", "vespera_orbit_arrival":
 			_begin(false, seconds - 0.52, Vector2(0.29, 0.43), 0.41, sound_on)
 		"thalassa_orbit_arrival", "cryo_ground_arrival":
