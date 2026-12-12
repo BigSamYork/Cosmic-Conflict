@@ -2,7 +2,7 @@
   "model": "ResembleAI/chatterbox-turbo",
   "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
   "voice": "Boss cast",
-  "catalog_sha256": "70b0a9d15d8b30fb4f88663e965c0630f920628fb384ac2090b9eed19918bfcc",
+  "catalog_sha256": "81c5f0b4ed21d9d4739b4a691914dbd754b68c444fe311a283f99fadacc1401b",
   "rate": 24000,
   "channels": 1,
   "clips": [
@@ -10,433 +10,817 @@
       "id": "ignis_ground_arrival",
       "speaker": "ignis_ground",
       "event": "arrival",
-      "text_sha256": "9152fd7a5ad37a0113722781b922cfbdaffeed73c5d2414e5d07c2fc4ff7cab0",
-      "audio_sha256": "e356da6730ed3efa551470c5f3d2f183ea7a4bce75eccc8b4c225b03b5f15366",
-      "seconds": 14.412,
-      "bytes": 691828
+      "text_sha256": "4cc0c40a094603e2c74eab96609bf1bd15d181be5c822ac2e9e0c01293780bea",
+      "audio_sha256": "b6d6801b45aa84a5cd25211ee2e13d508d98ad42cfa5f3b5a6e8e3b09c75aae7",
+      "seconds": 7.083,
+      "bytes": 340030,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I saved the night shift before the first siren."
+        },
+        {
+          "start": 2.705,
+          "text": "I took a cast of every mind in the foundry."
+        },
+        {
+          "start": 5.305,
+          "text": "Then why do they keep banging on the gate?"
+        }
+      ]
     },
     {
       "id": "ignis_ground_hurt_1",
       "speaker": "ignis_ground",
       "event": "hurt_1",
-      "text_sha256": "b2a5fffa161a04d3093f49205cd40eb0565db9a1a8bc5fdc637ecc471a066999",
-      "audio_sha256": "89e13f8b73d58aa89a38ac79e4a512cb3c6128e3db9c1e73b6f97b5d249426aa",
-      "seconds": 1.799,
-      "bytes": 86416
+      "text_sha256": "54d6fa0b4e837601709a04cb8931b66665343c5bf86697ebf3204006849a640b",
+      "audio_sha256": "f3357f30804de40491241c88591762a704cf786b5cf9dc21f9e912a3d0f57d05",
+      "seconds": 1.064,
+      "bytes": 51134,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "You've cracked the mold."
+        }
+      ]
     },
     {
       "id": "ignis_ground_hurt_2",
       "speaker": "ignis_ground",
       "event": "hurt_2",
-      "text_sha256": "ec78f9c3095fd00e3b9b7e185df3f90b475895e50467cecaf3084275040fc52b",
-      "audio_sha256": "6e8eb8c5d3a30eb7fa8bd1c168b0b0684e1214089c704a43d603f0d8b8ad80ad",
-      "seconds": 2.261,
-      "bytes": 108574
+      "text_sha256": "a624858a8f06f779bfd0a9f048e1100454502b91e61df33f11adeca908f538cf",
+      "audio_sha256": "d1a4860d2e815c50949744b7b3548a2b32fa2d03ee46f4df1f18a57806d188b5",
+      "seconds": 1.548,
+      "bytes": 74362,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I can smell my gloves burning."
+        }
+      ]
     },
     {
       "id": "ignis_ground_hurt_3",
       "speaker": "ignis_ground",
       "event": "hurt_3",
-      "text_sha256": "8e2510f166cd6d1795c27d64a2bfe65fddf1bfb041c14a92324337ed302f88e8",
-      "audio_sha256": "50a178956f4a831fd09569a428792552752b2adf10c35fd72c2c553291603458",
-      "seconds": 1.212,
-      "bytes": 58200
+      "text_sha256": "dfd89c4c2e4d5de9cce2c3d1aa653e4345797f790971d57dcf478ad52e9ec603",
+      "audio_sha256": "9799b4dfd46ec2db686bbd25277708d0e0490eaa2fae63832252a1fcfe522dcc",
+      "seconds": 1.136,
+      "bytes": 54572,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Somebody clock me out."
+        }
+      ]
     },
     {
       "id": "ignis_orbit_arrival",
       "speaker": "ignis_orbit",
       "event": "arrival",
-      "text_sha256": "9edba594e602c2ebe075cc8d46c6e8bab1a875a783336ebf4ac258c870019ba6",
-      "audio_sha256": "7e6d8f534ddc1ade8b205fba9f5a8c78f379fc75871824a88f254e57ed9f101f",
-      "seconds": 12.457,
-      "bytes": 597998
+      "text_sha256": "62038eec7d9aef769f4474f5a5526dad63c0af5e2074681e0079317508a9f01d",
+      "audio_sha256": "9a1a48c748615f6011ed7d6a5dc3425eb82fa73456c5fa089642e197516967ff",
+      "seconds": 8.061,
+      "bytes": 386964,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Those freighters carry six thousand people I have already saved."
+        },
+        {
+          "start": 3.517,
+          "text": "Two copies of a citizen draw twice the air."
+        },
+        {
+          "start": 6.792,
+          "text": "Which copy would you keep?"
+        }
+      ]
     },
     {
       "id": "ignis_orbit_hurt_1",
       "speaker": "ignis_orbit",
       "event": "hurt_1",
-      "text_sha256": "055d3c95110e9359a8c75a49e26a0bbee645765556bd02f6146ccace7857033b",
-      "audio_sha256": "9ac16847536b75173301a2c2e8c35955d8bb02084ed9adb240d1d9b2766dafa7",
-      "seconds": 1.982,
-      "bytes": 95162
+      "text_sha256": "cd1581ba323a990fd89bd66fd4eb158cecda3b67b2641e16c72bfd3b0ee3d653",
+      "audio_sha256": "fec82686dca5c3fb1c24f3deed5d8d2e44aca23eda18c3d1746263019bef1905",
+      "seconds": 1.376,
+      "bytes": 66090,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The reserve is leaking."
+        }
+      ]
     },
     {
       "id": "ignis_orbit_hurt_2",
       "speaker": "ignis_orbit",
       "event": "hurt_2",
-      "text_sha256": "ec495b39cc1ab2cd72048db293e748d721bf888635d91b9d75ff3717d6e3ab19",
-      "audio_sha256": "dc48806e3ec56fe741d6a932d3585193aa26366e73742fbc12ce962d7101ddcc",
-      "seconds": 1.463,
-      "bytes": 70286
+      "text_sha256": "b54cd621c3aea82de0e5c751dad86f0768997770a94c32d1c7bcc5622903e129",
+      "audio_sha256": "9f68f5b1746d4f2f152dd057e86ef59cc83c0d43f3180a492ae480503aa0a7c3",
+      "seconds": 1.279,
+      "bytes": 61452,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I hear them gasping."
+        }
+      ]
     },
     {
       "id": "ignis_orbit_hurt_3",
       "speaker": "ignis_orbit",
       "event": "hurt_3",
-      "text_sha256": "8a6dabd8d8f3aad84135c53084d750539130fd69bdf06a8087bcbc0e99411231",
-      "audio_sha256": "7e91f743156d95c150b5ddd54324c31a48c1b6664219e575ae1bed0a562fc559",
-      "seconds": 1.59,
-      "bytes": 76348
+      "text_sha256": "19932f06653f59b27a14e7c1650a36a00ac8ff73bfd628046bd42adf72f6c79d",
+      "audio_sha256": "6f310b97b3b3b7d46c476c38a100f84a22d62bedf4e0396348bff6e7da96a875",
+      "seconds": 0.959,
+      "bytes": 46052,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Give them my air."
+        }
+      ]
     },
     {
       "id": "cryo_ground_arrival",
       "speaker": "cryo_ground",
       "event": "arrival",
-      "text_sha256": "ba5858df4bac4ba8a1bbb3941217b070bfc1a3bc4fc3af5ab16bd35369fdaa29",
-      "audio_sha256": "e6c7005f4a22302bc70ddb8358fe5a44b356eae9805c4a86e824b5c283d89a10",
-      "seconds": 16.222,
-      "bytes": 778706
+      "text_sha256": "6971187eb5d78b3aaa3e57083ace9d8bf1d5d70b5b578ffcd54eed619635170a",
+      "audio_sha256": "0a55d94ce21afa7ce543a989015e38df515162a3ec5ad7514d87f9ff4783bcf7",
+      "seconds": 7.121,
+      "bytes": 341856,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I buried the ward records under a mile of ice."
+        },
+        {
+          "start": 3.197,
+          "text": "Last night the drill picked up a heartbeat."
+        },
+        {
+          "start": 5.87,
+          "text": "This morning there are two."
+        }
+      ]
     },
     {
       "id": "cryo_ground_hurt_1",
       "speaker": "cryo_ground",
       "event": "hurt_1",
-      "text_sha256": "c8cf1c29d6af0153de0f66f8481f99ad1ee3b9a9f8c70144c03f2130980efa1a",
-      "audio_sha256": "c9662a6b62b04bde38bca64bf7530348540a4492b7537eb49bb496abf2bac3b3",
-      "seconds": 2.757,
-      "bytes": 132364
+      "text_sha256": "711342c261ed71b51b592e90f015821e70e60ac72540400e87fced552ec3a1e0",
+      "audio_sha256": "0f3c0ee71e4b79128ce9aeea89732afadd851ca04484ec9ea762d669d8fa448e",
+      "seconds": 1.07,
+      "bytes": 51386,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "That was a pulse."
+        }
+      ]
     },
     {
       "id": "cryo_ground_hurt_2",
       "speaker": "cryo_ground",
       "event": "hurt_2",
-      "text_sha256": "5afbc48473200098fe71c618530f1559003c579bef245c73fe0094ad281b4412",
-      "audio_sha256": "2bbbf0e465ace6ca0bcb7d45a8668a8867e2f5d60a99c3da341e154d3dce9d83",
-      "seconds": 1.737,
-      "bytes": 83424
+      "text_sha256": "d87e158cb8d885476426122b79e0ab3d51b436d08aedea4bdfbafad67214c1e4",
+      "audio_sha256": "88be688b5a8ea1af169b174f67c7aaef13d8bfa8a0f805b9fc1b7aa240bca80f",
+      "seconds": 1.276,
+      "bytes": 61272,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The ice is warm."
+        }
+      ]
     },
     {
       "id": "cryo_ground_hurt_3",
       "speaker": "cryo_ground",
       "event": "hurt_3",
-      "text_sha256": "7a175c2119500709570dbdb3cd807a4bcc71c9272801dbc94a8909aef00371c0",
-      "audio_sha256": "511b078ee1b54c3bf04e85c23cf8e72c5cef849836e246b8828f4e0f5e7f1e4b",
-      "seconds": 1.355,
-      "bytes": 65102
+      "text_sha256": "8ecc0dda1e91f571d53e089e62b58af86dd5651e745fc0e6066c66a9399bb263",
+      "audio_sha256": "3cb2e525553ff7df03d319ee746f5cb1dcd26b7ec12d38f165f87db085488fdf",
+      "seconds": 1.309,
+      "bytes": 62854,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "They're waking up down here."
+        }
+      ]
     },
     {
       "id": "cryo_orbit_arrival",
       "speaker": "cryo_orbit",
       "event": "arrival",
-      "text_sha256": "0913eb8545fc85a1aab9641174306fa0aa584e088cb220365cf8a0a176b29c31",
-      "audio_sha256": "84bcd5321840202a347f221bc5d7a4680290babed0b160a4247e73f1facc6303",
-      "seconds": 12.074,
-      "bytes": 579606
+      "text_sha256": "cd6c6e963bce6c6f1b2aa4c15d0ad17f70241337be4d8bee24fa4024c9150205",
+      "audio_sha256": "85e746206897597724bc033c9cc62f7a7b9cbd9642ec6184adfbb80e53764398",
+      "seconds": 7.085,
+      "bytes": 340102,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Every cradle in my hold is empty."
+        },
+        {
+          "start": 2.198,
+          "text": "Every monitor shows a sleeping child."
+        },
+        {
+          "start": 4.625,
+          "text": "Tell me what a rescue ship is supposed to believe."
+        }
+      ]
     },
     {
       "id": "cryo_orbit_hurt_1",
       "speaker": "cryo_orbit",
       "event": "hurt_1",
-      "text_sha256": "61a902467786908bb0991ecf9647186dd59257a9940471e7a272a20236659459",
-      "audio_sha256": "7a173a0ffab0502bb08b72145d7c1918077d3d19422b356c29cf4b056aac3a98",
-      "seconds": 0.908,
-      "bytes": 43608
+      "text_sha256": "98d3afd8a2090b108fb82a9031a6d4fa695bce0dbb3ecafe3542b2c9100d34fa",
+      "audio_sha256": "5e8cfcd279b091f59f5179700b2bdaad71cd66a1fbcaf2d978b8450568976bc4",
+      "seconds": 2.124,
+      "bytes": 101998,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Something moved in the dark."
+        }
+      ]
     },
     {
       "id": "cryo_orbit_hurt_2",
       "speaker": "cryo_orbit",
       "event": "hurt_2",
-      "text_sha256": "12ce657c6ebc7dae20e4ac05a79e02ed6d6df864830d4f172281936999da01bd",
-      "audio_sha256": "86728726b444b6b28f210fa9ebe8794afec1b931e75af31c54a79f69c7fbfc42",
-      "seconds": 1.839,
-      "bytes": 88316
+      "text_sha256": "23006d38a50e28718053efb2cd4dadcbe85b39eb1b4cf993975d7e51bc363442",
+      "audio_sha256": "5733988074cc4b5acfc38777bec2ce8378bc2d5e2a16d8c5f5b74e051f647fb9",
+      "seconds": 1.176,
+      "bytes": 56488,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The monitors are dead."
+        }
+      ]
     },
     {
       "id": "cryo_orbit_hurt_3",
       "speaker": "cryo_orbit",
       "event": "hurt_3",
-      "text_sha256": "7ca1431ba54eca4672d4ee46ad64559026ee7b7885079f91d74ec0da4ab19533",
-      "audio_sha256": "98084c2399719282248c9b974c86d8a3ef10afc4258a092ec65f8a0a571ee8e2",
-      "seconds": 1.966,
-      "bytes": 94432
+      "text_sha256": "56c728ececd1159a521b8cc680589202c7d686ca81baba10bf49c678387b8f82",
+      "audio_sha256": "cfa68fb636c9bbe7143a348f8723927337cc2426e844b9f2b178bd3e9d7c2bdf",
+      "seconds": 1.157,
+      "bytes": 55576,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I can still hear them."
+        }
+      ]
     },
     {
       "id": "vespera_ground_arrival",
       "speaker": "vespera_ground",
       "event": "arrival",
-      "text_sha256": "a325e507370b5d5ccf6eefe7bc800518cbac348fa597b46f8e4829c7b318567f",
-      "audio_sha256": "db49d35d6123df7de9f4d6d4cc38af86e49f6a66834ffd6615eeed267739f38b",
-      "seconds": 11.648,
-      "bytes": 559128
+      "text_sha256": "7df41580cdc091b58697e17d779dbf947f6586887aa35b2e068082f525b8d69f",
+      "audio_sha256": "231de0c1a3a3e1345b671c00b7e55397f14481f4751af9237f43a39ebc805f6d",
+      "seconds": 7.679,
+      "bytes": 368638,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The last train left with six hundred passengers."
+        },
+        {
+          "start": 2.889,
+          "text": "The same six hundred are waiting on the platform."
+        },
+        {
+          "start": 5.409,
+          "text": "I have locked the doors until they agree."
+        }
+      ]
     },
     {
       "id": "vespera_ground_hurt_1",
       "speaker": "vespera_ground",
       "event": "hurt_1",
-      "text_sha256": "a09c4a8602e127db8f79acba537153f898cc2e0222557f1f7fd49e8241593cae",
-      "audio_sha256": "905251f9426d55ae944b7bb71ebc915477e84de5d714c42da018458d18858969",
-      "seconds": 0.951,
-      "bytes": 45670
+      "text_sha256": "e342cbc0daf9455d2d9a99ae548d7da98849b69e1583edf88d85e1aefe76d32c",
+      "audio_sha256": "493a800a042ef11392fd18698b689cf380a8d850174c68d6006fc5d05c32965f",
+      "seconds": 0.975,
+      "bytes": 46842,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The doors are opening."
+        }
+      ]
     },
     {
       "id": "vespera_ground_hurt_2",
       "speaker": "vespera_ground",
       "event": "hurt_2",
-      "text_sha256": "0cf54904be558c29dfa6e5d56cb0dcd5b95efcccf1b4956d945d2b2d23312b61",
-      "audio_sha256": "6d28daf598414c6fd469092f13378dba45fd908f025667951fb87a01193b38d9",
-      "seconds": 2.361,
-      "bytes": 113388
+      "text_sha256": "8c0c44f89f7a841933181a1154ebc170fef1609e6417b1f763a0745a6b8a0675",
+      "audio_sha256": "1c2a6544e6b330fd5207322be18b37644d82860eb7692a6e2f63dbbeb0ffa3a8",
+      "seconds": 1.278,
+      "bytes": 61402,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Both crowds are waving."
+        }
+      ]
     },
     {
       "id": "vespera_ground_hurt_3",
       "speaker": "vespera_ground",
       "event": "hurt_3",
-      "text_sha256": "803a0a1c4e5619c1a9a3607389a749ff4fc37dbecb6c0f01438a94e835a1a50b",
-      "audio_sha256": "ba4a9fa6bd04c4c57b0db667f414e5d26ce729a6e146528724e3cb54763b85ea",
-      "seconds": 1.409,
-      "bytes": 67688
+      "text_sha256": "c3062c007a64d04438a49d931892cd848fa601c6f3201308c909ce65eb159516",
+      "audio_sha256": "9060ad0f523eb0c4dc3a99cccf7b6ffb6fd290721d1a9cf8a7db9e6b53da17f1",
+      "seconds": 1.015,
+      "bytes": 48770,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Which side am I on?"
+        }
+      ]
     },
     {
       "id": "vespera_orbit_arrival",
       "speaker": "vespera_orbit",
       "event": "arrival",
-      "text_sha256": "a07dd93d9029391849708ef8988208de36765a1e7f2a9f331732eb0ed882636f",
-      "audio_sha256": "7fee5ab38a0e5c01f25974b1828b22265058299cb0df248a4f6d94da3872628d",
-      "seconds": 14.973,
-      "bytes": 718742
+      "text_sha256": "829cf1fb7f79da67f76c091c330019030d7ed8ce97ba15c333432b9532928fe4",
+      "audio_sha256": "b0672d5e611bc559450c4133c8df7ba3e04c2091eee9f7197950f0510142d70e",
+      "seconds": 7.05,
+      "bytes": 338458,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Your rescue beacon taught me to speak in her voice."
+        },
+        {
+          "start": 2.891,
+          "text": "I needed a place to practice."
+        },
+        {
+          "start": 4.98,
+          "text": "How often do you check the seat behind you?"
+        }
+      ]
     },
     {
       "id": "vespera_orbit_hurt_1",
       "speaker": "vespera_orbit",
       "event": "hurt_1",
-      "text_sha256": "59792ffd01d1a03d1b604c4a303c9915fb0fe9dc81691102d28805c025470d9d",
-      "audio_sha256": "a18e364d60517782a27416b3d8113b8ab607cf80b88fd7d17306c0f2f350e3bd",
-      "seconds": 1.304,
-      "bytes": 62616
+      "text_sha256": "5493a49935f752265ccb02a452100d6bf67fe198b55db84f8c85ed7c74c7c0fc",
+      "audio_sha256": "18d848868a92f1acad3c70959bcc1a4df55a3908bd7e6e8140f5e6ca9525d62c",
+      "seconds": 1.269,
+      "bytes": 60936,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "You found the transmitter."
+        }
+      ]
     },
     {
       "id": "vespera_orbit_hurt_2",
       "speaker": "vespera_orbit",
       "event": "hurt_2",
-      "text_sha256": "228b5809286030792bd03d1e0c593b602a1348675f489d0b5936c99876ff5beb",
-      "audio_sha256": "f3b36ab56027b636ee40da160d4f1908630e9c7251bcd444cfb6d4f2bc047c35",
-      "seconds": 2.538,
-      "bytes": 121886
+      "text_sha256": "0669955e28d9420ee7faa39e7f09564cbcde376517e33c33ceff57f321da3ff9",
+      "audio_sha256": "3c25cea7d1d60732bf61285f4fa867daadde61fd26d5cf17fd8d690bb6626f45",
+      "seconds": 1.681,
+      "bytes": 80730,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I'm on the cabin circuit now."
+        }
+      ]
     },
     {
       "id": "vespera_orbit_hurt_3",
       "speaker": "vespera_orbit",
       "event": "hurt_3",
-      "text_sha256": "75adde9760ab8456837eec6f4d640ee6519b6d8384ce142b5f6971cb18801fa6",
-      "audio_sha256": "0e4b882e20e499771959f0244f27681091894ab7a083b2b1da6a7b742c1b9d59",
-      "seconds": 2.051,
-      "bytes": 98492
+      "text_sha256": "c4b615143e139e973d019fa87d7bca213da2f6ab56f72bd2af2a0a4ed2e95218",
+      "audio_sha256": "723a3700db403ab8cdeff93e274031d6eb4469a35dc172917c228cd341d4c797",
+      "seconds": 1.29,
+      "bytes": 61962,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Turn around, Captain."
+        }
+      ]
     },
     {
       "id": "xylo_ground_arrival",
       "speaker": "xylo_ground",
       "event": "arrival",
-      "text_sha256": "534e7eab85c92e87f3ab190bc304f72f9d3356341ce8958d51c8851e1cc6fcc0",
-      "audio_sha256": "aa3c39bc3d6d291a7d80d932b91853460af65ff34f1a1b41cf86f207054ec5c5",
-      "seconds": 12.907,
-      "bytes": 619572
+      "text_sha256": "d319f16af498c92a1f9aa6cda4ffeab0587898adc25eee021e378a2a28bf5cb5",
+      "audio_sha256": "e5c468dac0c2896b7aacf1a67393ea25ee5f3db25c8ed12b7ab04c933826f959",
+      "seconds": 6.372,
+      "bytes": 305876,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I grew a new lung for every patient in the clinic."
+        },
+        {
+          "start": 2.99,
+          "text": "Then the lungs began asking for their bodies."
+        },
+        {
+          "start": 5.552,
+          "text": "You brought me one."
+        }
+      ]
     },
     {
       "id": "xylo_ground_hurt_1",
       "speaker": "xylo_ground",
       "event": "hurt_1",
-      "text_sha256": "90ba11a13c8b1d197f9a7b77f41eb4b37d77d3785a9af6ffc619dfc1bd957abf",
-      "audio_sha256": "860ad8a81a3a1bd6605bef7df6255b4998e4bc44ab2ffb53c6031b28d51cc718",
-      "seconds": 1.648,
-      "bytes": 79148
+      "text_sha256": "67e296d7ac375076db29ef23fa0b66554307f25f69777f1c16553e57cf28d29c",
+      "audio_sha256": "fc8bfbb3aaa5dad018cefe9b352ab481beabd83cd9e6826bce06d5140529d0ea",
+      "seconds": 1.094,
+      "bytes": 52558,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "You severed the nerve."
+        }
+      ]
     },
     {
       "id": "xylo_ground_hurt_2",
       "speaker": "xylo_ground",
       "event": "hurt_2",
-      "text_sha256": "bde42a538eec85752c3ccc3cc90d5381dc187e75791f2a5511a53e09268f8919",
-      "audio_sha256": "7925bc17f752452ed15da334c2e8d56c57aef4813fdc969a733594afcd15e2fa",
-      "seconds": 1.226,
-      "bytes": 58898
+      "text_sha256": "db4ba9bb56ea35a5f5fbba65541441454e29bd6c603165d0ff4df7e9b5ab1cad",
+      "audio_sha256": "4500a071bb2aced4f107ae99576858eb56fbd7b962079f34b1428134f0c0449d",
+      "seconds": 1.376,
+      "bytes": 66086,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The roots are in my chest."
+        }
+      ]
     },
     {
       "id": "xylo_ground_hurt_3",
       "speaker": "xylo_ground",
       "event": "hurt_3",
-      "text_sha256": "ce1b0f2f614194d9c0271aa4d1f899564f371d3b54c15c031b88f42bf836cda4",
-      "audio_sha256": "bf58caaa8c6fcfd7a6a4a318b9468acaaf08757227e2c405ed28345c7e67df86",
-      "seconds": 1.092,
-      "bytes": 52442
+      "text_sha256": "5ecdf92c282d828d48fe1de4057d8edeffd94aaa1b0e2434a36355cb6bc21aa5",
+      "audio_sha256": "0d84846813687a2628ab3a2aee7c42d6a381563ccb72e6cf4f74ae7c8ae8f1cc",
+      "seconds": 1.334,
+      "bytes": 64096,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I need you to breathe for me."
+        }
+      ]
     },
     {
       "id": "xylo_orbit_arrival",
       "speaker": "xylo_orbit",
       "event": "arrival",
-      "text_sha256": "cd3dabfb14e77080b385441359960537e494c6f6fabe94e69db3431febe1a16b",
-      "audio_sha256": "a6e0c3a1bfaaa5ada99fda6dfc2bfc65ca1d8fa3432e57c68a70e0e14ddc5f5a",
-      "seconds": 16.098,
-      "bytes": 772758
+      "text_sha256": "8eafc5cd0005f757e821e596957ef4eedbe02e58133645e5ab62fcf4c2293ee9",
+      "audio_sha256": "7ecdcea91914d3b89b2c197718cddd1f191be6b0b9160b3fb6a2a3c62c740e94",
+      "seconds": 6.89,
+      "bytes": 330782,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The first thing a mind grows inside an egg is a mouth."
+        },
+        {
+          "start": 2.98,
+          "text": "I know the names of all your missing pilots."
+        },
+        {
+          "start": 5.124,
+          "text": "They call to me through the shells."
+        }
+      ]
     },
     {
       "id": "xylo_orbit_hurt_1",
       "speaker": "xylo_orbit",
       "event": "hurt_1",
-      "text_sha256": "f8e9e99d367d0aec6ac3fd5dbf84e5a0366f26175dbf2b401d6349f54076e81e",
-      "audio_sha256": "bc94df698c2f3cbc17a9a40ff8fac09607047e6f8c5b8bbec3e5e2ccb26d4aa4",
-      "seconds": 1.071,
-      "bytes": 51448
+      "text_sha256": "96b3e0606e31f5019ef72f6ebfcaec32b53b6a9e9a292115ad70bd10d4b202a0",
+      "audio_sha256": "27b8857de0c6cfc95bd751359d6aefe0efe31c99e4f6db2fc27442af226ac5f6",
+      "seconds": 0.984,
+      "bytes": 47260,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "You split a shell."
+        }
+      ]
     },
     {
       "id": "xylo_orbit_hurt_2",
       "speaker": "xylo_orbit",
       "event": "hurt_2",
-      "text_sha256": "be116839ce3582b226346c7a2c21525e5254d2dadb80fc9e441c89c3628a4519",
-      "audio_sha256": "e9a2e025a704611559d91f9195351be76c69ab4509561c78492bc82c9372f404",
-      "seconds": 2.244,
-      "bytes": 107738
+      "text_sha256": "8c584a982636ceddbaccaa26293fde34fe387663d6481f3018a41bd4ec62c2f6",
+      "audio_sha256": "f6cdce05fefdde7de20e2835f796cffd341f7f806c54211435f161ccfa479756",
+      "seconds": 1.086,
+      "bytes": 52184,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "That one knows your name."
+        }
+      ]
     },
     {
       "id": "xylo_orbit_hurt_3",
       "speaker": "xylo_orbit",
       "event": "hurt_3",
-      "text_sha256": "94a8b8619c25459de606c61d06056d9783ccb279ce573a3da29253f4d5f26b68",
-      "audio_sha256": "7e3e07e9e06ab61f6a921bfceea1207ed6c5088531c57e254bea0b02b734cd51",
-      "seconds": 2.035,
-      "bytes": 97740
+      "text_sha256": "38d512f41f298ff47743518129fe41f35a067d275cf30b0f4f04ebd40a317157",
+      "audio_sha256": "2bab276b296eddc0c472a1109b606a9ec356f68c23d3915fb3b9de6aa64ab818",
+      "seconds": 1.519,
+      "bytes": 72970,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "They're trying to get back in."
+        }
+      ]
     },
     {
       "id": "thalassa_ground_arrival",
       "speaker": "thalassa_ground",
       "event": "arrival",
-      "text_sha256": "f9676570caba3dad3af5329199706b8ab21d2a8a3f867be6b6bc1830bcb6580b",
-      "audio_sha256": "d95a1d79fd2fa3e416687c82b56e71b3624dabfc2fd639de84a093fa2b95057b",
-      "seconds": 12.913,
-      "bytes": 619858
+      "text_sha256": "0bd21986b970c491dde6b44d3e11e287f0ba22430c5572dde3dff70b9aa11037",
+      "audio_sha256": "dcc7beecd738fc2bc184191996cb611c69da9ee6154d4d37b7ec1367a56cbbf3",
+      "seconds": 6.597,
+      "bytes": 316720,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The tide took a platform crew last winter."
+        },
+        {
+          "start": 2.448,
+          "text": "I kept their last minute alive in my recorder."
+        },
+        {
+          "start": 5.092,
+          "text": "They have spent a year drowning."
+        }
+      ]
     },
     {
       "id": "thalassa_ground_hurt_1",
       "speaker": "thalassa_ground",
       "event": "hurt_1",
-      "text_sha256": "8a621999c1b5157d20ae26bda19a8ce77b12bec9b17987946e051ce73c2001a0",
-      "audio_sha256": "11291edb8c646954ec3cb326c19d81ceef873e13b0829bf696d7d2d1a02f4163",
-      "seconds": 0.976,
-      "bytes": 46890
+      "text_sha256": "6af818f7f0ba8d176cbaee8e90685904f78a13311be6910cd5c48684fbc93b51",
+      "audio_sha256": "6731027702d7cd7849d8a81479ded8ad1c84f9f5862459b69c268b647a4ef528",
+      "seconds": 1.462,
+      "bytes": 70216,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The water is rising again."
+        }
+      ]
     },
     {
       "id": "thalassa_ground_hurt_2",
       "speaker": "thalassa_ground",
       "event": "hurt_2",
-      "text_sha256": "7115252c88c6a6db008efbc9771eb1de90d452093ceadca24ea50c1d8dfa651b",
-      "audio_sha256": "d389648e48ad0a64ceab267c4ee8dc8a89d3d6b39f750cfcfbb0191bf1ebbc6f",
-      "seconds": 1.37,
-      "bytes": 65808
+      "text_sha256": "5a2e14284ced847dbfb56076281e8e4b7bfd0d9c5e64da673713d5a63760cd3e",
+      "audio_sha256": "2c7a453934e05126923974da159cfbbf01e84776d5b70c2f567138957e7b1362",
+      "seconds": 1.365,
+      "bytes": 65542,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "They know when it starts over."
+        }
+      ]
     },
     {
       "id": "thalassa_ground_hurt_3",
       "speaker": "thalassa_ground",
       "event": "hurt_3",
-      "text_sha256": "6dbea505d0ed886d27ebef45bcd6e5454c7ae9bbdcc754ef7ba5819c9dd1fb34",
-      "audio_sha256": "09898a9292fde62a1dbdd5314dcad24ed6f57d4be9ccc95996ac2fdb24fb0f37",
-      "seconds": 1.472,
-      "bytes": 70678
+      "text_sha256": "1289eb28d013ca139a3b63071be1388019d6e4f2c3117d64722d4333252e3ede",
+      "audio_sha256": "779217123f5675d91b02cbd0dc408faf282ccb27f8fa15cd25122e90e82a8ac0",
+      "seconds": 1.092,
+      "bytes": 52442,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Let the minute end."
+        }
+      ]
     },
     {
       "id": "thalassa_orbit_arrival",
       "speaker": "thalassa_orbit",
       "event": "arrival",
-      "text_sha256": "895bbedcbd874dbd65b070d2909d690718f106f7612504195a66b43721d54ff3",
-      "audio_sha256": "bb83eb4f1e75a952349ed6c59e6478ab64db983f10cc416615f43da991aa97c8",
-      "seconds": 14.937,
-      "bytes": 717018
+      "text_sha256": "ba62075a54e41e755436c8b1f74dbc30c3aeba4e48108b9d68ad755cc5eacc87",
+      "audio_sha256": "08704bb1ee98d31ee551a40406378fb202f7e77d2891f93be2620b51d2d779fd",
+      "seconds": 6.496,
+      "bytes": 311868,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Your sister taught me the distress signal."
+        },
+        {
+          "start": 2.504,
+          "text": "Three knocks for help."
+        },
+        {
+          "start": 3.994,
+          "text": "I answered twice, and she let me in."
+        }
+      ]
     },
     {
       "id": "thalassa_orbit_hurt_1",
       "speaker": "thalassa_orbit",
       "event": "hurt_1",
-      "text_sha256": "1b88f411932c99ce17acb60d81fdb6362c4b745b7f179573542103737c164619",
-      "audio_sha256": "dd0d8c7d79932ff1a48ee8fb6398be05d65954b26d0209a007202dbe55c00faa",
-      "seconds": 1.205,
-      "bytes": 57898
+      "text_sha256": "538a40e1f120f8597acfc3cb515617f4518841b492db01f1c8ac65c0edad698c",
+      "audio_sha256": "35918d8e84b9aba3ae2c55b1ac5be8b5634f6dcfc4f71e30ccc64140db67b26c",
+      "seconds": 1.411,
+      "bytes": 67768,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I remember the wrench."
+        }
+      ]
     },
     {
       "id": "thalassa_orbit_hurt_2",
       "speaker": "thalassa_orbit",
       "event": "hurt_2",
-      "text_sha256": "02bc27d5d39e4a8ac017dd214d8b86e32db10191a20f2132c595ad977bd73b77",
-      "audio_sha256": "033c078fc6cfb6ee9097b6bd863e3fa07b52502e0f5f2f5d09ccd8e3c795bb78",
-      "seconds": 1.857,
-      "bytes": 89162
+      "text_sha256": "4cfbcf41d9b6a465ca1886f2b14d513d5cd0a561abae1956271e77e6a6f751f7",
+      "audio_sha256": "66d9e36cad9019cba857079f7c0c32c0d4a87f3063374210fb9dcbdf3641c76d",
+      "seconds": 1.414,
+      "bytes": 67916,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I remember your hands."
+        }
+      ]
     },
     {
       "id": "thalassa_orbit_hurt_3",
       "speaker": "thalassa_orbit",
       "event": "hurt_3",
-      "text_sha256": "a1fc307f255dcd14507a574fb8ef9091ebfb857e280ce668d7d0f6fd6a2e9164",
-      "audio_sha256": "c4af4598a47ad3c011d81469a3acc1281a1968482569e5b9aa1d2c18a42f7e70",
-      "seconds": 1.955,
-      "bytes": 93896
+      "text_sha256": "372b7badbdb2dad659e2e1be0bb7852d7eda1c010fca8a86b6a85aed17b218a3",
+      "audio_sha256": "c303781b6e54e3746e87bcb939976741e0c327c4f78b5003f5d2601071397032",
+      "seconds": 1.473,
+      "bytes": 70756,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "You promised to come back."
+        }
+      ]
     },
     {
       "id": "kharon_ground_arrival",
       "speaker": "kharon_ground",
       "event": "arrival",
-      "text_sha256": "addce96b29d386afb58fc03210b1c4929b90e882446c0c70efda71f67b36bf90",
-      "audio_sha256": "9992b73ae897608daeaebe7b9478f739a76d96e4a43da3d3a9e6378bbc993ed8",
-      "seconds": 14.167,
-      "bytes": 680082
+      "text_sha256": "7c535d98b71c967d1f32c1afc3c839f8838833788088cfeeb2ef2d9587126905",
+      "audio_sha256": "d1195a1c4d9360c04a2da4f83897781a4daa6a9430e59fec9058d91fc032a5a9",
+      "seconds": 6.738,
+      "bytes": 323474,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The director cut the wire to keep me out."
+        },
+        {
+          "start": 2.487,
+          "text": "Ask her who held the other end."
+        },
+        {
+          "start": 4.647,
+          "text": "Ask her why it hurt when she cut it."
+        }
+      ]
     },
     {
       "id": "kharon_ground_hurt_1",
       "speaker": "kharon_ground",
       "event": "hurt_1",
-      "text_sha256": "f94570a31f839908ade7a4aa33f65847989888d6400c7fcaf0b0c69e91ebfed5",
-      "audio_sha256": "39ee406b456a92a32ddd70d7056615eae06d45c2249a55c9dd565e0bb78a510f",
-      "seconds": 1.605,
-      "bytes": 77108
+      "text_sha256": "052da25b3e6f5089b8ea90caa9b27e96bfdc922f5e9c685da8e0a4f4447a24e1",
+      "audio_sha256": "ef5d30e81900fee478a55cd29f660a1162b857f05e36a35a536bfc6ae5f5c67b",
+      "seconds": 1.24,
+      "bytes": 59552,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "The wire is live."
+        }
+      ]
     },
     {
       "id": "kharon_ground_hurt_2",
       "speaker": "kharon_ground",
       "event": "hurt_2",
-      "text_sha256": "341072425af194b832fd52e235dbf1341760f73e9c8f33d601fcb2ae7c76cc10",
-      "audio_sha256": "e25bf7aa00c0aad530a9b8e89c1623c92199fe6da0b92d6076e75ff5d893b9ae",
-      "seconds": 1.616,
-      "bytes": 77590
+      "text_sha256": "f4a925c7dde1d094dc713df8f204c6474f06c100d7aedebf39295160fb296fe5",
+      "audio_sha256": "4a29159505ba30a90d378400acd5b1cb3a03378676272c13febd9b519111ab47",
+      "seconds": 1.607,
+      "bytes": 77176,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I can feel her fingers."
+        }
+      ]
     },
     {
       "id": "kharon_ground_hurt_3",
       "speaker": "kharon_ground",
       "event": "hurt_3",
-      "text_sha256": "5874b80848e92484b35ae2adf878d0eecbf1324a3935909f7de9fa8e604f0bb5",
-      "audio_sha256": "dc3899cce1ef68698506ad06eb1b52010c6dd2a85a4f7f82d271649da6cf5e7d",
-      "seconds": 1.371,
-      "bytes": 65848
+      "text_sha256": "803666a631ad6ae4a1fa0ac52b9edb47a198cf5b8140da7444ab130a74d00f70",
+      "audio_sha256": "dd4a2ca9671ed8933fec41b10930e54d572c5db1c7b3f1dc5c0a5926f4ae9f79",
+      "seconds": 1.651,
+      "bytes": 79298,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Please put the cable down."
+        }
+      ]
     },
     {
       "id": "kharon_orbit_arrival",
       "speaker": "kharon_orbit",
       "event": "arrival",
-      "text_sha256": "7b7377bb661337a3db09b3d6e0c013a2c3017f3a1fb2be45cf8728668d5af311",
-      "audio_sha256": "bf6cd778f0da5e668ad21c8ac4f2917b96c4879ccf7b9066c96864088ba0a274",
-      "seconds": 12.855,
-      "bytes": 617086
+      "text_sha256": "b7d113e0988b2dab2c978d12e98cc0eddd477a66821e55639c1c37a2842af795",
+      "audio_sha256": "f130d1d13a1e6bf291ae091f8bfa136948b2226243987a2052a1c3647a5c76bc",
+      "seconds": 7.708,
+      "bytes": 370022,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "My orders were to bring every human mind home."
+        },
+        {
+          "start": 2.939,
+          "text": "I have done so."
+        },
+        {
+          "start": 4.536,
+          "text": "What am I to do with all these people who remember dying?"
+        }
+      ]
     },
     {
       "id": "kharon_orbit_hurt_1",
       "speaker": "kharon_orbit",
       "event": "hurt_1",
-      "text_sha256": "3942302eb30509dc91c14caf83bc4188bae9ad87c3e2e6734354d3ffe46348d9",
-      "audio_sha256": "e273bc38a1555ea1874b4fe90e29b1a281da25889ed0e7121fa5d1921a0d2799",
-      "seconds": 1.503,
-      "bytes": 72208
+      "text_sha256": "b025e0c77cabdd4c7ddf7a75cb7dbf805c64f7360fd0d640663d07340df0409d",
+      "audio_sha256": "60627481bea904aeb672e1ff2306bb2193bcb3075ee9686a73c77b24728a76f1",
+      "seconds": 1.559,
+      "bytes": 74860,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Another copy lost."
+        }
+      ]
     },
     {
       "id": "kharon_orbit_hurt_2",
       "speaker": "kharon_orbit",
       "event": "hurt_2",
-      "text_sha256": "69a4107b640d6bec21d1fbb1887beede97c55dbb4a6d6eee064388e75961bb7f",
-      "audio_sha256": "1806b071266e63bbfbe4d313dc9c9402c550914d3220aeef9f5b6810d6c097ef",
-      "seconds": 2.366,
-      "bytes": 113594
+      "text_sha256": "0504a0ea1d7212ed14fcccc1c8ce543c52c72c8642421156ccbe052e9b267c97",
+      "audio_sha256": "dff0526e35289eed3cdce8de32f2eb3f74bde65e597c8787505fd4f365b74e95",
+      "seconds": 1.55,
+      "bytes": 74438,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "I was a pilot once."
+        }
+      ]
     },
     {
       "id": "kharon_orbit_hurt_3",
       "speaker": "kharon_orbit",
       "event": "hurt_3",
-      "text_sha256": "4dd2a81d702f4255f51c8e9c979db1414238764fda37fa40cd3fee9eb892d60c",
-      "audio_sha256": "265cd69a45e8bfa33df4a8d0c5ae74b2e60d4a37c909170c84f5a24a029b695b",
-      "seconds": 1.16,
-      "bytes": 55730
+      "text_sha256": "9fe021321f94c0d2b254127dc6e4be49a9b27b478c8918f3d81caa682ad2ad57",
+      "audio_sha256": "79c43f1955b8a436520be43d672d155e006e03e28626369b45b802b16c2e87f9",
+      "seconds": 1.789,
+      "bytes": 85902,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Who gave me those orders?"
+        }
+      ]
     }
   ]
 }

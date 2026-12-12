@@ -32,6 +32,7 @@ var atmosphere_material: ShaderMaterial
 var plasma: ColorRect
 var plasma_material: ShaderMaterial
 var air_depth := 0.0
+var local_air := 0.0
 var streaks: MultiMeshInstance3D
 var streak_material: ShaderMaterial
 var star_positions := PackedVector3Array()
@@ -95,6 +96,7 @@ func _build_entry_effects() -> void:
 	add_child(layer)
 	plasma_material = ShaderMaterial.new()
 	plasma_material.shader = preload("res://shaders/reentry_plasma.gdshader")
+	plasma_material.set_shader_parameter("ion_tint", profile[0])
 	plasma_material.set_shader_parameter("flow_map", preload("res://assets/ground/sector_sky.png"))
 	plasma = ColorRect.new()
 	plasma.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,8 +111,8 @@ func _advance_entry_effects(camera_at: Vector3, planet_reveal: float, ground_rev
 	var altitude := camera_at.distance_to(planet.global_position) - PLANET_RADIUS
 	var thickness := PLANET_RADIUS * air_depth
 	# The local atmospheric sky takes over as the camera crosses the shell.
-	var outside := smoothstep(thickness, thickness * 1.9, altitude)
-	var visibility := planet_reveal * outside
+	local_air = 1.0 - smoothstep(thickness, thickness * 1.9, altitude)
+	var visibility := planet_reveal * (1.0 - local_air)
 	atmosphere.visible = visibility > 0.001
 	if atmosphere.visible:
 		atmosphere_material.set_shader_parameter("reveal", visibility)
@@ -139,7 +141,7 @@ func attach_ground(ground: Node3D, horizon: Node3D = null) -> void:
 		assert(original is StandardMaterial3D or original is ShaderMaterial)
 		if not copies.has(original):
 			var material: ShaderMaterial
-			if original == FleetArt.hull_material or original == GroundArt.foliage_material:
+			if original in [FleetArt.hull_material, FleetArt.scenery, GroundArt.foliage_material]:
 				material = ShaderMaterial.new()
 				material.shader = GROUND_SHADER
 				material.set_shader_parameter("use_vertex_color", true)

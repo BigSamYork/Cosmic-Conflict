@@ -190,7 +190,9 @@ func _draw_warning() -> void:
 			direction = fired_from.direction_to(_pulse(i, fired_from.distance_to(locked_lane) / PULSE_SPEED))
 		guide.position = fired_from
 		guide.basis = Basis.looking_at(direction).scaled_local(Vector3(1, 1, maxf(1, fired_from.distance_to(locked_lane) * 0.89)))
-		guide.visible = fmod(age, 0.26) < 0.21
+		# Keep the dashed lane visible throughout a decloak or cockpit
+		# interruption. The shrinking ring already communicates the deadline.
+		guide.show()
 
 func advance(delta: float, pilot: Vector3, radius: float) -> bool:
 	var before := age

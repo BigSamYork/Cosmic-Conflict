@@ -129,6 +129,7 @@ func animate_reactor(time: float) -> void:
 		cardiac_phase = fposmod(cardiac_phase + maxf(0, time - last_beat_time) * frequency, 1.0)
 		last_beat_time = time
 		var squeeze := exp(-pow((cardiac_phase - 0.24) / 0.105, 2))
+		face_mesh.set_instance_shader_parameter(&"contraction", squeeze)
 		if face_mesh.get_blend_shape_count() > 0:
 			face_mesh.set_blend_shape_value(0, squeeze)
 		else:

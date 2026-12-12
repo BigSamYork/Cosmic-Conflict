@@ -12,16 +12,17 @@ global uniform float ground_motion;
 #include "xylo_ground.gdshaderinc"
 #include "kharon_ground.gdshaderinc"
 
-vec3 ground_color(vec3 p, vec3 eye, out vec3 glow) {
+vec3 ground_color(vec3 p, vec3 eye, out vec3 glow, out float finish) {
     glow = vec3(0.0);
+    finish = 0.86;
     vec2 wind = vec2(sin(p.z * 0.009 + p.x * 0.025), cos(p.x * 0.016 - p.z * 0.004));
     vec3 slope = normalize(course_normal);
     float close_detail = 1.0 - smoothstep(0.3, 2.8, length(fwidth(p.xz)));
     vec4 deposit = texture(deposits_map, p.xz / 57.0 + wind * 0.07);
     if (surface_id == 0) {
-        return ignis_ground(p, eye, slope, deposit, close_detail, ground_time, ground_motion, glow);
+        return ignis_ground(p, eye, slope, deposit, close_detail, ground_time, ground_motion, glow, finish);
     } else if (surface_id == 1) {
-        return cryo_ground(p, eye, slope, deposit, close_detail, ground_time, ground_motion);
+        return cryo_ground(p, eye, slope, deposit, close_detail, ground_time, ground_motion, finish);
     }
     // Two rotated projections and a broad deposit mask break up repeated tiles.
     vec2 uv = p.xz / 26.0;
@@ -34,9 +35,9 @@ vec3 ground_color(vec3 p, vec3 eye, out vec3 glow) {
     float light = 0.61 + 0.43 * max(dot(slope, vec3(-0.40, 0.82, 0.41)), 0.0);
     stone *= light;
     if (surface_id == 2) {
-        stone = vespera_ground(stone, p, eye, slope, deposit, close_detail, ground_time, ground_motion, glow);
+        stone = vespera_ground(stone, p, eye, slope, deposit, close_detail, ground_time, ground_motion, glow, finish);
     } else if (surface_id == 3) {
-        stone = xylo_ground(stone, p, eye, slope, close_detail, ground_time, ground_motion);
+        stone = xylo_ground(stone, p, eye, slope, close_detail, ground_time, ground_motion, finish);
     } else if (surface_id == 5) {
         stone = kharon_ground(stone, p, eye, slope, deposit, close_detail, ground_time, ground_motion);
     }

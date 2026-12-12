@@ -56,16 +56,20 @@ func _ready() -> void:
 	advance_event(0, false)
 
 func advance_event(age: float, reduced: bool) -> void:
-	# The wrist glides into view, hangs while the fingers open, then lunges.
+	# A searching pass casts a shadow ahead of the wrist. Flare the fingers
+	# and draw back for a second strike, still landing on the original mark.
 	var entering := smoothstep(0.0, 1.20, age)
-	var reaching := smoothstep(1.18, CONTACT, age)
+	var reaching := smoothstep(1.18 if reduced else 1.82, CONTACT, age)
+	var searching := 0.0 if reduced else smoothstep(0.14, 0.94, age) * (1.0 - smoothstep(1.12, 1.74, age))
+	var windup := 0.0 if reduced else smoothstep(1.20, 1.83, age) * (1.0 - reaching)
 	var lifting := smoothstep(2.62, 5.38, age)
 	var ready_at := Vector3(-15, 27, -8)
 	var approach := Vector3(-44, 57, -29).lerp(ready_at, entering)
+	approach += Vector3(13, -12, 5) * searching + Vector3(-3, 5, -5) * windup
 	var grip := approach.lerp(Vector3.ZERO, reaching)
 	hold = grip + Vector3(-46 * lifting, 82 * lifting, -18 * lifting)
 	var curl := smoothstep(2.16, CONTACT, age)
-	var roll := lerpf(-0.24, 0.0, reaching) - 0.48 * lifting
+	var roll := lerpf(-0.24, 0.0, reaching) - 0.48 * lifting + 0.43 * searching
 	if pilot_caught and age >= CONTACT:
 		var recoil := smoothstep(THROW_AT, THROW_AT + 0.8, age)
 		hold = pilot_hold(minf(age, THROW_AT)) + Vector3(-35, 62, 10) * recoil
@@ -80,15 +84,18 @@ func advance_event(age: float, reduced: bool) -> void:
 	_align(forearm, elbow, wrist)
 	for i in knuckles.size():
 		var flick := 0.0 if reduced else sin(age * 4.3 + i * 1.41) * 0.065 * (1.0 - curl)
-		knuckles[i].rotation.x = lerpf(-0.92, -0.19, curl) + flick
-		second_joints[i].rotation.x = lerpf(-0.05, 0.84, curl) - flick
-		talons[i].rotation.x = lerpf(0.31, 0.91, curl)
-	var overhead := entering * (1.0 - lifting)
-	eclipse = smoothstep(0.12, 1.85, age) * (1.0 - smoothstep(2.95, 5.24, age)) * (0.53 if reduced else 1.0)
-	shadow.position = Vector3(lerpf(-22, 0, reaching) - lifting * 17, -floor_offset + 0.13, lerpf(-10, 0, reaching))
+		var feel := searching * smoothstep(0.33, 0.84, age - i * 0.106)
+		knuckles[i].rotation.x = lerpf(-0.92, -0.19, curl) + flick + 0.32 * feel - 0.14 * windup
+		second_joints[i].rotation.x = lerpf(-0.05, 0.84, curl) - flick + 0.55 * feel
+		talons[i].rotation.x = lerpf(0.31, 0.91, curl) + 0.51 * feel
+	var overhead := maxf(entering, searching) * (1.0 - lifting)
+	var cover := smoothstep(0.12, 1.85, age) if reduced else 0.30 * entering + 0.51 * searching + 0.70 * reaching
+	eclipse = cover * (1.0 - smoothstep(2.95, 5.24, age)) * (0.53 if reduced else 1.0)
+	shadow.position = Vector3(lerpf(-22, 0, reaching) - lifting * 17 + 19 * searching, -floor_offset + 0.13, lerpf(-10, 0, reaching))
+	shadow.rotation.y = -0.36 * searching
 	shadow.scale = Vector3.ONE * (1.0 - 0.4 * reaching)
-	shadow_ink.set_shader_parameter("density", overhead * (0.44 if reduced else 0.71))
-	shadow_ink.set_shader_parameter("spread", lerpf(1.1, 0.52, curl))
+	shadow_ink.set_shader_parameter("density", overhead * (0.44 if reduced else 0.71 - 0.29 * windup))
+	shadow_ink.set_shader_parameter("spread", lerpf(1.1, 0.52, curl) - 0.27 * searching)
 	visible = age >= 0 and age < 5.5
 
 func _align(segment: MeshInstance3D, start: Vector3, end: Vector3) -> void:

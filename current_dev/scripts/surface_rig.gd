@@ -6,8 +6,7 @@ static func model(id: String) -> Node3D:
 	var scene: PackedScene = load("res://assets/ground/%s.glb" % id)
 	var assembly: Node3D = scene.instantiate()
 	for surface: MeshInstance3D in assembly.find_children("*", "MeshInstance3D", true, false):
-		surface.material_override = FleetArt.hull_material
-		surface.set_instance_shader_parameter(&"weathered", true)
+		surface.material_override = FleetArt.scenery
 		surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return assembly
 

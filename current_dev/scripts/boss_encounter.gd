@@ -313,7 +313,7 @@ func _update_breach(part: BossPart) -> void:
 		if plume.visible:
 			plume.position = mount
 		plume.set_instance_shader_parameter(&"heart_phase", -1.0)
-	plume.set_instance_shader_parameter(&"breach_time", visual_age + part.get_index() * 0.37)
+	plume.set_instance_shader_parameter(&"breach_time", visual_age)
 
 func _animate_drive(delta: float) -> void:
 	var charge := 0.0
@@ -375,6 +375,7 @@ func _open_breach(part: BossPart) -> void:
 	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plume.set_instance_shader_parameter(&"organic", part.biological)
 	plume.set_instance_shader_parameter(&"orbital", orbital)
+	plume.set_instance_shader_parameter(&"opened_at", visual_age)
 	part.add_child(plume)
 	plume.global_position = part.aim_point()
 	breaches[part] = plume

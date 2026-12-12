@@ -137,6 +137,7 @@ func verify_visuals() -> void:
 	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()), "Pause statistics, music controls and resume buttons fit the native viewport")
 	await verify_boss_score(game)
 	await verify_boss_radio(game)
+	await verify_cabin_signal(game)
 	game.queue_free()
 	await process_frame
 
@@ -224,6 +225,24 @@ func verify_boss_radio(game: Node3D) -> void:
 	check(voice.last_line == "xylo_orbit_hurt_1" and radio.playing and voice.boss_reactions.is_empty(), "Three real hits produce one voiced injury reaction")
 	game._start_boss_destruction()
 	check(not radio.playing and not voice.mix_speaking and voice.boss_sector.is_empty() and game.hud.radio_caption.is_empty(), "Boss defeat clears both radio and subtitles")
+
+func verify_cabin_signal(game: Node3D) -> void:
+	game.campaign.sector = "thalassa"
+	game.campaign.phase = "orbit"
+	game.settings["voice_volume"] = 0
+	game.settings["reduced_effects"] = false
+	await game._load_phase()
+	game.resume_flight()
+	game.computer_voice.start_boss_radio("thalassa", true)
+	var signal_fx = game.interference
+	check(signal_fx.running, "Turning speech off preserves the visual story beat")
+	game._process(-signal_fx.age + 0.87)
+	check(signal_fx.visible and signal_fx.player.playing and game.music.interruption_gain < 0.2, "Three taps land against the glass as the score falls away")
+	await capture(game, "inside-knock")
+	game._process(0.76)
+	await capture(game, "inside-trace")
+	game._process(1.0)
+	check(not signal_fx.visible and not signal_fx.player.playing and game.music.interruption_gain == 1, "Canopy clears and the normal music mix returns")
 
 func finish_recording(player: AudioStreamPlayer) -> void:
 	if player.playing:

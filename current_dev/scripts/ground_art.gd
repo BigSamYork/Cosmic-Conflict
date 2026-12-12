@@ -167,11 +167,9 @@ static func add_landmarks(model: Node3D, id: String, props: Array[Transform3D], 
 			instances.set_instance_custom_data(i, Color(at.x, at.z, float(floating), props[i].basis.get_scale().y))
 	var terrain_prop := MultiMeshInstance3D.new()
 	terrain_prop.multimesh = instances
-	terrain_prop.material_override = foliage_material if foliage else FleetArt.hull_material
+	terrain_prop.material_override = foliage_material if foliage else FleetArt.scenery
 	if foliage:
 		terrain_prop.extra_cull_margin = 3.0
-	else:
-		terrain_prop.set_instance_shader_parameter(&"weathered", true)
 	terrain_prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	model.add_child(terrain_prop)
 

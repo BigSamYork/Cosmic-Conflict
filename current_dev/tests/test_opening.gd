@@ -42,6 +42,11 @@ func run() -> void:
 			check(page.length() <= 84, "Subtitle page fits the cockpit view")
 		if cue.id == "beacon":
 			check(intro.dialogue.bus == intro.radio_bus and intro.get_node("Overlay/Speaker").text == "SPOOFED BEACON", "The false clearance uses Lark's radio voice")
+			if not intro.reduced:
+				intro._update_frame(intro.duration - intro.clock - 0.61)
+				check(intro.interference.visible and intro.interference.score_gain < 0.2, "The inspection lens interrupts the stolen clearance")
+				if native:
+					await capture("spoof")
 		if cue.shot in intro.stage.FEEDS:
 			check(intro.feed_views.size() == 4 and intro.get_node("Overlay/Feeds").visible, "Four live tactical feeds on the holo-table")
 		if native and intro.voice_on and not voices_heard.has(cue.speaker):

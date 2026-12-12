@@ -131,6 +131,8 @@ func check_heart_seep(viewport: SubViewport, camera: Camera3D, orbital: bool) ->
 	camera.look_at(core.global_position)
 	boss.advance(0.3, camera.position, Vector3.ZERO)
 	check(not boss.breaches.has(core), "The sealed heart has no visible bleed")
+	var lid: MeshInstance3D = core.shield_cover.get_child(0)
+	check(core.cardiac_hull.get_instance_shader_parameter(&"chitin") == true and lid.get_instance_shader_parameter(&"chitin") == true, "The removable shell matches the living hull")
 	if not capture_dir.is_empty():
 		await process_frame
 		await RenderingServer.frame_post_draw
@@ -146,6 +148,8 @@ func check_heart_seep(viewport: SubViewport, camera: Camera3D, orbital: bool) ->
 	if boss.breaches.has(core):
 		var seep := boss.breaches[core]
 		check(is_equal_approx(seep.get_instance_shader_parameter(&"heart_phase"), core.cardiac_phase), "Seep follows cardiac systole")
+		if core.face_mesh.get_blend_shape_count() > 0:
+			check(is_equal_approx(core.face_mesh.get_instance_shader_parameter(&"contraction"), core.face_mesh.get_blend_shape_value(0)), "Vessel blanching and the heart mesh share one contraction")
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var bleeding := viewport.get_texture().get_image()

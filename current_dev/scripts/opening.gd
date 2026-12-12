@@ -26,12 +26,15 @@ var sound_on := true
 var voice_on := true
 var reduced := false
 var radio_bus := ""
+var interference := preload("res://scripts/signal_interference.gd").new()
 @onready var stage = $Stage
 @onready var dialogue: AudioStreamPlayer = $Dialogue
 @onready var hull: AudioStreamPlayer = $Hull
 @onready var score: AudioStreamPlayer = $Score
 
 func _ready() -> void:
+	$Overlay.add_child(interference)
+	$Overlay.move_child(interference, 0)
 	book = JSON.parse_string(FileAccess.get_file_as_string(SCRIPT_PATH))
 	# Meet the colonies in the chosen order, not in a roll call before launch.
 	cues = book.cues.filter(func(line: Dictionary) -> bool: return line.shot not in stage.FEEDS)
@@ -91,6 +94,8 @@ func _next_cue() -> void:
 	var speech_length := dialogue.stream.get_length() / dialogue.pitch_scale
 	_paginate(cue.text, speech_length)
 	var speech_end := lead + speech_length
+	if cue.id == "beacon" and not reduced:
+		interference.intercept(cue.id, speech_end, sound_on)
 	duration = speech_end + (1.35 if index == cues.size() - 1 else 0.20)
 	knocks.clear()
 	next_knock = 0
@@ -110,6 +115,7 @@ func _process(delta: float) -> void:
 func _update_frame(delta: float) -> void:
 	clock += delta
 	stage.advance(delta)
+	interference.advance(delta, false)
 	if $Overlay/Feeds.visible:
 		feed_tick += delta
 		if feed_tick >= 0.24:
@@ -147,7 +153,7 @@ func _update_frame(delta: float) -> void:
 		var envelope := smoothstep(0, 0.45, clock) if index == 0 else 1.0
 		if index == cues.size() - 1:
 			envelope *= 1.0 - smoothstep(duration - 1.35, duration, clock)
-		score.volume_db = linear_to_db(maxf(0.0001, music_gain * envelope * dialogue_duck))
+		score.volume_db = linear_to_db(maxf(0.0001, music_gain * envelope * dialogue_duck * interference.score_gain))
 
 func _paginate(line: String, speech_length: float) -> void:
 	caption_pages.clear()

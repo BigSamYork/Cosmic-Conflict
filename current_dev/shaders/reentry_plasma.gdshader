@@ -2,6 +2,7 @@ shader_type canvas_item;
 render_mode unshaded, blend_add;
 
 uniform sampler2D flow_map : repeat_enable, filter_linear_mipmap;
+uniform vec4 ion_tint : source_color = vec4(1.0);
 uniform float heat = 0.0;
 uniform float flight_time = 0.0;
 global uniform float ground_motion;
@@ -26,6 +27,11 @@ void fragment() {
     float filament = smoothstep(0.52, 0.81, fine.g) * smoothstep(0.30, 0.72, body);
     vec3 radiance = vec3(0.78, 0.14, 0.046) * (0.17 + 0.87 * bank);
     radiance += vec3(1.0, 0.59, 0.27) * filament * 1.60;
-    radiance += vec3(0.20, 0.15, 0.36) * (1.0 - bank) * fine.r;
+    // Ionized gas at the leading edge retains the arrival shell's spectral
+    // tint. The shock advances toward the canopy as the heating peaks.
+    float shock = radial - (0.97 - heat * 0.17) - 0.072 * curl - 0.026 * (fine.g - 0.5);
+    float sheath = exp(-abs(shock) * 38.0) * (0.26 + 0.74 * fine.r);
+    radiance += mix(ion_tint.rgb, vec3(0.59, 0.76, 1.0), 0.35) *
+        ((1.0 - bank) * fine.r * 0.55 + sheath * 1.18);
     COLOR = vec4(radiance, heat * edge * mix(0.22, 0.89, ground_motion));
 }

@@ -1,8 +1,9 @@
-vec3 ignis_ground(vec3 p, vec3 eye, vec3 slope, vec4 deposit, float detail, float t, float motion, out vec3 glow) {
+vec3 ignis_ground(vec3 p, vec3 eye, vec3 slope, vec4 deposit, float detail, float t, float motion, out vec3 glow, out float finish) {
     // Open faults taper into pitted basalt and send fingers down the canyon.
     vec2 rock = p.xz + p.y * vec2(0.31, -0.29);
     vec2 warp = vec2(sin(rock.y * 0.024 + rock.x * 0.016), cos(rock.x * 0.027 - rock.y * 0.012));
-    vec3 fault = texture(deposits_map, rock / vec2(64.0, 74.0) + 0.089 * warp).rgb;
+    vec2 seams = rock / vec2(64.0, 74.0) + 0.089 * warp;
+    vec3 fault = texture(deposits_map, seams).rgb;
     float relief = (fault.g - 0.51) * 1.5;
     float light = 0.63 + 0.39 * max(dot(slope, vec3(-0.40, 0.82, 0.41)), 0.0);
     vec3 stone = mix(vec3(0.043, 0.032, 0.038), vec3(0.155, 0.090, 0.067),
@@ -28,9 +29,21 @@ vec3 ignis_ground(vec3 p, vec3 eye, vec3 slope, vec4 deposit, float detail, floa
     float live = smoothstep(0.38, 0.74, heat_belt + (deposit.b - 0.5) * 0.20);
     float pulse = 0.5 + 0.5 * sin(rock.x * 0.43 + rock.y * 0.17 + warp.y * 2.7 - t * motion * 0.99);
     float heat = live * (0.60 + 0.40 * pulse);
+    // A cooled flow vitrifies at the surface. Break up its mirror with
+    // vesicles, but keep the ash and open vents optically rough.
+    float glass = smoothstep(0.44, 0.69, fault.b + 0.23 * (chips.g - 0.5) * detail);
+    glass *= (1.0 - ash) * (1.0 - open_joint) * (1.0 - live * 0.78);
+    finish = mix(0.89, 0.23, glass);
+    vec3 facet = normalize(slope + vec3(chips.g - 0.59, 0.0, chips.b - 0.48) * (0.32 * detail));
+    float reflected = reflect(-eye, facet).y;
+    float sheen = smoothstep(-0.04, 0.15, reflected) * (1.0 - smoothstep(0.18, 0.50, reflected));
+    basalt = mix(basalt, basalt * 0.46 + vec3(0.068, 0.052, 0.080) * sheen * (0.22 + grazing), glass);
     float throat = smoothstep(0.30, 0.76, open_joint + (chips.b - 0.47) * 0.19 * detail);
     float incandescent = smoothstep(0.17, 0.72, throat * heat);
     glow = vec3(0.48, 0.033, 0.003) * open_joint * heat;
     glow += (vec3(1.10, 0.22, 0.012) * throat + vec3(0.92, 0.57, 0.095) * incandescent) * heat;
+    // A coarser mip gathers the neighbouring fissures' light at their lips.
+    float spill = texture(deposits_map, seams, 3.0).r;
+    glow += vec3(0.43, 0.055, 0.009) * heat * spill * (1.0 - ash) * (1.0 - throat) * detail;
     return basalt;
 }
