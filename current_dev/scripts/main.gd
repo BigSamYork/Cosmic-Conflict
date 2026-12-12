@@ -1486,10 +1486,14 @@ func _advance_parasites(delta: float) -> void:
 	if parasites.is_empty():
 		return
 	var audible := false
+	var shade := 0.0
 	for i in range(parasites.size()-1, -1, -1):
 		var hatchling := parasites[i]
 		var glass_was_intact := not hatchling.breached
+		var airborne := hatchling.age < CanopyParasite.LEAP
 		var bites := hatchling.advance(delta)
+		if airborne and hatchling.gripping() and not hatchling.breached and not combat_lights.reduced:
+			sound.play_cue("contact_flesh")
 		if glass_was_intact and hatchling.breached and not hatchling.finished():
 			if hatchling.made_hole:
 				sound.play_glass_break()
@@ -1497,13 +1501,17 @@ func _advance_parasites(delta: float) -> void:
 		if bites > 0 and flight.hull > 0:
 			_apply_pilot_damage("CANOPY PARASITE", flight.max_hull * CanopyParasite.HULL_FRACTION * bites / CanopyParasite.BITES, true)
 		audible = audible or hatchling.gripping()
+		shade = maxf(shade, hatchling.shadow_strength())
 		if hatchling.finished():
 			hatchling.hide()
 			hatchling.queue_free()
 			parasites.remove_at(i)
+	_set_canopy_shade(shade)
 	sound.set_parasite_audible(audible)
 
 func _clear_parasites() -> void:
+	if not parasites.is_empty():
+		_set_canopy_shade(0.0)
 	for hatchling in parasites:
 		hatchling.hide()
 		hatchling.queue_free()
@@ -2447,6 +2455,8 @@ func _apply_settings() -> void:
 		flight.response *= float(CampaignState.SHIPS[campaign.ship]["response"])
 	VectorArt.set_reduced_effects(bool(settings["reduced_effects"]))
 	combat_lights.reduced = settings["reduced_effects"]
+	for hatchling in parasites:
+		hatchling.reduced_motion = combat_lights.reduced
 	RenderingServer.global_shader_parameter_set("ground_motion", 0.0 if combat_lights.reduced else 1.0)
 	if ocean_material != null:
 		_configure_ocean_material()

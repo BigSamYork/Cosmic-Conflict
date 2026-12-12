@@ -14,6 +14,25 @@ func run() -> void:
 	print("XYLO_TEST_FAILURES=", failures)
 	quit(failures)
 
+func connected_skin(mesh: ArrayMesh) -> bool:
+	var surface := MeshDataTool.new()
+	if surface.create_from_surface(mesh, 0) != OK or surface.get_vertex_count() == 0:
+		return false
+	var visited := PackedByteArray()
+	visited.resize(surface.get_vertex_count())
+	var pending: Array[int] = [0]
+	visited[0] = 1
+	while not pending.is_empty():
+		var vertex := pending.pop_back() as int
+		for edge in surface.get_vertex_edges(vertex):
+			var next := surface.get_edge_vertex(edge, 0)
+			if next == vertex:
+				next = surface.get_edge_vertex(edge, 1)
+			if not visited[next]:
+				visited[next] = 1
+				pending.append(next)
+	return not visited.has(0)
+
 func verify_migration() -> void:
 	var old := CampaignState.new()
 	old.phase = "orbit"
@@ -179,10 +198,29 @@ func verify_world() -> void:
 	game._strike(contact, 1)
 	check(game.parasites.size() == 1 and game.parasites[0].global_position.is_equal_approx(brood.global_position), "Destroying the egg releases one creature from the explosion")
 	var parasite: CanopyParasite = game.parasites[0]
+	check(connected_skin(parasite.body.mesh), "The imported mouth, mantle, arms and tail form one connected skin")
 	var hull_before: float = game.flight.hull
 	var shields_before: float = game.flight.shields
 	var damage_before: float = game.campaign.hull_damage
-	game._advance_parasites(CanopyParasite.LEAP + 2.9)
+	var was_reduced: bool = game.settings["reduced_effects"]
+	game.settings["reduced_effects"] = false
+	game._apply_settings()
+	check(parasite.legs[0].x > 0.99 and not parasite.toe_prints.visible, "The brood emerges with folded legs")
+	game._advance_parasites(CanopyParasite.LEAP + 0.05)
+	check(parasite.legs[0].y > 0.99 and parasite.legs[7].y == 0, "The leading foot plants before the trailing pair")
+	check(parasite.film.get_shader_parameter("squeeze") > 0.5 and parasite.toe_prints.visible, "The foot seals compress against the pane on impact")
+	game._advance_parasites(0.1)
+	check(parasite.film.get_shader_parameter("squeeze") < 0, "The abdomen rebounds while the feet stay planted")
+	game.settings["reduced_effects"] = true
+	game._apply_settings()
+	parasite.advance(0.0)
+	check(parasite.shadow_strength() == 0 and parasite.legs[0].z == 0, "Reduced effects removes the eclipse and leg recoil")
+	check(parasite.film.get_shader_parameter("squeeze") == 0 and parasite.gripping(), "Reduced motion removes the rebound without releasing the latch")
+	game.settings["reduced_effects"] = was_reduced
+	game._apply_settings()
+	game._advance_parasites(2.75)
+	check(game.canopy_shade > 0.0 and parasite.legs[7].y > 0.99, "The full grip shades the hive")
+	var footprint: Vector3 = parasite.toe_prints.get_child(0).global_position
 	check(parasite.gripping() and parasite.get_parent() == game.camera and parasite.position.z < 0, "The creature reaches the canopy belly-first")
 	var frozen := parasite.age
 	game.pause_flight()
@@ -191,14 +229,20 @@ func verify_world() -> void:
 	game.resume_flight()
 	game.flight.impact_cooldown = 0.7
 	game._advance_parasites(0.11)
+	var bite: Vector3 = parasite.skin.get_shader_parameter(&"jaw")
+	check(bite.z > 0.95 and parasite.muscle.get_shader_parameter(&"aperture") < 0.01, "The mouth contracts and the four hooks shut on the damage tick")
 	check(game.flight.hull < hull_before and game.flight.shields == shields_before, "An attached bite reaches the hull through charged shields")
 	game._advance_parasites(12.0)
 	var loss: float = game.flight.max_hull * 0.10
 	check(is_equal_approx(hull_before - game.flight.hull, loss) and is_equal_approx(game.campaign.hull_damage - damage_before, loss), "A full fifteen-second latch removes ten percent of maximum hull exactly once")
 	var at_release := parasite.position.y
-	game._advance_parasites(0.4)
+	game._advance_parasites(0.12)
+	check(parasite.legs[7].w > 0.99 and parasite.legs[0].w == 0.0, "The bottom hooks peel off before the last foothold")
+	game._advance_parasites(0.28)
+	check(footprint.distance_to(parasite.toe_prints.get_child(0).global_position) < 0.001, "The wet print stays on the glass as the body rolls away")
 	check(parasite.position.y > at_release, "The parasite peels off over the canopy after fifteen seconds")
 	game._advance_parasites(0.5)
+	check(game.canopy_shade == 0.0, "The hive returns to full light when the parasite clears")
 	check(game.parasites.is_empty() and not game.sound.parasite_voice.playing, "The latch clears its view and sound after release")
 	game.flight.distance = FlightDirector.ASTEROID_SPEED * FlightDirector.ASTEROID_DURATION
 	var final_hull: float = game.flight.hull
