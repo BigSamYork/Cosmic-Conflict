@@ -7,7 +7,15 @@ instance uniform float compression = 0.0;
 instance uniform float wide_grip = 0.0;
 instance uniform vec3 left_lobe = vec3(0.0);
 instance uniform vec3 right_lobe = vec3(0.0);
+uniform vec4 legs[8]; // fold, seal, push, peel
+uniform vec3 jaw; // gape, windup, snap
+uniform float activity = 1.0;
 varying vec3 skin_position;
+varying float glow;
+
+mat2 turn(float a) {
+	return mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
+}
 
 float hash(vec3 p) {
 	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -28,9 +36,70 @@ float tissue(vec3 p) {
 
 void vertex() {
 	skin_position = VERTEX;
-	// The two pendulous copper pods are below the mouth. The other copper
-	// faces here belong to the toes, outside this band of the ventral mesh.
-	if (abs(UV.x-0.32) < 0.01 && abs(VERTEX.x) < 0.55 && VERTEX.y < -0.46) {
+	float flank = sign(VERTEX.x);
+	float tag = UV.y;
+	float tension = jaw.y - jaw.z;
+	glow = 0.0;
+	if (tag < 0.44) {
+		// Blender places the four rings at shoulder, elbow, wrist and pad.
+		// Fold the wrist first, then rotate the entire chain at the root.
+		int bone = int(round(tag * 40.0)) - 1;
+		int row = bone / 4;
+		int joint = bone % 4;
+		vec4 pose = legs[clamp(row + (flank > 0.0 ? 4 : 0),0,7)];
+		float j = float(row);
+		vec2 elbow = vec2(flank * (0.97 + 0.12*j),0.02);
+		vec2 root = vec2(flank * (0.47 + 0.06*sin(j)),-0.08);
+		if (joint >= 2) {
+			mat2 wrist = turn(flank * (pose.x * 1.8 - pose.w * 1.4));
+			VERTEX.xz = elbow + wrist * (VERTEX.xz - elbow);
+			NORMAL.xz = wrist * NORMAL.xz;
+		}
+		mat2 fold = turn(flank * (-pose.x * 1.48 - pose.w * 0.82));
+		VERTEX.xz = root + fold * (VERTEX.xz - root);
+		NORMAL.xz = fold * NORMAL.xz;
+		if (joint == 1 || joint == 2) {
+			float spring = joint == 1 ? 1.0 : 0.58;
+			VERTEX += spring * pose.z * vec3(-flank * 0.13, 0.20, -0.26);
+			VERTEX.y += (1.5 - j) * (pose.x * 0.29 + pose.w * 0.34);
+			glow = 0.35 + 0.65 * max(0.0, pose.z);
+		}
+		if (joint == 3) {
+			VERTEX.z += 0.37 * pose.y * (1.0 - pose.w);
+		}
+	} else if (tag > 0.56 && tag < 0.76) {
+		// Propagate a bend down the segmented tail with increasing lag.
+		float section = clamp((tag-0.60)/0.14,0.0,1.0);
+		float wave = sin(grip_age*5.1 - 4.1*section);
+		float flick = activity * (0.24*wave + 0.56*compression + 0.26*tension);
+		mat2 curl = turn(0.98*wide_grip + section*flick);
+		vec2 pivot = vec2(0.0,-0.76);
+		VERTEX.xy = pivot + curl * (VERTEX.xy - pivot);
+		VERTEX.z += section * (0.17 + 0.13*wave*activity);
+		NORMAL.xy = curl * NORMAL.xy;
+		glow = 0.25 + 0.53 * wave * wave;
+	} else if (tag > 0.78 && tag < 0.88) {
+		// The two crowns counter-rotate. Keep the roots in the gums while
+		// their tips flare out to let the tongue through.
+		float crown = tag > 0.825 ? -1.0 : 1.0;
+		vec2 radial = (VERTEX.xy - vec2(0.0,0.05)) / vec2(1.0,1.72);
+		float tooth = smoothstep(0.414,0.474,VERTEX.z);
+		float gape = 0.21*jaw.x + 0.17*tension + activity*0.08*sin(grip_age*6.2 + crown);
+		mat2 twist = turn(crown * (gape * 0.64 + tooth * 0.13));
+		radial = twist * radial * (0.96 + gape * (0.47 + tooth));
+		VERTEX.xy = vec2(0.0,0.05) + radial * vec2(1.0,1.72);
+		NORMAL.xy = twist * NORMAL.xy;
+	} else if (tag > 0.88) {
+		float rib = round((tag-0.90)*100.0);
+		float wave = sin(grip_age*5.3 - rib*0.77);
+		float flare = activity * wave * 0.048 + 0.089*tension;
+		VERTEX.x += flank * flare;
+		VERTEX.y += (3.5-rib)*0.22*flare;
+		VERTEX.z -= 0.57*flare;
+		glow = 0.21 + 0.79*pow(0.5+0.5*wave,4.0);
+	}
+	// Only the two copper sacs below the mouth carry the default body tag.
+	if (abs(UV.x-0.32) < 0.01 && abs(tag-0.5) < 0.01) {
 		// The pods overlap slightly at the seam. Their outward normals
 		// distinguish which pod an inner vertex belongs to.
 		float side = sign(VERTEX.x-0.23*NORMAL.x);
@@ -50,7 +119,8 @@ void vertex() {
 	}
 	float flex = sin(grip_age * 3.8 + VERTEX.y * 3.0);
 	VERTEX.z += 0.022 * flex * exp(-3.0 * dot(VERTEX.xy, VERTEX.xy));
-	float foot = smoothstep(1.04,1.41,abs(VERTEX.x));
+	bool pad = tag < 0.44 && int(round(tag * 40.0)) % 4 == 0;
+	float foot = pad ? 1.0 : 0.0;
 	// Squash about the pad plane. Let the free belly bulge sideways while
 	// the eight pads and their suction prints remain locked to the glass.
 	float impact = (1.0 - foot) * compression;
@@ -60,18 +130,10 @@ void vertex() {
 	NORMAL = normalize(NORMAL);
 	// Brace the legs toward the pane. Flatten the suction pads against its
 	// inner silhouette while letting the abdomen breathe between fixed feet.
-	VERTEX.z += pressure * foot * 0.37;
 	VERTEX.z = mix(VERTEX.z, min(VERTEX.z,0.49), pressure);
-	VERTEX.xy *= 1.0 + 0.015*flex*(1.0-foot);
-	// Spread the feet across the pane and tuck the striped tail up alongside
-	// the abdomen as the creature flattens against the central windshield.
-	float brace = smoothstep(0.52,1.37,abs(skin_position.x));
-	float tail = (1.0-step(0.003,abs(UV.x-0.16)))*smoothstep(0.54,0.76,-skin_position.y);
-	float angle = wide_grip*tail*0.9;
-	mat2 bend = mat2(vec2(cos(angle),sin(angle)),vec2(-sin(angle),cos(angle)));
-	vec2 hinge = vec2(0.0,-0.76);
-	VERTEX.xy = hinge + bend*(VERTEX.xy-hinge) + wide_grip*brace*vec2(0.345,0.36);
-	NORMAL.xy = bend*NORMAL.xy;
+	VERTEX.xy *= 1.0 + (0.028*flex*activity + 0.077*tension)*(1.0-foot);
+	float brace = pad ? 1.0 : (tag < 0.44 ? smoothstep(0.52,1.37,abs(skin_position.x)) : 0.0);
+	VERTEX.xy += wide_grip*brace*vec2(0.345,0.36);
 }
 
 void fragment() {
@@ -105,6 +167,7 @@ void fragment() {
 	throat = mix(throat, mix(vec3(0.84,0.71,0.48), vec3(0.37,0.095,0.069), smoothstep(base-0.14,base,reach)), enamel);
 	skin = mix(skin, throat, disc);
 	vec3 n = normalize(NORMAL);
+	if (dot(n, VIEW) < 0.0) { n = -n; }
 	vec3 key = normalize(vec3(-0.48, 0.69, 0.61));
 	// A travelling film pools along the tissue grain and reflects the long
 	// cockpit lights as narrow, curved streaks across each rounded segment.
@@ -117,6 +180,12 @@ void fragment() {
 	float wet = pow(max(0.0, dot(polish, normalize(key + VIEW))), 31.0) * (0.63 + 0.55 * film);
 	vec3 color = skin * (0.22 + 0.76 * max(0.0, dot(n, key))) * (0.97-0.16*rivulet);
 	color += disc * vec3(0.76,0.52,0.39) * (0.13 * enamel + pow(ridge, 12.0) * 0.14 * smoothstep(0.25, 0.7, radius));
-	color += vec3(0.97,0.83,0.78)*wet + vec3(0.69,0.87,1.0)*(strip*(0.34+0.61*rivulet)+edge*0.19);
+	float backlight = pow(max(0.0,dot(n,normalize(vec3(0.82,-0.42,0.33)))),3.0);
+	color += skin * vec3(1.14,0.25,0.21) * backlight;
+	color += vec3(0.98,0.79,0.65)*wet*0.63 + vec3(0.48,0.83,1.0)*(strip*(0.28+0.52*rivulet)+edge*0.16);
+	if (UV.x > 0.87) {
+		vec3 signal = mix(vec3(0.028,0.85,0.62),vec3(1.0,0.19,0.038),jaw.y);
+		color = signal * (0.42 + 1.48*glow + 0.71*jaw.z) + wet*0.55;
+	}
 	ALBEDO = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;
 }

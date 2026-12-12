@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
 uniform float squeeze = 0.0;
+uniform float residue = 0.0;
 
 void fragment() {
 	vec2 p = (UV-0.5)*2.0;
@@ -21,4 +22,5 @@ void fragment() {
 	float stain = pool * smoothstep(0.43,0.63,r);
 	ALBEDO = mix(vec3(0.07,0.044,0.038),vec3(0.71,0.85,0.86),min(1.0, rim*0.53 + glint*0.47 + foam*0.89));
 	ALPHA = min(1.0, pool*0.17 + contact + rim*0.23 + glint*0.43 + foam*0.47 + stain*0.13);
+	ALPHA *= 1.0 - residue;
 }

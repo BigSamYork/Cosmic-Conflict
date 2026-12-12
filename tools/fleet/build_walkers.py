@@ -544,15 +544,28 @@ def brood_egg():
 def parasite():
     # Ventral view faces Blender -Y, toward the pilot when latched.
     s = chitin("canopy_parasite")
+    # UV.y stores the joint of each tube ring, including its attached armor.
+    # Keep both sides in one draw and let canopy_skin derive side from X.
+    s.pose_coordinates = {}
+
+    def tag(start, value):
+        s.pose_coordinates.update(dict.fromkeys(range(start, len(s.vertices)), value))
+
+    def articulated(path, radii, finish, sides, first, step):
+        start = len(s.vertices)
+        s.tube(path, radii, finish, sides)
+        for i in range(len(path) * sides):
+            s.pose_coordinates[start + i] = first + (i // sides) * step
+
     s.palette.update(
-        paint="b58c76",
-        stripe="dfbf96",
-        frame="6c424a",
-        glass="633347",
-        copper="bc5967",
-        steel="d58f80",
-        ceramic="ecdcac",
-        light="e8b68e",
+        paint="584655",
+        stripe="72544b",
+        frame="291c30",
+        glass="431431",
+        copper="9b3348",
+        steel="bf7862",
+        ceramic="f0d49c",
+        light="67fadd",
     )
     s.pod((0, 0.04, 0.04), (0.65, 0.35, 1.02), "frame", 24, 40)
     for side in [-1, 1]:
@@ -563,23 +576,64 @@ def parasite():
             elbow = (side * (0.97 + 0.12 * j), -0.02, z + 0.49 - j * 0.12)
             knuckle = (side * (1.38 + 0.10 * sin(j)), 0.05, z + 0.68 - j * 0.35)
             foot = (side * (1.49 + 0.13 * cos(j)), -0.12, z + 0.31 - j * 0.39)
-            s.tube(
+            joint = 0.025 * (1 + j * 4)
+            articulated(
                 [(x, 0.08, z), elbow, knuckle, foot],
-                [0.175, 0.14, 0.078, 0.044],
+                [0.173, 0.125, 0.068, 0.045],
                 "paint",
                 16,
+                joint,
+                0.025,
             )
-            s.pod(elbow, (0.155, 0.16, 0.17), "stripe", 10, 16)
-            s.pod(foot, (0.115, 0.046, 0.15), "copper", 10, 16)
-            pipe(
-                s,
+            articulated(
                 [(x, -0.08, z), (elbow[0], elbow[1] - 0.12, elbow[2]), knuckle],
-                0.036,
+                [0.06, 0.044, 0.018],
                 "frame",
-                8,
+                10,
+                joint,
+                0.025,
             )
+            start = len(s.vertices)
+            ex, _, ez = elbow
+            s.pod(elbow, (0.147, 0.16, 0.17), "stripe", 10, 16)
+            s.tube(
+                [
+                    elbow,
+                    (ex - side * 0.06, -0.075, ez + 0.19),
+                    (ex - side * 0.18, -0.09, ez + 0.29),
+                ],
+                [0.124, 0.067, 0.002],
+                "ceramic",
+            )
+            for k in range(3):
+                s.pod(
+                    (ex + side * (k - 1) * 0.063, -0.158, ez + 0.024 * k),
+                    (0.019, 0.034, 0.062 - k * 0.009),
+                    "light",
+                    6,
+                    10,
+                )
+            tag(start, joint + 0.025)
+            start = len(s.vertices)
+            s.pod(knuckle, (0.09, 0.088, 0.11), "stripe", 8, 12)
+            tag(start, joint + 0.05)
+            start = len(s.vertices)
+            s.pod(foot, (0.115, 0.046, 0.15), "copper", 10, 16)
+            for k in (-1, 1):
+                fx, fy, fz = foot
+                s.tube(
+                    [
+                        foot,
+                        (fx + k * 0.11, fy, fz - 0.09),
+                        (fx + k * 0.064, fy, fz - 0.23),
+                    ],
+                    [0.06, 0.039, 0.002],
+                    "ceramic",
+                )
+            tag(start, joint + 0.075)
         for j in range(8):
             z = 0.64 - j * 0.15
+            start = len(s.vertices)
             s.tube(
                 [
                     (side * 0.54, -0.26, z),
@@ -588,20 +642,36 @@ def parasite():
                 ],
                 [0.065, 0.087, 0.033],
                 "steel" if j % 3 else "stripe",
-                10,
+                14,
             )
+            s.pod(
+                (side * 0.484, -0.38, z + 0.019), (0.047, 0.039, 0.026), "light", 8, 12
+            )
+            tag(start, 0.90 + j * 0.01)
     # Concentric muscular folds around an inset central sucker and enamel hooks.
     s.pod((0, -0.36, 0.05), (0.29, 0.075, 0.51), "glass", 18, 28)
-    for i in range(18):
-        a = tau * i / 18
-        p = (0.27 * cos(a), -0.415, 0.055 + 0.48 * sin(a))
-        q = (0.20 * cos(a + 0.12), -0.51, 0.055 + 0.36 * sin(a + 0.12))
-        s.tube(
-            [p, q, (q[0] * 0.72, -0.50, q[2] * 0.77)],
-            [0.078, 0.060, 0.008],
-            "ceramic" if i % 2 else "copper",
-            9,
-        )
+    for row, count in enumerate((20, 15)):
+        for i in range(count):
+            a = tau * (i + 0.3 * row) / count
+
+            def fang(r, depth, twist, a=a):
+                return (r * cos(a + twist), -depth, 0.05 + 1.72 * r * sin(a + twist))
+
+            r = 0.294 - row * 0.102
+            start = len(s.vertices)
+            s.pod(fang(r, 0.39, 0), (0.056, 0.073, 0.08), "copper", 8, 12)
+            s.tube(
+                [
+                    fang(r, 0.4, 0),
+                    fang(r * 0.86, 0.465, 0.09),
+                    fang(r * 0.66, 0.49, 0.13),
+                    fang(r * 0.43, 0.477, 0.06),
+                ],
+                [0.044, 0.035, 0.018, 0.0015],
+                "ceramic",
+                12,
+            )
+            tag(start, 0.8 + row * 0.05)
     for side in [-1, 1]:
         s.pod((side * 0.255, -0.17, -0.71), (0.28, 0.27, 0.36), "copper", 18, 28)
     tail = [
@@ -614,7 +684,15 @@ def parasite():
         (0.83, 0.02, -1.90),
         (0.67, -0.04, -1.82),
     ]
-    s.tube(tail, [0.25, 0.22, 0.18, 0.147, 0.12, 0.085, 0.05, 0.014], "stripe", 18)
+    radii = [0.21, 0.18, 0.14, 0.115, 0.084, 0.067, 0.042, 0.008]
+    articulated(tail, radii, "frame", 18, 0.6, 0.02)
+    for i in range(1, 7):
+        start = len(s.vertices)
+        r = radii[i]
+        x, y, z = tail[i]
+        s.pod(tail[i], (r * 1.19, r * 1.22, r * 1.21), "stripe", 10, 14)
+        s.pod((x, y - r * 1.14, z), (r * 0.58, r * 0.14, r * 0.19), "light", 6, 10)
+        tag(start, 0.6 + 0.02 * i)
     return s
 
 

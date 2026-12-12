@@ -4,12 +4,13 @@ Run inside a fresh Blender scene from the repository root. Blender +Y is the
 bow and +Z is up. The glTF exporter maps these to Godot -Z and +Y.
 """
 
-from math import cos, sin, pi, tau
-from pathlib import Path
 import sys
+from math import cos, pi, sin, tau
+from pathlib import Path
 
 import bpy
 from mathutils import Vector
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cardiac_socket import carve_chest
 
@@ -1126,6 +1127,9 @@ def bake(s, scene, game_material, output=OUTPUT, shape_keys=None):
         if kind == "jet":
             for vertex in polygon.vertices:
                 coords.extend((FINISH[kind], 1 - s.jet_coordinates[vertex]))
+        elif hasattr(s, "pose_coordinates"):
+            for vertex in polygon.vertices:
+                coords.extend((FINISH[kind], 1 - s.pose_coordinates.get(vertex, 0.5)))
         else:
             coords.extend((FINISH[kind], 0.5) * polygon.loop_total)
     paint.data.foreach_set("color", samples)
