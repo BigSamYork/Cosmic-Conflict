@@ -72,10 +72,10 @@ static func composite(frame: Image, guns: Image) -> Image:
 	return result
 
 static func muzzle_points(level: int) -> PackedVector2Array:
-	var points := PackedVector2Array([Vector2(548, 452), Vector2(828, 452)])
+	var points := PackedVector2Array([Vector2(488, 544), Vector2(888, 544)])
 	if level == 1:
-		points.append_array(PackedVector2Array([Vector2(464, 434), Vector2(912, 434)]))
+		points.append_array(PackedVector2Array([Vector2(324, 496), Vector2(1052, 496)]))
 	elif level == 2:
-		# Seat the beam between the forked rails, inside the tips of each emitter.
-		points.append_array(PackedVector2Array([Vector2(465, 445), Vector2(911, 445)]))
+		# Seat the beam at the forward harmonic aperture of each shrouded projector.
+		points.append_array(PackedVector2Array([Vector2(324, 492), Vector2(1052, 492)]))
 	return points

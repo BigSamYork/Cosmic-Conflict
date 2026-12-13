@@ -31,7 +31,7 @@ func _initialize() -> void:
 				for x in range(100, 1270, 8):
 					if frame.get_pixel(x, y).a == 0.0 and guns.get_pixel(x, y).a > 0.5 and result.get_pixel(x, y).a > 0.5:
 						visible_guns += 1
-			check(visible_guns > 20, "Upgraded barrels appear through the cockpit openings")
+			check(visible_guns > 20, "Upgraded emitter shrouds appear through the cockpit openings")
 	print("GUN_ART_FAILURES=", failures)
 	quit(failures)
 
