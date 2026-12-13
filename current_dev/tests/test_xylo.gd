@@ -182,7 +182,20 @@ func verify_world() -> void:
 	var hull_before: float = game.flight.hull
 	var shields_before: float = game.flight.shields
 	var damage_before: float = game.campaign.hull_damage
-	game._advance_parasites(CanopyParasite.LEAP + 2.9)
+	var was_reduced: bool = game.settings["reduced_effects"]
+	game.settings["reduced_effects"] = false
+	game._apply_settings()
+	game._advance_parasites(CanopyParasite.LEAP + 0.05)
+	check(parasite.film.get_shader_parameter("squeeze") > 0.5 and parasite.toe_prints.visible, "The foot seals compress against the pane on impact")
+	game._advance_parasites(0.1)
+	check(parasite.film.get_shader_parameter("squeeze") < 0, "The abdomen rebounds while the feet stay planted")
+	game.settings["reduced_effects"] = true
+	game._apply_settings()
+	parasite.advance(0.0)
+	check(parasite.film.get_shader_parameter("squeeze") == 0 and parasite.gripping(), "Reduced motion removes the rebound without releasing the latch")
+	game.settings["reduced_effects"] = was_reduced
+	game._apply_settings()
+	game._advance_parasites(2.75)
 	check(parasite.gripping() and parasite.get_parent() == game.camera and parasite.position.z < 0, "The creature reaches the canopy belly-first")
 	var frozen := parasite.age
 	game.pause_flight()

@@ -28,6 +28,7 @@ var breached := false
 var made_hole := false
 var wound: MeshInstance3D
 var toe_prints := Node3D.new()
+var film := ShaderMaterial.new()
 
 func launch(camera: Camera3D, at: Vector3, tilt: float, reduced: bool) -> void:
 	pilot = camera
@@ -43,7 +44,6 @@ func launch(camera: Camera3D, at: Vector3, tilt: float, reduced: bool) -> void:
 	add_child(toe_prints)
 	var pad := QuadMesh.new()
 	pad.size = Vector2(0.39, 0.49)
-	var film := ShaderMaterial.new()
 	film.shader = preload("res://shaders/canopy_contact.gdshader")
 	pad.material = film
 	# The eight toe centres come from the ventral mesh in build_walkers.py.
@@ -102,6 +102,11 @@ func advance(delta: float) -> int:
 	var pressure := smoothstep(0.83, 1.0, reach) * (1.0 - smoothstep(0.0, 0.25, release))
 	body.set_instance_shader_parameter(&"pressure", pressure)
 	body.set_instance_shader_parameter(&"wide_grip", pressure if close_latch else 0.0)
+	# The toe pads arrest the fall. The abdomen carries on towards the
+	# pilot, then the legs spring it back without moving the contact plane.
+	var compression := 0.0 if reduced_motion else sin(29.0 * attached_time) * exp(-9.0 * attached_time)
+	body.set_instance_shader_parameter(&"compression", compression)
+	film.set_shader_parameter(&"squeeze", compression)
 	var amplitude := 0.30 if reduced_motion else 1.0
 	body.set_instance_shader_parameter(&"left_lobe", _lobe_motion(age - LEAP, -1.0) * amplitude)
 	body.set_instance_shader_parameter(&"right_lobe", _lobe_motion(age - LEAP, 1.0) * amplitude)
@@ -117,7 +122,14 @@ func advance(delta: float) -> int:
 		var mouth_offset := Basis(Vector3.BACK, roll) * (MOUTH * latch_scale)
 		var mouth_pixel := rect.position + rect.size * CENTER_MOUTH
 		seat = pilot.to_local(pilot.project_position(mouth_pixel, depth - mouth_offset.z)) - mouth_offset
-	position = pilot.to_local(emergence).lerp(seat, 1.0 - pow(1.0 - reach, 3))
+	var start := pilot.to_local(emergence)
+	var remaining := pow(1.0 - reach, 3)
+	if not reduced_motion:
+		# A plain ease-out floats to a stop against the glass. Retain up to
+		# 27 m/s of closing speed at impact, even for distant hatches.
+		var momentum := minf(1.0, 27.0 * LEAP / maxf(start.distance_to(seat), 0.01))
+		remaining += momentum * reach * reach * (1.0 - reach)
+	position = start.lerp(seat, 1.0 - remaining)
 	position.y += half_height * (sin(reach * PI) * 0.5 + 3.5 * release * release)
 	position.x += lean * half_height * release
 	position.x += side * half_height * sin(reach * PI) * 0.9
@@ -160,13 +172,20 @@ func _advance_tongue(t: float, rect: Rect2, side: float, half_height: float, dep
 		wound.scale = Vector3.ONE * half_height * glass_depth / depth * 0.72
 		if made_hole:
 			wound.set_instance_shader_parameter(&"opening", minf(1.0, 0.38 + since * 4.0))
-			wound.set_instance_shader_parameter(&"shard_time", minf(0.7, since))
+			wound.set_instance_shader_parameter(&"shard_time", 0.7 if reduced_motion else minf(0.7, since))
 	var retract := 1.0 - smoothstep(LATCH - 1.0, LATCH - 0.1, t)
-	var press := smoothstep(BREACH_TIME - 0.68, BREACH_TIME, t) * retract
+	# Probe the pane, recoil slightly, then drive through in a single jab.
+	var press := smoothstep(BREACH_TIME - 0.68, BREACH_TIME, t)
+	if not reduced_motion:
+		press = 0.62 * smoothstep(0.97, 1.34, t) - 0.26 * smoothstep(1.34, 1.54, t) + 0.64 * smoothstep(1.54, BREACH_TIME, t)
+	press *= retract
 	tongue.visible = press > 0.005
 	if not tongue.visible:
 		return
 	var grasp := (0.5 + 0.5 * cos(since * 2.6)) * smoothstep(0.0, 0.36, since) * retract
+	if not reduced_motion:
+		# Drive the open hooks towards the pilot on the first strike.
+		grasp = maxf(grasp, smoothstep(0.0, 0.14, since) * (1.0 - smoothstep(0.14, 0.42, since)))
 	var sway := 0.38 if reduced_motion else 1.0
 	var aim_center := Vector2(0.61, 0.465) if side < 0.0 else Vector2(0.484, 0.421)
 	var sweep := Vector2(-side * 0.067 * sin(since * 2.33), 0.031 * cos(since * 2.2))
@@ -174,7 +193,7 @@ func _advance_tongue(t: float, rect: Rect2, side: float, half_height: float, dep
 	var tip := pilot.to_local(pilot.project_position(aim, lerpf(0.73, 0.41, grasp)))
 	var local := transform.affine_inverse()
 	var gate := MOUTH.lerp(local * hole, press)
-	var thrust := smoothstep(0.0, 0.34, since) * retract
+	var thrust := smoothstep(0.0, 0.34 if reduced_motion else 0.14, since) * retract
 	var end := gate.lerp(local * tip, thrust * (0.53 + 0.47 * grasp))
 	muscle.set_shader_parameter(&"mouth", MOUTH)
 	muscle.set_shader_parameter(&"gate", gate)

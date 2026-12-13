@@ -4,10 +4,24 @@ extends RefCounted
 const HULL_SHADER: Shader = preload("res://shaders/fleet_hull.gdshader")
 const PILOT_LAYER := 16
 static var hull_material := ShaderMaterial.new()
+static var scenery := ShaderMaterial.new()
+static var limb := ShaderMaterial.new()
+static var egg_shell := ShaderMaterial.new()
 static var meshes: Dictionary[String, Mesh] = {}
 
 static func _static_init() -> void:
 	hull_material.shader = HULL_SHADER
+	scenery.shader = preload("res://shaders/scenery_hull.gdshader")
+	limb.shader = scenery.shader
+	limb.set_shader_parameter("chitin", true)
+	limb.set_shader_parameter("weathered", false)
+	egg_shell.shader = scenery.shader
+	egg_shell.set_shader_parameter("living_shell", true)
+	egg_shell.set_shader_parameter("weathered", false)
+
+static func set_pulse_strength(strength: float) -> void:
+	for surface in [hull_material, scenery, limb, egg_shell]:
+		surface.set_shader_parameter("pulse_strength", strength)
 
 static func mesh_for(id: String, folder: String = "fleet") -> Mesh:
 	var path := "res://assets/%s/%s.glb" % [folder, id]
@@ -32,9 +46,24 @@ static func model(id: String, folder: String = "fleet") -> Node3D:
 	var hull := MeshInstance3D.new()
 	hull.name = id
 	hull.mesh = mesh_for(id, folder)
-	hull.material_override = hull_material
-	if folder == "ground":
-		hull.set_instance_shader_parameter(&"weathered", true)
+	# Reserve the limited GLES instance buffer for meshes that actually need
+	# independent state (cloaking, breathing, damage, landing and navigation).
+	var shell := id in ["bio_titan", "bio_titan_sealed", "titan_leg", "leviathan", "leviathan_sealed",
+			"boss_organ_body", "boss_spore", "mount_xylo", "spitter", "insect"]
+	if id == "hive_flight_leg":
+		hull.material_override = limb
+	elif id.begins_with("egg_") or id.begins_with("clutch_") or id == "hive_mother_far":
+		hull.material_override = egg_shell
+	elif folder == "ground" and not shell and id not in ["astra_terminal", "brood_egg"]:
+		hull.material_override = scenery
+	else:
+		hull.material_override = hull_material
+		if folder == "ground":
+			hull.set_instance_shader_parameter(&"weathered", true)
+		if id == "astra_terminal":
+			hull.set_instance_shader_parameter(&"terminal", true)
+		if shell:
+			hull.set_instance_shader_parameter(&"chitin", true)
 	hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(hull)
 	return root

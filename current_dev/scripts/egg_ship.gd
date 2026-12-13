@@ -18,11 +18,11 @@ func _ready() -> void:
 	armor = ceili(radius * 0.7)
 	if infested:
 		appearance = FleetArt.model("brood_egg", "ground")
+		appearance.get_child(0).set_instance_shader_parameter(&"living_shell", true)
 	elif int(travel / 51.0) % 3 == 1:
 		appearance = FleetArt.model("clutch_%d" % (2 if cargo else variant))
 	else:
 		appearance = XyloArt.egg_ship(2 if cargo else variant)
-	appearance.get_child(0).set_instance_shader_parameter(&"living_shell", true)
 	add_child(appearance)
 	var shape := SphereShape3D.new()
 	shape.radius = collision_radius()

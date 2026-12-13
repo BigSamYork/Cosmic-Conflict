@@ -1,6 +1,6 @@
 uniform sampler2D cryo_snow_map : repeat_enable, filter_linear_mipmap_anisotropic;
 
-vec3 cryo_ground(vec3 p, vec3 eye, vec3 slope, vec4 deposit, float detail, float t, float motion) {
+vec3 cryo_ground(vec3 p, vec3 eye, vec3 slope, vec4 deposit, float detail, float t, float motion, out float finish) {
     // Wind crosses the canyon at a shallow angle to its ice road.
     vec2 wind = vec2(dot(p.xz, vec2(0.92, -0.39)), dot(p.xz, vec2(0.39, 0.92)));
     vec2 drift_uv = wind / vec2(47.0, 32.0);
@@ -28,7 +28,23 @@ vec3 cryo_ground(vec3 p, vec3 eye, vec3 slope, vec4 deposit, float detail, float
     float relief = mix(0.62, 0.76 * drift.r + 0.24 * scour.r, detail);
     vec3 snowpack = mix(vec3(0.22, 0.36, 0.48), vec3(0.82, 0.91, 0.94), relief);
     snowpack *= (0.76 + 0.20 * shelter) * (0.89 + 0.11 * strata.g + 0.07 * scour.g);
-    vec3 ground = mix(ice, snowpack, snow * (0.57 + 0.38 * shelter));
+    // Buried laminae slide behind the near strata with refraction. The
+    // refracted direction remains finite even at a grazing incidence.
+    vec3 ray = refract(-eye, slope, 0.762);
+    vec2 below = strata_uv + vec2(ray.z * 0.032, ray.y * 0.14 + ray.x * 0.061);
+    float buried = texture(cryo_snow_map, below).g;
+    float fracture = 1.0 - smoothstep(0.012, 0.065, abs(buried - 0.52));
+    ice *= mix(vec3(0.45, 0.70, 0.94), vec3(0.98, 1.04, 1.0), buried);
+    ice += vec3(0.09, 0.22, 0.26) * fracture * detail * (1.0 - inclusion);
+    vec3 grain = normalize(slope + vec3(scour.g - 0.5, 0.0, scour.r - 0.5) * (0.19 * detail));
+    float spec = max(0.0, dot(reflect(-eye, grain), normalize(vec3(-0.44, 0.25, -1.0))));
+    ice += vec3(0.32, 0.49, 0.63) * pow(spec, 76.0);
+    // Resolve isolated crystal flashes only where individual grains fit on screen.
+    float crystal = smoothstep(0.70, 0.89, scour.r) * smoothstep(0.55, 0.83, scour.g);
+    snowpack += vec3(0.47, 0.58, 0.65) * crystal * detail * (grazing + pow(spec, 10.0));
+    float blanket = snow * (0.57 + 0.38 * shelter);
+    finish = mix(0.24, 0.91, blanket);
+    vec3 ground = mix(ice, snowpack, blanket);
 
     if (motion > 0.0) {
         // Gusts advect across fixed ridges. Slower veils pass behind finer,

@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled;
 
 instance uniform float grip_age = 0.0;
 instance uniform float pressure = 0.0;
+instance uniform float compression = 0.0;
 instance uniform float wide_grip = 0.0;
 instance uniform vec3 left_lobe = vec3(0.0);
 instance uniform vec3 right_lobe = vec3(0.0);
@@ -50,6 +51,13 @@ void vertex() {
 	float flex = sin(grip_age * 3.8 + VERTEX.y * 3.0);
 	VERTEX.z += 0.022 * flex * exp(-3.0 * dot(VERTEX.xy, VERTEX.xy));
 	float foot = smoothstep(1.04,1.41,abs(VERTEX.x));
+	// Squash about the pad plane. Let the free belly bulge sideways while
+	// the eight pads and their suction prints remain locked to the glass.
+	float impact = (1.0 - foot) * compression;
+	VERTEX.z += (0.49 - VERTEX.z) * 0.39 * impact;
+	VERTEX.xy *= 1.0 + 0.17 * impact;
+	NORMAL.z *= (1.0 + 0.17 * impact) / (1.0 - 0.39 * impact);
+	NORMAL = normalize(NORMAL);
 	// Brace the legs toward the pane. Flatten the suction pads against its
 	// inner silhouette while letting the abdomen breathe between fixed feet.
 	VERTEX.z += pressure * foot * 0.37;
@@ -80,9 +88,21 @@ void fragment() {
 	// The Blender mesh tags the recessed oral disc with its own finish.
 	float disc = 1.0 - smoothstep(0.01, 0.03, abs(UV.x - 0.44));
 	vec2 uv = (p.xy - vec2(0, 0.05)) / vec2(0.29, 0.51);
-	float radius = length(uv) + 0.028 * sin(atan(uv.y, uv.x) * 8.0 + grip_age * 2.0);
+	float angle = atan(uv.y, uv.x + 0.00001);
+	float radius = length(uv) + 0.028 * sin(angle * 8.0 + grip_age * 2.0);
 	float ridge = 0.5 + 0.5 * sin(40.0 * radius - grip_age * 2.4 + mottling);
 	vec3 throat = mix(vec3(0.009, 0.001, 0.004), vec3(0.31, 0.038, 0.062), smoothstep(0.22, 0.84, radius) * (0.4 + 0.6 * ridge));
+	// Two nested rings of backward-facing denticles ride the peristaltic
+	// ridges. Fade fine teeth where they would resolve below a pixel.
+	float aa = max(0.004, fwidth(radius));
+	float reach = radius - 0.034 * sin(grip_age * 3.8 + angle * 2.0);
+	float row = step(0.57, reach);
+	float tooth = abs(fract(angle / TAU * (16.0 + row * 7.0) + 0.35 * row) - 0.5);
+	float base = 0.55 + 0.24 * row;
+	float point = base - 0.20 + 0.48 * tooth;
+	float enamel = smoothstep(point-aa, point+aa, reach) * (1.0 - smoothstep(base-0.035, base+aa, reach));
+	enamel *= 1.0 - smoothstep(0.025, 0.085, aa);
+	throat = mix(throat, mix(vec3(0.84,0.71,0.48), vec3(0.37,0.095,0.069), smoothstep(base-0.14,base,reach)), enamel);
 	skin = mix(skin, throat, disc);
 	vec3 n = normalize(NORMAL);
 	vec3 key = normalize(vec3(-0.48, 0.69, 0.61));
@@ -96,6 +116,7 @@ void fragment() {
 	float edge = pow(1.0-clamp(dot(polish,normalize(VIEW)),0.0,1.0),3.6);
 	float wet = pow(max(0.0, dot(polish, normalize(key + VIEW))), 31.0) * (0.63 + 0.55 * film);
 	vec3 color = skin * (0.22 + 0.76 * max(0.0, dot(n, key))) * (0.97-0.16*rivulet);
+	color += disc * vec3(0.76,0.52,0.39) * (0.13 * enamel + pow(ridge, 12.0) * 0.14 * smoothstep(0.25, 0.7, radius));
 	color += vec3(0.97,0.83,0.78)*wet + vec3(0.69,0.87,1.0)*(strip*(0.34+0.61*rivulet)+edge*0.19);
 	ALBEDO = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;
 }

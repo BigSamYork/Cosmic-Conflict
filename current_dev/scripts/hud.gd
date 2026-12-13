@@ -50,6 +50,7 @@ var menu: PanelContainer
 var message: String = ""
 var message_until: float = 0.0
 var story_caption := ""
+var story_speaker := ""
 var radio_speaker := ""
 var radio_caption := ""
 var story_seconds := 0.0
@@ -233,7 +234,7 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 	if mode == "title":
 		_add_label(stack, "CAPTAIN TOMAS VALE  /  FLIGHT COMPUTER LARK", 18, CYAN)
 		_add_label(stack, "TWO KNOCKS HOME", 34, WHITE)
-		_add_label(stack, "Six convoys lift at dawn. Clear the ground lanes,\nbreak the blockades, and bring them home to Astra.", 21, MUTED)
+		_add_label(stack, "Six convoys lift at dawn. Astra lists them all as home.\nBreak the blockades. Bring back the people.", 21, MUTED)
 		_add_button(stack, "NEW OPERATION / CHOOSE SECTOR", func() -> void: mission_requested.emit())
 		if can_resume:
 			_add_button(stack, "CONTINUE SAVED OPERATION / MARKET", func() -> void: continue_requested.emit())
@@ -268,7 +269,7 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 	if OS.has_feature("android"):
 		_add_label(stack, "Drag the left stick or touch the canopy to aim and steer.\nHold FIRE while aiming. ORD launches your secondary weapon.", 16, MUTED)
 	else:
-		_add_label(stack, "Mouse aim + steer / WASD thrusters / Hold F to hold line\nShift dash / B roll / LMB fire / V burst governor / Space secondary\nC flares / X shield surge / R scope range / I repeat boss recon\n0–3 reactor / RMB or Esc pause / F11 fullscreen / ` developer panel", 16, MUTED)
+		_add_label(stack, "Mouse aim + steer / WASD thrusters / Hold F to hold line\nShift dash / B roll / LMB fire / V burst governor / Space secondary\nC flares / X shield surge / R scope range / I repeat boss recon\n0â€“3 reactor / RMB or Esc pause / F11 fullscreen / ` developer panel", 16, MUTED)
 	if mode == "title":
 		_add_button(stack, "CREDITS & LICENSES", func() -> void: show_menu("credits", settings))
 	else:
@@ -476,7 +477,7 @@ func show_sector_map(state: CampaignState = null) -> void:
 		var labels := VBoxContainer.new()
 		heading.add_child(labels)
 		var cleared: bool = state != null and state.cleared_sectors.has(id)
-		_add_label(labels, SectorCatalog.name_for(id).to_upper() + ("  ✓ COMPLETED" if cleared else ""), 23, Color("#7ee9aa") if cleared else SectorCatalog.ACCENTS[id])
+		_add_label(labels, SectorCatalog.name_for(id).to_upper() + ("  âœ“ COMPLETED" if cleared else ""), 23, Color("#7ee9aa") if cleared else SectorCatalog.ACCENTS[id])
 		var description: Label = _add_label(labels, SectorCatalog.DESCRIPTIONS[id], 16, MUTED)
 		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		description.custom_minimum_size.x = 380
@@ -511,8 +512,8 @@ func show_campaign_result(record: Dictionary, actions: Array[Dictionary], final_
 	_add_label(title, "%s MEDAL / RATING %d OF 1000" % [CampaignHonors.MEDALS[record["rank"]].to_upper(), record["rating"]], 24, AMBER)
 	_add_label(title, "%s / %s" % ["DEVELOPER-ASSISTED / SEPARATE RECORDS" if record["assisted"] else "UNASSISTED", record["completed_at"]], 17, MUTED)
 	if CampaignHonors.record_sectors(record).size() == SectorCatalog.AVAILABLE.size() and record["tour"] == 1:
-		var last_arrival: String = SectorCatalog.dispatch_for(final_sector, campaign.vespera_boarding if campaign != null else "")
-		var epilogue := _add_label(stack, ("LARK   /   " + last_arrival + "\n" if not last_arrival.is_empty() else "") + "I read the arrivals aloud, Tomas. Every name. When I finished, someone knocked twice on the hangar wall.", 19, CYAN)
+		var last_arrival := SectorCatalog.home_report(final_sector, campaign.home_manifest, campaign.vespera_boarding) if campaign != null else ""
+		var epilogue := _add_label(stack, ("LARK   /   " + last_arrival + "\n" if not last_arrival.is_empty() else "") + "Your sister knocked twice on the hangar wall. The second manifest answered. Tomas, if they can ask for help, do we go back?", 19, CYAN)
 		epilogue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_add_label(stack, CampaignHonors.loadout_text(record["loadout"]), 19, WHITE)
 	var scroll := ScrollContainer.new()
@@ -739,7 +740,7 @@ func _add_settings(stack: VBoxContainer) -> void:
 	options.selected = int(settings.get("response", 1))
 	options.item_selected.connect(func(index: int) -> void: setting_changed.emit("response", index))
 	response_row.add_child(options)
-	for entry in [["voice_volume", "Voices / Lark & Vale  ", 70], ["music_volume", "Ambient music (0 = off)    ", AmbientMusic.DEFAULT_VOLUME]]:
+	for entry in [["voice_volume", "Voices / Crew & bosses", 70], ["music_volume", "Ambient music (0 = off)    ", AmbientMusic.DEFAULT_VOLUME]]:
 		var volume_row := HBoxContainer.new()
 		stack.add_child(volume_row)
 		_add_label(volume_row, entry[1], 18, MUTED)
@@ -926,6 +927,23 @@ func _draw_flight_path(center: Vector2) -> void:
 		var arrow := center + escape * 92 + Vector2.DOWN * 62
 		draw_polyline(PackedVector2Array([arrow - escape * 10 + Vector2.UP * 7, arrow, arrow - escape * 10 + Vector2.DOWN * 7]), AMBER, 2.3, true)
 
+func _draw_transmission(channel: String, caption: String, hostile: bool) -> void:
+	var caption_width := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+	var speaker_width := font.get_string_size(channel, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var span := minf(size.x * 0.58, maxf(caption_width, speaker_width) + 2)
+	var left := (size.x - span) * 0.5
+	# Leave the upper glass clear during rescue calls, especially when the
+	# clinic boat diverts and the parasite lands on the same beat.
+	var top := roundf(size.y * (0.27 if hostile else 0.595))
+	var lines := font.get_multiline_string_size(caption, HORIZONTAL_ALIGNMENT_CENTER, span, 20)
+	var panel := Rect2(left - 18, top, span + 36, lines.y + 34)
+	draw_rect(panel, Color("#150f16f2") if hostile else Color("#07131af2"))
+	var signal_color := Color("#ff876d") if hostile else CYAN
+	for edge in [panel.position.x, panel.end.x]:
+		draw_line(Vector2(edge, top), Vector2(edge, panel.end.y), signal_color, 2.0)
+	draw_string(font, Vector2(left, top + 19), channel, HORIZONTAL_ALIGNMENT_CENTER, span, 15, signal_color)
+	draw_multiline_string(font, Vector2(left, top + 43), caption, HORIZONTAL_ALIGNMENT_CENTER, span, 20, -1, WHITE)
+
 func _draw() -> void:
 	if flight == null or font == null:
 		return
@@ -935,32 +953,21 @@ func _draw() -> void:
 	draw_line(Vector2(44, 48), Vector2(60, 78), AMBER, 3.0, true)
 	draw_line(Vector2(88, 48), Vector2(60, 78), CYAN, 2.0, true)
 	_text(Vector2(108, 72), "COSMIC CONFLICT", 30)
-	_text(Vector2(108, 99), "FLIGHT LAB  /  %s  /  ORIGINAL VECTOR WORLDS" % ProjectSettings.get_setting("application/config/version"), 14, MUTED)
+	_text(Vector2(108, 99), "ASTRA RESCUE COMMAND    /    %s" % ProjectSettings.get_setting("application/config/version"), 14, MUTED)
 	_text(Vector2(width - 300, 58), SectorCatalog.name_for(campaign.sector).to_upper() if campaign != null and not flight.training else "IGNIS PRIME", 23, SectorCatalog.ACCENTS[campaign.sector] if campaign != null else AMBER)
-	_text(Vector2(width - 300, 85), "LOCAL SIMULATION  //  NO UPLINK", 14, MUTED)
+	_text(Vector2(width - 300, 85), "RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK", 14, MUTED)
 	draw_line(Vector2(44, 125), Vector2(width - 44, 125), Color("#33424c"), 1)
 	if mode != "flight":
 		if mode in ["title", "credits", "market"]:
-			_text(Vector2(width - 530, height - 168), "ASTRA / ORBITAL STATION" if mode == "market" else "ROOK / HANGAR PREVIEW", 28, CYAN)
-			_text(Vector2(width - 530, height - 130), "BOUNDED FLIGHT. UNBOUNDED HORIZONS.", 16, MUTED)
+			_text(Vector2(width - 530, height - 168), "ASTRA / ORBITAL STATION" if mode == "market" else "ROOK / HANGAR 04", 28, CYAN)
+			_text(Vector2(width - 530, height - 130), "VERIFY ARRIVALS BY SIGHT" if mode == "market" else "EVACUATION WINDOW    /    0600", 16, MUTED)
 		_text(Vector2(110, height - 34), "SIX SECTORS / PLAYER BATTLESHIPS / LOCAL HALL OF FAME", 15, MUTED)
 		return
 	_draw_console()
 	if story_seconds > 0:
-		var span := font.get_string_size(story_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
-		var left := (width - span) * 0.5
-		draw_rect(Rect2(left - 12, 144, span + 24, 38), Color(0.015, 0.03, 0.05, 0.94))
-		_text(Vector2(left, 170), story_caption, 21, WHITE)
+		_draw_transmission(story_speaker, story_caption, false)
 	elif not radio_caption.is_empty():
-		var caption_width := font.get_string_size(radio_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-		var speaker_width := font.get_string_size(radio_speaker.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		var span := minf(width * 0.58, maxf(caption_width, speaker_width) + 2)
-		var left := (width - span) * 0.5
-		var top := roundf(height * 0.27)
-		var lines := font.get_multiline_string_size(radio_caption, HORIZONTAL_ALIGNMENT_CENTER, span, 20)
-		draw_rect(Rect2(left - 16, top, span + 32, lines.y + 34), Color("#091019"))
-		draw_string(font, Vector2(left, top + 19), radio_speaker.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, span, 15, AMBER)
-		draw_multiline_string(font, Vector2(left, top + 43), radio_caption, HORIZONTAL_ALIGNMENT_CENTER, span, 20, -1, WHITE)
+		_draw_transmission("INTERCEPT    /    " + radio_speaker.to_upper(), radio_caption, true)
 	_text(Vector2(width - 260, 170), "%02d  TARGETS DISABLED" % flight.destroyed, 18, CYAN)
 	_text(Vector2(width - 260, 198), "%02d%%  ACCURACY" % int(flight.accuracy()), 18, MUTED)
 	if not flight.training and campaign != null:

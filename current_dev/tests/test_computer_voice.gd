@@ -101,6 +101,14 @@ func verify_boss_recordings() -> void:
 				var stream: AudioStream = load(cue.audio)
 				check(stream != null and stream.get_length() > (5.0 if event == "arrival" else 0.5), "Packaged voice has playable speech for " + cue.id)
 				check(not cue.text.is_empty() and not cue.speaker.is_empty(), "Subtitle and speaker accompany " + cue.id)
+				var words := PackedStringArray()
+				var previous := -1.0
+				for page in cue.pages:
+					if page.start <= previous or page.start >= cue.seconds:
+						check(false, "Out-of-order subtitle in " + cue.id)
+					words.append(page.text)
+					previous = page.start
+				check(cue.pages[0].start == 0 and " ".join(words) == cue.text and absf(stream.get_length() - cue.seconds) < 0.1, "Recorded caption timing matches " + cue.id)
 				speakers[cue.speaker] = true
 				recordings[cue.audio] = true
 	check(speakers.size() == 12 and recordings.size() == 48, "All twelve bosses have an individual speaker, an arrival speech and three injury lines")
@@ -166,6 +174,18 @@ func verify_events() -> void:
 	game.flight.elapsed = game.flight.duration - 17.9
 	game._physics_process(1.0 / 60)
 	check(recorder.boss_sector == "thalassa" and recorder.boss_orbital, "The Storm Ark opens its radio channel on approach")
+	var intrusion = game.interference
+	intrusion.intercept("thalassa_orbit_arrival", 6.5, false)
+	intrusion.advance(7.2, false)
+	check(intrusion.visible and intrusion.score_gain < 0.2 and not intrusion.player.playing, "Muted Storm Ark impact reaches the glass in a musical pause")
+	var impact_time: float = intrusion.age
+	intrusion.advance(1.0, true)
+	check(not intrusion.visible and intrusion.age == impact_time, "Pause holds the intrusion clock and clears the menu")
+	intrusion.advance(0.01, false)
+	check(intrusion.visible, "Resume restores the same contact")
+	game.settings["reduced_effects"] = true
+	game._apply_settings()
+	check(not intrusion.running and not intrusion.visible and intrusion.score_gain == 1, "Reduced effects cancels the scare and releases the score")
 	recorder.boss_hurt(1)
 	game.campaign.phase = "orbit_boss"
 	game._begin_sequence("blockade_exit")

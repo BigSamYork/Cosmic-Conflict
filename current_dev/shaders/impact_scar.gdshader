@@ -42,14 +42,27 @@ void fragment() {
     }
     float grain = sin(dot(surface, vec3(7.1, 2.7, 4.8))) * sin(dot(surface, vec3(2.6, 6.2, 3.0)));
     d += grain * 0.14 + sin(surface.y * 13.0 + surface.z * 4.1) * 0.048;
+    // Light opposite lips of the crater from the cockpit's upper left.
+    // Filter the narrow bands before clipping so distant impacts stay stable.
+    vec2 radial_gradient = vec2(dFdx(d), dFdy(d));
+    float pixel = max(length(radial_gradient), 0.002);
+    float lit_side = clamp(dot(radial_gradient, vec2(0.6, 0.8)) / pixel, 0.0, 1.0);
+    float detail = 1.0 - smoothstep(0.06, 0.35, pixel);
     if (d > 1.0 && rivulet < 0.01) { discard; }
     vec3 center = organic ? vec3(0.038, 0.001, 0.002) : vec3(0.018, 0.014, 0.017);
     vec3 edge = organic ? vec3(0.38, 0.009, 0.007) : vec3(0.62, 0.235, 0.053);
     vec3 stain = mix(center, edge, smoothstep(0.40, 0.84, d) * (0.77 + grain * 0.23));
     if (organic) {
         stain = mix(stain, vec3(0.22, 0.004, 0.004), rivulet * smoothstep(0.6, 1.0, d));
-        float sheen = (1.0 - smoothstep(0.004, 0.04, abs(d - 0.65))) * smoothstep(0.13, 0.75, grain);
+        float sheen = (1.0 - smoothstep(0.004, 0.055, abs(d - 0.65))) * lit_side * detail;
+        sheen += 0.34 * (1.0 - smoothstep(0.04, 0.27, abs(rivulet - 0.71))) * detail;
         stain += vec3(0.34, 0.21, 0.16) * sheen;
+    } else {
+        float buckled = 1.0 - smoothstep(0.02, 0.10, abs(d - 0.78));
+        float molten = 1.0 - smoothstep(0.01, 0.085, abs(d - 0.54));
+        stain *= 1.0 - detail * 0.63 * buckled * (1.0 - lit_side);
+        stain += detail * (vec3(0.42, 0.57, 0.69) * buckled * lit_side +
+            vec3(0.91, 0.24, 0.021) * molten * smoothstep(-0.24, 0.37, grain));
     }
     ALBEDO = OUTPUT_IS_SRGB ? pow(stain, vec3(1.0 / 2.2)) : stain;
     ALPHA = max(1.0 - smoothstep(0.75, 1.0, d), rivulet * 0.9) * 0.94;

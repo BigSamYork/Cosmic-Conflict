@@ -16,7 +16,16 @@ vec3 kharon_ground(vec3 stone, vec3 p, vec3 eye, vec3 slope, vec4 deposit, float
     float resolved = 1.0 - smoothstep(0.55, 2.9, fwidth(phase));
     float crest = cos(phase) + 0.34 * cos(2.0 * phase + 0.61);
     float ripple_field = smoothstep(0.37, 0.72, drift + 0.14 * forks);
-    stone *= 1.0 + crest * 0.13 * ripple_field * loose * resolved;
+    // The steeper slip face falls into shadow. Warm, exposed quartz on the
+    // windward face catches a broad glint while iron settles in the troughs.
+    float relief = ripple_field * loose * resolved;
+    float grade = sin(phase) + 0.68 * sin(2.0 * phase + 0.61);
+    vec3 facet = normalize(slope + vec3(along.x, 0.0, along.y) * grade * relief * 0.23);
+    float slip = smoothstep(0.42, 1.26, grade) * relief;
+    stone *= 1.0 + crest * 0.13 * relief - slip * 0.25;
+    stone *= mix(vec3(1.0), vec3(0.89, 0.76, 0.70), smoothstep(0.0, 0.80, -crest) * relief);
+    float quartz = max(0.0, dot(reflect(-eye, facet), normalize(vec3(-0.44, 0.25, -1.0))));
+    stone += vec3(0.22, 0.17, 0.09) * pow(quartz, 28.0) * loose * (0.34 + deposit.b) * detail;
 
     // Sample airborne sand a little above the bed so its narrow streamers separate
     // from the ripple relief at a shallow viewing angle. The veil gathers and thins

@@ -165,6 +165,7 @@ func verify_flight() -> void:
 	check(fighter.cloak.meshes[0].material_override == fighter.cloak.originals[0], "Destroying a cloaked fighter restores its original hull material before polygon breakup")
 	game.campaign.phase = "orbit_boss"
 	await game._load_phase()
+	VectorArt.set_reduced_effects(false)
 	game.boss.cloak.age = 3
 	game.boss.cloak.refresh()
 	game.boss._update_guidance()
@@ -173,6 +174,14 @@ func verify_flight() -> void:
 	check(not game._strike({"collider": game.boss.core, "position": game.boss.core.aim_point()}, 3) and game.boss.core.armor == hp, "Cloaking never bypasses the mandatory generator/core protection")
 	game.boss.stun()
 	check(game.boss.parts[0].guided_lockable and not game.boss.cloak.active(), "EMP reveals every Nyx weak point for guided targeting")
+	var cloak: StealthSignature = game.boss.cloak
+	cloak.advance(StealthSignature.UNVEIL_TIME * 0.5)
+	cloak.reveal()
+	check(is_equal_approx(cloak.discharge, 0.5), "Sustained EMP cannot restart the cloak discharge")
+	VectorArt.set_reduced_effects(true)
+	cloak.refresh()
+	check(cloak.discharge == 0 and not cloak.active(), "Reduced effects stops the discharge without re-cloaking Nyx")
+	VectorArt.set_reduced_effects(game.settings["reduced_effects"])
 	game.boss.cloak.revealed_remaining = 0
 	game.boss.cloak.age = 3
 	game.boss.cloak.refresh()

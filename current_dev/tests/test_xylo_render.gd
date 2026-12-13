@@ -165,6 +165,10 @@ func verify_swamp() -> void:
 	await game._capture("xylo-leviathan.png")
 	game.campaign.phase = "asteroids"
 	await game._load_phase()
+	# Simulation is paused, but the egg fleet still breathes on shader TIME.
+	# Freeze only the background hulls for the paired canopy photographs.
+	var hull_pulse: float = FleetArt.hull_material.get_shader_parameter("pulse_strength")
+	FleetArt.set_pulse_strength(0.0)
 	var brood: EggShip
 	for egg in game.targets:
 		if egg is EggShip and egg.infested:
@@ -244,6 +248,7 @@ func verify_swamp() -> void:
 	game._advance_parasites(0.5)
 	check(float(hatchling.muscle.get_shader_parameter(&"aperture")) < 0.1, "The hooks close around the grasp")
 	await image("xylo-canopy-grasp.png")
+	FleetArt.set_pulse_strength(hull_pulse)
 	game.pause_flight()
 	check(game.sound.parasite_voice.stream_paused, "Pause silences the attached parasite")
 	game.resume_flight()

@@ -75,7 +75,7 @@ func _next_cue() -> void:
 		if cue.shot == "departure":
 			stage.mount_holo_table(feed_views)
 	var actor: Dictionary = book.cast[cue.speaker]
-	$Overlay/Speaker.text = String(cue.get("source", actor.name)).to_upper()
+	$Overlay/Speaker.text = String(actor.name).to_upper()
 	$Overlay/Speaker.modulate = BLUE if cue.speaker == "lark" else AMBER
 	$Overlay/Title.visible = index == 0
 	$Overlay/Caption.text = ""
@@ -136,6 +136,10 @@ func _update_frame(delta: float) -> void:
 		while caption_page + 1 < page_starts.size() and speech_time >= page_starts[caption_page + 1]:
 			caption_page += 1
 			$Overlay/Caption.text = caption_pages[caption_page]
+			# The relay identifies the forgery as it gives the jump order.
+			if caption_page == 1 and cue.has("source"):
+				$Overlay/Speaker.text = String(cue.source).to_upper()
+				$Overlay/Speaker.modulate = AMBER
 	var first_in_shot: bool = index == 0 or cues[index - 1].shot != cue.shot
 	var last_in_shot: bool = index == cues.size() - 1 or cues[index + 1].shot != cue.shot
 	var dark := 1.0 - smoothstep(0, LEAD, clock) if first_in_shot else 0.0

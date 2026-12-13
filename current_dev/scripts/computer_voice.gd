@@ -5,6 +5,7 @@ signal speaking_changed(active: bool)
 signal line_started(id: String, text: String, event: String)
 signal fault(message: String)
 signal boss_caption_changed(speaker: String, caption: String)
+signal transmission_started(id: String, seconds: float)
 
 const CATALOG: String = VoiceCatalog.DEFAULT_PATH
 const BossDialogue := preload("res://scripts/boss_dialogue.gd")
@@ -77,7 +78,6 @@ var boss_reactions: Array[int] = []
 var boss_injury_seen := 0
 var next_reaction := 0.0
 var boss_cue: Dictionary = {}
-var caption_chunks := PackedStringArray()
 var caption_index := -1
 
 func _init() -> void:
@@ -182,6 +182,11 @@ func start_boss_radio(sector: String, orbital: bool) -> void:
 	boss_sector = sector
 	boss_orbital = orbital
 	boss_intro_pending = enabled()
+	if not boss_intro_pending:
+		# Keep the visual story beats when the player turns speech off.
+		var intro := BossDialogue.cue(sector, orbital, "arrival")
+		if not intro.is_empty():
+			transmission_started.emit(intro.id, intro.seconds)
 
 func boss_hurt(level: int) -> void:
 	if boss_sector.is_empty() or level <= boss_injury_seen:
@@ -208,33 +213,23 @@ func _play_boss_line(event: String) -> void:
 	boss_player.volume_db = player.volume_db
 	boss_player.stream = stream
 	boss_player.play()
+	if event == "arrival":
+		transmission_started.emit(cue.id, stream.get_length())
 	last_line = cue.id
-	caption_chunks.clear()
-	var caption := ""
-	for word: String in String(cue.text).split(" ", false):
-		if caption.length() + word.length() >= 68:
-			caption_chunks.append(caption)
-			caption = ""
-		caption += (" " if not caption.is_empty() else "") + word
-		if word.ends_with(".") or word.ends_with("?") or word.ends_with("!") or (caption.length() >= 35 and word.ends_with(",")):
-			caption_chunks.append(caption)
-			caption = ""
-	if not caption.is_empty():
-		caption_chunks.append(caption)
 	caption_index = -1
 	_update_boss_caption()
 	_update_mix_activity()
 	line_started.emit(cue.id, cue.text, "boss_radio")
 
 func _update_boss_caption() -> void:
-	var character := float(String(boss_cue.text).length()) * boss_player.get_playback_position() / maxf(0.01, boss_player.stream.get_length())
+	var position := boss_player.get_playback_position()
+	var pages: Array = boss_cue.pages
 	var index := 0
-	while index < caption_chunks.size() - 1 and character >= caption_chunks[index].length() + 1:
-		character -= caption_chunks[index].length() + 1
+	while index + 1 < pages.size() and position >= pages[index + 1].start:
 		index += 1
 	if index != caption_index:
 		caption_index = index
-		boss_caption_changed.emit(boss_cue.speaker, caption_chunks[index])
+		boss_caption_changed.emit(boss_cue.speaker, pages[index].text)
 
 func _update_mix_activity() -> void:
 	var speaking := policy.speaking or not boss_cue.is_empty()
