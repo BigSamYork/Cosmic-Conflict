@@ -16,6 +16,16 @@ var mode: Mode = Mode.TITLE:
 				cursor = get_viewport().get_visible_rect().size * 0.5
 var camera: Camera3D
 const SKY_LIGHT := [Vector3(0.53, 0.26, 0.50), Vector3(1.04, 0.69, 0.43), Vector3.ONE, Vector3(0.035, 0.055, 0.10)]
+# Haze tint and extinction in inverse metres. The denser wet valleys lose
+# distant silhouettes first while nearby threats remain readable.
+const HAZE := {
+	"ignis": [Color("#472631"), 0.00150],
+	"cryo": [Color("#45637b"), 0.00142],
+	"vespera": [Color("#38214d"), 0.00175],
+	"xylo": [Color("#214d45"), 0.00235],
+	"thalassa": [Color("#24475c"), 0.00200],
+	"kharon": [Color("#895537"), 0.00128],
+}
 var headlamp := SpotLight3D.new()
 var weapon_lamp := SpotLight3D.new()
 var credit_hoops := preload("res://scripts/credit_hoops.gd").new()
@@ -29,6 +39,7 @@ var combat_lights := CombatLighting.new()
 var surface_weather := SurfaceWeather.new()
 var surface_events := preload("res://scripts/surface_events.gd").new()
 var canopy_shade := 0.0
+var interference := preload("res://scripts/signal_interference.gd").new()
 var surface_flight := false
 const PlayerDestruction := preload("res://scripts/player_destruction.gd")
 var ship_loss: PlayerDestruction
@@ -286,6 +297,9 @@ func _ready() -> void:
 	computer_voice = ComputerVoice.new()
 	computer_voice.speaking_changed.connect(sound.set_ducked)
 	computer_voice.speaking_changed.connect(music.set_ducked)
+	computer_voice.transmission_started.connect(func(id: String, seconds: float) -> void:
+		if not settings["reduced_effects"]:
+			interference.intercept(id, seconds, not settings["mute"]))
 	computer_voice.boss_caption_changed.connect(func(speaker: String, caption: String) -> void:
 		hud.radio_speaker = speaker
 		hud.radio_caption = caption)
@@ -348,8 +362,8 @@ func _build_environment() -> void:
 	environment.glow_intensity = 0.85
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	environment.fog_enabled = true
-	environment.fog_light_color = Color("#1b1022")
-	environment.fog_density = 0.0009
+	environment.fog_light_color = HAZE["ignis"][0]
+	environment.fog_density = HAZE["ignis"][1]
 	environment.fog_sky_affect = 0.0
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
@@ -380,6 +394,7 @@ func _build_cockpit() -> void:
 	layer.name = "CockpitArtworkLayer"
 	layer.layer = 1
 	add_child(layer)
+	layer.add_child(interference)
 	cockpit_foredeck = TextureRect.new()
 	cockpit_foredeck.name = "Foredeck"
 	cockpit_foredeck.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1166,7 +1181,8 @@ func _voice_event(event: String) -> bool:
 
 func _boarding_cue(id: String) -> void:
 	var line: Dictionary = computer_voice.boarding_lines[id]
-	hud.story_caption = String(computer_voice.story_speakers[line.speaker]).to_upper() + "  /  " + line.text
+	hud.story_speaker = String(computer_voice.story_speakers[line.speaker]).to_upper()
+	hud.story_caption = line.text
 	hud.story_seconds = maxf(4, line.text.length() / 13.0)
 	if not automated_session and automation.is_empty():
 		computer_voice.say_boarding(id)
@@ -1534,10 +1550,14 @@ func _advance_parasites(delta: float) -> void:
 	if parasites.is_empty():
 		return
 	var audible := false
+	var shade := 0.0
 	for i in range(parasites.size()-1, -1, -1):
 		var hatchling := parasites[i]
 		var glass_was_intact := not hatchling.breached
+		var airborne := hatchling.age < CanopyParasite.LEAP
 		var bites := hatchling.advance(delta)
+		if airborne and hatchling.gripping() and not hatchling.breached and not combat_lights.reduced:
+			sound.play_cue("contact_flesh")
 		if glass_was_intact and hatchling.breached and not hatchling.finished():
 			if hatchling.made_hole:
 				sound.play_glass_break()
@@ -1545,13 +1565,17 @@ func _advance_parasites(delta: float) -> void:
 		if bites > 0 and flight.hull > 0:
 			_apply_pilot_damage("CANOPY PARASITE", flight.max_hull * CanopyParasite.HULL_FRACTION * bites / CanopyParasite.BITES, true)
 		audible = audible or hatchling.gripping()
+		shade = maxf(shade, hatchling.shadow_strength())
 		if hatchling.finished():
 			hatchling.hide()
 			hatchling.queue_free()
 			parasites.remove_at(i)
+	_set_canopy_shade(shade)
 	sound.set_parasite_audible(audible)
 
 func _clear_parasites() -> void:
+	if not parasites.is_empty():
+		_set_canopy_shade(0.0)
 	for hatchling in parasites:
 		hatchling.hide()
 		hatchling.queue_free()
@@ -1813,6 +1837,7 @@ func _advance_rock_fragments(delta: float, previous_pilot: Vector3, pilot: Vecto
 			rock_fragments.remove_at(i)
 
 func _start_boss_destruction() -> void:
+	interference.cancel()
 	computer_voice.end_boss_radio()
 	boss.begin_destruction()
 	_clear_thermal_sweeps()
@@ -1855,6 +1880,9 @@ func _advance_storm(delta: float, previous: Vector3) -> void:
 	var sky: ShaderMaterial = get_world_3d().environment.sky.sky_material
 	sky.set_shader_parameter("storm_direction", source)
 	sky.set_shader_parameter("storm_glow", glow)
+	if ocean_material != null:
+		ocean_material.set_shader_parameter("storm_direction", source)
+		ocean_material.set_shader_parameter("storm_glow", glow)
 
 func _storm_aim(field: StormLightning, cycle: int) -> void:
 	# A leader picks a vicinity during warning. The actual discharge ray can
@@ -2394,6 +2422,12 @@ func _has_hazard_warning() -> bool:
 	return hud.frost_warning or hud.vent_warning or hud.gate_warning or hud.lightning_warning or hud.acid_warning or hud.web_warning or hud.blast_warning
 
 func _process(delta: float) -> void:
+	if interference.running:
+		if mode in [Mode.FLIGHT, Mode.PAUSE, Mode.DEBUG, Mode.NAMED_GAMES]:
+			interference.advance(delta, mode != Mode.FLIGHT)
+		else:
+			interference.cancel()
+	music.interruption_gain = interference.score_gain
 	if mode == Mode.CAMPAIGN_COMPLETE and homecoming_clock >= 0:
 		_advance_homecoming(delta)
 	weapon_lamp.light_energy *= exp(-delta * (5.0 if settings["reduced_effects"] else 11.0))
@@ -2496,6 +2530,10 @@ func _apply_settings() -> void:
 		flight.response *= float(CampaignState.SHIPS[campaign.ship]["response"])
 	VectorArt.set_reduced_effects(bool(settings["reduced_effects"]))
 	combat_lights.reduced = settings["reduced_effects"]
+	for hatchling in parasites:
+		hatchling.reduced_motion = combat_lights.reduced
+	if combat_lights.reduced:
+		interference.cancel()
 	RenderingServer.global_shader_parameter_set("ground_motion", 0.0 if combat_lights.reduced else 1.0)
 	if ocean_material != null:
 		_configure_ocean_material()
@@ -2521,6 +2559,7 @@ func _apply_settings() -> void:
 			music.set_level(int(settings["music_volume"]), bool(settings["mute"]) or automated_session or not automation.is_empty())
 
 func _clear_stage(preserve_boss_radio := false) -> void:
+	interference.cancel()
 	rescue_convoy = null # Parented to world; world owns its lifetime.
 	hud.story_seconds = 0
 	if not preserve_boss_radio:
@@ -2721,6 +2760,10 @@ func _configure_ocean_material() -> void:
 	var reflect_scene: bool = launch_approach == null and not settings["reduced_effects"]
 	ocean_material.shader = FrontierArt.WATER_REFLECTION if reflect_scene else FrontierArt.WATER
 	ocean_material.set_shader_parameter("wave_time", ocean_age)
+	ocean_material.set_shader_parameter("sun_height", _sun_height())
+	ocean_material.set_shader_parameter("storm_glow", 0.0)
+	if settings["reduced_effects"]:
+		get_world_3d().environment.sky.sky_material.set_shader_parameter("storm_glow", 0.0)
 
 func _bind_ocean(node: Node3D) -> void:
 	if ocean_material == null:
@@ -2758,10 +2801,20 @@ func _sector_illumination() -> Vector3:
 	var tint: Vector3 = SKY_LIGHT[campaign.sky_quarter] if active else Vector3.ONE
 	return tint * Vector3.ONE.lerp(Vector3(0.18, 0.23, 0.33), canopy_shade)
 
+func _sun_height() -> float:
+	if is_campaign and campaign != null and campaign.phase != "market":
+		return [-0.015, 0.08, 0.25, -0.55][campaign.sky_quarter]
+	return 0.25
+
 func _apply_sector_light() -> void:
 	var active := is_campaign and campaign != null and campaign.phase != "market"
 	RenderingServer.global_shader_parameter_set("sector_ambient", _sector_illumination())
-	get_world_3d().environment.sky.sky_material.set_shader_parameter("sun_height", [-0.015, 0.08, 0.25, -0.55][campaign.sky_quarter] if active else 0.25)
+	var sky: ShaderMaterial = get_world_3d().environment.sky.sky_material
+	sky.set_shader_parameter("sun_height", _sun_height())
+	var haze: Color = _haze_profile()[0]
+	sky.set_shader_parameter("horizon_haze", Vector3(haze.r, haze.g, haze.b))
+	if ocean_material != null:
+		ocean_material.set_shader_parameter("sun_height", _sun_height())
 	headlamp.visible = active and campaign.headlight
 
 func _set_ground_environment(ground: bool, update_sky: bool = true) -> void:
@@ -2778,14 +2831,21 @@ func _set_ground_environment(ground: bool, update_sky: bool = true) -> void:
 		if child is WorldEnvironment:
 			child.environment.fog_enabled = ground
 			child.environment.sky.sky_material.set_shader_parameter("atmosphere_mix", 1.0 if ground else 0.0)
-			child.environment.fog_density = 0.0009
+			child.environment.fog_density = _sector_extinction() if ground else 0.0
 			child.environment.fog_light_color = _sector_fog()
 
+func _haze_profile() -> Array:
+	return HAZE[campaign.sector if is_campaign and campaign != null else "ignis"]
+
+func _sector_extinction() -> float:
+	var density: float = _haze_profile()[1]
+	var quarter: int = campaign.sky_quarter if is_campaign and campaign != null else 2
+	return density * [1.22, 1.08, 1.0, 1.12][quarter]
+
 func _sector_fog() -> Color:
-	var sector: String = campaign.sector if is_campaign and campaign != null else "ignis"
-	var fog: Color = {"ignis": Color("#1b1022"), "cryo": Color("#19384d"), "vespera": Color("#21102f"), "xylo": Color("#102b1c"), "thalassa": Color("#132f43"), "kharon": Color("#614329")}[sector]
+	var fog: Color = _haze_profile()[0]
 	var tint: Vector3 = SKY_LIGHT[campaign.sky_quarter] if is_campaign and campaign != null and campaign.phase != "market" else Vector3.ONE
-	return fog * Color(tint.x, tint.y, tint.z)
+	return fog * Color(tint.x, tint.y, tint.z).lerp(Color.WHITE, 0.18)
 
 func _set_sky_mix(value: float, city_value: float = 0.0, swamp_value: float = 0.0, ocean_value: float = 0.0, desert_value: float = 0.0) -> void:
 	sky_icy_mix = value
@@ -3333,8 +3393,9 @@ func _advance_sequence(delta: float) -> void:
 		_set_sky_planet_visibility(smoothstep(0.15, 0.9, fraction))
 		for child in get_children():
 			if child is WorldEnvironment:
-				child.environment.fog_density = 0.0009 + sin(fraction * PI) * 0.009
-				child.environment.sky.sky_material.set_shader_parameter("atmosphere_mix", 1.0 - clampf(fraction, 0, 1))
+				var air := 1.0 - smoothstep(0.0, 1.0, fraction)
+				child.environment.fog_density = _sector_extinction() * air + sin(fraction * PI) * 0.008
+				child.environment.sky.sky_material.set_shader_parameter("atmosphere_mix", air)
 				child.environment.fog_light_color = _sector_fog().lerp(Color("#05060b"), fraction)
 		if fraction > 0.88:
 			world.hide()
@@ -3404,8 +3465,10 @@ func _advance_sequence(delta: float) -> void:
 			for child in get_children():
 				if child is WorldEnvironment:
 					child.environment.fog_enabled = true
-					child.environment.sky.sky_material.set_shader_parameter("atmosphere_mix", smoothstep(0.15, 0.8, descent))
-					child.environment.fog_density = 0.0009 * smoothstep(0, 1, descent)
+					# Crossfade at the physical shell instead of fogging the globe from orbit.
+					var air: float = launch_approach.local_air
+					child.environment.sky.sky_material.set_shader_parameter("atmosphere_mix", air)
+					child.environment.fog_density = _sector_extinction() * air * air
 					child.environment.fog_light_color = _sector_fog()
 	hud.contacts.clear()
 	hud.radar_contacts.clear()
@@ -3546,6 +3609,7 @@ func _eject() -> void:
 	if ship_loss != null or campaign.ship.is_empty():
 		return
 	computer_voice.end_boss_radio()
+	interference.cancel()
 	_clear_parasites()
 	if surface_events.pilot_caught:
 		surface_events.reset()

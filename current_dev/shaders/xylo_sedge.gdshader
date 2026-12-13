@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, ambient_light_disabled, specular_disabled, shadows_disabled;
+render_mode cull_disabled, ambient_light_disabled, shadows_disabled;
 global uniform vec3 sector_ambient;
 global uniform float ground_time;
 global uniform float ground_motion;
@@ -29,8 +29,15 @@ void vertex() {
 }
 
 void fragment() {
+	// The source mesh shares vertices across each folded blade. Recover the
+	// actual leaf plane after the wind has bent it, including its back face.
+	highp vec3 facet = cross(dFdx(VERTEX), dFdy(VERTEX));
+	highp vec3 n = facet * inversesqrt(max(dot(facet, facet), 1e-16));
+	NORMAL = faceforward(n, -VIEW, n);
+	float rim = pow(1.0 - clamp(abs(dot(n, VIEW)), 0.0, 1.0), 3.0);
 	if (effect_opacity < 1.0 && effect_opacity <= arrival_coverage_sample(FRAGCOORD.xy)) { discard; }
 	ALBEDO = blade_color;
-	EMISSION = blade_color * sector_ambient;
-	ROUGHNESS = 0.84;
+	EMISSION = (blade_color + palette_to_output(vec3(0.11, 0.22, 0.18)) * rim * UV.y) * sector_ambient;
+	ROUGHNESS = mix(0.79, 0.30, UV.y);
+	SPECULAR = 0.30;
 }

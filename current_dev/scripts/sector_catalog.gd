@@ -26,18 +26,18 @@ const DESCRIPTIONS: Dictionary = {
 const DISTRESS := {
 	"ignis": "THE LAST POUR / Every freighter has a shield. Find a way home for the workers who made them.",
 	"cryo": "ONE MORE PASSENGER / Meet the repair tender. The greenhouse ward needs power all the way to orbit.",
-	"vespera": "Clear a quiet boarding lane. Three groups wait under chemical flares at Vespera Terminal.",
+	"vespera": "LAST TRAIN / Clear a quiet boarding lane for the three groups under the terminal flares.",
 	"xylo": "BRING THE REEDS / The clinic keeper needs a skiff and a quiet passage through the hive.",
 	"thalassa": "THE WRENCH / Reach the Aegis-4 and find out why its engineer won't cut a compartment loose.",
 	"kharon": "THE LAST COORDINATE / Protect the pad courier or disable the walker at the wired relay."
 }
 const DISPATCH := {
-	"ignis": "Foundry tug aboard. The last worker down the ramp was still wearing his pouring gloves.",
-	"cryo": "Ward aboard. A nurse asked us to log one more passenger. He was born on the way up.",
-	"vespera": "Last manifest checked. The boarding crew picked up the flares until only the ramp light was left.",
-	"xylo": "Clinic aboard. There's mud on the deck and every last patient is breathing.",
-	"thalassa": "Aegis-4 under tow. Your sister wants her wrench back, Tomas. She says you know which one.",
-	"kharon": "All three transports jumped on the director's coordinates. She finally let go of the cable."
+	"ignis": "Night shift aboard. The forewoman found her own signature on the register. The ink was dry.",
+	"cryo": "The ward gained a passenger on the way up. He's the only one without a second entry.",
+	"vespera": "The families made it. An empty train just asked permission to unload them again.",
+	"xylo": "Clinic aboard. I can hear the reeds breathing on both channels. One is unplugged.",
+	"thalassa": "Your sister came aboard with her wrench. A minute later she called from the wreck to ask for it.",
+	"kharon": "All three transports arrived. The director found a second manifest in the wire. Every name, even mine."
 }
 
 static func name_for(sector: String) -> String:
@@ -46,7 +46,7 @@ static func name_for(sector: String) -> String:
 
 static func dispatch_for(sector: String, boarding: String) -> String:
 	if sector == "vespera" and not boarding.is_empty():
-		return ("The covered ramp got all three groups aboard." if boarding == "covered" else "All three groups crossed the quiet lane.") + " Only the ramp light is still on."
+		return ("The covered ramp got all three groups aboard." if boarding == "covered" else "All three groups crossed the quiet lane.") + " An empty train just asked to unload them again."
 	return DISPATCH.get(sector, "")
 
 static func home_report(sector: String, arrivals: Dictionary, boarding: String = "") -> String:

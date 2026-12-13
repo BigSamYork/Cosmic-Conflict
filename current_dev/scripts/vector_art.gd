@@ -24,8 +24,6 @@ static func cached_model(key: String) -> Node3D:
 		if item["mesh"] is MultiMesh:
 			instance = MultiMeshInstance3D.new()
 			instance.multimesh = item["mesh"]
-			if item["material"] == FleetArt.hull_material:
-				instance.set_instance_shader_parameter(&"weathered", true)
 		else:
 			instance = MeshInstance3D.new()
 			instance.mesh = item["mesh"]
@@ -47,7 +45,7 @@ static func remember_model(key: String, model: Node3D) -> Node3D:
 
 static func set_reduced_effects(reduced: bool) -> void:
 	ensure_material()
-	FleetArt.hull_material.set_shader_parameter("pulse_strength", 0.0 if reduced else 1.0)
+	FleetArt.set_pulse_strength(0.0 if reduced else 1.0)
 	line_material.set_shader_parameter("halo_strength", 0.0 if reduced else 0.65)
 	line_material.set_shader_parameter("stroke_width", 1.15 if reduced else 1.4)
 

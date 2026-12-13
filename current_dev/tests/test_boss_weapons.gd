@@ -53,6 +53,8 @@ func run() -> void:
 	var lance := Attack.new()
 	rig.add_child(lance)
 	lance.configure("vespera", false, 0, 0, weapon, hull, pilot)
+	lance.advance(0.23, pilot, 0.6)
+	check(lance.guides[0].visible, "The warning lane stays visible during the charge")
 	check(not lance.advance(3.0, pilot, 0.6) and not lance.struck, "Solid cover blocks the charged lance even across a long frame")
 	check(lance.shots[0].basis.z.length() < 42, "The visible lance ends on the near face of the obstruction")
 	var torpedoes := Attack.new()

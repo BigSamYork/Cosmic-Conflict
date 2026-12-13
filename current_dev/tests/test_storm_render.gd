@@ -23,6 +23,7 @@ func run() -> void:
 	await process_frame
 	game.set_process(false)
 	game.set_physics_process(false)
+	game.settings["reduced_effects"] = false
 	game.is_campaign = true
 	game.campaign = CampaignState.new()
 	game.campaign.sector = "thalassa"
@@ -48,8 +49,13 @@ func run() -> void:
 	var leader := -1
 	var returned := -1
 	var fading := -1
+	var sky: ShaderMaterial = game.get_world_3d().environment.sky.sky_material
+	var shared_flash := false
 	for i in range(79):
 		game._advance_storm(1.0 / 30.0, game.camera.global_position)
+		var glow: float = sky.get_shader_parameter("storm_glow")
+		if not shared_flash and glow > 0.1 and is_equal_approx(glow, game.ocean_material.get_shader_parameter("storm_glow")):
+			shared_flash = sky.get_shader_parameter("storm_direction") == game.ocean_material.get_shader_parameter("storm_direction")
 		game._advance_debris(1.0 / 30.0)
 		game._advance_explosions(1.0 / 30.0)
 		game._advance_ocean(1.0 / 30.0)
@@ -74,14 +80,15 @@ func run() -> void:
 		if not captures.is_empty():
 			frame.save_png(captures.path_join("strike-%03d.png" % i))
 	check(bright > leader + 15 and returned > fading + 10, "The native bolt brightens on the first and return strokes (%d, %d, %d, %d)" % [leader, bright, fading, returned])
+	check(shared_flash, "Clouds and water reflect the same live strike")
 	check(not rig.visible and rig.collision_layer == 0 and not game.explosions.is_empty(), "A normal storm cycle detonates its offshore structure in the rendered scene")
 	check(game.sound.voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.stream == preload("res://assets/sfx/thunder_crack.wav")), "A nearby lightning strike plays the supplied Thunder Crack recording")
 	game.settings["reduced_effects"] = true
 	game._apply_settings()
 	field.age = StormLightning.CYCLE * 2 + StormLightning.WARNING - 0.02
 	game._advance_storm(0.04, game.camera.global_position)
-	var sky: ShaderMaterial = game.get_world_3d().environment.sky.sky_material
 	check(field.channel.visible and field.ink.get_shader_parameter("quiet") and is_zero_approx(sky.get_shader_parameter("storm_glow")), "Reduced effects keeps the strike readable without cloud flashes")
+	check(is_zero_approx(game.ocean_material.get_shader_parameter("storm_glow")), "Reduced effects removes reflected flashes too")
 	game.sound.stop_all()
 	game.free()
 	await process_frame

@@ -267,7 +267,9 @@ static func _eye(st: SurfaceTool, alive: bool) -> void:
 	if alive:
 		_oval(st,Vector3(0,0,0.38),Vector3(0.91,0.76,0.41),Color("#c68837"),0.81,0.51)
 		_oval(st,Vector3(0,0,0.61),Vector3(0.60,0.55,0.235),Color("#ebb356"),0.84,0.63)
-		_oval(st,Vector3(0,0,0.765),Vector3(0.145,0.54,0.15),Color("#221e21"),0.48)
+		# A negative glow tags the pupil so it can contract independently
+		# of the bright iris and the fixed spherical hit volume.
+		_oval(st,Vector3(0,0,0.765),Vector3(0.145,0.54,0.15),Color("#171316"),0.48,-1.0)
 		_oval(st,Vector3(-0.22,0.25,0.80),Vector3(0.13,0.11,0.074),Color("#fcf1b9"),0.95,0.85)
 	else:
 		_tube(st,PackedVector3Array([Vector3(-0.65,0.29,0.49),Vector3(-0.25,0.08,0.73),Vector3(0.14,0.05,0.73),Vector3(0.61,-0.27,0.49)]),[0.035,0.12,0.12,0.024],[THROAT,Color("#813e48"),THROAT,THROAT],8,0.76)

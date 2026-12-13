@@ -25,10 +25,23 @@ func run() -> void:
 	game.campaign = CampaignState.new()
 	game.is_campaign = true
 	game.settings["reduced_effects"] = false
+	var atmosphere: Environment = game.get_world_3d().environment
+	var daylight_density := {}
 	for sector in ["ignis", "cryo", "vespera", "xylo", "thalassa", "kharon"]:
 		game.campaign.sector = sector
 		game.campaign.phase = "ground"
 		await game._load_phase()
+		var density := atmosphere.fog_density
+		var tint := atmosphere.fog_light_color
+		daylight_density[sector] = density
+		game.campaign.sky_quarter = 3
+		game._set_ground_environment(true)
+		check(atmosphere.fog_enabled and atmosphere.fog_density > density and atmosphere.fog_light_color.v < tint.v,
+			sector + " night fog deepens and darkens")
+		game.campaign.sky_quarter = 2
+		game._set_ground_environment(true)
+		check(atmosphere.fog_density == density and atmosphere.fog_light_color == tint,
+			sector + " returns to its daylight atmosphere")
 		game.flight.distance = 690.0
 		game.flight.elapsed = game.flight.distance / FlightState.SPEED
 		game.director.advance("ground", 0, game.flight.distance, game.flight.elapsed, game.targets)
@@ -41,9 +54,12 @@ func run() -> void:
 		if sector in ["ignis", "cryo", "kharon"]:
 			verify_smooth_ground(game, sector)
 		await snapshot("surface-" + sector + ".png")
+	check(daylight_density.xylo > daylight_density.vespera and daylight_density.vespera > daylight_density.kharon,
+		"Swamp mist, rain and desert dust preserve different sight distances")
 	game.settings["reduced_effects"] = true
 	game._apply_settings()
 	check(not game.surface_weather.visible, "Reduced effects removes close particles")
+	check(atmosphere.fog_enabled and atmosphere.fog_density == daylight_density.kharon, "Reduced effects keeps depth cues")
 	await snapshot("surface-kharon-reduced.png")
 	game.sound.stop_all()
 	game.free()

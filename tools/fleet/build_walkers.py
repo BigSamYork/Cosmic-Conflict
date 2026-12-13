@@ -542,79 +542,199 @@ def brood_egg():
 
 
 def parasite():
-    # Ventral view faces Blender -Y, toward the pilot when latched.
+    """A single closed skin, grown from the throat out to the eight suckers."""
     s = chitin("canopy_parasite")
-    s.palette.update(
-        paint="b58c76",
-        stripe="dfbf96",
-        frame="6c424a",
-        glass="633347",
-        copper="bc5967",
-        steel="d58f80",
-        ceramic="ecdcac",
-        light="e8b68e",
-    )
-    s.pod((0, 0.04, 0.04), (0.65, 0.35, 1.02), "frame", 24, 40)
-    for side in [-1, 1]:
-        s.pod((side * 0.39, -0.15, 0.09), (0.38, 0.26, 0.69), "paint", 18, 30)
-        for j in range(4):
-            z = 0.76 - j * 0.38
-            x = side * (0.47 + 0.06 * sin(j))
-            elbow = (side * (0.97 + 0.12 * j), -0.02, z + 0.49 - j * 0.12)
-            knuckle = (side * (1.38 + 0.10 * sin(j)), 0.05, z + 0.68 - j * 0.35)
-            foot = (side * (1.49 + 0.13 * cos(j)), -0.12, z + 0.31 - j * 0.39)
-            s.tube(
-                [(x, 0.08, z), elbow, knuckle, foot],
-                [0.175, 0.14, 0.078, 0.044],
-                "paint",
-                16,
-            )
-            s.pod(elbow, (0.155, 0.16, 0.17), "stripe", 10, 16)
-            s.pod(foot, (0.115, 0.046, 0.15), "copper", 10, 16)
-            pipe(
-                s,
-                [(x, -0.08, z), (elbow[0], elbow[1] - 0.12, elbow[2]), knuckle],
-                0.036,
-                "frame",
-                8,
-            )
-        for j in range(8):
-            z = 0.64 - j * 0.15
-            s.tube(
-                [
-                    (side * 0.54, -0.26, z),
-                    (side * 0.39, -0.40, z + 0.05),
-                    (side * 0.22, -0.47, z - 0.025),
-                ],
-                [0.065, 0.087, 0.033],
-                "steel" if j % 3 else "stripe",
-                10,
-            )
-    # Concentric muscular folds around an inset central sucker and enamel hooks.
-    s.pod((0, -0.36, 0.05), (0.29, 0.075, 0.51), "glass", 18, 28)
-    for i in range(18):
-        a = tau * i / 18
-        p = (0.27 * cos(a), -0.415, 0.055 + 0.48 * sin(a))
-        q = (0.20 * cos(a + 0.12), -0.51, 0.055 + 0.36 * sin(a + 0.12))
-        s.tube(
-            [p, q, (q[0] * 0.72, -0.50, q[2] * 0.77)],
-            [0.078, 0.060, 0.008],
-            "ceramic" if i % 2 else "copper",
-            9,
-        )
-    for side in [-1, 1]:
-        s.pod((side * 0.255, -0.17, -0.71), (0.28, 0.27, 0.36), "copper", 18, 28)
-    tail = [
-        (0, 0.09, -0.76),
-        (0.05, 0.17, -1.04),
-        (0.38, 0.19, -1.25),
-        (0.83, 0.17, -1.31),
-        (1.11, 0.13, -1.54),
-        (1.08, 0.07, -1.80),
-        (0.83, 0.02, -1.90),
-        (0.67, -0.04, -1.82),
+    s.palette["paint"] = "985967"
+    s.pose_coordinates = {}
+
+    # Work in pilot-facing coordinates. UV.y carries a continuous distance
+    # down each limb, or the enamel weight on the folds inside the mouth.
+    def point(x, y, depth, tag=0.5):
+        idx = len(s.vertices)
+        s.vertices.append((x, -depth, y))
+        s.pose_coordinates[idx] = tag
+        return idx
+
+    def join(inner, outer, flip=False):
+        for k in range(len(inner)):
+            quad = (inner[k - 1], inner[k], outer[k], outer[k - 1])
+            s.face(quad[::-1] if flip else quad, "paint")
+
+    def seal(loop, center, flip=False):
+        for k in range(len(loop)):
+            tri = (loop[k - 1], loop[k], center)
+            s.face(tri[::-1] if flip else tri, "paint")
+
+    # Each sector contributes a semicircle on each side of the mantle.
+    # The two semicircles share their ends at the cleft between adjacent arms.
+    width = 16
+    half = 6 * width
+    count = 2 * half
+    angles = [tau * i / count for i in range(count)]
+    contour = [
+        (0, 1.23),
+        (0.45, 1.02),
+        (0.82, 0.62),
+        (0.94, 0.14),
+        (0.86, -0.34),
+        (0.49, -0.85),
+        (0, -1.15),
     ]
-    s.tube(tail, [0.25, 0.22, 0.18, 0.147, 0.12, 0.085, 0.05, 0.014], "stripe", 18)
+    front, back = [], []
+    for i in range(count):
+        j = min(i, count - i)
+        sector = min(5, j // width)
+        t = j / width - sector
+        x, y = Vector(contour[sector]).lerp(Vector(contour[sector + 1]), t)
+        bulge = sin(pi * t)
+        x = (x + 0.056 * bulge) * (1 if i < half else -1)
+        if sector == 5:
+            y -= 0.049 * bulge
+        thickness = 0.148 * bulge if 1 <= sector <= 4 else 0.0
+        if j > half - width // 2:
+            thickness = 0.108 * cos(pi * (half - j) / width)
+        front.append(point(x, y, thickness))
+        back.append(point(x, y, -thickness) if thickness > 1e-6 else front[-1])
+
+    # Two rows of backward-facing barbs are folds in the throat itself.
+    # A broad puckered lip blends into the breathing sheet over the arms.
+    ring = None
+    profile = [
+        (0.025, 0.09, 0),
+        (0.11, 0.23, 0),
+        (0.152, 0.304, 0),
+        (0.164, 0.322, 1),
+        (0.18, 0.318, 0),
+        (0.215, 0.372, 0),
+        (0.237, 0.394, 2),
+        (0.262, 0.378, 0),
+        (0.281, 0.414, 0),
+        (0.302, 0.46, 0),
+        (0.338, 0.464, 0),
+        (0.372, 0.404, 0),
+    ]
+    for radius, depth, row in profile:
+        loop = []
+        for a in angles:
+            wave = sin(13 * a + 11 * radius + 0.6 * sin(5 * a))
+            cusp = (
+                (0.5 + 0.5 * cos((12 if row == 1 else 16) * a + row * 1.57)) ** 2
+                if row
+                else 0
+            )
+            r = radius * (1 + 0.045 * wave + 0.04 * sin(5 * a)) - 0.087 * cusp
+            d = depth + 0.012 * wave + (0.102 if row == 1 else 0.078) * cusp
+            loop.append(
+                point(r * sin(a), 0.05 + 1.65 * r * cos(a), d, 0.8 + 0.17 * cusp)
+            )
+        if ring is None:
+            seal(loop, point(0, 0.05, 0.085, 0.8), True)
+        else:
+            join(ring, loop)
+        ring = loop
+    for face, edge in [(1, front), (-1, back)]:
+        if face < 0:
+            ring = [point(0.04 * sin(a), 0.05 + 0.07 * cos(a), -0.37) for a in angles]
+            seal(ring, point(0, 0.05, -0.372))
+        origin = [Vector(s.vertices[k]) for k in ring]
+        for step in range(1, 22):
+            t = step / 22
+            loop = []
+            for i, a in enumerate(angles):
+                x, minus_d, y = origin[i].lerp(Vector(s.vertices[edge[i]]), t)
+                fold = cos(12 * a + 0.85 * sin(4 * a) + 2.6 * t)
+                crest = (0.5 + 0.5 * fold) ** 3
+                d = -minus_d + face * sin(pi * t) * (
+                    0.093 + 0.073 * crest + 0.013 * cos(32 * a + t * 5)
+                )
+                loop.append(point(x, y, d))
+            join(ring, loop, face < 0)
+            ring = loop
+        join(ring, edge, face < 0)
+
+    def grow(start, step, path, tag, tail=False):
+        # Reuse the actual body vertices. The arm has no cap, seam or
+        # separate shoulder. Transport the cross-section along a cubic spline.
+        rim = [(start + step * k) % count for k in range(width + 1)]
+        ring = [front[i] for i in rim] + [back[i] for i in rim[-2:0:-1]]
+        root = [Vector(s.vertices[i]) for i in ring]
+        samples = []
+        for j in range(len(path) - 1):
+            a, b, c, d = (
+                Vector(path[max(0, min(k, len(path) - 1))]) for k in range(j - 1, j + 3)
+            )
+            for k in range(5):
+                t = k / 5
+                samples.append(
+                    b
+                    + 0.5
+                    * t
+                    * (
+                        (c - a)
+                        + t * ((2 * a - 5 * b + 4 * c - d) + t * (3 * (b - c) + d - a))
+                    )
+                )
+        samples.append(Vector(path[-1]))
+        up = Vector((1, 0, 0)) if tail else Vector((0, 1, 0))
+        for i in range(1, len(samples)):
+            axis = (
+                samples[min(i + 1, len(samples) - 1)] - samples[i - 1]
+            ).xyz.normalized()
+            up = (up - axis * axis.dot(up)).normalized()
+            forward = axis.cross(up) * step
+            center = samples[i].xyz
+            span = i / (len(samples) - 1)
+            loop = []
+            for k, v in enumerate(root):
+                a = pi * k / width
+                r = samples[i].w * (1 + 0.065 * cos(5 * a + 5 * span))
+                x, y, z = center + r * (up * cos(a) + forward * sin(a) * 0.83)
+                p = v.lerp(Vector((x, -z, y)), min(1, i / 7))
+                loop.append(
+                    point(p.x, p.z, -p.y, tag + span * (0.14 if tail else 0.08))
+                )
+            join(ring, loop, step < 0)
+            ring = loop
+        seal(ring, point(*samples[-1].xyz, tag + (0.14 if tail else 0.08)), step < 0)
+
+    for side in (-1, 1):
+        for j in range(4):
+            x = 1.49 + 0.13 * cos(j)
+            y = 1.07 - 0.77 * j
+            u, v = Vector(contour[j + 1]).lerp(Vector(contour[j + 2]), 0.5)
+            h = 1.23 - 0.59 * j
+            path = [
+                (u, v, 0, 0.19),
+                (u + 0.13, v * 0.65 + h * 0.35, 0.028, 0.158),
+                (1.08 + 0.027 * j, h, 0.06, 0.134),
+                (x - 0.14, h + 0.11, -0.028, 0.091),
+                (x + 0.018, 0.58 * h + 0.42 * y + 0.084, -0.067, 0.072),
+                (x, y + 0.07, 0.025, 0.084),
+                (x, y, 0.093, 0.122),
+                (x, y, 0.135, 0.097),
+                (x, y, 0.151, 0.019),
+            ]
+            grow(
+                side * (j + 1) * width,
+                side,
+                [(side * px, py, pz, r) for px, py, pz, r in path],
+                0.01 + 0.1 * j,
+            )
+    grow(
+        half - width // 2,
+        1,
+        [
+            (0, -1.06, 0, 0.154),
+            (0.06, -1.27, -0.068, 0.115),
+            (0.35, -1.41, -0.107, 0.079),
+            (0.67, -1.46, -0.074, 0.064),
+            (0.84, -1.67, 0.006, 0.046),
+            (0.73, -1.85, 0.086, 0.022),
+            (0.55, -1.81, 0.11, 0.003),
+        ],
+        0.60,
+        True,
+    )
     return s
 
 

@@ -165,6 +165,9 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 	check(game.launch_approach.planet.visible and game.launch_approach.planet_material.get_shader_parameter("reveal") == 1, "The detailed globe fades to full appearance only after hyperspace")
 	await game._capture(destination + "-planet-revealed.png")
 	var approach: LaunchApproach = game.launch_approach
+	var environment: Environment = game.get_world_3d().environment
+	check(is_zero_approx(environment.fog_density) and is_zero_approx(approach.local_air),
+		destination + " surface fog leaves the distant globe clear")
 	check(approach.atmosphere.is_visible_in_tree(), destination + " has a visible atmosphere above the globe")
 	var halo := await image("")
 	approach.atmosphere.hide()
@@ -200,16 +203,20 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 	# The comparison spans render frames. Hold the installations' running lights
 	# steady so only the globe's visibility changes between the two captures.
 	var pulse: float = FleetArt.hull_material.get_shader_parameter("pulse_strength")
-	FleetArt.hull_material.set_shader_parameter("pulse_strength", 0.0)
+	FleetArt.set_pulse_strength(0.0)
 	var before: Image = await image(destination + "-planet-ground-handoff.png")
 	game.launch_approach.planet.hide()
 	var after: Image = await image("")
-	FleetArt.hull_material.set_shader_parameter("pulse_strength", pulse)
+	FleetArt.set_pulse_strength(pulse)
 	var differences: int = changed_pixels(before, after, Rect2i(220, 320, 1480, 380))
 	check(differences == 0, "%s prepared terrain already occludes the globe before removal (%d changed canopy pixels)" % [destination, differences])
 	game.launch_approach.planet.show()
+	var density := environment.fog_density
+	var tint := environment.fog_light_color
 	while game.mode != game.Mode.FLIGHT:
 		game._physics_process(1.0 / 30)
+	check(environment.fog_enabled and density > 0.0 and is_equal_approx(density, environment.fog_density)
+		and tint.is_equal_approx(environment.fog_light_color), destination + " descent and flight meet without a fog jump")
 	await game._capture(destination + "-planet-ground-active.png")
 
 func verify_curved_silhouette(game: Node3D, destination: String) -> void:

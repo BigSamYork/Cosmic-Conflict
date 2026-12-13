@@ -362,6 +362,15 @@ func verify_surface_events() -> void:
 		events.delay = 0.0
 		game._physics_process(1.0 / 60.0)
 		check(events.kind == kind and events.warning() and events.effect.get_parent() == game.world, "%s starts a live, warned surface event" % kind)
+		if kind == "xylo":
+			events.effect.advance_event(1.0, false)
+			var feint: float = events.effect.hold.y
+			var shadow: float = events.effect.eclipse
+			events.effect.advance_event(1.75, false)
+			check(events.effect.hold.y > feint + 8 and events.effect.eclipse < shadow, "The claw withdraws and lets light back in before striking")
+			events.effect.advance_event(1.0, true)
+			check(events.effect.hold.y > feint + 8 and events.effect.eclipse < shadow, "Reduced effects skips the feint and softens its shadow")
+			events.effect.advance_event(0.0, false)
 		# Keep the fixture separate from any natural victim already at the selected site.
 		events.effect.position.x += 72.0
 		var center: Vector3 = events.effect.global_position

@@ -87,6 +87,10 @@ func run() -> void:
 	pilot = game.camera.global_position
 	for i in 115:
 		snake.advance(game, 1.0/60.0, pilot, pilot)
+		if i == 27:
+			check(snake.gape > 0.5 and snake.state == BurrowSerpent.State.RISING, "Jaws snap open before the eyes can fire")
+		elif i == 60:
+			check(snake.gape < 0.3, "The jaws close again before charging")
 	await physics_frame
 	await physics_frame
 	check(snake.state == BurrowSerpent.State.HUNTING and snake.eyes.all(func(e: BurrowEye) -> bool: return e.collision_layer == 2), "Both eyes become independent weapon targets on emergence")

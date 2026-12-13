@@ -1200,7 +1200,12 @@ Captain Tomas Vale and Lark separately. The spoofed beacon uses Lark's voice.
 Each boss has a recorded arrival speech and three injury reactions. Edit the
 transcripts in `current_dev/assets/voice/bosses.json` and render the cast with
 `.\tools\generate-voice.ps1 -Bosses -Overwrite`. This render uses FFmpeg for
-the individual voices' pitch, pace, and transmission effects.
+the individual voices' pitch, pace, and transmission effects. The generator
+records sentence start times after processing. Keep `generated-bosses.json`
+with the WAV files when updating a voice. The game reads those times for the
+intercept captions. Rebuild the stereo glass and lens cues with
+`python tools/build_cockpit_cues.py` using NumPy, SciPy and SoundFile.
+See [The second manifest](HORROR_PASS.md) for the visual and audio checklist.
 The Windows Voice Editor also plays the bundled takes for unchanged text.
 For new text it uses the configured Turbo Python environment, or Microsoft Zira
 Desktop on a standard installation. Older catalogs keep their selected Windows

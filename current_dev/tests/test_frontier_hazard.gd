@@ -41,6 +41,12 @@ func run() -> void:
 		var started := Time.get_ticks_usec()
 		root.add_child(event)
 		print("EVENT_BUILD_MS ", code, " ", (Time.get_ticks_usec() - started) / 1000.0)
+		if code == "cryo_creature":
+			event.advance_event(0.55, false)
+			var crouched: float = event.creature.head.global_position.y
+			check(event.creature.powder.visible and event.creature.eyeshine.emission_energy_multiplier > 2, "Eyes shine out of the snowbank before the Mauler rushes")
+			event.advance_event(0.55, true)
+			check(event.creature.head.global_position.y > crouched and event.creature.eyeshine.emission_energy_multiplier < 1, "Reduced effects skips the low ambush and eye flare")
 		for age: float in [0.8, 1.95, 2.5, 2.78, 3.38, 4.9]:
 			event.advance_event(age, false)
 			check(event.visible, "Event visible while active")
@@ -50,6 +56,7 @@ func run() -> void:
 				if age == 1.95:
 					check(left.y > 16, "Mauler raises its paws above the flight lane before impact")
 				elif age == 2.5:
+					check(not beast.powder.visible, "The opening cloud clears before the strike")
 					var right: Vector3 = beast.wrists[1].global_position
 					var strike := left.lerp(right, 0.5)
 					check(Vector2(strike.x, strike.z).length() < 0.1 and strike.y < 1.1 and left.distance_to(right) > 4, "Both giant paws bracket the marked strike on the ice")
