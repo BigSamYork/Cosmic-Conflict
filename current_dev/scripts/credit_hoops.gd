@@ -81,7 +81,10 @@ func advance(delta: float, previous: Vector3, current: Vector3, campaign: Campai
 				hoop.global_transform = hazard_pose
 			pending_fork = null
 		age += delta
-		symbol.position.y = 0.45 * sin(age * 2.5)
+		# Keep the opening clear, even on a close pass through the ring.
+		var distance := absf(hoop.to_local(current).z)
+		symbol.visible = distance >= 6
+		symbol.pixel_size = minf(0.042, distance * 0.0007)
 		if crossed(hoop.to_local(previous), hoop.to_local(current), flight.collision_radius):
 			_remove_hoop()
 			campaign.reward(value)
@@ -108,13 +111,27 @@ func spawn_fixed(pose: Transform3D, amount: int) -> void:
 	ring.rotation.x = PI / 2
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(0.09, 1.7, 0.28)
+	material.albedo_color = Color("#4af7a0")
 	ring.material_override = material
 	hoop.add_child(ring)
+	# Four inset pointers distinguish credit hoops from service lights.
+	var tabs := GeometryBatch.new()
+	var accent := VectorArt.AMBER if amount >= 500 else Color("#cbffea")
+	for i in 4:
+		var axis := Vector3.RIGHT.rotated(Vector3.BACK, i * PI / 2)
+		var tangent := axis.cross(Vector3.BACK)
+		var outer := axis * (RADIUS + RIM) + Vector3.BACK * RIM
+		var tip := outer - axis * 0.85
+		var vertices := PackedVector3Array([outer - tangent * 0.57, tip, outer + tangent * 0.57, outer - axis * 0.33])
+		tabs.surface(vertices, PackedInt32Array([0, 1, 3, 1, 2, 3]), accent)
+		tabs.outline(vertices, Color("#083228"))
+	hoop.add_child(tabs.build())
 	symbol = Label3D.new()
-	symbol.text = "$"
-	symbol.font_size = 96
-	symbol.pixel_size = 0.043
+	symbol.text = "%d CR" % amount
+	symbol.font_size = 52
+	symbol.outline_size = 12
+	symbol.pixel_size = 0.042
+	symbol.position.y = RADIUS + 2
 	symbol.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	symbol.modulate = Color("#99ffb0")
+	symbol.modulate = accent
 	hoop.add_child(symbol)

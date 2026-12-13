@@ -17,7 +17,9 @@ For a first flight, try the non-lethal training range. When you're ready, choose
 
 The six sectors range from volcanic **Ignis Prime** and glacial **Cryo-Vex** to the city of **Vespera-9**, the swamps of **Xylo-Mire**, the storms of **Thalassa Reach**, and the siege walkers of **Kharon Dunes**. Each has its own ground hazards, dogfight tactics, and bosses.
 
-At the ground fork, keep left or near center for the safe route. Steer right for extra supplies. Each supply you cannot use is worth 50 credits in salvage. Fly through green **$** hoops left by destroyed targets and look for three optional 100-credit hoops in the belt.
+At the ground fork, keep left or near center for the safe route. Steer right for extra supplies. The countdown previews your route. Each supply you cannot use is worth 50 credits in salvage.
+
+Fly through green hoops to collect the credits shown above them. The belt has three optional 100-credit hoops. Take all three for a 600-point bonus. Salvaged cores and nutrient pods restore up to 15 shield points each.
 
 Your first successful rescue brings you home with at least 200 credits for an upgrade. Back at **Astra Market**, you can switch to a parked hull for free. If you eject, you lose the active ship and its fittings, but your parked ships survive.
 

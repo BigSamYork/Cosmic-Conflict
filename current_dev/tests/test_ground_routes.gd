@@ -13,6 +13,7 @@ func run() -> void:
 
 func verify() -> void:
 	verify_geometry()
+	verify_canyon_rims()
 	verify_supplies()
 	await verify_game()
 
@@ -48,6 +49,32 @@ func verify_geometry() -> void:
 	selected.advance(GroundRoute.FORK, GroundRoute.HAZARD_COMMIT_X)
 	check(not selected.finish_hazard(GroundRoute.REJOIN - 0.1, true) and not selected.finish_hazard(GroundRoute.REJOIN, false), "Hazard completion requires reaching the rejoin alive")
 	check(selected.finish_hazard(GroundRoute.REJOIN, true) and not selected.finish_hazard(GroundRoute.REJOIN + 100, true), "Hazard completion triggers once")
+
+func verify_canyon_rims() -> void:
+	for icy in [false, true]:
+		var sector := "Cryo" if icy else "Ignis"
+		var seams := true
+		var collision := true
+		for start in [1408, 1536, 1920, 2048, 2560, 2688]:
+			var chunk := VectorArt.terrain_chunk(start, true, icy)
+			var mesh: Mesh = chunk.get_child(0).mesh
+			var points: PackedVector3Array = mesh.get_meta("fragment_vertices")
+			var edge := {}
+			for i in mesh.get_meta("fragment_indices"):
+				var point := points[i]
+				edge[-point.z] = maxf(edge.get(-point.z, -INF), point.x)
+			for row in 17:
+				var travel: float = start + 8 * row
+				var right := maxf(153, GroundRoute.lateral_offset(travel) + 108)
+				seams = seams and is_equal_approx(edge.get(travel, -INF), VectorArt.ground_point(right, travel, true).x)
+			var cover: ConcavePolygonShape3D = mesh.get_meta("ground_cover", null)
+			collision = collision and cover != null and cover.get_faces().size() == 16 * 29 * 6
+			if cover != null:
+				for point in cover.get_faces():
+					collision = collision and point.x - FlightState.rail_point(-point.z).x <= 153.001
+			chunk.free()
+		check(seams, "%s rim follows the outer lane across the entrance, full split and rejoin seams" % sector)
+		check(collision, "%s keeps the original 29 collision cells per row inside the 153 m boundary" % sector)
 
 func verify_supplies() -> void:
 	var campaign := CampaignState.new()

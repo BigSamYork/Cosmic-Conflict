@@ -39,6 +39,7 @@ var tour_result: Dictionary = {}
 var ship: String = "rook"
 var parked_ships: Array[String] = []
 var vespera_boarding := ""
+var xylo_reeds := ""
 var rescue_method := ""
 var home_manifest: Dictionary = {}
 var homecoming_pending := false
@@ -218,6 +219,8 @@ func eject() -> void:
 	if ship.is_empty() or not tour_result.is_empty():
 		return
 	stats["ejections"] += 1
+	if sector == "xylo" and first_rescue():
+		xylo_reeds = ""
 	rescue_method = ""
 	vespera_boarding = ""
 	ship = ""
@@ -385,7 +388,8 @@ func switch_hull(item: String) -> String:
 func to_dict() -> Dictionary:
 	return {"schema": SCHEMA, "phase": phase, "sector": sector, "sky_quarter": sky_quarter, "headlight": headlight, "cleared_sectors": cleared_sectors.duplicate(), "replays_unlocked": replays_unlocked, "ship": ship, "credits": credits, "earned": earned, "spent": spent,
 		"vespera_boarding": vespera_boarding, "parked_ships": parked_ships.duplicate(), "purchase_counts": purchase_counts.duplicate(), "primary_level": primary_level, "shield_level": shield_level, "heat_sink_level": heat_sink_level, "power_mode": power_mode, "secondary": secondary, "ammo": ammo,
-		"rescue_method": rescue_method, "home_manifest": home_manifest.duplicate(), "homecoming_pending": homecoming_pending,
+		"rescue_method": rescue_method, "xylo_reeds": xylo_reeds,
+		"home_manifest": home_manifest.duplicate(), "homecoming_pending": homecoming_pending,
 		"hull": hull, "shields": shields, "sortie_id": sortie_id, "settled_sortie_id": settled_sortie_id,
 		"last_result": last_result, "assisted": assisted, "stats": stats.duplicate(),
 		"combo_kills": combo_kills, "best_streak": best_streak, "combat_score": combat_score, "combo_bonus_credits": combo_bonus_credits,
@@ -416,6 +420,11 @@ func restore(source: Dictionary) -> String:
 	var method: Variant = data.get("rescue_method", vespera_boarding)
 	if method != "" and method not in METHODS.get(data.get("sector"), []):
 		return "Invalid current rescue method."
+	# Older mid-flight saves still know which pallet the pilot loaded.
+	var known_reeds: String = method if data.get("sector") == "xylo" and method in ["pallet", "backup"] else ""
+	if data.get("xylo_reeds", "") not in ["", "pallet", "backup"]:
+		return "Invalid Xylo reed transfer."
+	xylo_reeds = data.get("xylo_reeds", known_reeds)
 	var arrivals: Variant = data.get("home_manifest", {})
 	if not arrivals is Dictionary or not data.get("homecoming_pending", false) is bool:
 		return "Invalid homecoming record."

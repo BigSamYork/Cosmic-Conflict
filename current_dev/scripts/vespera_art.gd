@@ -35,6 +35,19 @@ static func traffic_pod() -> Node3D:
 static func gate_emitter() -> Node3D:
 	return FleetArt.model("gate_projector", "ground")
 
+static func _guideway(batch: GeometryBatch, start: Vector3, end: Vector3) -> void:
+	var edge := Vector3.RIGHT * 1.8
+	batch.surface(PackedVector3Array([start - edge, start + edge, end + edge, end - edge]), PackedInt32Array([0, 1, 2, 0, 2, 3]), HULL)
+	batch.line(start - edge, end - edge, SIGNAL.darkened(0.25))
+	batch.line(start + edge, end + edge, NEON)
+
+static func _branch_track(travel: float, offset: float, side: float) -> Vector3:
+	# Split from the lower pair of tracks and duck under the through line.
+	var dip := smoothstep(0, 24, offset)
+	var point := floor_point(offset + side * (23 - 5 * dip), travel)
+	point.y = 32 - 3 * dip
+	return point
+
 static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 	branching = branching and start + VectorArt.CHUNK_LENGTH > GroundRoute.FORK and start < GroundRoute.REJOIN
 	var key: String = ("vespera_branch:%d" if branching else "vespera_terrain:%d") % int(start)
@@ -48,27 +61,27 @@ static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 	district.seed = hash(Vector2i(roundi(start / VectorArt.CHUNK_LENGTH), 81961))
 	for row in range(8):
 		var travel: float = start + row * 16
+		var offset := GroundRoute.lateral_offset(travel) if branching else 0.0
+		var next_offset := GroundRoute.lateral_offset(travel + 16) if branching else 0.0
 		for column in range(32):
 			var x: float = (column - 16) * 10.0
 			var a: Vector3 = floor_point(x, travel)
 			var b: Vector3 = floor_point(x + 10, travel)
 			var c: Vector3 = floor_point(x + 10, travel + 16)
 			var d: Vector3 = floor_point(x, travel + 16)
+			# The wet pavement uses world coordinates. Extend its outer edge
+			# without stretching the pattern or adding any collision triangles.
+			if column == 31:
+				b.x += offset
+				c.x += next_offset
 			terrain.surface(PackedVector3Array([a, b, c, d]), PackedInt32Array([0, 1, 2, 0, 2, 3]), Color.WHITE)
 		for side in [-1.0, 1.0]:
 			for lane in range(2):
 				var x: float = side * (23 + lane * 4)
-				var a: Vector3 = floor_point(x - 1.8, travel)
-				var b: Vector3 = floor_point(x + 1.8, travel)
-				var c: Vector3 = floor_point(x + 1.8, travel + 16)
-				var d: Vector3 = floor_point(x - 1.8, travel + 16)
-				a.y = 32 + lane * 4
-				b.y = a.y
-				c.y = a.y
-				d.y = a.y
-				batch.surface(PackedVector3Array([a, b, c, d]), PackedInt32Array([0, 1, 2, 0, 2, 3]), HULL)
-				batch.line(a, d, SIGNAL.darkened(0.25))
-				batch.line(b, c, NEON)
+				var lift := Vector3.UP * (33 + lane * 4)
+				_guideway(batch, floor_point(x, travel) + lift, floor_point(x, travel + 16) + lift)
+			if offset > 0 or next_offset > 0:
+				_guideway(batch, _branch_track(travel, offset, side), _branch_track(travel + 16, next_offset, side))
 	for row in range(3):
 		for side in [-1.0, 1.0]:
 			for tier in range(3):
@@ -87,6 +100,17 @@ static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 		batch.truss(Vector3(center.x - 81, 58, center.z), Vector3(center.x + 81, 58, center.z), 5, NEON, 18)
 		for side in [-1.0, 1.0]:
 			batch.line(Vector3(center.x - 81, 54.2, center.z + side * 3), Vector3(center.x + 81, 54.2, center.z + side * 3), SIGNAL)
+	if branching:
+		# Continue the skyline where the fork leaves the main district.
+		# Use the same instanced towers, outside even the widest steering arc.
+		for row in 4:
+			var travel := start + 16 + row * 32 + district.randf_range(-3, 3)
+			var offset := GroundRoute.lateral_offset(travel)
+			if offset < 80:
+				continue
+			var at := floor_point(offset + 90 + (row % 2) * 15, travel)
+			var scale_y := district.randf_range(0.95, 2.6)
+			scenery.append(GroundArt.placement(at, Vector3(1.05, scale_y, 1)))
 	var chunk := GroundArt.finish_chunk(batch.build(), terrain, scenery, "vespera", start, branching)
 	return VectorArt.remember_model(key, chunk) if start < VectorArt.TERRAIN_CACHE_CHUNKS * VectorArt.CHUNK_LENGTH else chunk
 

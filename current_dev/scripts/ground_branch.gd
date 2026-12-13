@@ -89,6 +89,15 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, campaign: Campaign
 				rescue.battery.missile_requested.connect(battery_missile.emit)
 			if not outcome.is_empty():
 				campaign.rescue_method = outcome
+				if sector == "xylo":
+					# The hive later decides the boat's route independently.
+					campaign.xylo_reeds = outcome
+				if outcome != "backup":
+					var points: int = SurfacePatrol.REWARDS[SurfacePatrol.Job.RESCUE] * 10
+					campaign.combat_score += points
+					contract = ("REEDS ABOARD" if outcome == "pallet" else "RESCUE COMPLETE") + " / +%d SCORE" % points
+				else:
+					contract = "BACKUP RESCUE UNDERWAY"
 				patrol.next_job += 1
 				rescue = null
 		elif flight.distance >= Boarding.ENTRY - 510 and flight.hull > 0:
@@ -126,14 +135,17 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, campaign: Campaign
 		messages.append("HAZARD TRENCH COMPLETE / REJOINING MAIN ROUTE")
 	return messages
 
-func fork_notice(distance: float) -> String:
+func fork_notice(distance: float, lateral := 0.0) -> String:
 	if route.locked or distance < GroundRoute.FORK - GroundRoute.WARNING_DISTANCE or distance >= GroundRoute.FORK:
 		return ""
 	var seconds := ceili((GroundRoute.FORK - distance) / FlightState.SPEED)
+	var right := lateral >= GroundRoute.HAZARD_COMMIT_X
+	var choice := "HAZARD" if right else "SAFE"
 	var lanes := "LEFT OR CENTER: SAFE     RIGHT: HAZARD"
 	if rescue_fork:
+		choice = "RELAY WALKER" if right else "PAD COURIER"
 		lanes = "LEFT: PAD COURIER     RIGHT: RELAY WALKER"
-	return "FORK IN %ds\n%s" % [seconds, lanes]
+	return "FORK IN %ds  /  %s\n%s" % [seconds, choice, lanes]
 
 func objective(distance: float) -> String:
 	if is_instance_valid(rescue) and not rescue.prompt.is_empty(): return rescue.prompt

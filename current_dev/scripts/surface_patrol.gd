@@ -143,8 +143,10 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, campaign: Campaign
 	var formation := current in [Job.ESCORT, Job.REPAIR]
 	if formation:
 		# Let the pilot approach, then match speed a little ahead for the transfer.
-		mark += clampf(flight.distance - station_distance + 6.0, 0, 230.0)
+		mark += clampf(flight.distance - station_distance + 10.0, 0, 230.0)
 	main_model.transform = _pose(mark, side, route)
+	lamp.pixel_size = minf(0.026, 0.0007 * maxf(0, mark - flight.distance))
+	lamp.visible = mark > flight.distance + 3.0
 	var range_m := pilot.distance_to(main_model.global_position)
 	if current == Job.SURVEY:
 		return _scan(delta, range_m, campaign, flight)
@@ -227,7 +229,10 @@ func _formation(delta: float, pilot: Vector3, range_m: float, campaign: Campaign
 		progress += delta
 	else:
 		progress = maxf(0.0, progress - delta * 0.5)
-	lamp.text = "%s / HOLD %d%%" % [LABELS[current], mini(100, floori(progress * 50))]
+	if progress > 0:
+		prompt = "%s / HOLD %d%%" % [LABELS[current], mini(100, floori(progress * 50))]
+	else:
+		prompt = BRIEFS[current]
 	if progress < 2.0:
 		return ""
 	if current == Job.ESCORT:

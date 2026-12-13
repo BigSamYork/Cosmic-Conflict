@@ -106,6 +106,7 @@ func verify_arrival_equipment_and_hoops() -> void:
 	rings.drop_from_hit(Vector3(0, 0, 3), Basis.IDENTITY)
 	check(rings.hoop.global_position == Vector3(0, 0, 3), "Salvage opens where the shot landed")
 	var prize: int = rings.value
+	check(rings.symbol.text == "%d CR" % prize, "The ring previews its actual payout")
 	check(rings.advance(0.1, Vector3(6, 0, 8), Vector3(6, 0, -8), state, flight) == 0, "Passing beside a hoop leaves it available")
 	check(rings.advance(0.1, Vector3(1, 0, 8), Vector3(-1, 0, -8), state, flight) == prize and state.credits == prize, "Crossing the opening credits the wallet")
 	check(rings.advance(0.1, Vector3(0, 0, -8), Vector3(0, 0, 8), state, flight) == 0 and state.credits == prize, "A collected hoop cannot pay again")

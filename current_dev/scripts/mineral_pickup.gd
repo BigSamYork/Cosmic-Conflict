@@ -5,6 +5,7 @@ const LIFETIME: float = 12.0
 const COLLECT_RADIUS: float = 2.6
 const TRACTOR_RANGE: float = 32.0
 const TRACTOR_SPEED: float = 65.0
+const SHIELD_CHARGE := 15
 
 var active: bool = true
 var age: float = 0.0

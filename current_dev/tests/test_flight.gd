@@ -47,6 +47,19 @@ func _initialize() -> void:
 	check(not paused.impact(), "One contact cannot drain shields every physics tick")
 	paused.advance(2.1, false)
 	check(paused.impact(), "A later distinct impact is counted")
+	var rolling := FlightState.new()
+	rolling.lateral_limit = FlightState.WIDE_HALF_WIDTH
+	rolling.request_barrel_roll()
+	for step in 18:
+		rolling.advance(1.0 / 60, false)
+	check(rolling.offset.x >= GroundRoute.HAZARD_COMMIT_X and rolling.fork_offset() == 0, "Defensive roll crosses the fork threshold without selecting the hazard lane")
+	rolling.aim.x = 0.2
+	check(rolling.fork_offset() >= GroundRoute.HAZARD_COMMIT_X, "Deliberate steering still selects the right route during a roll")
+	var dodging := FlightState.new()
+	dodging.offset.x = -1
+	dodging.request_evasion()
+	dodging.advance(FlightState.EVADE_DURATION, false)
+	check(dodging.offset.x > 2 and dodging.fork_offset() == 0, "An evasive dash does not choose the hazard route while returning to center")
 	var trainee := FlightState.new()
 	trainee.impact("SHIP COLLISION", 18, true)
 	check(trainee.hull == 82 and trainee.shields == 100, "Training contact demonstrates hull damage through charged shields")

@@ -837,7 +837,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					hud.show_message("CANOPY PARASITE DISLODGED")
 	elif event.is_action_pressed("boss_intel") and mode == Mode.FLIGHT and boss != null and not boss.defeated():
 		sound.play_cue("radar_ping")
-		hud.show_message(boss.objective())
+		hud.show_message(boss.objective() if boss.modules_in_range() else "CLOSING / MODULES OUT OF RANGE")
 		_voice_event("recon_" + boss.sector + ("_orbit" if boss.orbital else "_ground"))
 	elif event.is_action_pressed("radar_range") and mode == Mode.FLIGHT:
 		hud.sensors.cycle_range()
@@ -907,7 +907,7 @@ func _physics_process(delta: float) -> void:
 	if is_campaign:
 		campaign.stats["shots"] += shots
 		if ground_branch != null and campaign.phase == "ground":
-			if ground_branch.route.advance(flight.distance, flight.offset.x):
+			if ground_branch.route.advance(flight.distance, flight.fork_offset()):
 				hud.show_message("HAZARD ROUTE SELECTED / SUPPLIES AHEAD" if ground_branch.route.selected else "SAFE ROUTE SELECTED")
 				sound.play_cue("patrol_gate")
 				_voice_route(ground_branch.route.selected)
@@ -973,7 +973,12 @@ func _physics_process(delta: float) -> void:
 		if mission_world != null and campaign.phase == "asteroids":
 			belt_credits = mission_world.collect_belt_hoops(delta, to_global(previous), camera.global_position, campaign, flight)
 		if collected + belt_credits > 0:
-			hud.show_message("CREDIT HOOP / +%d CR" % (collected + belt_credits) + (" / RETURN TO CENTER" if belt_credits > 0 else ""))
+			var payout := "CREDIT HOOP / +%d CR" % (collected + belt_credits)
+			if belt_credits > 0:
+				if mission_world.perfect_belt():
+					payout = "PERFECT BELT / +%d CR / +%d SCORE" % [collected + belt_credits, MissionWorld.PERFECT_BELT_SCORE]
+				payout += " / RETURN TO CENTER"
+			hud.show_message(payout)
 			sound.play_cue("credit_%d" % maxi(collected, belt_credits))
 	_advance_missiles(delta, previous, camera.position)
 	if is_campaign and flight.hull <= 0.0:
@@ -1027,7 +1032,7 @@ func _physics_process(delta: float) -> void:
 		for message in ground_branch.advance(delta, to_global(previous), camera.global_position, campaign, flight):
 			hud.show_message(message)
 		hud.objective = ground_branch.objective(flight.distance)
-		hud.fork_notice = ground_branch.fork_notice(flight.distance)
+		hud.fork_notice = ground_branch.fork_notice(flight.distance, flight.fork_offset())
 	if mission_world != null and mission_world.advance_webs(delta, previous, camera.position, flight.collision_radius):
 		if _apply_pilot_damage("LASER TRIPWIRE", LaserWeb.DAMAGE):
 			sound.play_cue("tripwire_contact")
@@ -1398,7 +1403,7 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 			return false
 		if collider is BossPart and not collider.unlocked:
 			sound.play_cue("shield_block")
-			hud.show_message(boss.objective() if boss != null else "TARGET SHIELDED")
+			hud.show_message(boss.target_hint(collider) if boss != null else "TARGET SHIELDED")
 			return false
 		if collider is Asteroid and collider.indestructible:
 			sound.play_contact(ImpactSpray.Surface.STONE)
@@ -1687,7 +1692,10 @@ func _advance_salvage(delta: float, previous_pilot: Vector3, pilot: Vector3) -> 
 		if pickup.advance(delta, previous_pilot, pilot, is_campaign and campaign.tractor):
 			if is_campaign:
 				campaign.collect_mineral()
-				hud.show_message("NUTRIENT CARGO RECOVERED" if pickup.biological else "MINERAL CORE RECOVERED")
+				var charge := clampf(flight.max_shields - flight.shields, 0, MineralPickup.SHIELD_CHARGE)
+				flight.shields += charge
+				var recovered := "NUTRIENT CARGO" if pickup.biological else "MINERAL CORE"
+				hud.show_message(recovered + (" / +%d SHIELDS" % roundi(charge) if charge >= 0.5 else " / SHIELDS FULL"))
 				sound.play_cue("salvage_nutrient" if pickup.biological else "salvage_mineral")
 		if not pickup.active:
 			pickup.queue_free()
@@ -2273,7 +2281,24 @@ func _clear_missiles() -> void:
 	missiles.clear()
 	hud.incoming.clear()
 
+func _update_transfer_guide() -> void:
+	hud.guide_radius = 0
+	if not is_campaign:
+		return
+	if campaign.phase == "ground" and ground_branch != null and is_instance_valid(ground_branch.rescue):
+		var rescue := ground_branch.rescue
+		if rescue.wing_light != null:
+			hud.track_transfer(camera, rescue.wing_light.global_position, rescue.WING_RADIUS, rescue.formation / rescue.HOLD_SECONDS, rescue.in_formation)
+		elif campaign.sector == "xylo" and rescue.cargo != null:
+			hud.track_transfer(camera, rescue.cargo.global_position, rescue.REED_RADIUS)
+	elif campaign.phase == "asteroids" and is_instance_valid(rescue_convoy):
+		var light := rescue_convoy.wing_light
+		if light != null and light.visible:
+			var progress := rescue_convoy.formation_time / RescueConvoy.ESCORT_DURATION
+			hud.track_transfer(camera, light.global_position, RescueConvoy.ESCORT_RADIUS, progress, progress > 0)
+
 func _update_contacts() -> void:
+	_update_transfer_guide()
 	var previous_tractor: bool = hud.tractor_active
 	var previous_hazard_alert := _has_hazard_warning()
 	var previous_vent_warning: bool = hud.vent_warning
@@ -2286,6 +2311,10 @@ func _update_contacts() -> void:
 	hud.incoming.clear()
 	var previous_collision := hud.sensors.collision_seconds
 	hud.sensors.belt = mission_world if is_campaign and campaign.phase == "asteroids" else null
+	hud.hoop_labels.clear()
+	for hoops in [credit_hoops, mission_world.belt_hoops if hud.sensors.belt != null else null]:
+		if hoops != null and hoops.hoop != null and hoops.symbol.visible and not camera.is_position_behind(hoops.symbol.global_position):
+			hud.hoop_labels.append(camera.unproject_position(hoops.symbol.global_position))
 	hud.scan_flight_deck(camera, targets, missiles, mineral_pickups, ground_branch.supplies if ground_branch != null else [], director.tracked if is_instance_valid(director.tracked) else null)
 	if is_inf(previous_collision) and is_finite(hud.sensors.collision_seconds):
 		sound.play_cue("hazard_alert")
@@ -2302,7 +2331,7 @@ func _update_contacts() -> void:
 	hud.acid_warning = false
 	if surface_events.warning() and not camera.is_position_behind(surface_events.effect.global_position):
 		var point: Vector3 = surface_events.effect.global_position
-		hud.contacts.append({"screen": camera.unproject_position(point), "distance": camera.global_position.distance_to(point), "color": VectorArt.AMBER, "label": surface_events.warning_text()})
+		hud.contacts.append({"screen": camera.unproject_position(point), "distance": camera.global_position.distance_to(point), "color": VectorArt.AMBER, "label": surface_events.warning_text(), "urgent": true})
 	for field in xylo_fields:
 		if field.kind == XyloField.Kind.ACID and (field.warning() or field.active(field.age)) and camera.global_position.distance_to(field.global_position) < 120 and not camera.is_position_behind(field.global_position):
 			hud.acid_warning = true
@@ -2319,7 +2348,7 @@ func _update_contacts() -> void:
 		var strike_point := lightning.to_global(lightning.landing)
 		if (lightning.warning() or lightning.active(lightning.age)) and camera.global_position.distance_to(strike_point) < 240 and not camera.is_position_behind(strike_point):
 			hud.lightning_warning = true
-			hud.contacts.append({"screen": camera.unproject_position(strike_point + Vector3.UP * 3), "distance": camera.global_position.distance_to(strike_point), "color": VectorArt.AMBER, "label": "LIGHTNING / CLEAR STRIKE POINT"})
+			hud.contacts.append({"screen": camera.unproject_position(strike_point + Vector3.UP * 3), "distance": camera.global_position.distance_to(strike_point), "color": VectorArt.AMBER, "label": "LIGHTNING / CLEAR STRIKE POINT", "urgent": true})
 	for turret in turrets:
 		if not turret.destroyed:
 			hud.radar_jam = maxf(hud.radar_jam, turret.tracking_jammed)
@@ -2371,13 +2400,15 @@ func _update_contacts() -> void:
 			tint = VectorArt.AMBER
 			label = ("RUIN" if target is RuinFall else "ICE") + (" / SHOOT OR KEEP CENTER" if target.warning() else " / FALLING / EVADE" if target.started else " / SHOOT TO CLEAR")
 		elif target is EggShip:
-			label = "BROOD EGG / HOLD FIRE" if target.infested else "NUTRIENT CARGO" if target.cargo else "EGG" if distance < 80 else ""
+			label = "BROOD / HOLD FIRE" if target.infested else "NUTRIENT CARGO" if target.cargo else ""
 			if flight.elapsed > 12:
 				_voice_event("xylo_egg")
 		var contact := {"screen": camera.unproject_position(target.aim_point()), "distance": distance, "color": tint, "label": label}
+		if target is FallingIce or (target is EggShip and target.infested):
+			contact["urgent"] = true
 		if target is BossPart:
 			contact["boss_part"] = true
-			contact["shielded"] = target.shield_cover != null and not target.unlocked
+			contact["shielded"] = not target.unlocked
 			var offset_sq := cursor.distance_squared_to(contact.screen)
 			if boss != null and offset_sq < focus_radius_squared:
 				closest_module = contact
@@ -2386,6 +2417,8 @@ func _update_contacts() -> void:
 		hud.contacts.append(contact)
 	if focused_part != null:
 		closest_module["focused_module"] = boss.target_hint(focused_part)
+		if focused_part.unlocked:
+			closest_module["module_health"] = float(focused_part.armor) / focused_part.maximum_armor
 	if hud.vent_warning and not previous_vent_warning:
 		_voice_event("ignis_vent")
 	if hud.gate_warning and not previous_gate_warning:
@@ -2397,7 +2430,7 @@ func _update_contacts() -> void:
 		for supply in ground_branch.supplies:
 			var distance: float = camera.global_position.distance_to(supply.global_position)
 			if supply.active and supply.is_visible_in_tree() and distance < 250 and not camera.is_position_behind(supply.global_position):
-				hud.contacts.append({"screen": camera.unproject_position(supply.global_position), "distance": distance, "color": supply.color(), "label": supply.label(campaign, flight)})
+				hud.contacts.append({"screen": camera.unproject_position(supply.global_position), "distance": distance, "color": supply.color(), "label": supply.label(campaign, flight), "urgent": true})
 	for pickup in mineral_pickups:
 		hud.tractor_active = hud.tractor_active or pickup.being_pulled
 		if pickup.active and not camera.is_position_behind(pickup.global_position) and camera.position.distance_to(pickup.global_position) < 200:
@@ -2560,6 +2593,7 @@ func _apply_settings() -> void:
 
 func _clear_stage(preserve_boss_radio := false) -> void:
 	interference.cancel()
+	hud.guide_radius = 0
 	rescue_convoy = null # Parented to world; world owns its lifetime.
 	hud.story_seconds = 0
 	if not preserve_boss_radio:
@@ -4659,6 +4693,15 @@ func _finish_automation() -> void:
 	print("PILOT_SYSTEMS power=%s heat=%.2f overheats=%d cooling=%d" % [flight.power_mode, flight.heat, flight.overheat_events, flight.heat_sink_level])
 	print("TACTICS evasions=%d deflections=%d shield_blocks=%d gunship_stuns=%d" % [flight.evasions, flight.deflections, blocked_primary_hits, stunned_gunships])
 	print("AUTOMATION_FAILURES=", automation_failures)
+	# Fixed-FPS runs can dock and exit between two audio mixes. Let the
+	# audio thread release the final engine and docking streams first.
+	if sound.playback_enabled:
+		set_process(false)
+		set_physics_process(false)
+		sound.stop_all()
+		var drain_until := Time.get_ticks_msec() + 100
+		while Time.get_ticks_msec() < drain_until:
+			await get_tree().process_frame
 	get_tree().quit(automation_failures)
 
 func _exit_tree() -> void:

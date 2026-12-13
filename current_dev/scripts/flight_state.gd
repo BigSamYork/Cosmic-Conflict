@@ -218,6 +218,13 @@ func steering_target() -> Vector2:
 			desired.y = held_offset.y
 	return desired
 
+func fork_offset() -> float:
+	# A defensive roll or dash can cross the fork by itself. Use the
+	# commanded lane while the maneuver and its steering recovery play out.
+	if evade_cooldown > EVADE_COOLDOWN - ROLL_DURATION - 0.4 or contact_recovery > 0:
+		return steering_target().x
+	return offset.x
+
 func request_barrel_roll() -> String:
 	if complete() or hull <= 0.0:
 		return "ROLL UNAVAILABLE"

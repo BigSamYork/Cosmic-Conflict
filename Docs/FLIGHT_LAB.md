@@ -38,8 +38,9 @@ transfer; ammunition is limited by the new bay. Ejection costs the active hull
 and its fittings, not parked ships. Older saves with ejections don't identify
 which hulls survived, so receipts alone don't restore those ships.
 
-The ground fork now gives about 20 seconds' warning. Left or center stays on
-the safe route; steer deliberately right for the hazard route. The two routes
+The ground fork gives about 20 seconds' warning and previews your route.
+Left or center stays on the safe route. Steer right for the hazard route.
+During a roll or dash, the fork follows your steering input. The two routes
 separate by up to 116 m before rejoining.
 
 ## Orbital encounters
@@ -57,7 +58,11 @@ The six evacuations can be flown in any order. Meet the local crew on approach:
 | Thalassa | Listen for three knocks and fly beside the tug to guide its cradle. The maintenance section comes home with the Aegis-4, even if a long cable is needed. |
 | Kharon | Left: cover the pad courier. Right: disable the walker at the wired relay. Hear all three pilots read back their coordinates before they jump. |
 
-A missed transfer has an alternate rescue; it doesn't lock the campaign.
+For wing transfers, steer the ship into the green ring beside the transport
+and hold position as the ring fills. Direct rescues on Ignis, Cryo, Xylo,
+Thalassa and Kharon earn 360 points. A missed transfer has an alternate rescue
+and the campaign continues. Xylo records the reed pickup separately from
+the clinic boat's route.
 Astra adds the outcome to the arrivals manifest only on successful docking.
 Ejection doesn't rescue anyone. The first six-world tour closes with Lark's
 roll call and two knocks before the medal. Old saves keep their original
@@ -117,13 +122,16 @@ Combat ships with a clear nose-on firing line can fire lasers; cover blocks them
 | Thalassa Reach | Light interceptors fire forked salvos from opposite wingtips. |
 | Kharon Dunes | Heavy sentries periodically brake and turn their shields toward you. Flank them. |
 
-Shoot down a target, then fly through the green **$** hoop. Ground drops
+Shoot down a target, then fly through the green hoop. Its value appears
+above the rim. Amber pointers mark prizes of 500 credits or more. Ground drops
 move into the flight lane when the target is too low or far to the side.
 Each hoop pays once. A 100-credit drop is common (60%). A 1,000-credit
 drop is rare (1%).
 
 In the belt, look for three extra 100-credit hoops on the right, left and
-right. Return to center after each pass. Staying centered skips these hoops.
+right. Return to center after each pass. The panel below your score tracks
+each pass. Collect all three for 600 bonus points. Staying centered skips
+these hoops.
 On your first successful rescue after both bosses, Astra brings a balance
 below 200 credits up to 200 so you can afford a first upgrade.
 
@@ -199,6 +207,8 @@ station music continues. Asteroid artwork now takes less time to generate.
   larger hitboxes, distinct supplied heavy cockpits and battleship silhouettes.
   They are actual purchasable player hulls, not hostile ships or scenery unlocks.
   Existing upgrades transfer on purchase; ejection loses the hull/equipment.
+- During pursuit, the countdown shows when boss modules come into range.
+  Aim at a module to check its armor or see what still protects it.
 - Each boss carries two rotating scanners. Six baseline hits destroy one.
   Each loss increases the firing interval by 25% of the original interval.
   On Vespera, the scanners also power the phase prism's shield.
@@ -877,6 +887,8 @@ missile is launched rather than maintaining a straight intercept course.
 Mine gold rocks early enough to collect their cores as you approach. Without
 a tractor, steer through the core; with a tractor, remain within 32 meters
 with a clear line of sight. The cyan tether shows when the tractor has a lock.
+Every recovered core or nutrient pod restores up to 15 shield points, whether
+you fly through it or use the tractor.
 
 Shoot violet rocks from a distance. Each newly ignited core has its own warning
 fuse, so a chain can continue toward your flight path. Blast damage can break a
