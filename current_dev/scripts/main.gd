@@ -76,7 +76,7 @@ var rotor_mount := Node2D.new()
 var rotors: Array[Sprite2D] = []
 var rotor_speed: float = 0.0
 var rotor_phase: float = 0.0
-var muzzle_points := PackedVector2Array([Vector2(548, 480), Vector2(828, 480)])
+var muzzle_points := PackedVector2Array([Vector2(488, 544), Vector2(888, 544)])
 var player_probe_shape := SphereShape3D.new()
 var player_probe := PhysicsShapeQueryParameters3D.new()
 var canyon_normal := Vector3.UP
@@ -429,7 +429,7 @@ func _build_cockpit() -> void:
 		rotor.texture = preload("res://assets/guns/plasma_rotor.png")
 		rotor.hframes = 8
 		rotor.vframes = 4
-		rotor.position = Vector2(948 if right else 428, 456)
+		rotor.position = Vector2(1052 if right else 324, 528)
 		rotor.flip_h = right
 		rotor_mount.add_child(rotor)
 		rotors.append(rotor)
@@ -489,7 +489,7 @@ func _set_cockpit(ship: String, primary_level: int = 0) -> void:
 		display_ship.visible = shown
 	elif display_ship != null and display_ship.get_meta("primary_level") != equipped:
 		GunAppearance.fit_exterior(display_ship, ship, equipped)
-	muzzle_points = PackedVector2Array([Vector2(548, 480), Vector2(828, 480)]) if cockpit_skin.is_empty() else GunAppearance.muzzle_points(equipped)
+	muzzle_points = PackedVector2Array([Vector2(488, 544), Vector2(888, 544)]) if cockpit_skin.is_empty() else GunAppearance.muzzle_points(equipped)
 
 func _build_world(training: bool = true) -> void:
 	var sector: String = campaign.sector if not training and campaign != null else "ignis"

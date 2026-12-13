@@ -12,27 +12,29 @@ void fragment() {
 	vec2 slope = vec2(dFdx(light), dFdy(light));
 	vec2 p = UV * vec2(1376.0, 768.0);
 	float side = min(p.x, 1376.0 - p.x);
-	bool combiner = side > 490.0 && p.y > 66.0 && p.y < 199.0;
-	bool canopy = p.y < 425.0 || (side < 200.0 && p.y < 592.0);
-	bool sill = p.y >= 592.0 && side < 240.0;
-	if (metal.a > 0.0 && ((canopy && !combiner) || sill)) {
-		float along = p.y + side * (sill ? 0.55 : 0.27);
-		float band = mod(along, 156.0);
-		float marking = (1.0 - smoothstep(bands.x - 1.0, bands.x, mod(band, bands.y))) *
+	bool combiner = side > 486.0 && p.y > 60.0 && p.y < 196.0;
+	// Smoothly cover upper canopy arches and outer metallic canopy sills without hard cutoffs,
+	// leaving glass edge glints (alpha < 0.92), rubber seals, and dark elastomer coaming untouched.
+	float canopy_zone = (1.0 - smoothstep(520.0, 566.0, p.y)) * (combiner ? 0.0 : 1.0);
+	float sill_zone = smoothstep(535.0, 575.0, p.y) * (1.0 - smoothstep(195.0, 242.0, side));
+	float coverage = clamp(max(canopy_zone, sill_zone), 0.0, 1.0);
+	float alloy_mask = smoothstep(0.16, 0.25, light);
+	if (metal.a > 0.92 && coverage > 0.005 && alloy_mask > 0.01) {
+		float along = p.y + side * (sill_zone > canopy_zone ? 0.52 : 0.27);
+		float band = mod(along, 168.0);
+		float marking = (1.0 - smoothstep(bands.x - 1.2, bands.x + 0.5, mod(band, bands.y))) *
 			(1.0 - step(bands.y * bands.z, band));
 		vec3 paint = mix(enamel.rgb, stripe.rgb, marking);
-		float relief = 0.10 + min(light * 1.65, 1.0);
 		float cyan_light = smoothstep(0.06, 0.23, metal.b - metal.r);
-		float coverage = sill ? 1.0 - smoothstep(152.0, 240.0, side) : 1.0;
-		// Catch the bevels and fasteners already present in each hull's
-		// artwork. Worn high points show bare metal through the enamel.
-		float worn = smoothstep(0.32, 0.65, light);
-		float bevel = clamp(dot(slope, vec2(0.44, 0.89)) * 3.2, 0.0, 0.65);
-		float gloss = 1.0 - smoothstep(0.0, 48.0, abs(along - 296.0));
-		vec3 coated = metal.rgb * 0.55 + paint * relief * 0.86;
-		coated = mix(coated, metal.rgb * vec3(0.84, 0.94, 1.0), worn);
-		coated += vec3(0.58, 0.82, 1.0) * (bevel + gloss * 0.17 * relief);
-		metal.rgb = mix(metal.rgb, coated, 0.85 * coverage * (1.0 - cyan_light));
+		// Preserve 3D cylindrical tube shading, brushed grain, seams, and specular highlights.
+		float micro_relief = clamp(light * 1.55, 0.05, 1.18);
+		float spec_keep = smoothstep(0.50, 0.82, light);
+		float bevel = clamp(dot(slope, vec2(0.44, 0.89)) * 2.1, 0.0, 0.34);
+		vec3 anodized = mix(metal.rgb * (0.32 + 0.95 * paint), paint * micro_relief, 0.34);
+		anodized = mix(anodized, metal.rgb * vec3(0.96, 0.99, 1.03), spec_keep * 0.78);
+		anodized += vec3(0.52, 0.76, 0.94) * bevel * 0.38;
+		float blend = (sill_zone > canopy_zone ? 0.56 : 0.72) * coverage * alloy_mask * (1.0 - cyan_light);
+		metal.rgb = mix(metal.rgb, clamp(anodized, vec3(0.0), vec3(1.0)), blend);
 	}
 	COLOR = metal;
 }
