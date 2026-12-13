@@ -1,11 +1,11 @@
 class_name CanopyParasite
 extends Node3D
 
+const ROLL_WINDOW := 1.2
 const LEAP := 0.58
 const LATCH := 15.0
 const SLIDE := 0.85
 const BITES := 5
-const ROLL_WINDOW := 1.2
 const INTERVAL := LATCH / BITES
 const HULL_FRACTION := 0.10
 const SKIN := preload("res://shaders/canopy_skin.gdshader")
