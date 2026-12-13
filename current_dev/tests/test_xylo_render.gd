@@ -209,6 +209,16 @@ func verify_swamp() -> void:
 	check(silhouette.end.y > 550 and silhouette.end.y < highest_gun - 8.0, "The entire rendered grip reaches the lower edge of the outline and clears all three gun mounts")
 	var planted_toe: Node3D = hatchling.toe_prints.get_child(0)
 	var footprint := planted_toe.global_position
+	# Exercise the baked joint tags, including the OpenGL uniform array.
+	# Move a single elbow and check the opposite set of limbs is undisturbed.
+	var bent := hatchling.legs.duplicate()
+	bent[2].z = 1.0
+	hatchling.skin.set_shader_parameter(&"legs", bent)
+	await RenderingServer.frame_post_draw
+	var isolated: Image = root.get_texture().get_image()
+	check(changed(latch, isolated, Rect2i(420, 150, 290, 365)) > 1000, "The port elbow visibly flexes")
+	check(changed(latch, isolated, Rect2i(1200, 150, 400, 365)) < 30, "The opposite footholds remain stable")
+	hatchling.skin.set_shader_parameter(&"legs", hatchling.legs)
 	check(not hatchling.breached and not hatchling.tongue.visible, "The glass is intact when the body first latches")
 	game.computer_voice.set_level(75, false)
 	game._advance_parasites(CanopyParasite.BREACH_TIME - 0.6 + 0.5)

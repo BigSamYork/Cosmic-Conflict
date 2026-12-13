@@ -1502,6 +1502,7 @@ func _advance_parasites(delta: float) -> void:
 	if parasites.is_empty():
 		return
 	var audible := false
+	var shade := 0.0
 	for i in range(parasites.size()-1, -1, -1):
 		var hatchling := parasites[i]
 		var glass_was_intact := not hatchling.breached
@@ -1516,13 +1517,17 @@ func _advance_parasites(delta: float) -> void:
 		if bites > 0 and flight.hull > 0:
 			_apply_pilot_damage("CANOPY PARASITE", flight.max_hull * CanopyParasite.HULL_FRACTION * bites / CanopyParasite.BITES, true)
 		audible = audible or hatchling.gripping()
+		shade = maxf(shade, hatchling.shadow_strength())
 		if hatchling.finished():
 			hatchling.hide()
 			hatchling.queue_free()
 			parasites.remove_at(i)
+	_set_canopy_shade(shade)
 	sound.set_parasite_audible(audible)
 
 func _clear_parasites() -> void:
+	if not parasites.is_empty():
+		_set_canopy_shade(0.0)
 	for hatchling in parasites:
 		hatchling.hide()
 		hatchling.queue_free()

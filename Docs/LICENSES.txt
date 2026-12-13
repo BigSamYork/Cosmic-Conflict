@@ -45,6 +45,8 @@ Computer dialogue combines text supplied by the project owner with original
 additional lines. The voices of Lark and Captain Tomas Vale were rendered
 locally with Resemble AI's Chatterbox-Turbo (MIT). Both character references
 derive from the model's built-in synthetic sample. The game ships the audio.
+Vale's canopy breach line combines his Chatterbox-Turbo shouts with a scream
+generated locally using MOSS-SoundEffect v2.0.
 The twelve boss voices use the same synthetic source cast, with individual
 pitch, pace, resonance, and transmission effects rendered with FFmpeg.
 https://github.com/resemble-ai/chatterbox

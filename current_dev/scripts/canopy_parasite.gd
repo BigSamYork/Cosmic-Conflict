@@ -5,12 +5,14 @@ const LEAP := 0.58
 const LATCH := 15.0
 const SLIDE := 0.85
 const BITES := 5
+const INTERVAL := LATCH / BITES
 const HULL_FRACTION := 0.10
 const SKIN := preload("res://shaders/canopy_skin.gdshader")
 const BREACH_TIME := 1.65 # Seconds after latch.
 const BODY_DEPTH := 1.45
 const CLOSE_DEPTH := 1.20
 const MOUTH := Vector3(0, 0.05, 0.44)
+const THROAT := Vector3(0, 0.05, 0.18)
 const CENTER_MOUTH := Vector2(0.475, 0.318)
 # Local Z of the flattened toe pads on the pilot-facing side of the mesh.
 const PAD_PLANE := 0.49
@@ -29,21 +31,25 @@ var made_hole := false
 var wound: MeshInstance3D
 var toe_prints := Node3D.new()
 var film := ShaderMaterial.new()
+var skin := ShaderMaterial.new()
+var legs := PackedVector4Array()
 
 func launch(camera: Camera3D, at: Vector3, tilt: float, reduced: bool) -> void:
 	pilot = camera
-	emergence = at
+	# Solve the intercept in the pilot's frame. A ship at belt speed can
+	# pass the broken egg before the hatchling reaches the canopy.
+	emergence = pilot.to_local(at)
 	lean = tilt
 	reduced_motion = reduced
 	pilot.add_child(self)
 	body.mesh = FleetArt.mesh_for("canopy_parasite", "ground")
-	var material := ShaderMaterial.new()
-	material.shader = SKIN
-	body.material_override = material
+	skin.shader = SKIN
+	body.material_override = skin
+	legs.resize(8)
 	add_child(body)
 	add_child(toe_prints)
 	var pad := QuadMesh.new()
-	pad.size = Vector2(0.39, 0.49)
+	pad.size = Vector2(0.34, 0.38)
 	film.shader = preload("res://shaders/canopy_contact.gdshader")
 	pad.material = film
 	# The eight toe centres come from the ventral mesh in build_walkers.py.
@@ -61,8 +67,8 @@ func launch(camera: Camera3D, at: Vector3, tilt: float, reduced: bool) -> void:
 	# The shader bends the rings along two curves that share a tangent at
 	# the opening in the glass.
 	var tube := CylinderMesh.new()
-	tube.rings = 60
-	tube.radial_segments = 18
+	tube.rings = 99
+	tube.radial_segments = 32
 	tube.cap_top = false
 	tube.cap_bottom = false
 	tongue.mesh = tube
@@ -71,8 +77,8 @@ func launch(camera: Camera3D, at: Vector3, tilt: float, reduced: bool) -> void:
 	tongue.custom_aabb = AABB(Vector3(-5, -5, -5), Vector3(10, 10, 10))
 	add_child(tongue)
 	var hook_rings := CylinderMesh.new()
-	hook_rings.rings = 11
-	hook_rings.radial_segments = 10
+	hook_rings.rings = 23
+	hook_rings.radial_segments = 14
 	hook_rings.cap_top = false
 	hook_rings.cap_bottom = false
 	for index in range(4):
@@ -99,7 +105,8 @@ func advance(delta: float) -> int:
 	var reach := clampf(age / LEAP, 0, 1)
 	var release := clampf((age - LEAP - LATCH) / SLIDE, 0, 1)
 	body.set_instance_shader_parameter(&"grip_age", attached_time * (0.3 if reduced_motion else 1.0))
-	var pressure := smoothstep(0.83, 1.0, reach) * (1.0 - smoothstep(0.0, 0.25, release))
+	var peel := smoothstep(0.34, 0.86, release)
+	var pressure := smoothstep(0.76, 1.0, reach) * (1.0 - peel)
 	body.set_instance_shader_parameter(&"pressure", pressure)
 	body.set_instance_shader_parameter(&"wide_grip", pressure if close_latch else 0.0)
 	# The toe pads arrest the fall. The abdomen carries on towards the
@@ -108,6 +115,16 @@ func advance(delta: float) -> int:
 	body.set_instance_shader_parameter(&"compression", compression)
 	film.set_shader_parameter(&"squeeze", compression)
 	var amplitude := 0.30 if reduced_motion else 1.0
+	# Phase zero is the actual damage boundary. Load the rib cage before
+	# the bite and pull the shoulders back as the jaw shuts.
+	var beat := fposmod(attached_time, INTERVAL)
+	var load_up := smoothstep(INTERVAL - 0.82, INTERVAL - 0.24, beat) * (1.0 - smoothstep(INTERVAL - 0.19, INTERVAL, beat))
+	var snap := smoothstep(INTERVAL - 0.16, INTERVAL, beat) + (1.0 - smoothstep(0.0, 0.36, beat)) * smoothstep(0.4, 0.6, attached_time)
+	snap *= 1.0 - smoothstep(0.0, 0.5, release)
+	var gape := smoothstep(0.48, 1.25, attached_time) * (1.0 - smoothstep(LATCH - 0.58, LATCH, attached_time))
+	skin.set_shader_parameter(&"jaw", Vector3(gape, load_up, snap) * amplitude)
+	skin.set_shader_parameter(&"activity", amplitude)
+	_pose_legs(age - LEAP, reach, release, (load_up - snap) * amplitude)
 	body.set_instance_shader_parameter(&"left_lobe", _lobe_motion(age - LEAP, -1.0) * amplitude)
 	body.set_instance_shader_parameter(&"right_lobe", _lobe_motion(age - LEAP, 1.0) * amplitude)
 	var side := -1.0 if lean < 0.0 else 1.0
@@ -122,29 +139,59 @@ func advance(delta: float) -> int:
 		var mouth_offset := Basis(Vector3.BACK, roll) * (MOUTH * latch_scale)
 		var mouth_pixel := rect.position + rect.size * CENTER_MOUTH
 		seat = pilot.to_local(pilot.project_position(mouth_pixel, depth - mouth_offset.z)) - mouth_offset
-	var start := pilot.to_local(emergence)
 	var remaining := pow(1.0 - reach, 3)
 	if not reduced_motion:
 		# A plain ease-out floats to a stop against the glass. Retain up to
 		# 27 m/s of closing speed at impact, even for distant hatches.
-		var momentum := minf(1.0, 27.0 * LEAP / maxf(start.distance_to(seat), 0.01))
+		var momentum := minf(1.0, 27.0 * LEAP / maxf(emergence.distance_to(seat), 0.01))
 		remaining += momentum * reach * reach * (1.0 - reach)
-	position = start.lerp(seat, 1.0 - remaining)
-	position.y += half_height * (sin(reach * PI) * 0.5 + 3.5 * release * release)
-	position.x += lean * half_height * release
+	position = emergence.lerp(seat, 1.0 - remaining)
+	# The last pair lets go before the air stream takes the animal away.
+	var lift := maxf(0.0, (release - 0.34) / 0.66)
+	position.y += half_height * (sin(reach * PI) * 0.5 + 3.9 * lift * lift)
+	position.x += lean * half_height * lift
 	position.x += side * half_height * sin(reach * PI) * 0.9
-	rotation = Vector3((1 - reach) * 0.95, (1 - reach) * 0.65, roll + release * 0.32)
+	var bank := side * sin(reach * PI) * 0.87 * amplitude
+	rotation = Vector3((1 - reach) * 0.95 - peel * 1.1 * amplitude, (1 - reach) * 0.65, roll + bank + lift * 1.12 * amplitude)
 	scale = (Vector3.ONE * 1.6).lerp(latch_scale, reach)
-	toe_prints.visible = reach >= 1.0 and release < 0.025
+	toe_prints.visible = reach >= 1.0 and release < 0.96
+	if toe_prints.visible:
+		# Residual suction rings stay on the pane throughout the roll away.
+		toe_prints.transform = transform.affine_inverse() * Transform3D(Basis(Vector3.BACK, roll).scaled_local(latch_scale), seat)
+		film.set_shader_parameter(&"residue", smoothstep(0.12, 0.96, release))
 	if reach >= 1.0:
-		_advance_tongue(attached_time, rect, side, half_height, depth)
+		_advance_tongue(attached_time, rect, side, half_height, depth, beat)
 	else:
 		tongue.hide()
 	return count
 
+func _pose_legs(t: float, reach: float, release: float, strain: float) -> void:
+	# Delay the trailing side by half a step. Lock each toe as its own
+	# suction seal forms, then free the lowermost pair first on departure.
+	for i in legs.size():
+		var row := i % 4
+		var order := row * 2 + (1 if i >= 4 else 0)
+		var touch := order * 0.028
+		var planted := smoothstep(touch - 0.045, touch + 0.046, t)
+		var detach := (7 - order) * 0.032
+		var curl := smoothstep(detach, detach + 0.115, release)
+		var fold := 1.0 - smoothstep(0.22 + touch, 0.92 + touch, reach + maxf(t, 0.0))
+		var spring := maxf(0.0, t - touch)
+		var push := sin(26.0 * spring) * exp(-6.3 * spring)
+		push += (0.29 * sin(4.6 * t - i * 1.7) + 0.84 * strain) * planted
+		if reduced_motion:
+			fold *= 0.3
+			push = 0.0
+			curl *= 0.3
+		legs[i] = Vector4(fold, planted, push, curl)
+		var seal := toe_prints.get_child(i) as MeshInstance3D
+		seal.visible = planted > 0.12
+		seal.scale = Vector3.ONE * (0.52 + 0.48 * planted + 0.12 * push)
+	skin.set_shader_parameter(&"legs", legs)
+
 func _lobe_motion(t: float, side: float) -> Vector3:
-	# The free ends lag the impact, then pick up the tongue's side-to-side
-	# pull. Different periods keep the two lobes from swinging in lockstep.
+	# Each side of the lower mantle lags the impact, then picks up the
+	# tongue's side-to-side pull. The skin shader blends across the midline.
 	var landed := maxf(t, 0.0)
 	var rate := 11.0 + 0.9 * side
 	var landing := exp(-2.4 * landed) * sin(rate * landed)
@@ -158,7 +205,7 @@ func _lobe_motion(t: float, side: float) -> Vector3:
 	stretch += 0.21 * exp(-2.3 * peel) * sin(8.5 * peel)
 	return Vector3(swing, stretch, 0.10 * landing - 0.13 * recoil + 0.031 * sin(t * 3.8 + side))
 
-func _advance_tongue(t: float, rect: Rect2, side: float, half_height: float, depth: float) -> void:
+func _advance_tongue(t: float, rect: Rect2, side: float, half_height: float, depth: float, beat: float) -> void:
 	var glass_depth := depth - scale.z * PAD_PLANE
 	var pane_uv := Vector2(0.545, 0.385) if side < 0.0 else Vector2(0.645, 0.34)
 	var pane_point := rect.position + rect.size * pane_uv
@@ -173,7 +220,7 @@ func _advance_tongue(t: float, rect: Rect2, side: float, half_height: float, dep
 		if made_hole:
 			wound.set_instance_shader_parameter(&"opening", minf(1.0, 0.38 + since * 4.0))
 			wound.set_instance_shader_parameter(&"shard_time", 0.7 if reduced_motion else minf(0.7, since))
-	var retract := 1.0 - smoothstep(LATCH - 1.0, LATCH - 0.1, t)
+	var retract := 1.0 - smoothstep(LATCH - 0.36, LATCH, t)
 	# Probe the pane, recoil slightly, then drive through in a single jab.
 	var press := smoothstep(BREACH_TIME - 0.68, BREACH_TIME, t)
 	if not reduced_motion:
@@ -182,20 +229,25 @@ func _advance_tongue(t: float, rect: Rect2, side: float, half_height: float, dep
 	tongue.visible = press > 0.005
 	if not tongue.visible:
 		return
-	var grasp := (0.5 + 0.5 * cos(since * 2.6)) * smoothstep(0.0, 0.36, since) * retract
-	if not reduced_motion:
-		# Drive the open hooks towards the pilot on the first strike.
-		grasp = maxf(grasp, smoothstep(0.0, 0.14, since) * (1.0 - smoothstep(0.14, 0.42, since)))
+	# Follow the initial breach with a feint, a held aim and a rapid
+	# extension. Vary the attack side without drifting off the bite clock.
+	var first := smoothstep(0.0, 0.14, since) * (1.0 - smoothstep(0.16, 0.59, since))
+	var strike := smoothstep(2.48, 2.79, beat) + 1.0 - smoothstep(0.0, 0.43, beat)
+	var feint := smoothstep(0.68, 1.27, beat) * (1.0 - smoothstep(1.27, 1.93, beat))
+	var grasp := maxf(first, strike + feint * 0.51) * (0.48 if reduced_motion else 1.0)
 	var sway := 0.38 if reduced_motion else 1.0
 	var aim_center := Vector2(0.61, 0.465) if side < 0.0 else Vector2(0.484, 0.421)
-	var sweep := Vector2(-side * 0.067 * sin(since * 2.33), 0.031 * cos(since * 2.2))
+	var sweep := Vector2(-side * 0.119 * sin(since * 1.74), 0.049 * cos(since * 2.2))
+	sweep.x += side * 0.076 * strike
 	var aim := rect.position + rect.size * (aim_center + sweep * sway)
-	var tip := pilot.to_local(pilot.project_position(aim, lerpf(0.73, 0.41, grasp)))
+	var tip := pilot.to_local(pilot.project_position(aim, lerpf(0.72, 0.324, grasp)))
 	var local := transform.affine_inverse()
-	var gate := MOUTH.lerp(local * hole, press)
+	var gate := THROAT.lerp(local * hole, press)
 	var thrust := smoothstep(0.0, 0.34 if reduced_motion else 0.14, since) * retract
-	var end := gate.lerp(local * tip, thrust * (0.53 + 0.47 * grasp))
-	muscle.set_shader_parameter(&"mouth", MOUTH)
+	# The aim depth already accounts for extension. Keep the wrist inside
+	# the cockpit between strikes until the final withdrawal.
+	var end := gate.lerp(local * tip, thrust)
+	muscle.set_shader_parameter(&"mouth", THROAT)
 	muscle.set_shader_parameter(&"gate", gate)
 	muscle.set_shader_parameter(&"tip", end)
 	muscle.set_shader_parameter(&"eye", local * Vector3.ZERO)
@@ -203,8 +255,10 @@ func _advance_tongue(t: float, rect: Rect2, side: float, half_height: float, dep
 	muscle.set_shader_parameter(&"sway", sway)
 	muscle.set_shader_parameter(&"pulse", t * (0.72 if reduced_motion else 1.0))
 	# Hold the four hooks out as the tongue searches, then snap them inward.
-	var opening := 0.5 + 0.5 * sin(since * (3.0 if reduced_motion else 4.2) + 0.47*sin(since*2.1))
-	muscle.set_shader_parameter(&"aperture", thrust * smoothstep(0.12, 0.74, opening))
+	var opening := smoothstep(0.54, 1.16, beat) * (1.0 - smoothstep(1.25, 1.57, beat))
+	opening += smoothstep(1.65, 1.97, beat) * (1.0 - smoothstep(2.26, 2.58, beat))
+	opening += smoothstep(2.68, 2.79, beat) * (1.0 - smoothstep(2.81, 2.99, beat))
+	muscle.set_shader_parameter(&"aperture", thrust * opening)
 
 func _puncture(side: float) -> void:
 	var slot := "PortPuncture" if side < 0.0 else "StarboardPuncture"
@@ -222,6 +276,13 @@ func _puncture(side: float) -> void:
 	wound.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pilot.add_child(wound)
 	wound.add_to_group(&"punctured_canopy")
+
+func shadow_strength() -> float:
+	if reduced_motion:
+		return 0.0
+	var arrival := smoothstep(LEAP - 0.24, LEAP + 0.11, age)
+	var departure := smoothstep(LEAP + LATCH, LEAP + LATCH + SLIDE, age)
+	return (0.68 if lean < 0.0 else 0.29) * arrival * (1.0 - departure)
 
 func gripping() -> bool:
 	return age >= LEAP and age < LEAP + LATCH + SLIDE
