@@ -5,6 +5,7 @@ const LEAP := 0.58
 const LATCH := 15.0
 const SLIDE := 0.85
 const BITES := 5
+const ROLL_WINDOW := 1.2
 const INTERVAL := LATCH / BITES
 const HULL_FRACTION := 0.10
 const SKIN := preload("res://shaders/canopy_skin.gdshader")
@@ -19,6 +20,7 @@ const PAD_PLANE := 0.49
 
 var age := 0.0
 var bites := 0
+var dislodged := false
 var emergence: Vector3
 var lean := 0.0
 var pilot: Camera3D
@@ -90,11 +92,21 @@ func launch(camera: Camera3D, at: Vector3, tilt: float, reduced: bool) -> void:
 		tongue.add_child(claw)
 	advance(0.0)
 
+func can_shake_off() -> bool:
+	var next_bite := LEAP + (bites + 1) * LATCH / BITES
+	return breached and not dislodged and bites < BITES and age >= next_bite - ROLL_WINDOW
+
+func shake_off() -> void:
+	if can_shake_off():
+		dislodged = true
+		# Use the existing peel animation without charging any skipped bites.
+		age = LEAP + LATCH
+
 # Return newly due bites, including every crossed boundary on a long physics step.
 func advance(delta: float) -> int:
 	age += delta
 	var attached_time := clampf(age - LEAP, 0.0, LATCH)
-	var due := mini(BITES, floori(attached_time * BITES / LATCH + 0.000001))
+	var due := bites if dislodged else mini(BITES, floori(attached_time * BITES / LATCH + 0.000001))
 	var count := due - bites
 	bites = due
 	var rect := pilot.get_viewport().get_visible_rect()

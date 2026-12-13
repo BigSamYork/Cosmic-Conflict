@@ -9,6 +9,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	await verify_named_games()
+	verify_rescue_stipend()
 	var state := CampaignState.new()
 	var combo := CampaignState.new()
 	for _i in range(4):
@@ -253,6 +254,34 @@ func run() -> void:
 	await process_frame
 	print("CAMPAIGN_TEST_FAILURES=", failures)
 	quit(failures)
+
+func verify_rescue_stipend() -> void:
+	for balance: int in [0, 100, 200, 350]:
+		var state := CampaignState.new()
+		state.reward(balance)
+		state.stats["bosses"] = 2
+		state.rescue_method = "mold"
+		var ejected := state.copy()
+		ejected.eject()
+		check(ejected.credits == balance and ejected.debrief["rescue"] == 0, "Ejection forfeits the first-rescue payment")
+		state.dock(true)
+		var expected := maxi(balance, 200)
+		check(state.credits == expected and state.earned == expected and state.debrief["rescue"] == expected - balance, "First rescue tops up a %d CR wallet only to the starter budget" % balance)
+		var loaded := state.copy()
+		loaded.dock(true)
+		check(loaded.debrief == state.debrief and loaded.credits == expected and loaded.combat_score == 0, "Reloading keeps the receipt without duplicating pay or changing score")
+		check(loaded.purchase("headlight").is_empty(), "The first rescue can fund an upgrade")
+		loaded.depart("cryo")
+		loaded.rescue_method = "converter"
+		loaded.stats["bosses"] += 2
+		loaded.dock(true)
+		check(loaded.debrief["rescue"] == 0 and loaded.credits == expected - 200, "A later rescue does not restore a spent starter budget")
+	var legacy := CampaignState.new().to_dict()
+	legacy["debrief"].erase("rescue")
+	var migrated := CampaignState.new()
+	check(migrated.restore(legacy).is_empty() and migrated.debrief["rescue"] == 0, "Older saves receive an empty rescue receipt")
+	legacy["debrief"]["rescue"] = 201
+	check(not migrated.restore(legacy).is_empty(), "A fabricated rescue award is rejected")
 
 func verify_named_games() -> void:
 	var game: Node3D = preload("res://main.tscn").instantiate()

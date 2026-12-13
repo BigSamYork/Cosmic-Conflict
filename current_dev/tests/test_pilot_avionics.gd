@@ -10,6 +10,10 @@ func run() -> void:
 	check_reactor()
 	check_steering()
 	await check_sensor_picture()
+	check_belt("vespera", false)
+	check_belt("xylo", false)
+	check_belt("vespera", true)
+	check_belt("xylo", true)
 	print("PILOT_AVIONICS_FAILURES=", failures)
 	quit(failures)
 
@@ -101,6 +105,63 @@ func check_sensor_picture() -> void:
 	for node in [rock, pickup, missile, pilot]:
 		node.queue_free()
 	await process_frame
+
+func check_belt(sector: String, collect: bool) -> void:
+	var world := MissionWorld.new()
+	root.add_child(world)
+	var course := Transform3D(Basis(Vector3.UP, 0.83), Vector3(500, 91, -1206))
+	world.build("asteroids", course, sector)
+	var pilot := Camera3D.new()
+	root.add_child(pilot)
+	var sensors := FlightDeckSensors.new()
+	sensors.belt = world
+	var campaign := CampaignState.new()
+	campaign.sector = sector
+	campaign.phase = "asteroids"
+	var state := FlightState.new()
+	state.configure_campaign(campaign)
+	state.duration = FlightDirector.ASTEROID_DURATION
+	state.speed = FlightDirector.ASTEROID_SPEED
+	pilot.global_transform = course * FlightDirector.asteroid_frame(0)
+	var alerts := 0
+	var hits := 0
+	var paid := 0
+	var dt := 1.0 / 30
+	while not state.complete():
+		state.aim = Vector2.ZERO
+		if collect and world.next_hoop < MissionWorld.BELT_HOOPS.size():
+			var gate: Vector2 = MissionWorld.BELT_HOOPS[world.next_hoop]
+			if state.distance >= gate.x - MissionWorld.HOOP_APPROACH:
+				state.aim.x = 0.215 * signf(gate.y)
+		state.advance(dt, false)
+		var previous := pilot.global_position
+		pilot.global_transform = (course * FlightDirector.asteroid_frame(state.distance)).translated_local(Vector3(state.offset.x, state.offset.y, 0))
+		sensors.scan(pilot, state, world.targets, [], [], [], null, Vector2.ZERO)
+		if is_finite(sensors.collision_seconds):
+			alerts += 1
+		for rock in world.targets:
+			if absf(rock.travel - state.distance) > 20: continue
+			var closest := Geometry3D.get_closest_point_to_segment(rock.global_position, previous, pilot.global_position)
+			if closest.distance_to(rock.global_position) <= rock.collision_radius() + state.collision_radius:
+				hits += 1
+		paid += world.collect_belt_hoops(dt, previous, pilot.global_position, campaign, state)
+	var route := sector + (" salvage lane" if collect else " centre line")
+	check(hits == 0 and alerts == 0, "%s clears the curved path (%d hits, %d warning frames)" % [route, hits, alerts])
+	check(world.next_hoop == 3 and paid == (300 if collect else 0) and campaign.credits == paid and campaign.earned == paid, "%s only pays for rings actually crossed" % route)
+	if sector == "vespera" and not collect:
+		state.elapsed = 0
+		state.distance = 0
+		state.aim.x = -0.11
+		pilot.global_transform = course * FlightDirector.asteroid_frame(0)
+		sensors.scan(pilot, state, world.targets, [], [], [], null, Vector2.ZERO)
+		check(sensors.collision_seconds > 1 and sensors.collision_seconds < 1.5 and sensors.escape_side == 1, "An off-centre collision gives a verified right correction")
+		# Place a second rock directly across that correction. No safe left or right turn remains.
+		world.targets[1].global_position = course * FlightDirector.asteroid_point(79)
+		sensors.cycle_range()
+		sensors.scan(pilot, state, world.targets, [], [], [], null, Vector2.ZERO)
+		check(is_finite(sensors.collision_seconds) and sensors.escape_side == 0, "The cockpit withholds an unsafe direction when both escape paths are blocked")
+	pilot.free()
+	world.free()
 
 func check(ok: bool, description: String) -> void:
 	if ok:

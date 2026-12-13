@@ -244,6 +244,38 @@ func verify_world() -> void:
 	game._advance_parasites(0.5)
 	check(game.canopy_shade == 0.0, "The hive returns to full light when the parasite clears")
 	check(game.parasites.is_empty() and not game.sound.parasite_voice.playing, "The latch clears its view and sound after release")
+	var loose := CanopyParasite.new()
+	loose.launch(game.camera, game.camera.to_global(Vector3(0, 0, -25)), 0.19, true)
+	game.parasites.append(loose)
+	game._advance_parasites(CanopyParasite.LEAP + 1.0)
+	loose.shake_off()
+	check(not loose.dislodged, "An early roll cannot remove an anchored parasite")
+	game._advance_parasites(1.0)
+	game._guide_clinic(0.1)
+	check(loose.can_shake_off() and game.hud.objective.contains("ROLL NOW"), "The cockpit signals a roll window before a bite")
+	var roll := InputEventAction.new()
+	roll.action = "barrel_roll"
+	roll.pressed = true
+	var before_roll: float = game.flight.hull
+	game._unhandled_input(roll)
+	game._advance_parasites(CanopyParasite.SLIDE + 0.1)
+	check(game.parasites.is_empty() and game.flight.hull == before_roll and game.flight.evade_cooldown > 0, "A timed roll spends the maneuver and prevents the remaining bites")
+	game.flight.elapsed = 25.0
+	var wallet: int = game.campaign.credits
+	game.flight.offset = Vector2.ZERO
+	game._guide_clinic(2.1)
+	check(game.campaign.credits == wallet and game.rescue_convoy.wing_light.visible, "Staying centered leaves the optional escort available")
+	game.flight.offset = game.RescueConvoy.ESCORT_OFFSET
+	game._guide_clinic(1.0)
+	game.flight.offset = Vector2.ZERO
+	game._guide_clinic(0.1)
+	game.flight.offset = game.RescueConvoy.ESCORT_OFFSET
+	game._guide_clinic(1.0)
+	check(game.campaign.credits == wallet, "Leaving formation resets the escort timer")
+	game._guide_clinic(1.0)
+	game._guide_clinic(2.1)
+	check(game.campaign.credits == wallet + 100 and not game.rescue_convoy.wing_light.visible, "Two continuous seconds escort the clinic and pay once")
+	game.flight.offset = Vector2.ZERO
 	game.flight.distance = FlightDirector.ASTEROID_SPEED * FlightDirector.ASTEROID_DURATION
 	var final_hull: float = game.flight.hull
 	for egg in game.targets:

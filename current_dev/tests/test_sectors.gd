@@ -19,6 +19,7 @@ func _initialize() -> void:
 func run() -> void:
 	verify_state()
 	verify_arrival_equipment_and_hoops()
+	verify_surface_hoops()
 	verify_frost()
 	await verify_worlds()
 	await verify_selection()
@@ -113,6 +114,47 @@ func verify_arrival_equipment_and_hoops() -> void:
 		var amount: int = rings.prize(roll)
 		counts[amount] = counts.get(amount, 0) + 1
 	check(counts == {100: 60, 200: 23, 350: 11, 500: 5, 1000: 1}, "The most common hoop is worth 100 and the rarest is worth 1,000")
+	rings.free()
+
+func verify_surface_hoops() -> void:
+	var rings := preload("res://scripts/credit_hoops.gd").new()
+	root.add_child(rings)
+	var state := CampaignState.new()
+	state.sector = "vespera"
+	var flight := FlightState.new()
+	flight.configure_campaign(state)
+	flight.duration = 90
+	var director := FlightDirector.new()
+	director.ground_route = GroundRoute.new()
+	director.ground_course = Transform3D(Basis(Vector3.UP, 0.8), Vector3(1700, 900, -2300))
+	var course := director.ground_course
+	var hit := course * Vector3(-3.296, 1.25, -326.5)
+	rings.drop_from_hit(hit, Basis.IDENTITY, director, flight, state.sector)
+	var to_lane := (course * FlightState.rail_frame(326.5)).affine_inverse()
+	var projected := to_lane * rings.hoop.global_position
+	check(absf(projected.x - (to_lane * hit).x) < 0.01 and absf(projected.y) < FlightState.CORRIDOR.y, "The first Vespera turret drops inside the reachable flight band on its own side")
+	var dive := Vector3(-18, -FlightState.CORRIDOR.y, 0)
+	var previous := course * FlightState.rail_frame(326) * dive
+	var current := course * FlightState.rail_frame(327) * dive
+	check(rings.advance(1.0 / 42, previous, current, state, flight) > 0, "A full dive through the low Vespera drop collects the hoop")
+	rings.clear()
+	flight.distance = GroundRoute.FORK - 20
+	hit = course * FlightState.rail_point(1630)
+	rings.drop_from_hit(hit, Basis.IDENTITY, director, flight, state.sector)
+	director.ground_route.advance(GroundRoute.FORK, 6)
+	previous = course * GroundRoute.point(1629)
+	current = course * GroundRoute.point(1631)
+	check(rings.advance(2.0 / 42, previous, current, state, flight) > 0, "Choosing hazard after a long-range kill keeps the hoop on the chosen lane")
+	rings.clear()
+	flight.distance = 1850
+	hit = course * GroundRoute.frame(2050) * Vector3(110, -25, 0)
+	rings.drop_from_hit(hit, Basis.IDENTITY, director, flight, "cryo")
+	var local := course.affine_inverse() * rings.hoop.global_position
+	check(VectorArt.canyon_clearance(local, true, true, flight.collision_radius) >= 0, "A distant slope hit yields a pickup clear of the selected canyon floor")
+	rings.clear()
+	flight.distance = 3730
+	rings.drop_from_hit(course * FlightState.rail_point(4090), Basis.IDENTITY, director, flight, state.sector)
+	check(-(course.affine_inverse() * rings.hoop.global_position).z < flight.duration * flight.speed, "Long shots near the boss deliver the hoop before the phase ends")
 	rings.free()
 
 func verify_frost() -> void:

@@ -14,6 +14,7 @@ func run() -> void:
 	pilot = Camera3D.new()
 	root.add_child(pilot)
 	pilot.make_current()
+	verify_fork_display()
 	for job in SurfacePatrol.Job.values():
 		verify_job(job)
 	for missing_hull in [0.0, 20.0]:
@@ -51,6 +52,26 @@ func run() -> void:
 	await process_frame
 	print("SURFACE_PATROL_FAILURES=", failures)
 	quit(failures)
+
+func verify_fork_display() -> void:
+	var state := CampaignState.new()
+	state.sector = "vespera"
+	var ship := FlightState.new()
+	ship.configure_campaign(state)
+	var branch := GroundBranch.new()
+	branch.sector = state.sector
+	root.add_child(branch)
+	ship.distance = GroundRoute.FORK - GroundRoute.WARNING_DISTANCE
+	check(branch.fork_notice(ship.distance - 1).is_empty(), "Fork notice waits until the approach")
+	branch.advance(0.016, Vector3.ZERO, Vector3.ZERO, state, ship)
+	check(branch.fork_notice(ship.distance).contains("20s") and branch.objective(ship.distance).contains("GATE 1 OF 3"), "The fork countdown leaves the first slalom gate on the center display")
+	ship.distance = SurfacePatrol.MARKS[0]
+	var gate := branch.patrol.main_model.global_transform
+	branch.advance(0.016, gate * Vector3.BACK, gate * Vector3.FORWARD, state, ship)
+	check(branch.objective(ship.distance).contains("GATE 2 OF 3") and branch.fork_notice(ship.distance).contains("17s"), "Gate progress and the fork count update independently")
+	branch.route.advance(GroundRoute.FORK, 0)
+	check(branch.fork_notice(GroundRoute.FORK).is_empty(), "Committing to the route clears its countdown")
+	branch.free()
 
 func begin(job: int) -> void:
 	campaign = CampaignState.new()

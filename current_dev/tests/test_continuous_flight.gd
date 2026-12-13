@@ -118,6 +118,12 @@ func _test_game_sequences() -> void:
 	game.set_physics_process(false)
 	game.set_process(false)
 	game.start_flight()
+	Input.action_press("primary")
+	game._physics_process(1.0 / 60.0)
+	check(game.hud.release_fire_hint and game.flight.shots == 0, "The training menu click is blocked with a visible release hint")
+	Input.action_release("primary")
+	game._physics_process(1.0 / 60.0)
+	check(not game.hud.release_fire_hint and game.fire_armed, "Releasing the menu click readies the trigger")
 	var tower: DestructibleTower = game.towers[0]
 	var base: Vector3 = tower.to_global(Vector3(0, -4.5, 1.5))
 	var armor: int = tower.armor
@@ -225,6 +231,7 @@ func _test_game_sequences() -> void:
 	maximum_turn = 0.0
 	upward_pitch = 0.0
 	var visible_before_entry: int = 0
+	Input.action_press("primary")
 	for _i in range(750):
 		if game.mode == game.Mode.FLIGHT:
 			break
@@ -245,6 +252,8 @@ func _test_game_sequences() -> void:
 	game.cursor = game.get_viewport().get_visible_rect().size * 0.5
 	game._physics_process(1.0 / 30.0)
 	var rotation_after: Quaternion = first_rock.appearance.basis.orthonormalized().get_rotation_quaternion()
+	Input.action_release("primary")
+	check(game.flight.shots == 1 and not game.hud.release_fire_hint, "A trigger held through an automatic approach fires on the first pilot tick")
 	check(rotation_before.angle_to(rotation_after) < 0.03 and game.flight.impacts == 0, "First active belt frame preserves asteroid orientation and safe entry")
 	game.campaign.phase = "ground"
 	await game._load_phase()
