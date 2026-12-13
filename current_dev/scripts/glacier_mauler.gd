@@ -15,6 +15,8 @@ var upper_arms: Array[Node3D] = []
 var lower_arms: Array[Node3D] = []
 var wrists: Array[Node3D] = []
 var breath := MultiMeshInstance3D.new()
+var powder := MultiMeshInstance3D.new()
+var eyeshine: StandardMaterial3D
 var approach_side := 1.0
 
 func _pelt(parent: Node3D, key: String, at: Vector3) -> MeshInstance3D:
@@ -47,7 +49,7 @@ func _ready() -> void:
 	var wet := _leather(Color("#24232a"), true)
 	var dark := _leather(Color("#30262a"))
 	var enamel := _leather(Color("#d8bd91"))
-	var eye := _leather(Color("#d6a24e"), true)
+	eyeshine = _leather(Color("#d6a24e"), true)
 	var glint := _leather(Color("#f9efc7"), true)
 	var muzzle := _leather(Color("#81817b"))
 	var gum := _leather(Color("#693d42"))
@@ -66,7 +68,7 @@ func _ready() -> void:
 		var cheek := _pelt(head, "ruff", Vector3(side * 1.30, -0.11, 0.74))
 		cheek.rotation.z = side * 0.20
 		Art.skin(head, Vector3(side * 0.93, 0.67, 1.31), Vector3(0.63, 0.46, 0.395), pad)
-		Art.skin(head, Vector3(side * 0.91, 0.63, 1.65), Vector3(0.20, 0.179, 0.118), eye)
+		Art.skin(head, Vector3(side * 0.91, 0.63, 1.65), Vector3(0.20, 0.179, 0.118), eyeshine)
 		Art.skin(head, Vector3(side * 0.91, 0.63, 1.74), Vector3(0.085, 0.133, 0.054), wet)
 		Art.skin(head, Vector3(side * 0.91 - 0.042, 0.687, 1.79), Vector3.ONE * 0.045, glint)
 		var brow := Art.skin(head, Vector3(side * 0.90, 0.96, 1.42), Vector3(0.735, 0.245, 0.25), muzzle)
@@ -99,21 +101,43 @@ func _ready() -> void:
 			var z: float = 1.02 - 0.11 * absf(i - 1.5)
 			Art.skin(wrist, Vector3(x, -0.18, z), Vector3(0.21, 0.27, 0.47), muzzle)
 			Art.tooth(wrist, Vector3(x, -0.18, z + 0.27), Vector3(x, -0.39, z + 0.81), 0.132, 0.018, wet)
+	_setup_vapor(breath, head, 8)
+	# The drifting bank stays in the ravine as the beast runs through it.
+	_setup_vapor(powder, self, 12)
+	advance_event(0, false)
+
+func _setup_vapor(node: MultiMeshInstance3D, anchor: Node3D, count: int) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2, 2)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = quad
-	mm.instance_count = 8
-	breath.multimesh = mm
+	mm.instance_count = count
+	node.multimesh = mm
 	var vapor := ShaderMaterial.new()
 	vapor.shader = DUST
-	breath.material_override = vapor
-	breath.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	breath.custom_aabb = AABB(Vector3(-12, -5, -4), Vector3(24, 23, 30))
-	head.add_child(breath)
-	advance_event(0, false)
+	node.material_override = vapor
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3(-30, -8, -32), Vector3(60, 30, 60))
+	anchor.add_child(node)
+
+func _snowbank(age: float, reduced: bool) -> void:
+	powder.visible = age < 2.0
+	if not powder.visible:
+		return
+	powder.transform = transform.affine_inverse()
+	var mm := powder.multimesh
+	mm.visible_instance_count = 4 if reduced else mm.instance_count
+	var surge := smoothstep(0.69, 1.59, age)
+	var fade := 1.0 - smoothstep(0.88, 2.0, age)
+	for i in mm.visible_instance_count:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var spread := side * (0.95 + (i % 5) * 1.07 + surge * (3.5 + i * 0.41))
+		var at := Vector3(approach_side * 5.0 + spread, 1.5 + (i % 3) * 1.71 + surge * 2.3, -15.0 + sin(4.17 * i) * 1.7)
+		var size := Vector3(5.2 + i * 0.22, 4.3 + surge * 1.9, 1.0)
+		mm.set_instance_transform(i, Transform3D(Basis.from_scale(size), at))
+		mm.set_instance_color(i, Color(0.70, 0.82, 0.91, fade * (0.18 if reduced else 0.43)))
 
 func _place_limb(joint: Node3D, a: Vector3, b: Vector3, rest_length: float) -> void:
 	var towards := a - b
@@ -121,21 +145,25 @@ func _place_limb(joint: Node3D, a: Vector3, b: Vector3, rest_length: float) -> v
 	joint.transform = Transform3D(attitude * Basis.from_scale(Vector3(1, towards.length() / rest_length, 1)), (a + b) * 0.5)
 
 func advance_event(age: float, reduced: bool) -> void:
-	var step := smoothstep(0, 1.45, age)
-	var lift := smoothstep(0.88, 2.09, age)
-	var slam := smoothstep(2.08, CONTACT, age)
+	var step := smoothstep(0.0 if reduced else 0.42, 1.45, age)
+	var lift := smoothstep(0.88, 2.09 if reduced else 1.92, age)
+	var slam := smoothstep(2.08 if reduced else 2.21, CONTACT, age)
+	var crouch := 0.0 if reduced else smoothstep(0.0, 0.45, age) * (1.0 - smoothstep(0.66, 1.18, age))
+	var exhale := 0.0 if reduced else smoothstep(0.68, 1.0, age) * (1.0 - smoothstep(1.20, 1.79, age))
+	eyeshine.emission_energy_multiplier = 0.85 + 3.8 * crouch + 1.25 * exhale
 	var retreat := smoothstep(3.20, 5.5, age)
 	var brace := smoothstep(2.85, 3.63, age)
 	var stride := sin(age * 12) * ((1 - step) * 0.48 + retreat * 0.90)
-	var shake := sin((age - CONTACT) * 18) * exp(-maxf(0, age - CONTACT) * 8) if age >= CONTACT else 0.0
+	var shake := sin((age - CONTACT) * 18) * exp(-maxf(0, age - CONTACT) * 8) if age >= CONTACT and not reduced else 0.0
 	# Set the feet against the surface while the spine and shoulders heave.
 	position = Vector3(approach_side * (1.0 - step) * 8 + approach_side * retreat * 25, 0, -6.05 - (1 - step) * 17 - retreat * 33)
 	rotation.y = approach_side * ((step - 1) * 0.42 + retreat * 2.43)
-	torso.position = Vector3(0, 4.07 + lift * 0.72 - slam * 0.77 + 0.39 * brace + stride * 0.30 + 0.13 * shake, -0.06)
-	torso.rotation.x = -0.26 * lift + 0.43 * slam - 0.14 * brace + 0.032 * stride
-	head.rotation.x = 0.10 - 0.27 * lift + 0.29 * slam - 0.14 * brace
-	head.rotation.y = sin(age * 2.34) * 0.10
-	jaw.rotation.x = 0.06 + 0.67 * (lift - 0.76 * slam) + 0.15 * brace
+	_snowbank(age, reduced)
+	torso.position = Vector3(0, 4.07 + lift * 0.72 - slam * 0.77 + 0.39 * brace + stride * 0.30 - 0.33 * shake - 0.44 * crouch, -0.06)
+	torso.rotation.x = -0.26 * lift + 0.43 * slam - 0.14 * brace + 0.032 * stride + 0.23 * crouch + 0.10 * shake
+	head.rotation.x = 0.10 - 0.27 * lift + 0.29 * slam - 0.14 * brace - 0.31 * crouch - 0.18 * exhale + 0.16 * shake
+	head.rotation.y = sin(age * 2.34) * 0.10 + approach_side * 0.34 * crouch
+	jaw.rotation.x = 0.06 + 0.67 * (lift - 0.76 * slam) + 0.15 * brace + 0.47 * exhale - 0.15 * shake
 	for i in range(2):
 		var side: float = -1 if i == 0 else 1
 		hind_legs[i].rotation.x = 0.11 - side * stride * 0.56 + 0.12 * lift - 0.10 * slam
@@ -163,7 +191,7 @@ func advance_event(age: float, reduced: bool) -> void:
 	mm.visible_instance_count = 3 if reduced else 8
 	for i in range(mm.visible_instance_count):
 		var u := fposmod(age * 1.08 + i * 0.125, 1.0)
-		var radius := 0.13 + u * (0.93 + 0.69 * lift)
+		var radius := 0.13 + u * (0.93 + 0.69 * lift + 0.92 * exhale)
 		var mag := 0.5 + 0.5 * sin(age * 4.6)
 		var offset := Vector3(sin(i * 2.39) * u * 0.73, 0.05 + u * 0.79, 2.65 + u * (1.9 + lift * 2.5))
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * radius), offset))

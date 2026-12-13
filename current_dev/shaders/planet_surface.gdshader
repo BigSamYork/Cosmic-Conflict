@@ -87,8 +87,19 @@ void fragment() {
 	float clouds = smoothstep(0.57, 0.74, terrain(n * 11.0 + vec3(surface_time * 0.002, 2.0, 0.0)));
 	color = mix(color, vec3(0.76, 0.79, 0.81), clouds * (terrain_style == 0 ? 0.20 : 0.48));
 	color *= 0.86 + fine * 0.20;
-	float light = 0.13 + 0.87 * max(0.0, dot(n, normalize(vec3(-0.3, 0.8, 0.5))));
-	float rim = pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 3.0);
-	ALBEDO = palette_to_output(color * light * sector_ambient + atmosphere * rim * 0.16) * reveal;
-	EMISSION = palette_to_output(color) * emission * reveal;
+	vec3 sun = normalize(vec3(-0.3, 0.8, 0.5));
+	float incidence = dot(n, sun);
+	float daylight = smoothstep(-0.13, 0.27, incidence);
+	float light = 0.047 + 0.12 * daylight + 0.83 * max(0.0, incidence);
+	float facing = clamp(abs(dot(normalize(NORMAL), VIEW)), 0.0, 1.0);
+	float rim = pow(1.0 - facing, 3.0);
+	// A glancing highlight through gaps in the cloud follows the observer.
+	float water = terrain_style == 4 ? 1.0 : (terrain_style == 3 ? 1.0 - land : 0.0);
+	vec3 eye = normalize(transpose(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX) * VIEW);
+	float glint = pow(max(0.0, dot(reflect(-eye, n), sun)), 72.0);
+	color += vec3(0.64, 0.79, 0.82) * glint * water * (1.0 - clouds);
+	// The rim meets the sunlit shell. Keep the night-side cities and faults distinct.
+	vec3 limb = atmosphere * rim * (0.035 + 0.28 * daylight);
+	ALBEDO = palette_to_output(color * light * sector_ambient + limb) * reveal;
+	EMISSION = palette_to_output(color) * emission * (1.8 - daylight) * reveal;
 }

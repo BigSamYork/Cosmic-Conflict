@@ -8,8 +8,7 @@ func configure(mesh: Mesh, pose: Transform3D) -> void:
 	collision_mask = 0
 	var deck := MeshInstance3D.new()
 	deck.mesh = mesh
-	deck.material_override = FleetArt.hull_material
-	deck.set_instance_shader_parameter(&"weathered", true)
+	deck.material_override = FleetArt.scenery
 	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(deck)
 	var collider := CollisionShape3D.new()

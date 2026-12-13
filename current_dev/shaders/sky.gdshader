@@ -8,6 +8,7 @@ uniform float swamp_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float ocean_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float desert_mix : hint_range(0.0, 1.0) = 0.0;
 uniform float atmosphere_mix : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 horizon_haze = vec3(0.15, 0.22, 0.29);
 uniform float weather_time = 0.0;
 uniform vec3 storm_direction = vec3(0.0, 1.0, 0.0);
 uniform float storm_glow = 0.0;
@@ -120,9 +121,15 @@ void sky() {
 	COLOR = mix(COLOR, mix(vec3(0.035, 0.075, 0.04), vec3(0.005, 0.014, 0.012), pow(height, 0.35)), swamp_mix);
 	COLOR = mix(COLOR, mix(vec3(0.045, 0.11, 0.17), vec3(0.008, 0.018, 0.04), pow(height, 0.35)), ocean_mix);
 	COLOR = mix(COLOR, mix(vec3(0.25, 0.14, 0.07), vec3(0.015, 0.012, 0.028), pow(height, 0.35)), desert_mix);
-	vec3 cell = floor(EYEDIR * 480.0);
-	float star = step(0.9987, hash(cell)) * pow(height, 0.3);
-	COLOR += vec3(0.38, 0.62, 0.74) * star;
+	// Rounded stellar cores with a dimmer outer skirt. Stars remain visible
+	// below the flight plane in space and disappear into the limb on descent.
+	vec3 field = EYEDIR * 376.0;
+	float seed = hash(floor(field));
+	float core = dot(fract(field) - 0.5, fract(field) - 0.5);
+	float star = smoothstep(0.995, 1.0, seed) * (1.0 - smoothstep(0.014, 0.25, core));
+	float night = 1.0 - smoothstep(-0.55, -0.05, sun_height);
+	star *= mix(1.0, smoothstep(0.02, 0.41, height), atmosphere_mix) * (1.0 + night * 5.0);
+	COLOR += mix(vec3(0.40, 0.68, 0.94), vec3(1.0, 0.73, 0.47), fract(seed * 831.0)) * star;
 	vec2 drift = vec2(surface_time * 0.00065, 0.0) * atmosphere_mix;
 	float longitude = atan(EYEDIR.x, -EYEDIR.z);
 	vec3 air = texture(cloud_atlas, SKY_COORDS + drift).rgb;
@@ -141,14 +148,35 @@ void sky() {
 	float skyglow = exp(-height * 10.0) * max(0.0, cos(longitude * 8.0 + air.r * 6.0));
 	COLOR += atmosphere_mix * city_mix * skyglow * vec3(0.15, 0.061, 0.19);
 	COLOR = solar_disc(COLOR, EYEDIR);
-	float storm = 0.5 + 0.25 * sin(EYEDIR.x * 17.0 + EYEDIR.z * 11.0 + weather_time * 0.035)
-		+ 0.25 * sin(EYEDIR.y * 22.0 - EYEDIR.z * 9.0 + weather_time * 0.022);
-	float cloud = smoothstep(0.2, 0.75, storm) * smoothstep(-0.15, 0.2, EYEDIR.y);
-	COLOR = mix(COLOR, mix(vec3(0.055, 0.11, 0.15), vec3(0.17, 0.24, 0.29), cloud),
-		ocean_mix * atmosphere_mix * (0.65 + cloud * 0.35));
-	float separation = max(0.0, 1.0 - dot(EYEDIR, storm_direction));
-	float sheet = exp(-separation * 13.0) * (0.17 + 0.53 * air.r + 0.30 * cloud);
-	COLOR += vec3(0.28, 0.34, 0.53) * sheet * storm_glow * atmosphere_mix * ocean_mix;
+	if (atmosphere_mix > 0.0) {
+		float cloud = 0.0;
+		if (ocean_mix > 0.0) {
+			float storm = 0.5 + 0.25 * sin(EYEDIR.x * 17.0 + EYEDIR.z * 11.0 + weather_time * 0.035)
+				+ 0.25 * sin(EYEDIR.y * 22.0 - EYEDIR.z * 9.0 + weather_time * 0.022);
+			cloud = smoothstep(0.2, 0.75, storm * 0.62 + air.r * 0.26 + wisps.g * 0.12) * smoothstep(-0.15, 0.2, EYEDIR.y);
+			COLOR = mix(COLOR, mix(vec3(0.055, 0.11, 0.15), vec3(0.17, 0.24, 0.29), cloud),
+				ocean_mix * atmosphere_mix * (0.65 + cloud * 0.35));
+		}
+		// A lower, wind-sheared deck eclipses the sun. Grazing sunlight breaks
+		// through its thin edge and fades into the same haze as distant terrain.
+		vec2 bank_uv = SKY_COORDS * vec2(3.0, 5.5) + vec2(0.15 * air.g, 0.11 * wisps.r) + drift * 3.7;
+		vec2 lower = texture(cloud_atlas, bank_uv).rg;
+		float mass = 0.44 * air.r + 0.34 * lower.r + 0.12 * lower.g + 0.10 * wisps.r + 0.10 * ocean_mix;
+		float canopy = atmosphere_mix * (1.0 - smoothstep(0.08, 0.66, height + (lower.g - 0.5) * 0.18));
+		float cover = smoothstep(0.46, 0.65, mass);
+		float fringe = smoothstep(0.36, 0.52, mass) * (1.0 - cover);
+		float toward_sun = max(0.0, dot(EYEDIR, normalize(vec3(-0.44, sun_height, -1.0))));
+		vec3 silver = mix(haze, vec3(0.93, 0.55, 0.32), pow(toward_sun, 15.0));
+		COLOR = mix(COLOR, haze * (0.14 + lower.g * 0.36), 0.88 * cover * canopy);
+		COLOR += silver * fringe * canopy * (0.31 + 0.69 * lower.g);
+		float mist = exp(-height * (15.0 - 7.0 * lower.r)) * atmosphere_mix;
+		COLOR = mix(COLOR, horizon_haze * (0.74 + 0.48 * air.r), mist * 0.86);
+		if (storm_glow > 0.0) {
+			float separation = max(0.0, 1.0 - dot(EYEDIR, storm_direction));
+			float sheet = exp(-separation * 13.0) * (0.17 + 0.53 * air.r + 0.30 * cloud);
+			COLOR += vec3(0.28, 0.34, 0.53) * sheet * storm_glow * atmosphere_mix * ocean_mix;
+		}
+	}
 	COLOR = lunar_disc(COLOR, EYEDIR);
 	COLOR = palette_to_output(COLOR * sector_ambient);
 }

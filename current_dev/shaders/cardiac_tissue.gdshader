@@ -1,7 +1,8 @@
 shader_type spatial;
-render_mode ambient_light_disabled, specular_disabled;
+render_mode ambient_light_disabled, diffuse_lambert;
 
 global uniform vec3 sector_ambient;
+instance uniform float contraction = 0.0;
 varying vec3 tissue_position;
 varying vec3 tissue_normal;
 
@@ -41,16 +42,25 @@ void fragment() {
 	float bundle = 1.0 - smoothstep(0.35, 0.55, grain);
 	float resolved = 1.0 - smoothstep(0.006, 0.04, fwidth(fiber_axis));
 	float muscle = 1.0 - smoothstep(0.1, 0.6, p.y);
+	// A network of fine vessels lies under the moving outer membrane.
+	// It blanches at systole, using the mesh's actual contraction and tempo.
+	float perfusion = tissue_noise(vec3(13.0, 5.0, 11.0) * p + broad * 1.6);
+	float wall = abs(perfusion - 0.51);
+	float vessel = (1.0 - smoothstep(0.008, 0.048, wall)) * muscle * resolved;
 	vec3 pigment = COLOR.rgb * (0.82 + 0.34 * broad);
 	pigment *= 1.0 - 0.22 * resolved * muscle * bundle;
+	pigment = mix(pigment, vec3(0.086, 0.0018, 0.009), vessel * (0.84 - 0.35 * contraction));
+	pigment *= 1.0 + 0.14 * muscle * contraction;
 	vec3 lit = pigment * (0.44 + 0.89 * diffuse) * sector_ambient;
-	float glint = max(dot(n, normalize(eye + key)), 0.0);
-	float film = 0.035 * pow(glint, 7.0) + (0.19 + 0.12 * broad) * pow(glint, 66.0);
-	lit += film * vec3(1.0, 0.83, 0.78) + pow(1.0 - facing, 3.0) * vec3(0.060, 0.017, 0.021);
+	float glint = clamp(dot(n, normalize(eye + key)), 0.0, 1.0);
+	float film = 0.045 * pow(glint, 7.0) + (0.22 + 0.29 * broad) * pow(glint, 88.0);
+	vec3 reflected = reflect(-eye, n);
+	float strip = 1.0 - smoothstep(0.018, 0.085, abs(reflected.y - 0.22 + (broad - 0.5) * 0.22));
+	float rim = pow(1.0 - min(facing, 1.0), 3.0);
+	lit += film * vec3(1.0, 0.83, 0.78) + rim * vec3(0.145, 0.015, 0.018);
+	lit += vec3(0.51, 0.73, 0.84) * strip * (0.06 + 0.25 * rim) * (1.0 - 0.67 * vessel);
 	EMISSION = OUTPUT_IS_SRGB ? pow(max(lit, vec3(0.0)), vec3(1.0 / 2.2)) : lit;
 	ALBEDO = pigment;
-}
-
-void light() {
-	DIFFUSE_LIGHT += LIGHT_COLOR * ATTENUATION * max(dot(NORMAL, LIGHT), 0.0) / PI;
+	ROUGHNESS = 0.24 + 0.19 * broad - 0.05 * contraction;
+	SPECULAR = 0.36;
 }

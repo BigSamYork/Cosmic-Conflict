@@ -18,6 +18,8 @@ var centers := PackedVector3Array()
 var fall_start := PackedVector3Array()
 var facing := Vector3.BACK
 var fall_facing := Vector3.BACK
+var fall_gape := 0.0
+var gape := 0.0
 var model: Node3D
 var collar: Node3D
 var turf_chunk: Node3D
@@ -99,7 +101,15 @@ func advance(game, delta: float, previous_world: Vector3, pilot_world: Vector3) 
 			_dust(game, centers[9], 2.8)
 			_flatten_reeds(centers, 3.8)
 	if state != State.DOWN or falling:
-		var gape := 0.28 + charge * 0.67 if state == State.HUNTING else 0.82
+		if state == State.RISING:
+			# Burst through the peat jaws first, snap shut, then follow the
+			# normal volley rhythm as soon as the eyes become targetable.
+			var strike := smoothstep(0.19, 0.44, age) * (1.0 - smoothstep(0.66, 0.96, age))
+			gape = 0.28 + (0.30 if game.settings["reduced_effects"] else 0.72) * strike
+		elif state == State.HUNTING:
+			gape = 0.28 + charge * 0.67
+		else:
+			gape = lerpf(fall_gape, 0.82, smoothstep(0.0, 0.56, age))
 		BurrowSerpentArt.pose(model, centers, facing, gape, [not eyes[0].destroyed, not eyes[1].destroyed], charge)
 		for i in 2:
 			eyes[i].global_position = markers[i].global_position
@@ -230,6 +240,7 @@ func _eye_lost(i: int) -> void:
 		age = 0.0
 		fall_start = centers.duplicate()
 		fall_facing = facing
+		fall_gape = gape
 
 func _lasers(game, previous: Vector3, pilot: Vector3, delta: float) -> void:
 	# Both pupils strike on the same beat. Aim at opposite sides of the

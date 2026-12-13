@@ -9,6 +9,11 @@ varying vec3 creature_normal;
 varying vec3 local_normal;
 
 void vertex() {
+	if (UV.y < 0.0) {
+		float width = mix(2.20, 0.64, smoothstep(0.10,0.87,charge));
+		VERTEX.x *= width;
+		NORMAL = normalize(vec3(NORMAL.x / width, NORMAL.yz));
+	}
 	skin_point = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	creature_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	local_normal = NORMAL;
@@ -28,6 +33,13 @@ void fragment() {
 	float dapple = sin(p.x * 2.6 + p.y * 1.9 + 0.8 * sin(p.z * 2.1))
 		* cos(p.y * 3.2 - p.z * 2.8 + 0.7 * sin(p.x * 2.7));
 	vec3 pigment = COLOR.rgb * (1.0 + (mottling * 0.085 + dapple * 0.115) * visible_detail);
+	// The amber iris burns red before each volley. Keep the catchlight
+	// white and the long pupil dark so both targets still read at speed.
+	if (UV.y > 0.45 && UV.y < 0.70) {
+		float spokes = sin(39.0 * atan(p.y, p.x + 0.0001) + 2.6 * length(p.xy));
+		pigment *= 1.0 + 0.16 * spokes * visible_detail;
+		pigment *= mix(vec3(1.0), vec3(1.12,0.45,0.31), charge);
+	}
 	if (UV2.x > 0.5) {
 		// Weighted projections wrap the scale rows over the brow and snout.
 		vec3 weights = pow(abs(normalize(local_normal)), vec3(6.0));
@@ -51,6 +63,12 @@ void fragment() {
 	float spec = pow(max(dot(n, normalize(eye + sun)), 0.0), mix(12.0, 62.0, wet));
 	vec3 lit = palette_to_output(pigment) * (0.42 + key * 0.74 + 0.10 * max(n.y, 0.0));
 	lit += palette_to_output(vec3(0.54, 0.65, 0.58)) * (spec * (0.05 + 0.43 * wet) + rim * 0.078);
+	// Broken wet reflections stretch across the palate and tongue as
+	// the jaw hinges open. Dry armor and the crater keep their old finish.
+	float horizon = reflect(-eye,n).y + 0.045 * mottling * visible_detail;
+	float slick = smoothstep(0.68, 0.93, wet);
+	float strip = exp(-21.0 * abs(horizon - 0.26));
+	lit += palette_to_output(vec3(0.86,0.94,0.90)) * slick * (0.27 * strip + 0.16 * rim);
 	ALBEDO = lit * (0.20 + 0.80 * sector_ambient)
-		+ palette_to_output(pigment) * UV.y * (0.72 + charge * 1.80);
+		+ palette_to_output(pigment) * max(0.0, UV.y) * (0.72 + charge * 1.80);
 }

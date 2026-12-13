@@ -28,6 +28,7 @@ var suppressed: bool = true
 var paused: bool = false
 var ducked: bool = false
 var duck_gain: float = 1.0
+var interruption_gain := 1.0
 var applied_gain: float = -1.0
 
 func _ready() -> void:
@@ -116,7 +117,7 @@ func _apply_gain() -> void:
 	if bus_name.is_empty():
 		return
 	var mix_gain := 0.38 if current == SHIP_LOSS else MIX_GAIN
-	var gain: float = maxf(0.0001, mix_gain * volume_percent / 100.0 * duck_gain)
+	var gain: float = maxf(0.0001, mix_gain * volume_percent / 100.0 * duck_gain * interruption_gain)
 	if is_equal_approx(gain, applied_gain):
 		return
 	var index: int = AudioServer.get_bus_index(bus_name)

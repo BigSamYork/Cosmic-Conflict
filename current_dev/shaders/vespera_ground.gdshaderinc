@@ -15,20 +15,27 @@ vec2 vespera_drop(vec2 q, float time, float footprint) {
         * (1.0 - smoothstep(0.55, 1.0, age)) * (1.0 - smoothstep(0.025, 0.09, footprint));
 }
 
-vec3 vespera_ground(vec3 stone, vec3 p, vec3 eye, vec3 slope, vec4 deposit, float detail, float t, float motion, out vec3 glow) {
+vec3 vespera_ground(vec3 stone, vec3 p, vec3 eye, vec3 slope, vec4 deposit, float detail, float t, float motion, out vec3 glow, out float finish) {
     float time = t * motion;
     float footprint = length(fwidth(p.xz));
     float lateral = p.x - 16.0 * sin(-p.z * 0.0035);
     float coarse = texture(deposits_map, p.xz * vec2(0.011, 0.006) + vec2(0.27, 0.63)).a;
     vec4 grit = texture(deposits_map, p.xz * 0.17);
-    // The street crown drains towards the shoulders. Shallow hollows fill
-    // in irregular hollows in the patched asphalt.
+    // Water collects in worn patches and runs off into slotted steel drains
+    // directly under the near pair of guideways.
     float hollow = 0.49 * coarse + 0.32 * deposit.a + 0.15 * grit.a
         + 0.07 * smoothstep(2.0, 13.0, abs(lateral));
     float pool = smoothstep(0.45, 0.58, hollow) * smoothstep(0.78, 0.97, slope.y);
     float damp = smoothstep(0.30, 0.52, hollow);
     vec3 asphalt = stone * vec3(0.79, 0.87, 0.98);
     asphalt *= 1.0 - 0.36 * damp;
+    float channel = abs(abs(lateral) - 21.2);
+    float drain = (1.0 - smoothstep(0.54, 0.59 + min(footprint, 0.55), channel)) * detail;
+    float slot = smoothstep(0.1, 0.42, cos(p.z * 12.0)) * (1.0 - smoothstep(0.27, 0.46, channel));
+    slot = mix(slot, 0.31, smoothstep(0.10, 0.32, footprint));
+    asphalt = mix(asphalt, vec3(0.075, 0.092, 0.115) * (0.64 + grit.b * 0.68) * (1.0 - slot * 0.94), drain);
+    pool *= 1.0 - drain;
+    finish = mix(0.82 - 0.33 * damp - 0.17 * drain, 0.16, pool);
     vec2 run = texture(deposits_map, p.xz * vec2(0.22, 0.055) + vec2(0.0, time * 0.029)).rg - 0.5;
     vec2 rings = vespera_drop(p.xz * 0.63, time, footprint * 0.63);
     rings += vespera_drop(p.zx * 0.92 + vec2(0.27, 0.51), time * 1.19, footprint * 0.92).yx * 0.58;
@@ -59,9 +66,15 @@ vec3 vespera_ground(vec3 stone, vec3 p, vec3 eye, vec3 slope, vec4 deposit, floa
     float block = 0.5 + 0.5 * sin(floor(facade.x * 0.031) * 19.71);
     float facade_mask = smoothstep(3.0, 11.0, facade.y) * (1.0 - smoothstep(45.0 + 25.0 * block, 90.0, facade.y))
         * (1.0 - smoothstep(170.0, 350.0, facade_distance));
-    lights += mix(vec3(0.073, 0.17, 0.21), vec3(0.20, 0.062, 0.17), block)
-        * windows * facade_mask * detail;
-    glow = lights * pool * (0.38 + 0.62 * fresnel);
+    // Resolve mullions and dark floors in the nearest mirrored facades,
+    // then average the light across the pixel footprint as the view flattens.
+    vec2 floors = facade * vec2(0.25, 0.22);
+    vec2 gap = smoothstep(vec2(0.05), vec2(0.22), abs(fract(floors) - 0.5));
+    vec2 bars = mix(gap, vec2(0.73), smoothstep(vec2(0.12), vec2(0.6), fwidth(floors)));
+    lights += mix(vec3(0.09, 0.38, 0.49), vec3(0.44, 0.085, 0.30), block)
+        * windows * facade_mask * bars.x * bars.y * detail;
+    float film = (0.14 * damp + 0.29 * drain) * (0.36 + grit.b) * (1.0 - slot * drain);
+    glow = lights * mix(film, 1.0, pool) * (0.38 + 0.62 * fresnel);
     water += vec3(0.055, 0.073, 0.092) * max(0.0, dot(rings, vec2(-0.62, 0.78))) * detail;
     return mix(asphalt, water, pool * 0.93);
 }

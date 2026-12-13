@@ -26,24 +26,25 @@ VALE = "Chatterbox-Turbo / Captain Tomas Vale"
 # Shifting pitch and resonances together gives each hull a different throat.
 BOSS_CAST = {
     "ignis_ground": ("vale", -4.0, 0.98, "equalizer=f=225:t=o:w=1:g=4,acompressor=threshold=0.12:ratio=4"),
-    "ignis_orbit": ("stock", 1.6, 0.95, "equalizer=f=2100:t=o:w=1:g=3,aecho=0.95:0.75:64:0.13"),
-    "cryo_ground": ("stock", -3.0, 0.87, "lowpass=f=4000,equalizer=f=470:t=o:w=1:g=3"),
-    "cryo_orbit": ("lark", 2.1, 1.08, "chorus=0.88:0.87:23|37:0.17|0.13:0.50|0.67:0.7|0.9"),
-    "vespera_ground": ("lark", -0.9, 1.04, "highpass=f=360,lowpass=f=4200,acompressor=threshold=0.12:ratio=3"),
+    "ignis_orbit": ("lark", -3.2, 0.95, "equalizer=f=2100:t=o:w=1:g=3,aecho=0.95:0.75:64:0.13"),
+    "cryo_ground": ("vale", -2.0, 0.87, "lowpass=f=4000,equalizer=f=470:t=o:w=1:g=3"),
+    "cryo_orbit": ("lark", -5.1, 0.91, "chorus=0.88:0.87:23|37:0.24|0.19:0.50|0.67:0.7|0.9"),
+    "vespera_ground": ("lark", -2.0, 0.99, "highpass=f=180,lowpass=f=4200,acompressor=threshold=0.12:ratio=3"),
     "vespera_orbit": ("lark", -4.3, 0.91, "highpass=f=165,aecho=0.95:0.82:98|154:0.15|0.07"),
     "xylo_ground": ("vale", -5.2, 0.92, "tremolo=f=32:d=0.18,equalizer=f=840:t=o:w=0.85:g=3"),
     "xylo_orbit": ("lark", -2.5, 0.94, "chorus=0.9:0.85:29|41:0.27|0.13:1.2|0.32:1.8|0.9"),
-    "thalassa_ground": ("vale", 1.5, 1.07, "highpass=f=300,lowpass=f=3400,tremolo=f=13:d=0.08"),
-    "thalassa_orbit": ("stock", -1.1, 0.94, "equalizer=f=320:t=o:w=1.2:g=3,aecho=0.92:0.83:116:0.20"),
+    "thalassa_ground": ("vale", -0.8, 0.96, "highpass=f=120,lowpass=f=3400,tremolo=f=13:d=0.12"),
+    "thalassa_orbit": ("lark", -6.0, 0.90, "equalizer=f=320:t=o:w=1.2:g=3,aecho=0.92:0.83:116:0.20"),
     "kharon_ground": ("vale", -1.5, 0.89, "equalizer=f=750:t=o:w=0.8:g=4,aecho=0.94:0.82:78:0.09"),
-    "kharon_orbit": ("stock", 3.0, 1.05, "highpass=f=230,equalizer=f=1850:t=o:w=1:g=3"),
+    "kharon_orbit": ("vale", -4.8, 0.86, "equalizer=f=1800:t=o:w=1:g=3,aecho=0.92:0.8:53|143:0.21|0.10"),
 }
 
 
 def boss_voice(pcm, sr, speaker):
     _, semitones, pace, treatment = BOSS_CAST[speaker]
     pitch = 2 ** (semitones / 12)
-    filters = f"asetrate={round(sr * pitch)},aresample={sr},atempo={pace / pitch:.5f},{treatment}"
+    filters = (f"asetrate={round(sr * pitch)},aresample={sr},atempo={pace / pitch:.5f},"
+               f"highpass=f=56,{treatment},acompressor=threshold=0.13:ratio=2.5:attack=7:release=95")
     result = subprocess.run(
         ["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1", "-i", "pipe:0",
          "-af", filters, "-f", "f32le", "-ar", str(sr), "-ac", "1", "pipe:1"],
@@ -56,7 +57,22 @@ def boss_voice(pcm, sr, speaker):
     # for the mixer and concurrent weapon audio.
     audible = wave[np.abs(wave) > 0.012]
     gain = min(0.89 / np.max(np.abs(wave)), 0.135 / np.sqrt(np.mean(audible ** 2)))
-    return wave * gain
+    mastered = wave * gain
+    fade = np.linspace(0, 1, int(sr * 0.008), dtype=np.float32)
+    mastered[:len(fade)] *= fade
+    mastered[-len(fade):] *= fade[::-1]
+    return mastered
+
+
+def render_boss(model, text, role):
+    # Give each thought a breath. Record actual offsets after pitch, tempo and echo.
+    parts, pages = [], []
+    for sentence in re.split(r"(?<=[.!?])\s+", text):
+        if parts:
+            parts.append(np.zeros(round(model.sr * 0.22), dtype=np.float32))
+        pages.append(dict(start=round(sum(map(len, parts)) / model.sr, 3), text=sentence))
+        parts.append(boss_voice(render_speech(model, sentence), model.sr, role))
+    return np.concatenate(parts), pages
 
 
 def digest(value):
@@ -154,6 +170,7 @@ def main():
     model = ChatterboxTurboTTS.from_local(weights, device, nano=False)
     stock_voice = model.conds
     profiles = {}
+    references = {}
     for role in sorted({line.get("speaker", "lark") for line in lines}):
         reference = BOSS_CAST[role][0] if bosses else role
         if reference not in ("lark", "vale"):
@@ -161,8 +178,10 @@ def main():
                 raise ValueError("Stock attendant voice requires the model's conds.pt")
             profiles[role] = stock_voice
             continue
-        model.prepare_conditionals(str(args.profiles / f"{reference}.wav"))
-        profiles[role] = model.conds
+        if reference not in references:
+            model.prepare_conditionals(str(args.profiles / f"{reference}.wav"))
+            references[reference] = model.conds
+        profiles[role] = references[reference]
 
     args.output.mkdir(parents=True, exist_ok=True)
     clips = []
@@ -173,14 +192,17 @@ def main():
             key, text = line["id"], line["text"]
             role = line.get("speaker", "lark")
             model.conds = profiles[role]
-            pcm = render_speech(model, text)
             if bosses:
-                pcm = boss_voice(pcm, model.sr, role)
+                pcm, pages = render_boss(model, text, role)
+            else:
+                pcm = render_speech(model, text)
             wav = stage / f"{key}.wav"
             sf.write(wav, pcm, model.sr, subtype="PCM_16")
             clips.append(dict(id=key, speaker=role, event=line.get("event", ""),
                               text_sha256=digest(text.encode()), audio_sha256=digest(wav.read_bytes()),
                               seconds=round(len(pcm) / model.sr, 3), bytes=wav.stat().st_size))
+            if bosses:
+                clips[-1]["captions"] = pages
             print(f"VOICE_CLIP {key} {len(pcm) / model.sr:.2f}s", flush=True)
         index = f"generated-{args.catalog.stem}.json" if opening or bosses else "generated-voice.json"
         proof = dict(model=MODEL, revision=REVISION, voice="Boss cast" if bosses else data.get("voice", "opening cast"),

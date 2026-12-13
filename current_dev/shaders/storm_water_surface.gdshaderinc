@@ -2,6 +2,9 @@
 #include "arrival_curve.gdshaderinc"
 #include "sea_swell.gdshaderinc"
 uniform sampler2D sea_detail : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform float sun_height = 0.25;
+uniform vec3 storm_direction = vec3(0.0, 1.0, 0.0);
+uniform float storm_glow = 0.0;
 #ifdef RIG_REFLECTION
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
@@ -68,9 +71,10 @@ void fragment() {
 	float cloud = 0.5 + 0.25 * sin(sky_ray.x * 17.0 + sky_ray.z * 11.0 + wave_time * 0.035)
 		+ 0.25 * sin(sky_ray.y * 22.0 - sky_ray.z * 9.0 + wave_time * 0.022);
 	vec3 sky = mix(vec3(0.105, 0.18, 0.24), vec3(0.42, 0.52, 0.59), smoothstep(0.16, 0.82, cloud));
-	float sun = max(dot(sky_ray, normalize(vec3(-0.44, 0.25, -1.0))), 0.0);
-	float moon = max(dot(sky_ray, normalize(vec3(0.62, 0.30, -1.0))), 0.0);
-	vec3 glint = vec3(0.96, 0.76, 0.53) * pow(sun, 160.0) + vec3(0.48, 0.69, 0.77) * pow(moon, 130.0);
+	float sun = max(dot(sky_ray, normalize(vec3(-0.44, sun_height, -1.0))), 0.0);
+	float break_in_cloud = 1.0 - smoothstep(0.20, 0.80, cloud) * 0.85;
+	float highlight = mix(0.6 * pow(sun, 65.0), pow(sun, 235.0), detail);
+	vec3 glint = vec3(1.0, 0.81, 0.59) * highlight * break_in_cloud * smoothstep(-0.08, 0.08, sun_height);
 	float backlight = smoothstep(-0.07, 0.23, swell.z) * (0.5 + 0.5 * broad.a);
 	vec3 body = mix(vec3(0.025, 0.115, 0.15), vec3(0.055, 0.32, 0.34), backlight);
 	vec3 coat = 0.5 + 0.5 * cos(6.283 * (broad.a * 1.35 + facing * 0.62 + vec3(0.05, 0.37, 0.69)));
@@ -82,7 +86,16 @@ void fragment() {
 	float lace = mix(0.35, smoothstep(0.09, 0.83, fine.b * 0.74 + broad.b * 0.51), detail);
 	water = mix(water, vec3(0.67, 0.80, 0.79), foam * (0.20 + 0.79 * lace));
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
-	EMISSION = palette_to_output(water * sector_ambient);
+	// Use the same direction and stroke envelope as the clouds. Oil carries
+	// the sharp image of the discharge, while foam scatters a softer wash.
+	float flash = 0.0;
+	if (storm_glow > 0.0) {
+		float separation = max(0.0, 1.0 - dot(sky_ray, storm_direction));
+		float sheet = exp(-separation * 11.0) * (0.17 + 0.37 * cloud + 0.46 * fresnel);
+		float strike = exp(-separation * mix(72.0, 154.0, film)) * (0.56 + 0.44 * fresnel);
+		flash = mix(sheet + strike, 0.15 + 0.24 * sheet, foam) * storm_glow;
+	}
+	EMISSION = palette_to_output(water * sector_ambient + vec3(0.38, 0.57, 0.78) * flash);
 #ifdef RIG_REFLECTION
 	// Restrict ray marches to nearby water. The sky provides the offscreen reflection.
 	if (length(VERTEX) < 160.0 && foam < 0.8) {

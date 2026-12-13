@@ -40,8 +40,16 @@ func run() -> void:
 		check(" ".join(intro.caption_pages) == cue.text and intro.get_node("Overlay/Caption").text == intro.caption_pages[0], "Legible subtitle pages preserve the entire line for " + cue.id)
 		for page in intro.caption_pages:
 			check(page.length() <= 84, "Subtitle page fits the cockpit view")
+		var speaker: Label = intro.get_node("Overlay/Speaker")
 		if cue.id == "beacon":
-			check(intro.dialogue.bus == intro.radio_bus and intro.get_node("Overlay/Speaker").text == "SPOOFED BEACON", "The false clearance uses Lark's radio voice")
+			check(intro.dialogue.bus == intro.radio_bus and speaker.text == "LARK" and speaker.modulate.is_equal_approx(intro.BLUE), "The false clearance initially passes for Lark")
+			intro._update_frame(intro.duration - intro.clock - 0.61)
+			check(speaker.text == "SPOOFED BEACON" and speaker.modulate.is_equal_approx(intro.AMBER), "The jump order exposes the false transmitter")
+			check(not intro.has_node("Overlay/SignalInterference"), "The blockade stays in view during the order")
+			if native:
+				await capture("spoof")
+		elif cue.id == "clearance":
+			check(speaker.text == "LARK" and speaker.modulate.is_equal_approx(intro.BLUE), "Lark returns on her own channel")
 		if cue.shot in intro.stage.FEEDS:
 			check(intro.feed_views.size() == 4 and intro.get_node("Overlay/Feeds").visible, "Four live tactical feeds on the holo-table")
 		if native and intro.voice_on and not voices_heard.has(cue.speaker):

@@ -73,12 +73,16 @@ func run() -> void:
 	await process_frame
 	var rock := Asteroid.new()
 	rock.radius = 4
+	rock.mineral = true
+	rock.variant = 2
 	rock.routed = true
 	rock.course_position = Vector3(0, 0, -22)
 	stage.add_child(rock)
 	var rocky := RockBreakup.new()
 	stage.add_child(rocky)
 	rocky.build(rock, true)
+	var material: ShaderMaterial = rocky.chunks[0].get_child(0).material_override
+	check(material.get_shader_parameter(&"seam_color") == rock.tint() and material.get_shader_parameter(&"formation") == float(rock.variant), "Fragments inherit the parent rock's mineral seams and strata")
 	rock.hide()
 	var rock_early: Image = await image()
 	rocky.age = rocky.lifetime * 0.9

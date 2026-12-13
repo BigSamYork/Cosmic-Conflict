@@ -30,6 +30,15 @@ func _ready() -> void:
 		service_light.light_energy = 1.65
 		service_light.omni_range = 34.0
 		add_child(service_light)
+		# Rake the forward bulkhead ribs from the side. Keep the middle of
+		# the bay in shadow between the entrance and the parked craft.
+		var entry_light := OmniLight3D.new()
+		entry_light.position = Vector3(side * 40.0, 3.0, 40.0)
+		entry_light.light_color = Color("#78d4ed") if side < 0 else Color("#ffac63")
+		entry_light.light_energy = 1.8
+		entry_light.omni_range = 30.0
+		entry_light.shadow_enabled = false
+		add_child(entry_light)
 		var hoist := SurfaceRig.model("cargo_gantry")
 		hoist.position = Vector3(side * 30, 22.7, -32 if side > 0 else -59)
 		add_child(hoist)

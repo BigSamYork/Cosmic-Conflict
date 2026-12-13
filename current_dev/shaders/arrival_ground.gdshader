@@ -25,7 +25,8 @@ void fragment() {
 	vec3 eye = normalize(transpose(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX) * VIEW);
 	if (use_swatch) {
 		vec3 glow;
-		vec3 stone = ground_color(position_on_course, eye, glow);
+		float finish;
+		vec3 stone = ground_color(position_on_course, eye, glow, finish);
 		ALBEDO = stone * COLOR.rgb * sector_ambient + glow;
 	} else {
 		ALBEDO = base_color.rgb * (use_vertex_color ? COLOR.rgb : vec3(1.0)) * sector_ambient;
