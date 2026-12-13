@@ -6,6 +6,7 @@ var turrets: Array[GroundTurret] = []
 var towers: Array[DestructibleTower] = []
 var supplies: Array[SupplyPickup] = []
 var announced: bool = false
+var rescue_fork := false
 var sector: String = "ignis"
 var health_scale: float = 1.0
 var patrol := SurfacePatrol.new()
@@ -114,8 +115,8 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, campaign: Campaign
 		messages.append(contract)
 	if not announced and flight.distance >= GroundRoute.FORK - GroundRoute.WARNING_DISTANCE:
 		announced = true
+		rescue_fork = sector == "kharon" and story
 		sound_requested.emit("radar_ping")
-		messages.append("FORK AHEAD / LEFT: PAD COURIER / RIGHT: RELAY WALKER" if sector == "kharon" and story else "FORK AHEAD / FLY LEFT FOR SAFE / RIGHT FOR HAZARD")
 	for supply in supplies:
 		var message: String = supply.advance(delta, previous, pilot, route.selected, campaign, flight)
 		if not message.is_empty():
@@ -125,13 +126,20 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, campaign: Campaign
 		messages.append("HAZARD TRENCH COMPLETE / REJOINING MAIN ROUTE")
 	return messages
 
+func fork_notice(distance: float) -> String:
+	if route.locked or distance < GroundRoute.FORK - GroundRoute.WARNING_DISTANCE or distance >= GroundRoute.FORK:
+		return ""
+	var seconds := ceili((GroundRoute.FORK - distance) / FlightState.SPEED)
+	var lanes := "LEFT OR CENTER: SAFE     RIGHT: HAZARD"
+	if rescue_fork:
+		lanes = "LEFT: PAD COURIER     RIGHT: RELAY WALKER"
+	return "FORK IN %ds\n%s" % [seconds, lanes]
+
 func objective(distance: float) -> String:
 	if is_instance_valid(rescue) and not rescue.prompt.is_empty(): return rescue.prompt
-	if sector == "kharon" and not route.locked and distance >= GroundRoute.FORK - GroundRoute.WARNING_DISTANCE:
-		return "FORK / LEFT: COVER PAD COURIER     RIGHT: DISABLE WALKER AT RELAY"
 	if boarding != null and not boarding.prompt.is_empty(): return boarding.prompt
-	if not route.locked and distance >= GroundRoute.FORK - GroundRoute.WARNING_DISTANCE:
-		return "FORK IN %ds / LEFT OR CENTER: SAFE     RIGHT: HAZARD" % ceili(maxf(0, GroundRoute.FORK - distance) / FlightState.SPEED)
+	if patrol.current == SurfacePatrol.Job.SLALOM:
+		return "SLALOM / THREAD GREEN GATE %d OF 3" % (patrol.stage + 1)
 	if not patrol.prompt.is_empty():
 		return patrol.prompt
 	if distance >= GroundRoute.REJOIN:
@@ -140,4 +148,4 @@ func objective(distance: float) -> String:
 		return "HAZARD TRENCH / COLLECT SUPPLIES"
 	if route.locked:
 		return "SAFE ROUTE / MAIN CANYON"
-	return "FORK: FLY LEFT FOR SAFE / RIGHT FOR HAZARD"
+	return "DISABLE RADAR TO JAM TURRETS"

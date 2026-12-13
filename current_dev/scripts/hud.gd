@@ -61,6 +61,8 @@ var campaign: CampaignState
 var can_resume: bool = false
 var phase_title: String = "01 // CANYON APPROACH"
 var objective: String = "DISABLE TURRETS / SHOOT OR EVADE MISSILES"
+var fork_notice := ""
+var release_fire_hint := false
 var boss_fraction: float = -1.0
 var boss_warning := ""
 var instrument_viewport: SubViewport
@@ -121,7 +123,7 @@ func _process(_delta: float) -> void:
 		var flares: int = campaign.flares if campaign != null and not flight.training else -1
 		var immediate: bool = not instruments_active or flight != instrument_canvas.flight or phase_title != instrument_canvas.phase_title or flight.ammo != displayed_ammo or int(flight.hull) != displayed_hull or int(flight.shields) != displayed_shields or incoming.size() != displayed_incoming or flight.power_mode != displayed_power or (flight.overheat_remaining > 0) != displayed_overheat or (flight.evade_remaining > 0) != displayed_evasion or multiplier != displayed_combo or station != displayed_secondary or flares != displayed_flares
 		# Digital instruments refresh at 30 Hz; controls, reticle and world stay full-rate.
-		if immediate or (autopilot and transit_seconds != instrument_canvas.transit_seconds) or now >= next_instrument_update:
+		if immediate or objective != instrument_canvas.objective or release_fire_hint != instrument_canvas.release_fire_hint or (autopilot and transit_seconds != instrument_canvas.transit_seconds) or now >= next_instrument_update:
 			next_instrument_update = now + 33333
 			displayed_ammo = flight.ammo
 			displayed_hull = int(flight.hull)
@@ -137,6 +139,7 @@ func _process(_delta: float) -> void:
 			instrument_canvas.campaign = campaign
 			instrument_canvas.phase_title = phase_title
 			instrument_canvas.objective = objective
+			instrument_canvas.release_fire_hint = release_fire_hint
 			instrument_canvas.incoming_count = incoming.size()
 			instrument_canvas.blast_warning = blast_warning
 			instrument_canvas.tractor_active = tractor_active
@@ -413,7 +416,9 @@ func show_market(state: CampaignState, error: String = "") -> void:
 		if purchases > 0:
 			_add_label(details, "PURCHASED x%d" % purchases, 15, AMBER)
 	_add_label(stack, "Enemies %d    Bosses %d    Asteroids %d    Ejections %d    Earned %d / Spent %d%s" % [state.stats["enemies"], state.stats["bosses"], state.stats["asteroids"], state.stats["ejections"], state.earned, state.spent, "    DEVELOPER-ASSISTED" if state.assisted else ""], 17, MUTED)
-	_add_label(stack, "SCORE %d / BEST STREAK %d / MINERAL CORES %d\nFLY THROUGH GREEN $ HOOPS TO EARN CREDITS" % [state.combat_score, state.best_streak, state.stats["minerals"]], 17, AMBER)
+	var rescue_credits: int = state.debrief.get("rescue", 0)
+	var credit_note := "FIRST RESCUE / +%d CR" % rescue_credits if rescue_credits > 0 else "FLY THROUGH GREEN $ HOOPS TO EARN CREDITS"
+	_add_label(stack, "SCORE %d / BEST STREAK %d / MINERAL CORES %d\n%s" % [state.combat_score, state.best_streak, state.stats["minerals"], credit_note], 17, AMBER)
 	var accuracy: float = minf(100.0, 100.0 * state.debrief["hits"] / state.debrief["shots"]) if state.debrief["shots"] > 0 else 0.0
 	_add_label(stack, "LAST SORTIE: %d SHOTS / %.1f%% ACCURACY\nRADARS %d / WEBS DISABLED %d / PIRATES %d" % [state.debrief["shots"], accuracy, state.stats["radars"], state.stats["webs"], state.stats["pirates"]], 16, MUTED)
 	_add_label(stack, "TOUR %d / SECTORS CLEARED %d / %d / ENEMY HEALTH %.0f%%" % [state.tour, state.cleared_sectors.size(), state.required_sectors.size(), state.health_multiplier() * 100], 17, CYAN)
@@ -596,14 +601,16 @@ func _add_secondary_selector(stack: VBoxContainer, state: CampaignState) -> void
 	var selector := _option_button()
 	selector.custom_minimum_size.x = 280
 	row.add_child(selector)
+	if not (state.secondary or state.swarm_launcher or state.emp_launcher):
+		selector.add_item("NO SECONDARY FITTED")
+		selector.disabled = true
+		return
 	var weapons: Array = CampaignState.SECONDARIES.keys()
 	for i in range(weapons.size()):
 		var weapon: String = weapons[i]
 		selector.add_item("%s / %d ORDNANCE" % [CampaignState.SECONDARIES[weapon]["name"].to_upper(), CampaignState.SECONDARIES[weapon]["ammo"]])
 		selector.set_item_disabled(i, not state.owns_secondary(weapon))
-		if state.selected_secondary == weapon:
-			selector.select(i)
-	selector.disabled = not (state.secondary or state.swarm_launcher or state.emp_launcher)
+	selector.select(weapons.find(state.selected_secondary))
 	selector.item_selected.connect(func(index: int) -> void: secondary_selected.emit(weapons[index]))
 
 func show_debug(god_mode: bool, zero_heat: bool = false, infinite_ammo: bool = false, one_hit: bool = false) -> void:
@@ -921,7 +928,7 @@ func _draw_flight_path(center: Vector2) -> void:
 	if show_lead and flight.primary_level == 1 and Rect2(Vector2.ZERO, size).has_point(lead_marker):
 		draw_arc(lead_marker, 7, 0, TAU, 20, AMBER, 1.7, true)
 		draw_circle(lead_marker, 1.5, AMBER)
-	if sensors.collision_seconds < 1.9:
+	if sensors.collision_seconds < FlightDeckSensors.WARNING_WINDOW and sensors.escape_side != 0:
 		var escape := Vector2(sensors.escape_side, 0)
 		var arrow := center + escape * 92 + Vector2.DOWN * 62
 		draw_polyline(PackedVector2Array([arrow - escape * 10 + Vector2.UP * 7, arrow, arrow - escape * 10 + Vector2.DOWN * 7]), AMBER, 2.3, true)
@@ -947,10 +954,13 @@ func _draw() -> void:
 		return
 	_draw_console()
 	if story_seconds > 0:
-		var span := font.get_string_size(story_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+		# Keep rescue calls below the sight and clear of the route panels.
+		var span := minf(width * 0.8, font.get_string_size(story_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x + 2)
 		var left := (width - span) * 0.5
-		draw_rect(Rect2(left - 12, 144, span + 24, 38), Color(0.015, 0.03, 0.05, 0.94))
-		_text(Vector2(left, 170), story_caption, 21, WHITE)
+		var top := roundf(height * 0.595)
+		var lines := font.get_multiline_string_size(story_caption, HORIZONTAL_ALIGNMENT_CENTER, span, 21)
+		draw_rect(Rect2(left - 12, top, span + 24, lines.y + 12), Color(0.015, 0.03, 0.05, 0.94))
+		draw_multiline_string(font, Vector2(left, top + 26), story_caption, HORIZONTAL_ALIGNMENT_CENTER, span, 21, -1, WHITE)
 	elif not radio_caption.is_empty():
 		var caption_width := font.get_string_size(radio_caption, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 		var speaker_width := font.get_string_size(radio_speaker.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
@@ -961,11 +971,7 @@ func _draw() -> void:
 		draw_rect(Rect2(left - 16, top, span + 32, lines.y + 34), Color("#091019"))
 		draw_string(font, Vector2(left, top + 19), radio_speaker.to_upper(), HORIZONTAL_ALIGNMENT_CENTER, span, 15, AMBER)
 		draw_multiline_string(font, Vector2(left, top + 43), radio_caption, HORIZONTAL_ALIGNMENT_CENTER, span, 20, -1, WHITE)
-	_text(Vector2(width - 260, 170), "%02d  TARGETS DISABLED" % flight.destroyed, 18, CYAN)
-	_text(Vector2(width - 260, 198), "%02d%%  ACCURACY" % int(flight.accuracy()), 18, MUTED)
-	if not flight.training and campaign != null:
-		_text(Vector2(width - 310, 226), "%d CR / STREAK %dX" % [campaign.credits, campaign.combo_multiplier()], 17, AMBER)
-		_text(Vector2(width - 310, 250), "SCORE %d%s" % [campaign.combat_score, " / ASSISTED" if campaign.assisted else ""], 14, MUTED)
+	_draw_flight_readouts()
 	var focused_module := ""
 	var module_tint := WHITE
 	for contact in contacts:
@@ -1007,13 +1013,20 @@ func _draw() -> void:
 	draw_line(center, cursor, Color(CYAN, 0.09), 1, true)
 	var reticle_color: Color = AMBER if flight.hit_flash > 0.0 else CYAN
 	draw_arc(cursor, 12, 0, TAU, 40, reticle_color, 1.5, true)
-	if not flight.training and flight.heat > 2.0:
+	if flight.heat > 2.0:
 		var hot := VectorArt.HOSTILE if flight.heat >= 76.0 else AMBER
 		draw_arc(cursor, 16.0, PI * 0.12, PI * (0.12 + 0.76 * flight.heat / 100.0), 24, hot, 2.0, true)
 	for direction in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		draw_line(cursor + direction * 17, cursor + direction * 27, reticle_color, 2, true)
 	draw_circle(cursor, 1.8, WHITE)
-	if not focused_module.is_empty():
+	if release_fire_hint and not autopilot:
+		var hint := "RELEASE AND PRESS FIRE"
+		var span := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		var left := clampf(cursor.x - span * 0.5, 16, width - span - 16)
+		var top := cursor.y - 72 if cursor.y > 80 else cursor.y + 38
+		draw_rect(Rect2(left - 10, top, span + 20, 34), Color("#06161ef2"))
+		_text(Vector2(left, top + 24), hint, 19, AMBER)
+	elif not focused_module.is_empty():
 		var label_size := font.get_string_size(focused_module, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
 		var at := Vector2(clampf(cursor.x - label_size.x * 0.5, 6, width - label_size.x - 6), clampf(cursor.y + 47, 25, height - 10))
 		draw_string_outline(font, at, focused_module, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color("#10191f"))
@@ -1029,3 +1042,21 @@ func _draw() -> void:
 		_text(Vector2(center.x - 280, height - 250), message, 20, AMBER)
 	if not OS.has_feature("android"):
 		_text(Vector2(48, height - 24), "WASD  THRUST    B  ROLL    R  RADAR    RMB / ESC  FLIGHT CONTROLS", 14, MUTED)
+
+func _draw_flight_readouts() -> void:
+	# Keep the route choice separate from the job on the center display.
+	if not fork_notice.is_empty() and not autopilot and not flight.training:
+		var panel_width := font.get_multiline_string_size(fork_notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 32
+		draw_rect(Rect2(44, 125, panel_width, 76), Color("#06161ede"))
+		draw_line(Vector2(44, 125), Vector2(44, 201), AMBER, 2)
+		draw_multiline_string(font, Vector2(60, 156), fork_notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, -1, AMBER)
+	var x := size.x - 310
+	var show_score := not flight.training and campaign != null
+	var panel_height := 132 if show_score else 76
+	draw_rect(Rect2(x - 16, 125, 282, panel_height), Color("#06161ede"))
+	draw_line(Vector2(size.x - 44, 125), Vector2(size.x - 44, 125 + panel_height), CYAN, 2)
+	_text(Vector2(x, 156), "%02d  TARGETS DISABLED" % flight.destroyed, 20, CYAN)
+	_text(Vector2(x, 184), "%02d%%  ACCURACY" % int(flight.accuracy()), 19, WHITE)
+	if show_score:
+		_text(Vector2(x, 212), "%d CR / STREAK %dX" % [campaign.credits, campaign.combo_multiplier()], 18, AMBER)
+		_text(Vector2(x, 240), "SCORE %d%s" % [campaign.combat_score, " / ASSISTED" if campaign.assisted else ""], 17, WHITE)

@@ -3,8 +3,9 @@
 Six complete planetary loops are playable: Ignis Prime, Cryo-Vex, Vespera-9,
 Xylo-Mire, Thalassa Reach and Kharon Dunes. Completing a tour awards a campaign rank and original medal,
 with a local Hall of Fame and repeat tours.
-The original 75-second, non-lethal
-training range is still available separately.
+The 75-second training range is non-lethal. Practice freely for 55 seconds,
+then try to intercept a missile with live weapon heat. Use short bursts or
+press **V** on desktop to let the governor manage cooling.
 
 ## Surface hazards
 
@@ -52,7 +53,7 @@ The six evacuations can be flown in any order. Meet the local crew on approach:
 | Ignis | Shoot the marked battery so the apprentice can bring the old mold across. Cover the foundry tug until she clears the plate for launch. |
 | Cryo | Stay beside the power tender's wing light for two seconds to transfer the ward's converter. Listen for the nurse's amended passenger count after the orbital battle. |
 | Vespera | Hold fire through the center lane as the attendant boards three groups. |
-| Xylo | Collect the reed pallet. In the belt, guide the clinic boat past the red brood without hitting marked eggs. The boat takes an outside passage if the brood is hit; pirates are fair targets. |
+| Xylo | Collect the reed pallet. In the belt, spare the red brood. A hit sends the clinic boat by the outside passage. On either route, hold the ship inside the green formation ring for two continuous seconds to earn 100 credits. |
 | Thalassa | Listen for three knocks and fly beside the tug to guide its cradle. The maintenance section comes home with the Aegis-4, even if a long cable is needed. |
 | Kharon | Left: cover the pad courier. Right: disable the walker at the wired relay. Hear all three pilots read back their coordinates before they jump. |
 
@@ -116,9 +117,15 @@ Combat ships with a clear nose-on firing line can fire lasers; cover blocks them
 | Thalassa Reach | Light interceptors fire forked salvos from opposite wingtips. |
 | Kharon Dunes | Heavy sentries periodically brake and turn their shields toward you. Flank them. |
 
-Shoot down a target, then fly through the green **$** hoop at the hit location.
-Hoops no longer spawn on a timer in empty space. Each hoop pays
-once. A 100-credit hoop is common (60%); a 1,000-credit hoop is rare (1%).
+Shoot down a target, then fly through the green **$** hoop. Ground drops
+move into the flight lane when the target is too low or far to the side.
+Each hoop pays once. A 100-credit drop is common (60%). A 1,000-credit
+drop is rare (1%).
+
+In the belt, look for three extra 100-credit hoops on the right, left and
+right. Return to center after each pass. Staying centered skips these hoops.
+On your first successful rescue after both bosses, Astra brings a balance
+below 200 credits up to 200 so you can afford a first upgrade.
 
 Choose **New Operation / Choose Sector** to start a live mission, or **Continue Saved
 Operation / Market** to resume a checkpoint. Starting a new operation asks before
@@ -529,9 +536,8 @@ Developer assistance remains marked for the entire operation, including later to
   Untaken-route batteries do not fire across the canyon.
 - **Three separate fly-through supplies:** cyan restores up to 25 shields,
   amber adds up to two shared secondary units, and pink adds one dedicated flare.
-  Each is collectible once and capped by capacity. Ordnance requires an owned
-  launcher; flare supply requires a pod. Full or missing equipment is reported,
-  not converted into free upgrades or credits.
+  Each pays once. If a supply is full or you lack its launcher or pod,
+  fly through to collect 50 credits in salvage.
 - **Hazard completion:** reach the rejoin alive with the supplies you collected.
 - **Checkpoint integrity:** route choice and uncheckpointed supplies/rewards
   roll back together when restarting ground. The normal boss checkpoint saves
@@ -762,8 +768,8 @@ Developer assistance remains marked for the entire operation, including later to
 - Old campaign saves migrate to balanced routing with no cooling upgrades.
   The original version-one checkpoint is preserved as a timestamped backup
   before the first upgraded write.
-- The developer panel now includes a Zero Heat toggle. Training retains its
-  original unlimited firing, without thermal penalties.
+- The developer panel includes a Zero Heat toggle. Training introduces
+  campaign heat for the final 20 seconds.
 
 ## Continuous-flight improvements from v0.3.0
 
@@ -819,12 +825,12 @@ Developer assistance remains marked for the entire operation, including later to
 
 - Move the mouse to aim and steer. In orbital dogfights, moving the pointer well off center turns the ship onto a new heading. Center it to resume automatic pursuit.
 - Use **WASD** to move the ship independently of the reticle. Hold **F** to hold your line and traverse the guns. The thrusters still work while F is held.
-- Press **B** for a barrel roll toward the pointer. The roll evades incoming fire for 0.92 seconds and shares a six-second capacitor with the Shift dash. A parasite already attached to the glass can still bite.
+- Press **B** for a barrel roll toward the pointer. The roll evades incoming fire for 0.92 seconds and shares a six-second capacitor with the Shift dash. On Xylo, wait for **ROLL NOW** just before a parasite bites to shake it off.
 - Leave clearance around ships, canyon walls and solid scenery. A collision pushes your ship away from the point of contact and damages the hull through active shields, even during a roll. A continuous scrape counts as one impact. The training range keeps you flying at one hull point.
 - Press **V** to toggle the thermal governor. It breaks sustained fire into cooling bursts.
 - Press **X** to restore up to 23% of maximum shield in a campaign sortie. The surge adds 34 heat and recharges in 16 seconds. It requires enough thermal headroom.
 - Press **R** to cycle the tactical radar through 180, 360 and 720 meters. Press **I** during a boss encounter to hear the computer repeat its recon.
-- Hold left mouse: fire the equipped primary weapon.
+- Hold left mouse to fire. Holding through an automatic flight transition resumes fire at handoff. After clicking a menu, release and press again if the cockpit shows **LOCKED**.
 - Right mouse or Escape: pause and inspect status. Use Resume or Escape to return.
 - Space: fire the selected secondary station if its shared ordnance cost is available.
 - F11: toggle fullscreen.
@@ -857,7 +863,7 @@ missile is launched rather than maintaining a straight intercept course.
 - Left angled MFD: shield, hull, impact status, and Shift recharge/readiness.
 - Right angled MFD: weapon damage, missile ammunition, credits, speed, and FPS.
 - The center MFD plots contacts on a forward-up scope around your ship. Red triangles mark threats, circled red triangles mark missiles, amber squares mark objectives, green crosses mark salvage and dots mark obstacles. A white ring marks the tracked target. A short vertical stroke indicates a contact significantly above or below you.
-- A closing missile or predicted collision with an egg or rock gives a time-to-impact warning. The escape arrow points away from the obstacle. The winged white pip shows lateral motion, and the amber lead pip predicts a Quad Plasma intercept on a moving fighter.
+- A closing missile or predicted collision with an egg or rock gives a time-to-impact warning. The belt forecast follows the curve of your course. A left or right arrow suggests a small correction when that side looks clear. The winged white pip shows lateral motion, and the amber lead pip predicts a Quad Plasma intercept on a moving fighter.
 - Left five-slot gauges: shield charge. Right five-slot gauges: weapon heat.
   Overheat locks only the primary; secondary missiles remain available.
 - Live HUD: current combat multiplier and score. Blue target brackets indicate

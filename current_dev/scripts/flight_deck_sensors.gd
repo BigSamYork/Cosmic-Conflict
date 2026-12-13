@@ -5,6 +5,9 @@ const RANGES := [180.0, 360.0, 720.0]
 const UPDATE_INTERVAL := 0.10
 const MAX_RETURNS := 28
 const GUN_RANGE := 490.0
+const CrossingRock := preload("res://scripts/crossing_rock.gd")
+const WARNING_WINDOW := 1.9
+const EVASIVE_OFFSET := 4.0
 
 var range_index := 1
 var returns: Array[Dictionary] = []
@@ -12,7 +15,8 @@ var range_m: float:
 	get: return RANGES[range_index]
 var intercept_seconds := INF
 var collision_seconds := INF
-var escape_side := 1.0
+var escape_side := 0.0
+var belt: MissionWorld
 var lead_target: EnemyFighter
 var lead_world := Vector3.ZERO
 var below_horizon := 0.0
@@ -44,6 +48,8 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 	returns.clear()
 	intercept_seconds = INF
 	collision_seconds = INF
+	escape_side = 0.0
+	var obstacles: Array[RangeTarget] = []
 	lead_target = null
 	var up := pilot.global_basis.inverse() * Vector3.UP
 	horizon_bank = atan2(up.x, up.y)
@@ -62,12 +68,17 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 		var kind := target_kind(target)
 		_add_return(local, kind, target == tracked)
 		if target is EggShip or target is Asteroid:
-			var closest_time := relative.dot(velocity) / maxf(1.0, velocity.length_squared())
-			if closest_time > 0 and closest_time < minf(collision_seconds, 1.9):
-				var clearance := (relative - velocity * closest_time).length()
-				if clearance < target.collision_radius() + state.collision_radius + 0.7:
-					collision_seconds = closest_time
-					escape_side = -1.0 if local.x > 0 else 1.0
+			if is_instance_valid(belt):
+				# Include crossing traffic and the full lateral steering range.
+				if relative.length_squared() < 300.0 * 300.0:
+					obstacles.append(target)
+			else:
+				var closing := velocity - _drift(target)
+				var closest_time := relative.dot(closing) / maxf(1.0, closing.length_squared())
+				if closest_time > 0 and closest_time < minf(collision_seconds, WARNING_WINDOW):
+					if (relative - closing * closest_time).length() < target.collision_radius() + state.collision_radius:
+						collision_seconds = closest_time
+						escape_side = -1.0 if local.x > 0 else 1.0
 		if state.primary_level == 1 and target is EnemyFighter and local.z < -1 and relative.length() < GUN_RANGE:
 			var id := target.get_instance_id()
 			next_positions[id] = target.global_position
@@ -80,6 +91,8 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 					lead_world = target.global_position + target_velocity * intercept
 					best_aim_error = aim_error
 	previous_targets = next_positions
+	if not obstacles.is_empty():
+		_scan_belt(state, pilot.global_position, obstacles)
 	for missile in missiles:
 		if not missile.active or missile.diverted:
 			continue
@@ -98,6 +111,76 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 	returns.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.priority < b.priority)
 	if returns.size() > MAX_RETURNS:
 		returns.resize(MAX_RETURNS)
+
+static func _drift(target: RangeTarget) -> Vector3:
+	if target is CrossingRock:
+		return target.drift
+	if target is Asteroid and target.fragment:
+		return target.fragment_velocity
+	return Vector3.ZERO
+
+func _scan_belt(state: FlightState, eye: Vector3, obstacles: Array[RangeTarget]) -> void:
+	# The director bends the path around each row of rocks. Extending a tangent
+	# from the last camera sample predicts impacts even on a clear centre line.
+	var frames: Array[Transform3D] = []
+	var seconds := minf(WARNING_WINDOW, state.duration - state.elapsed)
+	for i in range(1, ceili(seconds / UPDATE_INTERVAL) + 1):
+		var distance := state.distance + state.speed * minf(i * UPDATE_INTERVAL, seconds)
+		frames.append(belt.asteroid_course * FlightDirector.asteroid_frame(distance))
+	var desired := state.steering_target()
+	collision_seconds = _first_contact(state, eye, frames, obstacles, desired, 0)
+	if is_inf(collision_seconds):
+		return
+	# Prefer a correction back toward centre. Only display an arrow when a
+	# modest move in that direction clears every obstacle in the forecast.
+	var inward := -1.0 if desired.x > 0 else 1.0
+	for side: float in [inward, -inward]:
+		if is_inf(_first_contact(state, eye, frames, obstacles, desired, side)):
+			escape_side = side
+			break
+
+func _first_contact(state: FlightState, eye: Vector3, frames: Array[Transform3D], obstacles: Array[RangeTarget], desired: Vector2, side: float) -> float:
+	var path := PackedVector3Array([eye])
+	var offset := state.offset
+	var response := state.response * (1.4 if state.power_mode == "engines" else 1.0)
+	var remaining := state.duration - state.elapsed
+	for i in frames.size():
+		var dt := minf(UPDATE_INTERVAL, remaining - i * UPDATE_INTERVAL)
+		var t := i * UPDATE_INTERVAL + dt
+		var goal := desired
+		if side != 0 and t > 0.2:
+			goal.x = clampf(goal.x + side * EVASIVE_OFFSET, -state.lateral_limit, state.lateral_limit)
+		if t < state.roll_remaining:
+			var angle := (state.roll_progress() + t / FlightState.ROLL_DURATION) * TAU
+			goal += Vector2(state.roll_side * 2.8 * sin(angle), 1.4 * (1.0 - cos(angle)))
+			var limits := Vector2(state.lateral_limit, FlightState.CORRIDOR.y)
+			goal = goal.clamp(-limits, limits)
+		offset = offset.lerp(goal, 1.0 - exp(-response * dt))
+		if t <= state.evade_remaining:
+			var progress := 1.0 - (state.evade_remaining - t) / FlightState.EVADE_DURATION
+			offset.x = lerpf(state.evade_start_x, state.evade_target_x, smoothstep(0, 1, progress))
+		elif t - dt < state.evade_remaining:
+			offset.x = lerpf(state.evade_target_x, goal.x, 1.0 - exp(-response * (t - state.evade_remaining)))
+		path.append(frames[i] * Vector3(offset.x, offset.y, 0))
+	var first := INF
+	for target in obstacles:
+		var radius: float = target.collision_radius() + state.collision_radius
+		var at := target.global_position
+		var drift := _drift(target)
+		for i in frames.size():
+			var time := i * UPDATE_INTERVAL
+			if time >= first:
+				break
+			var dt := minf(UPDATE_INTERVAL, remaining - time)
+			var start := path[i] - at
+			at += drift * dt
+			var end := path[i + 1] - at
+			var hit := Geometry3D.segment_intersects_sphere(start, end, Vector3.ZERO, radius)
+			if not hit.is_empty():
+				var fraction := start.distance_to(hit[0]) / maxf(0.001, start.distance_to(end))
+				first = minf(first, time + dt * fraction)
+				break
+	return first
 
 func _add_return(local: Vector3, kind: StringName, selected: bool = false) -> void:
 	var distance := local.length()

@@ -2,6 +2,8 @@ class_name CampaignState
 extends RefCounted
 
 const SCHEMA: int = 13
+const FIRST_RESCUE_MINIMUM := 200
+const EMPTY_DEBRIEF := {"completion": 0, "hull": 0, "accuracy": 0, "shots": 0, "hits": 0, "rescue": 0}
 const SKY_TIMES := ["Twilight", "Morning", "Day", "Midnight"]
 var sky_quarter := 2
 var headlight := false
@@ -80,7 +82,7 @@ var stats: Dictionary = {"enemies": 0, "bosses": 0, "asteroids": 0, "shots": 0, 
 var sortie_start_shots: int = 0
 var sortie_start_hits: int = 0
 var accuracy_bonus_credits: int = 0
-var debrief: Dictionary = {"completion": 0, "hull": 0, "accuracy": 0, "shots": 0, "hits": 0}
+var debrief: Dictionary = EMPTY_DEBRIEF.duplicate()
 
 func shield_capacity() -> float:
 	return 0.0 if ship.is_empty() else float(SHIPS[ship]["shield"]) + shield_level * 25.0
@@ -130,10 +132,17 @@ func collect_mineral() -> void:
 
 func dock(completed: bool) -> void:
 	if settled_sortie_id != sortie_id:
-		debrief = {"completion": 0, "hull": 0, "accuracy": 0, "shots": stats["shots"] - sortie_start_shots, "hits": stats["hits"] - sortie_start_hits}
+		debrief = EMPTY_DEBRIEF.duplicate()
+		debrief["shots"] = stats["shots"] - sortie_start_shots
+		debrief["hits"] = stats["hits"] - sortie_start_hits
 		if completed:
 			if first_rescue() and rescue_method in METHODS[sector]:
 				home_manifest[sector] = rescue_method
+				# The first rescue guarantees a starter upgrade even if no hoop
+				# was collected. Docking again or loading a save cannot repeat it.
+				if stats["sorties"] == 0 and stats["bosses"] >= 2 and credits < FIRST_RESCUE_MINIMUM:
+					debrief["rescue"] = FIRST_RESCUE_MINIMUM - credits
+					reward(debrief["rescue"])
 			stats["sorties"] += 1
 			if not cleared_sectors.has(sector):
 				cleared_sectors.append(sector)
@@ -202,7 +211,7 @@ func continue_tour() -> String:
 	break_combo()
 	sortie_start_shots = stats["shots"]
 	sortie_start_hits = stats["hits"]
-	debrief = {"completion": 0, "hull": 0, "accuracy": 0, "shots": 0, "hits": 0}
+	debrief = EMPTY_DEBRIEF.duplicate()
 	return ""
 
 func eject() -> void:
@@ -439,7 +448,7 @@ func restore(source: Dictionary) -> String:
 	if source_schema < 5:
 		data["hull_armor_level"] = 0
 		data["accuracy_bonus_credits"] = 0
-		data["debrief"] = {"completion": 0, "hull": 0, "accuracy": 0, "shots": 0, "hits": 0}
+		data["debrief"] = EMPTY_DEBRIEF.duplicate()
 		if data.has("stats") and data["stats"] is Dictionary:
 			data["sortie_start_shots"] = data["stats"].get("shots", 0)
 			data["sortie_start_hits"] = data["stats"].get("hits", 0)
@@ -557,9 +566,13 @@ func restore(source: Dictionary) -> String:
 		return "Invalid sortie or encounter totals."
 	if not data.has("debrief") or not data["debrief"] is Dictionary:
 		return "Missing sortie debrief."
+	if not data["debrief"].has("rescue"):
+		data["debrief"]["rescue"] = 0
 	for key: String in debrief:
 		if not data["debrief"].has(key) or not _whole(data["debrief"][key]):
 			return "Invalid sortie debrief: " + key
+	if data["debrief"]["rescue"] > mini(FIRST_RESCUE_MINIMUM, data["earned"]):
+		return "Invalid first rescue award."
 	if int(data["debrief"]["completion"]) not in [0, 350] or data["debrief"]["hull"] > (150 if source_schema < 12 else 290) or data["debrief"]["accuracy"] > 200 or data["debrief"]["accuracy"] > data["accuracy_bonus_credits"]:
 		return "Invalid debrief rewards."
 	if data["phase"] == "market" and data["combo_kills"] != 0:
