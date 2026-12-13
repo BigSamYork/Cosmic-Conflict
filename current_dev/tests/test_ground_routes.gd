@@ -80,11 +80,13 @@ func verify_supplies() -> void:
 		supply.kind = kind
 		root.add_child(supply)
 		flight.shields = flight.max_shields
-		check(supply.label(campaign, flight).contains("FULL"), "Full %s inventory is visible on approach" % kind)
+		var before := campaign.credits
+		check(supply.label(campaign, flight).contains("SALVAGE / +50 CR"), "Full %s inventory advertises salvage on approach" % kind)
 		var message: String = supply.advance(0.1, Vector3.BACK, Vector3.FORWARD, true, campaign, flight)
-		check(message.contains("FULL") and flight.ammo == 3 and campaign.flares == 3 and flight.shields == flight.max_shields, "Full %s inventory is explicitly reported, never overfilled" % kind)
+		check(message.contains("+50 CR") and campaign.credits == before + 50 and flight.ammo == 3 and campaign.flares == 3 and flight.shields == flight.max_shields, "Full %s inventory pays salvage and never overfills" % kind)
+		check(supply.advance(0.1, Vector3.FORWARD, Vector3.BACK, true, campaign, flight).is_empty() and campaign.credits == before + 50, "Crossing a salvaged supply again cannot pay twice")
 		supply.queue_free()
-	check(heard == ["supply_full", "supply_full", "supply_full"], "Full bays report a different sound from a successful refill")
+	check(heard == ["salvage_mineral", "salvage_mineral", "salvage_mineral"], "Salvage uses the collection sound once per pickup")
 	campaign.secondary = false
 	campaign.countermeasures = false
 	campaign.flares = 0
@@ -93,14 +95,15 @@ func verify_supplies() -> void:
 		var supply := SupplyPickup.new()
 		supply.kind = kind
 		root.add_child(supply)
-		check(supply.label(campaign, flight).contains("NO "), "Missing %s equipment is visible on approach" % kind)
-		check(supply.advance(0.1, Vector3.BACK, Vector3.FORWARD, true, campaign, flight).contains("NO ") and flight.ammo == 0 and campaign.flares == 0, "Missing %s equipment is reported without granting an unlock or ammunition" % kind)
+		check(supply.label(campaign, flight).contains("SALVAGE / +50 CR"), "Missing %s equipment turns the supply into salvage on approach" % kind)
+		check(supply.advance(0.1, Vector3.BACK, Vector3.FORWARD, true, campaign, flight).contains("+50 CR") and flight.ammo == 0 and campaign.flares == 0, "Missing %s equipment grants salvage without an unlock or ammunition" % kind)
 		supply.queue_free()
 	var untouched := SupplyPickup.new()
 	root.add_child(untouched)
 	check(untouched.advance(0.1, Vector3.BACK, Vector3.FORWARD, false, campaign, flight).is_empty() and untouched.active and not untouched.visible, "The safe route cannot see or collect hazard supplies")
 	flight.hull = 0
 	check(untouched.advance(0.1, Vector3.BACK, Vector3.FORWARD, true, campaign, flight).is_empty() and untouched.active, "An ejected pilot cannot collect a supply in the same frame")
+	check(campaign.credits == 250 and campaign.earned == 250 and campaign.combat_score == 0, "Only the five collected surplus supplies contribute earnings")
 	untouched.queue_free()
 
 func verify_game() -> void:

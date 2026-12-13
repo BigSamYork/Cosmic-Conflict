@@ -2,6 +2,7 @@ class_name FlightState
 extends RefCounted
 
 const DURATION: float = 75.0
+const TRAINING_HEAT_START := DURATION - 20.0
 const SPEED: float = 42.0
 const FIRE_INTERVAL: float = 0.125
 const PRIMARY_NAMES: Array[String] = ["Twin Pulse", "Quad Plasma", "Tachyon Beam"]
@@ -99,21 +100,9 @@ func advance(delta: float, firing: bool, active: bool = true) -> int:
 	elapsed = minf(duration, elapsed + step)
 	distance += step * speed
 	var before := offset
-	var stick := flight_stick()
-	# A progressive throw preserves a quiet gunsight near centre and lets a half
-	# throw reach halfway to the outside route with a small additional push.
-	var travel_x := lerpf(stick.x, stick.x * stick.x * stick.x, 0.40)
-	if lateral_limit <= CORRIDOR.x:
-		travel_x = lerpf(stick.x, sin(stick.x * PI * 0.5), 0.38)
-	var lift_y := lerpf(stick.y, sin(stick.y * PI * 0.5), 0.38)
-	var desired := Vector2(travel_x * lateral_limit, -lift_y * CORRIDOR.y)
-	if precision_hold:
-		if not holding_line:
-			held_offset = offset
-		if strafe.x == 0.0:
-			desired.x = held_offset.x
-		if strafe.y == 0.0:
-			desired.y = held_offset.y
+	if precision_hold and not holding_line:
+		held_offset = offset
+	var desired := steering_target()
 	holding_line = precision_hold
 	if contact_recovery > 0.0:
 		contact_recovery = maxf(0, contact_recovery - step)
@@ -151,7 +140,15 @@ func advance(delta: float, firing: bool, active: bool = true) -> int:
 	countermeasure_cooldown = maxf(0.0, countermeasure_cooldown - step)
 	if recharge_delay == 0.0:
 		shields = minf(max_shields, shields + recovery_time * (8.0 if power_mode == "shields" else 5.0))
+	# Split a long tick at the lesson boundary so only the last 20 s build heat.
+	if training and training_heat_active() and elapsed - step < TRAINING_HEAT_START:
+		var practice := TRAINING_HEAT_START - (elapsed - step)
+		var practice_shots := _advance_primary(practice, firing, false)
+		return practice_shots + advance_primary(maxf(0.0, step - practice), firing)
 	return advance_primary(step, firing)
+
+func training_heat_active() -> bool:
+	return training and elapsed >= TRAINING_HEAT_START
 
 func rebound(outward: Vector2) -> bool:
 	# A sustained scrape is one strike. Swept queries may hit several adjacent
@@ -204,6 +201,22 @@ func flight_stick() -> Vector2:
 	if strafe.y != 0.0:
 		stick.y = strafe.y
 	return stick.clamp(-Vector2.ONE, Vector2.ONE)
+
+func steering_target() -> Vector2:
+	var stick := flight_stick()
+	# A progressive throw preserves a quiet gunsight near centre and lets a half
+	# throw reach halfway to the outside route with a small additional push.
+	var travel_x := lerpf(stick.x, stick.x * stick.x * stick.x, 0.40)
+	if lateral_limit <= CORRIDOR.x:
+		travel_x = lerpf(stick.x, sin(stick.x * PI * 0.5), 0.38)
+	var lift_y := lerpf(stick.y, sin(stick.y * PI * 0.5), 0.38)
+	var desired := Vector2(travel_x * lateral_limit, -lift_y * CORRIDOR.y)
+	if precision_hold:
+		if strafe.x == 0.0:
+			desired.x = held_offset.x
+		if strafe.y == 0.0:
+			desired.y = held_offset.y
+	return desired
 
 func request_barrel_roll() -> String:
 	if complete() or hull <= 0.0:
@@ -293,15 +306,18 @@ func inherit_evasion(previous: FlightState) -> void:
 	deflections = previous.deflections
 
 func advance_primary(delta: float, firing: bool) -> int:
+	return _advance_primary(delta, firing, not zero_heat and (not training or training_heat_active()))
+
+func _advance_primary(delta: float, firing: bool, live_heat: bool) -> int:
 	assert(delta >= 0.0)
 	var remaining: float = delta
 	var emitted: int = 0
-	if training or zero_heat:
+	if not live_heat:
 		heat = 0.0
 		overheat_remaining = 0.0
 	# Consume time up to firing/cooldown events, so the 2s vent is frame-rate independent.
 	while remaining > 0.0000001:
-		if not heat_governor or training or zero_heat or not firing:
+		if not heat_governor or not live_heat or not firing:
 			governor_cooling = false
 		elif heat >= 76.0:
 			governor_cooling = true
@@ -329,7 +345,7 @@ func advance_primary(delta: float, firing: bool) -> int:
 		else:
 			emitted += 1
 			fire_cooldown = (0.1 if power_mode == "weapons" else FIRE_INTERVAL) * (2.0 if primary_level == 1 else 1.0)
-			if not training and not zero_heat:
+			if live_heat:
 				var base_heat: float = 14.0 if primary_level == 1 else 9.0 if primary_level == 2 else 7.0
 				var per_shot: float = base_heat * (1.0 - heat_sink_level * 0.18) * (0.72 if power_mode == "weapons" else 1.0)
 				heat = minf(100.0, heat + per_shot)

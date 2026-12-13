@@ -20,6 +20,7 @@ var flight: FlightState
 var campaign: CampaignState
 var phase_title: String = ""
 var objective: String = ""
+var release_fire_hint := false
 var incoming_count: int = 0
 var boss_fraction: float = -1.0
 var boss_warning := ""
@@ -88,10 +89,17 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 func _combiner() -> void:
-	_text(Vector2(40, 27), phase_title, 18, CYAN)
-	_text(Vector2(40, 52), objective, 12, MUTED)
+	_text(Vector2(40, 23), phase_title, 17, CYAN)
+	# The combiner projects to about 300 physical pixels across at 720p.
+	# Keep short commands large and wrap longer briefings above the clock.
+	if font.get_string_size(objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x <= 438:
+		_text(Vector2(40, 55), objective, 21, WHITE)
+	elif font.get_string_size(objective, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x <= 438:
+		_text(Vector2(40, 55), objective, 18, WHITE)
+	else:
+		draw_multiline_string(font, Vector2(40, 43), objective, HORIZONTAL_ALIGNMENT_LEFT, 438, 17, 2, WHITE)
 	var seconds: int = transit_seconds if autopilot else int(flight.elapsed)
-	_text(Vector2(40, 92), "%02d:%02d" % [seconds / 60, seconds % 60], 29)
+	_text(Vector2(40, 96), "%02d:%02d" % [seconds / 60, seconds % 60], 29)
 	if autopilot:
 		_text(Vector2(146, 88), "AUTOPILOT / TIME TO ARRIVAL", 14, CYAN)
 	elif not boss_warning.is_empty():
@@ -100,8 +108,11 @@ func _combiner() -> void:
 		_text(Vector2(146, 88), "BARREL ROLL / DEFLECTING", 16, CYAN)
 	elif intercept_seconds < 2.5:
 		_text(Vector2(146, 88), "MISSILE %.1fs / BREAK OR ROLL [B]" % intercept_seconds, 15, VectorArt.HOSTILE)
-	elif collision_seconds < 1.9:
-		_text(Vector2(146, 88), "PULL %s / IMPACT %.1fs" % ["LEFT" if escape_side < 0 else "RIGHT", collision_seconds], 15, AMBER)
+	elif collision_seconds < FlightDeckSensors.WARNING_WINDOW:
+		var warning := "IMPACT %.1fs / EVADE" % collision_seconds
+		if escape_side != 0:
+			warning = "PULL %s / IMPACT %.1fs" % ["LEFT" if escape_side < 0 else "RIGHT", collision_seconds]
+		_text(Vector2(146, 88), warning, 16, AMBER)
 	elif blast_warning:
 		_text(Vector2(146, 88), "VOLATILE BLAST / CLEAR THE AREA", 15, Color("#f3a2ee"))
 	elif thermal_warning:
@@ -157,14 +168,19 @@ func _left_mfd() -> void:
 
 func _right_mfd() -> void:
 	var primary: String = ["PULSE", "PLASMA", "TACHYON"][flight.primary_level]
-	_text(Vector2(17, 30), primary + (" / VENTING" if flight.overheat_remaining > 0 else " / BURST" if flight.heat_governor else " / ONLINE"), 21, CYAN)
+	var status := "VENTING" if flight.overheat_remaining > 0 else "BURST" if flight.heat_governor else "ONLINE"
+	_text(Vector2(17, 30), primary + " / " + ("LOCKED" if release_fire_hint else status), 21, CYAN)
 	_text(Vector2(17, 61), flight.primary_damage_label(), 24)
-	_text(Vector2(17, 90), "HEAT %02d%% / %.1fs" % [int(flight.heat), flight.overheat_remaining] if not flight.training else "TRAINING / NO HEAT", 17, VectorArt.HOSTILE if flight.overheat_remaining > 0 else AMBER)
-	var weapon: String = campaign.selected_secondary if campaign != null and not flight.training else "concussion"
-	var label: String = "SWARM" if weapon == "swarm" else "EMP" if weapon == "emp" else "CONC"
-	var ammo_cost: int = CampaignState.SECONDARIES[weapon]["ammo"]
-	var launches := floori(float(flight.ammo) / ammo_cost)
-	_text(Vector2(17, 119), "%s ×%d / %02d AMMO" % [label, launches, flight.ammo], 17, AMBER if launches <= 1 else WHITE)
+	var use_heat := not flight.training or flight.training_heat_active()
+	_text(Vector2(17, 90), "HEAT %02d%% / %.1fs" % [int(flight.heat), flight.overheat_remaining] if use_heat else "TRAINING / NO HEAT", 17, VectorArt.HOSTILE if flight.overheat_remaining > 0 else AMBER)
+	if campaign != null and not flight.training and campaign.owns_secondary(campaign.selected_secondary):
+		var weapon := campaign.selected_secondary
+		var label: String = "SWARM" if weapon == "swarm" else "EMP" if weapon == "emp" else "CONC"
+		var ammo_cost: int = CampaignState.SECONDARIES[weapon]["ammo"]
+		var launches := floori(float(flight.ammo) / ammo_cost)
+		_text(Vector2(17, 119), "%s ×%d / %02d AMMO" % [label, launches, flight.ammo], 17, AMBER if launches <= 1 else WHITE)
+	else:
+		_text(Vector2(17, 119), "NO SECONDARY FITTED", 17, MUTED)
 	_text(Vector2(17, 149), "POWER / " + flight.power_mode.to_upper(), 16, CYAN)
 	var credits: int = campaign.credits if campaign != null and not flight.training else 0
 	_text(Vector2(17, 178), "%d CR" % credits, 20)

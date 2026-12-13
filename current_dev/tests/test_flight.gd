@@ -11,6 +11,18 @@ func _initialize() -> void:
 		check(is_equal_approx(state.distance, 420.0), "Travel at %d FPS" % fps)
 		check(state.offset.distance_to(FlightState.CORRIDOR) < 0.001, "Bounded steering at %d FPS" % fps)
 		check(state.shots == 80, "Eight shots per second at %d FPS (got %d)" % [fps, state.shots])
+		var drill := FlightState.new()
+		drill.advance(FlightState.TRAINING_HEAT_START - 0.05, true)
+		check(not drill.training_heat_active() and drill.heat == 0.0, "The first 55 seconds allow sustained practice")
+		drill.advance(0.1, true)
+		check(drill.training_heat_active() and drill.heat > 0 and drill.heat < 7, "A tick crossing into training heat only charges the live shot")
+		for _tick in range(3 * fps):
+			drill.advance(1.0 / fps, true)
+		check(drill.overheat_events == 1 and drill.overheat_remaining > 0, "Sustained fire vents in the last 20 seconds at %d FPS" % fps)
+		drill.heat_governor = true
+		for _tick in range(17 * fps):
+			drill.advance(1.0 / fps, true)
+		check(drill.complete() and drill.overheat_events == 1 and drill.shots > 490, "Automatic bursts prevent further vents without losing training time")
 	var campaign := CampaignState.new()
 	for phase: String in ["asteroids", "ground_boss", "orbit_boss", "orbit"]:
 		campaign.phase = phase

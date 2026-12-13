@@ -8,6 +8,11 @@ signal encounter_notice(text: String)
 signal sound_requested(id: String)
 signal laser_requested(fighter: EnemyFighter)
 const CrossingRock := preload("res://scripts/crossing_rock.gd")
+const CreditHoops := preload("res://scripts/credit_hoops.gd")
+# Travel and lateral offset in metres. Each crossing lies midway between rows.
+const BELT_HOOPS := [Vector2(712, 8), Vector2(1579, -8), Vector2(2446, 8)]
+const HOOP_APPROACH := 144.0
+const HOOP_REWARD := 100
 const DOGFIGHT_BRIEFS := {
 	"ignis": "SOLAR SLINGSHOT / LEAD THE BOOSTING INTERCEPTORS",
 	"cryo": "FROST RELAY / BREAK A GUNSHIP TO STUN ITS ESCORTS",
@@ -37,6 +42,8 @@ var pending_webs: int = 0
 var pirates: Array[PirateSkirmisher] = []
 var pirate_index: int = 0
 var asteroid_course: Transform3D
+var belt_hoops: CreditHoops
+var next_hoop := 0
 var visual_time: float = 0.0
 var drone_clock: float = 3.0
 var carrier_drones: Array[EnemyFighter] = []
@@ -60,6 +67,8 @@ func build(next_phase: String, entry: Transform3D = Transform3D.IDENTITY, destin
 		spawn_wave(entry)
 	elif phase == "asteroids":
 		asteroid_course = entry
+		belt_hoops = CreditHoops.new()
+		add_child(belt_hoops)
 		if sector == "xylo":
 			_build_hive(entry, arrival)
 			return
@@ -78,9 +87,7 @@ func build(next_phase: String, entry: Transform3D = Transform3D.IDENTITY, destin
 				asteroid.routed = true
 				asteroid.course = entry
 				var angle: float = i * 1.4 + (PI if slot % 2 == 0 else 0.0) + (0.22 if slot >= 2 else 0.0)
-				var clearance: float = asteroid.collision_radius() + (3.3 if slot < 2 else 20.0 + (i % 3) * 7.0)
-				var corridor: Transform3D = FlightDirector.asteroid_frame(asteroid.travel)
-				asteroid.course_position = corridor * Vector3(cos(angle) * clearance, sin(angle) * clearance, 0)
+				asteroid.course_position = _belt_position(asteroid.travel, asteroid.collision_radius(), angle, slot, i)
 				add_child(asteroid)
 				targets.append(asteroid)
 		backdrop = BeltBackdrop.new()
@@ -100,14 +107,40 @@ func _build_hive(entry: Transform3D, arrival: PackedVector3Array) -> void:
 			egg.phase = i * 1.7 + slot
 			egg.course = entry
 			var angle: float = i * 1.4 + (PI if slot % 2 == 0 else 0) + (0.22 if slot >= 2 else 0)
-			var clearance: float = egg.collision_radius() + (3.3 if slot < 2 else 20.0 + i % 3 * 7)
-			egg.course_position = FlightDirector.asteroid_frame(egg.travel) * Vector3(cos(angle) * clearance, sin(angle) * clearance, 0)
+			egg.course_position = _belt_position(egg.travel, egg.collision_radius(), angle, slot, i)
 			add_child(egg)
 			targets.append(egg)
 	var hive := HiveBackdrop.new()
 	add_child(hive)
 	hive.build_hive(entry, arrival)
 	backdrop = hive
+
+static func _belt_position(travel: float, radius: float, angle: float, slot: int, row: int) -> Vector3:
+	var clearance := radius + (3.3 if slot < 2 else 20.0 + row % 3 * 7.0)
+	# Open a pocket on the marked side for the approach and return to centre.
+	for gate: Vector2 in BELT_HOOPS:
+		if slot < 2 and cos(angle) * gate.y > 0 and travel >= gate.x - HOOP_APPROACH - 20 and travel <= gate.x + 90:
+			clearance += absf(gate.y)
+	return FlightDirector.asteroid_frame(travel) * Vector3(cos(angle) * clearance, sin(angle) * clearance, 0)
+
+func collect_belt_hoops(delta: float, previous: Vector3, current: Vector3, campaign: CampaignState, flight: FlightState) -> int:
+	if phase != "asteroids" or next_hoop >= BELT_HOOPS.size() or flight.hull <= 0:
+		return 0
+	var gate: Vector2 = BELT_HOOPS[next_hoop]
+	if flight.distance < gate.x - HOOP_APPROACH:
+		return 0
+	if belt_hoops.hoop == null:
+		var pose := asteroid_course * FlightDirector.asteroid_frame(gate.x)
+		belt_hoops.spawn_fixed(pose.translated_local(Vector3.RIGHT * gate.y), HOOP_REWARD)
+		encounter_notice.emit("OPTIONAL / %s HOOP / %d CR" % ["RIGHT" if gate.y > 0 else "LEFT", HOOP_REWARD])
+		sound_requested.emit("radar_ping")
+	var collected := belt_hoops.advance(delta, previous, current, campaign, flight)
+	if collected > 0 or flight.distance > gate.x + 12:
+		belt_hoops.clear()
+		next_hoop += 1
+		if collected == 0 and absf(flight.offset.x) > 2:
+			encounter_notice.emit("HOOP PASSED / RETURN TO CENTER")
+	return collected
 
 func advance(delta: float, pilot: Transform3D) -> void:
 	pilot_frame = pilot

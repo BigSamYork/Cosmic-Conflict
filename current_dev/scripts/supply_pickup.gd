@@ -4,6 +4,7 @@ extends Node3D
 signal sound_requested(id: String)
 
 const RADIUS: float = 3.2
+const SALVAGE_CREDITS := 50
 var kind: String = "shield"
 var active: bool = true
 var age: float = 0.0
@@ -39,26 +40,22 @@ func _available(campaign: CampaignState, flight: FlightState) -> float:
 				return clampi(CampaignState.FLARE_CAPACITY - campaign.flares, 0, 1)
 	return 0
 
-func _description(amount: float, campaign: CampaignState) -> String:
+func _description(amount: float) -> String:
+	if amount <= 0:
+		return "%s SALVAGE / +%d CR" % [kind.to_upper(), SALVAGE_CREDITS]
 	match kind:
 		"shield":
-			if amount > 0 and amount < 1:
+			if amount < 1:
 				return "SHIELD SUPPLY / TOP OFF SHIELDS"
-			return "SHIELD SUPPLY / +%d SHIELDS" % roundi(amount) if amount > 0 else "SHIELD SUPPLY / ALREADY FULL"
+			return "SHIELD SUPPLY / +%d SHIELDS" % roundi(amount)
 		"ordnance":
-			if amount > 0:
-				return "ORDNANCE SUPPLY / +%d SHARED UNITS" % int(amount)
-			return "ORDNANCE SUPPLY / BAY ALREADY FULL" if campaign.secondary or campaign.swarm_launcher or campaign.emp_launcher else "ORDNANCE SUPPLY / NO LAUNCHER EQUIPPED"
+			return "ORDNANCE SUPPLY / +%d SHARED UNITS" % int(amount)
 		"flare":
-			if amount > 0:
-				return "FLARE SUPPLY / +1 DEDICATED CHARGE"
-			return "FLARE SUPPLY / POD ALREADY FULL" if campaign.countermeasures else "FLARE SUPPLY / NO POD EQUIPPED"
+			return "FLARE SUPPLY / +1 DEDICATED CHARGE"
 	return ""
 
 func label(campaign: CampaignState, flight: FlightState) -> String:
-	var amount := _available(campaign, flight)
-	var detail := _description(amount, campaign)
-	return detail + " / FLY THROUGH" if amount > 0 else detail
+	return _description(_available(campaign, flight)) + " / FLY THROUGH"
 
 func advance(delta: float, previous: Vector3, pilot: Vector3, enabled: bool, campaign: CampaignState, flight: FlightState) -> String:
 	if not active:
@@ -74,6 +71,10 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, enabled: bool, cam
 	active = false
 	hide()
 	var amount := _available(campaign, flight)
+	if amount <= 0:
+		campaign.reward(SALVAGE_CREDITS)
+		sound_requested.emit("salvage_mineral")
+		return _description(amount)
 	match kind:
 		"shield":
 			flight.shields += amount
@@ -81,5 +82,5 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, enabled: bool, cam
 			flight.ammo += int(amount)
 		"flare":
 			campaign.flares += int(amount)
-	sound_requested.emit("supply_" + kind if amount > 0 else "supply_full")
-	return _description(amount, campaign)
+	sound_requested.emit("supply_" + kind)
+	return _description(amount)

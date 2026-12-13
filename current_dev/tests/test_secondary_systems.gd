@@ -6,6 +6,7 @@ func _initialize() -> void:
 	call_deferred("run")
 
 func run() -> void:
+	check_station_display()
 	var state := CampaignState.new()
 	state.phase = "market"
 	state.reward(3000)
@@ -54,6 +55,25 @@ func run() -> void:
 	await process_frame
 	print("SECONDARY_SYSTEMS_FAILURES=", failures)
 	quit(failures)
+
+func check_station_display() -> void:
+	var hud := FlightHUD.new()
+	hud.flight = FlightState.new()
+	root.add_child(hud)
+	var state := CampaignState.new()
+	state.rescue_method = "mold"
+	state.stats["bosses"] = 2
+	state.dock(true)
+	hud.show_market(state)
+	var selector := hud.menu.find_children("*", "OptionButton", true, false)[0] as OptionButton
+	check(selector.disabled and selector.text == "NO SECONDARY FITTED", "A fresh ship never advertises an unequipped weapon")
+	check(hud.menu.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text.contains("FIRST RESCUE / +%d CR" % CampaignState.FIRST_RESCUE_MINIMUM)), "The docking report identifies the first rescue credit")
+	state.reward(650)
+	state.purchase("emp")
+	hud.show_market(state)
+	selector = hud.menu.find_children("*", "OptionButton", true, false)[0] as OptionButton
+	check(not selector.disabled and selector.text == "EMP NOVA / 3 ORDNANCE", "Buying the first station selects its actual label and cost")
+	hud.free()
 
 func _test_gameplay(path: String) -> void:
 	var packed: PackedScene = load("res://main.tscn")

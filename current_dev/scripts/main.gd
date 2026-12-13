@@ -642,6 +642,8 @@ func _build_world(training: bool = true) -> void:
 		add_child(display_ship)
 
 func start_flight() -> void:
+	hud.fork_notice = ""
+	hud.release_fire_hint = false
 	computer_voice.stop_speech(true)
 	computer_voice.pause_speech(false)
 	is_campaign = false
@@ -828,6 +830,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		var error := flight.request_barrel_roll()
 		sound.play_cue("barrel_roll" if error.is_empty() else "systems_denied")
 		hud.show_message(error if not error.is_empty() else "BARREL ROLL / EVASION ACTIVE")
+		if error.is_empty():
+			for parasite in parasites:
+				if parasite.can_shake_off():
+					parasite.shake_off()
+					hud.show_message("CANOPY PARASITE DISLODGED")
 	elif event.is_action_pressed("boss_intel") and mode == Mode.FLIGHT and boss != null and not boss.defeated():
 		sound.play_cue("radar_ping")
 		hud.show_message(boss.objective())
@@ -870,12 +877,20 @@ func _physics_process(delta: float) -> void:
 	var held: bool = Input.is_action_pressed("primary") or (touch_controls != null and touch_controls.firing())
 	if not held:
 		fire_armed = true
+	hud.release_fire_hint = held and not fire_armed
 	var previous: Vector3 = camera.position
 	var previous_overheats: int = flight.overheat_events
 	var previous_vent: float = flight.overheat_remaining
 	var previous_recharge: float = flight.recharge_delay
 	var previous_shields: float = flight.shields
+	var before_step := flight.elapsed
 	var volleys: int = flight.advance(delta, held and fire_armed)
+	if flight.training:
+		if before_step < FlightState.TRAINING_HEAT_START and flight.training_heat_active():
+			hud.objective = "INTERCEPT A MISSILE / USE SHORT BURSTS"
+			hud.show_message("HEAT ONLINE / USE SHORT BURSTS" if touch_controls != null else "HEAT ONLINE / SHORT BURSTS OR [V] AUTO")
+		elif before_step < FlightState.TRAINING_HEAT_START - 5 and flight.elapsed >= FlightState.TRAINING_HEAT_START - 5:
+			hud.objective = "HEAT TRAINING NEXT / PRACTICE SHORT BURSTS"
 	if is_campaign and campaign.phase in ["ground", "orbit"] and flight.duration - flight.elapsed <= 18.0 and not automated_session and automation.is_empty():
 		computer_voice.start_boss_radio(campaign.sector, campaign.phase == "orbit")
 	_advance_rotors(delta, held and fire_armed and flight.overheat_remaining <= 0.0)
@@ -921,6 +936,8 @@ func _physics_process(delta: float) -> void:
 		_set_canopy_shade(claw.eclipse_strength(camera.global_position) if claw != null else 0.0)
 	_advance_rock_fragments(delta, previous, camera.position)
 	_advance_parasites(delta)
+	if is_campaign and campaign.phase == "asteroids" and campaign.sector == "xylo":
+		_guide_clinic(delta)
 	for target in targets:
 		if target is Asteroid or target is EggShip:
 			continue
@@ -952,9 +969,12 @@ func _physics_process(delta: float) -> void:
 	_check_obstacles(previous, camera.position, canyon_contact)
 	if is_campaign:
 		var collected := credit_hoops.advance(delta, to_global(previous), camera.global_position, campaign, flight)
-		if collected > 0:
-			hud.show_message("CREDIT HOOP / +%d CR" % collected)
-			sound.play_cue("credit_%d" % collected)
+		var belt_credits := 0
+		if mission_world != null and campaign.phase == "asteroids":
+			belt_credits = mission_world.collect_belt_hoops(delta, to_global(previous), camera.global_position, campaign, flight)
+		if collected + belt_credits > 0:
+			hud.show_message("CREDIT HOOP / +%d CR" % (collected + belt_credits) + (" / RETURN TO CENTER" if belt_credits > 0 else ""))
+			sound.play_cue("credit_%d" % maxi(collected, belt_credits))
 	_advance_missiles(delta, previous, camera.position)
 	if is_campaign and flight.hull <= 0.0:
 		flight.shots -= shots
@@ -1007,6 +1027,7 @@ func _physics_process(delta: float) -> void:
 		for message in ground_branch.advance(delta, to_global(previous), camera.global_position, campaign, flight):
 			hud.show_message(message)
 		hud.objective = ground_branch.objective(flight.distance)
+		hud.fork_notice = ground_branch.fork_notice(flight.distance)
 	if mission_world != null and mission_world.advance_webs(delta, previous, camera.position, flight.collision_radius):
 		if _apply_pilot_damage("LASER TRIPWIRE", LaserWeb.DAMAGE):
 			sound.play_cue("tripwire_contact")
@@ -1431,7 +1452,7 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 				flight.towers_destroyed += 1
 			if is_campaign:
 				if campaign.phase in ["ground", "orbit", "asteroids"] and not (collider is Asteroid and collider.fragment):
-					credit_hoops.drop_from_hit(at, director.frame.basis)
+					credit_hoops.drop_from_hit(at, director.frame.basis, director if campaign.phase == "ground" else null, flight, campaign.sector)
 				if collider is Asteroid:
 					_resolve_asteroid(collider, false)
 				elif collider is EggShip:
@@ -1492,11 +1513,38 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 		if record_hit:
 			_record_weapon_hit()
 		flight.interceptions += 1
+		if flight.training_heat_active() and flight.overheat_remaining <= 0:
+			hud.objective = "MISSILE INTERCEPTED / KEEP HEAT BELOW 100%"
 		_voice_event("interception")
 		_spawn_burst(at)
 		_confirm_impact(result, 0, true)
 		return true
 	return false
+
+func _guide_clinic(delta: float) -> void:
+	if flight.hull <= 0:
+		return
+	if is_instance_valid(rescue_convoy):
+		if rescue_convoy.escort(delta, director.frame, flight, parasites.is_empty()):
+			campaign.reward(100)
+			sound.play_cue("credit_100")
+			hud.show_message("CLINIC BOAT ESCORTED / +100 CR")
+	if not parasites.is_empty():
+		for parasite in parasites:
+			if parasite.can_shake_off() and flight.evade_cooldown <= 0.000001:
+				hud.objective = "ROLL NOW / SHAKE PARASITE LOOSE" if touch_controls != null else "[B] ROLL NOW / SHAKE PARASITE LOOSE"
+				return
+		hud.objective = "CANOPY PARASITE / ROLL BEFORE A BITE"
+	elif not is_instance_valid(rescue_convoy):
+		hud.objective = "DODGE EGG SHIPS / GOLD CARGO / GUARDIANS RETALIATE IF ATTACKED"
+	elif rescue_convoy.escorted:
+		hud.objective = "CLINIC ESCORT COMPLETE / SPARE RED BROOD"
+	elif rescue_convoy.wing_light != null and rescue_convoy.wing_light.visible:
+		hud.objective = "CLINIC / HOLD GREEN RING %.1fs / +100 CR" % (RescueConvoy.ESCORT_DURATION - rescue_convoy.formation_time)
+	elif campaign.rescue_method == "detour":
+		hud.objective = "FOLLOW THE CLINIC BOAT / OUTSIDE PASSAGE"
+	else:
+		hud.objective = "GUIDE THE CLINIC BOAT / SPARE RED BROOD / RAIDERS ARE HOSTILE"
 
 func _advance_parasites(delta: float) -> void:
 	if parasites.is_empty():
@@ -2237,6 +2285,7 @@ func _update_contacts() -> void:
 	hud.contacts.clear()
 	hud.incoming.clear()
 	var previous_collision := hud.sensors.collision_seconds
+	hud.sensors.belt = mission_world if is_campaign and campaign.phase == "asteroids" else null
 	hud.scan_flight_deck(camera, targets, missiles, mineral_pickups, ground_branch.supplies if ground_branch != null else [], director.tracked if is_instance_valid(director.tracked) else null)
 	if is_inf(previous_collision) and is_finite(hud.sensors.collision_seconds):
 		sound.play_cue("hazard_alert")
@@ -2998,6 +3047,8 @@ func _load_phase() -> void:
 	_enter_phase(false)
 
 func _enter_phase(continuous: bool) -> void:
+	hud.fork_notice = ""
+	hud.release_fire_hint = false
 	orbit_story_beat = 0
 	surface_events.reset()
 	_set_canopy_shade(0.0)
@@ -3120,7 +3171,9 @@ func _enter_phase(continuous: bool) -> void:
 	display_ship.hide()
 	if not continuous:
 		cursor = get_viewport().get_visible_rect().size * 0.5
-	fire_armed = false
+	# During continuous flight the trigger belongs to the pilot. A menu click
+	# that loads a checkpoint still needs a release before the first shot.
+	fire_armed = continuous
 	_update_camera()
 	if continuous:
 		largest_phase_jump = maxf(largest_phase_jump, previous_camera.origin.distance_to(camera.global_position))
@@ -3196,6 +3249,8 @@ func _finish_phase() -> void:
 			if campaign.sector == "xylo" and campaign.first_rescue(): _boarding_cue("xylo_passed")
 
 func _begin_sequence(kind: String) -> void:
+	hud.fork_notice = ""
+	hud.release_fire_hint = false
 	credit_hoops.clear()
 	if kind == "planet_descent" and automation.is_empty() and not automated_session:
 		computer_voice.say_arrival(campaign.sky_quarter, campaign.headlight)
@@ -4404,7 +4459,7 @@ func _run_mission_automation() -> void:
 		_check(campaign.best_streak >= 10 and campaign.combat_score > 0, "Live combat earns the 4x streak tier and persistent score")
 		_check(flight.evasions > 0, "Automatic test pilot uses the player's Shift maneuver")
 		_check(campaign.stats["radars"] > 0 and campaign.stats["webs"] > 0 and campaign.stats["guardians" if campaign.sector == "xylo" else "pirates"] > 0, "Full mission completes radar suppression, tripwire disarm, and its optional guardian/pirate bounty")
-		_check(campaign.debrief["shots"] > 0 and campaign.debrief["completion"] == 0 and campaign.cleared_sectors.has(campaign.sector), "Docking records marksmanship and sector completion without a cash bonus")
+		_check(campaign.debrief["shots"] > 0 and campaign.debrief["completion"] == 0 and campaign.cleared_sectors.has(campaign.sector), "Docking records marksmanship and sector completion without a repeatable completion bonus")
 		print("MISSION_OBJECTIVES radars=%d webs=%d pirates=%d debrief=%s" % [campaign.stats["radars"], campaign.stats["webs"], campaign.stats["pirates"], JSON.stringify(campaign.debrief)])
 		print("MISSION_TACTICS evasions=%d deflections=%d best_streak=%d combo_bonus=%d score=%d shield_blocks=%d" % [flight.evasions, flight.deflections, campaign.best_streak, campaign.combo_bonus_credits, campaign.combat_score, blocked_primary_hits])
 		_check(docked and station.to_local(camera.global_position).z < 0.0, "Market opens only after entering the station hangar")
