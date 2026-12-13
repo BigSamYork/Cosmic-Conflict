@@ -28,6 +28,11 @@ var mode: String = "title"
 var cursor: Vector2 = Vector2(960, 540)
 var show_target_ranges := false
 var contacts: Array[Dictionary] = []
+var hoop_labels: Array[Vector2] = []
+var guide_center := Vector2.ZERO
+var guide_radius := 0.0
+var guide_progress := 0.0
+var guide_locked := false
 var radar_contacts: Array[Dictionary] = []
 var sensors := FlightDeckSensors.new()
 var lead_marker := Vector2.ZERO
@@ -337,7 +342,7 @@ func show_market(state: CampaignState, error: String = "") -> void:
 	var result: String = SectorCatalog.name_for(state.sector).to_upper() + " COMPLETE" if state.last_result == "completed" else "PILOT RECOVERED" if state.last_result == "ejected" else "DOCKED"
 	_add_label(stack, "%s / Ships and shields are fully repaired here, free of charge.\nHull purchases transfer fitted upgrades. Ejection loses the ship and its equipment." % result, 18, MUTED)
 	if state.last_result == "completed":
-		var dispatch := _add_label(stack, "LARK   /   " + SectorCatalog.home_report(state.sector, state.home_manifest, state.vespera_boarding), 18, CYAN)
+		var dispatch := _add_label(stack, "LARK   /   " + SectorCatalog.home_report(state.sector, state.home_manifest, state.vespera_boarding, state.xylo_reeds), 18, CYAN)
 		dispatch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not error.is_empty():
 		_add_label(stack, error, 19, VectorArt.HOSTILE)
@@ -381,7 +386,7 @@ func show_market(state: CampaignState, error: String = "") -> void:
 		"ammo": ["Shared ordnance reload", "Add up to 6 units, limited by the same bay.\nConcussion 1 / Swarm 2 / EMP 3 per use."],
 		"cooling": ["Cooling vents / Lv %d of 2" % state.heat_sink_level, "-18% base heat per volley per level.\nTransfers with hull swaps; lost on ejection."],
 		"headlight": ["Forward headlight", "Projects a wide beam ahead of the ship.\nActivates automatically in flight."],
-		"tractor": ["Tractor beam", "Pulls mineral cores within 32m if unobstructed.\nAutomatic. Transfers with hull; lost on ejection."],
+		"tractor": ["Tractor beam", "Pulls cores and nutrients within 32m of clear space.\nEach restores up to %d shields. Lost on ejection." % MineralPickup.SHIELD_CHARGE],
 		"armor": ["Hull plating / Lv %d of 2" % state.hull_armor_level, "+25 maximum hull per level. Two tiers.\nTransfers with hull swaps; lost on ejection."],
 		"countermeasures": ["Chaff / flare pod", "C diverts up to 4 nearby missiles; 8s cooldown.\nIncludes 3 separate charges; does not use ordnance."],
 		"flare_reload": ["Flare reload / %d of %d" % [state.flares, CampaignState.FLARE_CAPACITY], "Refill the dedicated pod to 3 flare charges.\nSeparate from secondary ammunition."]
@@ -418,7 +423,7 @@ func show_market(state: CampaignState, error: String = "") -> void:
 			_add_label(details, "PURCHASED x%d" % purchases, 15, AMBER)
 	_add_label(stack, "Enemies %d    Bosses %d    Asteroids %d    Ejections %d    Earned %d / Spent %d%s" % [state.stats["enemies"], state.stats["bosses"], state.stats["asteroids"], state.stats["ejections"], state.earned, state.spent, "    DEVELOPER-ASSISTED" if state.assisted else ""], 17, MUTED)
 	var rescue_credits: int = state.debrief.get("rescue", 0)
-	var credit_note := "FIRST RESCUE / +%d CR" % rescue_credits if rescue_credits > 0 else "FLY THROUGH GREEN $ HOOPS TO EARN CREDITS"
+	var credit_note := "FIRST RESCUE / +%d CR" % rescue_credits if rescue_credits > 0 else "FLY THROUGH GREEN CREDIT HOOPS TO CLAIM THEIR VALUE"
 	_add_label(stack, "SCORE %d / BEST STREAK %d / MINERAL CORES %d\n%s" % [state.combat_score, state.best_streak, state.stats["minerals"], credit_note], 17, AMBER)
 	var accuracy: float = minf(100.0, 100.0 * state.debrief["hits"] / state.debrief["shots"]) if state.debrief["shots"] > 0 else 0.0
 	_add_label(stack, "LAST SORTIE: %d SHOTS / %.1f%% ACCURACY\nRADARS %d / WEBS DISABLED %d / PIRATES %d" % [state.debrief["shots"], accuracy, state.stats["radars"], state.stats["webs"], state.stats["pirates"]], 16, MUTED)
@@ -517,7 +522,7 @@ func show_campaign_result(record: Dictionary, actions: Array[Dictionary], final_
 	_add_label(title, "%s MEDAL / RATING %d OF 1000" % [CampaignHonors.MEDALS[record["rank"]].to_upper(), record["rating"]], 24, AMBER)
 	_add_label(title, "%s / %s" % ["DEVELOPER-ASSISTED / SEPARATE RECORDS" if record["assisted"] else "UNASSISTED", record["completed_at"]], 17, MUTED)
 	if CampaignHonors.record_sectors(record).size() == SectorCatalog.AVAILABLE.size() and record["tour"] == 1:
-		var last_arrival := SectorCatalog.home_report(final_sector, campaign.home_manifest, campaign.vespera_boarding) if campaign != null else ""
+		var last_arrival := SectorCatalog.home_report(final_sector, campaign.home_manifest, campaign.vespera_boarding, campaign.xylo_reeds) if campaign != null else ""
 		var epilogue := _add_label(stack, ("LARK   /   " + last_arrival + "\n" if not last_arrival.is_empty() else "") + "Your sister knocked twice on the hangar wall. The second manifest answered. Tomas, if they can ask for help, do we go back?", 19, CYAN)
 		epilogue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_add_label(stack, CampaignHonors.loadout_text(record["loadout"]), 19, WHITE)
@@ -950,6 +955,97 @@ func _draw_transmission(channel: String, caption: String, hostile: bool) -> void
 	draw_string(font, Vector2(left, top + 19), channel, HORIZONTAL_ALIGNMENT_CENTER, span, 15, signal_color)
 	draw_multiline_string(font, Vector2(left, top + 43), caption, HORIZONTAL_ALIGNMENT_CENTER, span, 20, -1, WHITE)
 
+func track_transfer(camera: Camera3D, point: Vector3, radius: float, progress := -1.0, locked := false) -> void:
+	# Project the same wing station and radius used for the transfer. The
+	# pilot lines up the center of the ship, independent of gun aim.
+	var depth := -camera.to_local(point).z
+	guide_radius = 0
+	if depth < 4 or depth > 180:
+		return
+	guide_center = camera.unproject_position(point)
+	var edge := camera.unproject_position(point + camera.global_basis.x * radius)
+	guide_radius = clampf(guide_center.distance_to(edge), 22, 134)
+	guide_progress = progress
+	guide_locked = locked
+
+func _draw_transfer() -> void:
+	var ink := Color("#061724")
+	var light := Color("#83ffba")
+	var at := guide_center
+	var radius := guide_radius
+	draw_arc(at, radius, 0, TAU, 72, Color(ink, 0.78), 6, true)
+	draw_arc(at, radius, 0, TAU, 72, Color(light, 0.8), 2, true)
+	if guide_progress > 0:
+		draw_arc(at, radius, -PI / 2, TAU * guide_progress - PI / 2, 72, light if guide_locked else AMBER, 6, true)
+	for axis: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+		var outer := at + axis * (radius + 8)
+		var inner := at + axis * (radius - 7)
+		draw_line(inner, outer, ink, 6, true)
+		draw_line(inner, outer, WHITE if guide_locked else light, 3, true)
+	if guide_progress < 0:
+		return # The reed pallet only requires a single pass.
+	var label := "ALIGN" if not guide_locked else "HOLD %d%%" % floori(guide_progress * 100)
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x
+	var left := at.x - width / 2
+	var top := at.y - radius - 39
+	if Rect2(left - 9, top, width + 18, 25).grow(29).has_point(cursor):
+		top -= 52
+	draw_rect(Rect2(left - 9, top, width + 18, 25), Color(ink, 0.92))
+	_text(Vector2(left, top + 19), label, 17, light if guide_locked else WHITE)
+
+func _contact_label(screen: Vector2, label: String, tint: Color, occupied: Array[Rect2], urgent := false) -> void:
+	if not Rect2(Vector2.ZERO, size).has_point(screen):
+		return
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16
+	var left := clampf(screen.x - width / 2, 8, size.x - width - 8)
+	# Keep each label close to its contact. Drop low-priority tags if both
+	# sides are already occupied by warnings, the gunsight or a wing light.
+	var offsets := [Vector2(0, -50), Vector2(0, 26), Vector2(0, -78), Vector2(0, 54)]
+	if urgent:
+		# A brood warning or incoming strike can sit directly behind the guide.
+		var margin := width / 2 + maxf(guide_radius + 28, 52)
+		offsets.append_array([Vector2(margin, -12), Vector2(-margin, -12)])
+	for offset: Vector2 in offsets:
+		var box := Rect2(Vector2(left, screen.y) + offset, Vector2(width, 24))
+		if box.position.y < 100 or box.end.y > size.y - 180 or box.position.x < 8 or box.end.x > size.x - 8:
+			continue
+		var blocked := false
+		for other in occupied:
+			if box.intersects(other):
+				blocked = true
+				break
+		if blocked:
+			continue
+		occupied.append(box.grow(3))
+		draw_rect(box, Color("#06131edd"))
+		draw_line(screen.clamp(box.position, box.end), screen, Color(tint, 0.55), 1, true)
+		_text(box.position + Vector2(8, 18), label, 16, tint.lightened(0.16))
+		return
+
+func _draw_contact_labels() -> void:
+	var occupied: Array[Rect2] = [
+		Rect2(cursor - Vector2(26, 26), Vector2(52, 52)),
+		Rect2(size.x / 2 - 270, 70, 540, 205), Rect2(size.x - 330, 125, 290, 172)
+	]
+	if not fork_notice.is_empty():
+		occupied.append(Rect2(44, 125, 470, 76))
+	for point in hoop_labels:
+		# Leave the credit value and the top of the opening unobscured.
+		occupied.append(Rect2(point - Vector2(62, 20), Vector2(124, 56)))
+	if guide_radius > 0:
+		var half := Vector2.ONE * guide_radius
+		occupied.append(Rect2(guide_center - half, half * 2).grow(8).grow_side(SIDE_TOP, 92))
+	if story_seconds > 0:
+		occupied.append(Rect2(size.x * 0.19, size.y * 0.595, size.x * 0.62, 93))
+	elif not radio_caption.is_empty():
+		occupied.append(Rect2(size.x * 0.19, size.y * 0.27, size.x * 0.62, 93))
+	for urgent in [true, false]:
+		for contact in contacts:
+			if contact.get("urgent", false) == urgent and not contact.get("label", "").is_empty():
+				_contact_label(contact.screen, contact.label, contact.color, occupied, urgent)
+	for location in salvage_contacts:
+		_contact_label(location, "SALVAGE CORE", CYAN, occupied)
+
 func _draw() -> void:
 	if flight == null or font == null:
 		return
@@ -977,16 +1073,15 @@ func _draw() -> void:
 	_draw_flight_readouts()
 	var focused_module := ""
 	var module_tint := WHITE
+	var module_health := -1.0
 	for contact in contacts:
 		var screen: Vector2 = contact["screen"]
 		var distance: float = contact["distance"]
 		var tint: Color = contact["color"]
 		if contact.has("focused_module"):
 			focused_module = contact.focused_module
-			module_tint = tint
-		var label: String = contact.get("label", "")
-		if not label.is_empty():
-			_text(screen + Vector2(-60, -30), label, 13, tint)
+			module_tint = WHITE if contact.shielded else tint
+			module_health = contact.get("module_health", -1.0)
 		if not show_target_ranges:
 			continue
 		tint.a = 0.65
@@ -1009,7 +1104,9 @@ func _draw() -> void:
 		draw_polyline(PackedVector2Array([marker + Vector2(0, -18), marker + Vector2(18, 0), marker + Vector2(0, 18), marker + Vector2(-18, 0), marker + Vector2(0, -18)]), VectorArt.HOSTILE, 1.5, true)
 	for location in salvage_contacts:
 		draw_arc(location, 15, 0, TAU, 24, CYAN, 1.5, true)
-		_text(location + Vector2(21, 5), "SALVAGE CORE", 14, CYAN)
+	_draw_contact_labels()
+	if guide_radius > 0 and not autopilot:
+		_draw_transfer()
 	var center := Vector2(width * 0.5, height * 0.5)
 	_draw_flight_path(center)
 	draw_circle(center, 3, Color(CYAN, 0.25), false, 1, true)
@@ -1030,17 +1127,25 @@ func _draw() -> void:
 		draw_rect(Rect2(left - 10, top, span + 20, 34), Color("#06161ef2"))
 		_text(Vector2(left, top + 24), hint, 19, AMBER)
 	elif not focused_module.is_empty():
-		var label_size := font.get_string_size(focused_module, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
-		var at := Vector2(clampf(cursor.x - label_size.x * 0.5, 6, width - label_size.x - 6), clampf(cursor.y + 47, 25, height - 10))
-		draw_string_outline(font, at, focused_module, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color("#10191f"))
-		_text(at, focused_module, 15, module_tint)
+		var label_size := font.get_string_size(focused_module, HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
+		var at := Vector2(clampf(cursor.x - label_size.x * 0.5, 12, width - label_size.x - 12), clampf(cursor.y + 52, 25, height - 20))
+		draw_rect(Rect2(at - Vector2(8, 20), Vector2(label_size.x + 16, 34 if module_health >= 0 else 26)), Color("#06131ee8"))
+		_text(at, focused_module, 17, module_tint)
+		if module_health >= 0:
+			draw_rect(Rect2(at + Vector2(0, 5), Vector2(label_size.x, 4)), Color("#455460"))
+			draw_rect(Rect2(at + Vector2(0, 5), Vector2(label_size.x * module_health, 4)), module_tint)
 	if flight.hit_flash > 0.0:
 		for side in [-1, 1]:
 			draw_line(cursor + Vector2(side * 7, -7), cursor + Vector2(side * 3, -3), AMBER, 2)
 			draw_line(cursor + Vector2(side * 7, 7), cursor + Vector2(side * 3, 3), AMBER, 2)
 	if flight.damage_flash > 0.0:
 		draw_rect(Rect2(5, 5, width - 10, height - 10), Color(1, 0.35, 0.16, flight.damage_flash), false, 9)
-		_text(Vector2(center.x - 100, center.y + 125), flight.last_impact, 20, AMBER)
+		var impact_width := font.get_string_size(flight.last_impact, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+		var impact_at := Vector2(center.x - impact_width / 2, center.y + 79)
+		if guide_radius > 0:
+			impact_at.x = center.x - 185 - impact_width
+		draw_string_outline(font, impact_at, flight.last_impact, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 5, Color("#10191f"))
+		_text(impact_at, flight.last_impact, 19, AMBER)
 	if Time.get_ticks_msec() / 1000.0 < message_until:
 		_text(Vector2(center.x - 280, height - 250), message, 20, AMBER)
 	if not OS.has_feature("android"):
@@ -1056,6 +1161,10 @@ func _draw_flight_readouts() -> void:
 	var x := size.x - 310
 	var show_score := not flight.training and campaign != null
 	var panel_height := 132 if show_score else 76
+	var belt := sensors.belt
+	var show_hoops := show_score and not autopilot and is_instance_valid(belt) and campaign.phase == "asteroids"
+	if show_hoops:
+		panel_height += 38
 	draw_rect(Rect2(x - 16, 125, 282, panel_height), Color("#06161ede"))
 	draw_line(Vector2(size.x - 44, 125), Vector2(size.x - 44, 125 + panel_height), CYAN, 2)
 	_text(Vector2(x, 156), "%02d  TARGETS DISABLED" % flight.destroyed, 20, CYAN)
@@ -1063,3 +1172,17 @@ func _draw_flight_readouts() -> void:
 	if show_score:
 		_text(Vector2(x, 212), "%d CR / STREAK %dX" % [campaign.credits, campaign.combo_multiplier()], 18, AMBER)
 		_text(Vector2(x, 240), "SCORE %d%s" % [campaign.combat_score, " / ASSISTED" if campaign.assisted else ""], 17, WHITE)
+	if show_hoops:
+		draw_line(Vector2(x, 253), Vector2(x + 240, 253), Color(MUTED, 0.45))
+		_text(Vector2(x, 279), "BELT HOOPS", 16, WHITE)
+		for i in MissionWorld.BELT_HOOPS.size():
+			var pos := Vector2(x + 148 + 38 * i, 273)
+			var passed := i < belt.next_hoop
+			var tint := MUTED if passed else CYAN
+			if passed and belt.hoop_results[i]:
+				draw_circle(pos, 7, Color("#83ffba"))
+			elif passed:
+				draw_line(pos - Vector2(6, 6), pos + Vector2(6, 6), tint, 2, true)
+				draw_line(pos - Vector2(6, -6), pos + Vector2(6, -6), tint, 2, true)
+			else:
+				draw_arc(pos, 8, 0, TAU, 24, tint, 2, true)

@@ -5,6 +5,8 @@ signal missile_requested(origin: Vector3, direction: Vector3)
 signal sweep_requested(emitter: ThermalEmitter)
 signal special_hit(attack_name: String, damage: float)
 const BossAttack := preload("res://scripts/boss_attack.gd")
+const PURSUIT_START := 480.0
+const PURSUIT_TIME_CONSTANT := 9.0
 var rage_stage := 0
 var aggression := 0.0
 var last_armor := -1
@@ -29,7 +31,7 @@ var body: StaticBody3D
 var pursuing: bool = false
 var canyon_start: float = 0.0
 var course: Transform3D
-var pursuit_range: float = 450.0
+var pursuit_range := PURSUIT_START
 var death_time: float = -1.0
 var thermal_emitter: ThermalEmitter
 var sweep_cooldown: float = 4.0
@@ -407,7 +409,7 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3, pilot_radius: floa
 	if defeated():
 		_cancel_special()
 		return
-	var in_range: bool = not pursuing or pursuit_range < (260.0 if orbital else 230.0)
+	var in_range := modules_in_range()
 	for part in parts:
 		if part != core:
 			part.unlocked = in_range
@@ -664,6 +666,10 @@ func target_hint(part: BossPart) -> String:
 	var label := part_label(part)
 	if part == core:
 		return label
+	if part.armored_interlock and not parts[0].destroyed:
+		return label + " / BREAK LEFT RELAY FIRST"
+	if not modules_in_range():
+		return label + " / OUT OF RANGE"
 	if not part.unlocked:
 		return label + " / SHIELDED"
 	if part is BossRadar:
@@ -711,8 +717,8 @@ func _vital_name() -> String:
 		_: return "FURNACE CORE" if orbital else "REACTOR"
 
 func objective() -> String:
-	if pursuing and pursuit_range >= (260.0 if orbital else 230.0):
-		return "PURSUIT / CLOSING ON THE FLEEING CAPITAL SHIP"
+	if not modules_in_range():
+		return "CLOSING / FIRING RANGE IN %ds" % seconds_to_range()
 	if sector == "cryo" and not orbital and vent_started:
 		var clock := fmod(vent_time, 7.0)
 		return "VENT OPEN / HIT CORE / %ds" % ceili(4.0 - clock) if clock < 4.0 else "VENT SEALED / REOPENS IN %ds" % ceili(7.0 - clock)
@@ -748,9 +754,26 @@ func configure_pursuit(entry: Transform3D, canyon_distance: float = 0.0, ground_
 		part.unlocked = false
 	_update_pursuit()
 
+func _pursuit_minimum() -> float:
+	return 112.5 if orbital else 82.5
+
+func _module_range() -> float:
+	return 260.0 if orbital else 230.0
+
+func modules_in_range() -> bool:
+	return not pursuing or pursuit_range < _module_range()
+
+func seconds_to_range() -> int:
+	if modules_in_range():
+		return 0
+	# Invert the approach curve. At the exact threshold the lock still holds.
+	var minimum := _pursuit_minimum()
+	var ratio := (pursuit_range - minimum) / (_module_range() - minimum)
+	return maxi(1, ceili(PURSUIT_TIME_CONSTANT * log(ratio)))
+
 func _update_pursuit() -> void:
-	var minimum: float = 112.5 if orbital else 82.5
-	pursuit_range = minimum + (480.0 - minimum) * exp(-age / 9.0)
+	var minimum := _pursuit_minimum()
+	pursuit_range = minimum + (PURSUIT_START - minimum) * exp(-age / PURSUIT_TIME_CONSTANT)
 	var distance: float = FlightState.SPEED * age + pursuit_range
 	var drift: float = sin(age * TAU / 24.0) * (8.0 if orbital else 4.0)
 	drift += aggression * sin(age * (0.74 if orbital else 0.93)) * (2.4 if orbital else 1.15)

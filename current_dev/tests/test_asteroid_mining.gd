@@ -117,8 +117,14 @@ func run() -> void:
 	game._advance_salvage(VolatileBlast.FUSE, game.camera.position, game.camera.position)
 	check(game.campaign.credits == credited and game.flight.hits == hits and game.campaign.combo_kills == 0, "Chain reactions cannot duplicate rewards or inflate accuracy/combat streaks")
 	var core: MineralPickup = game.mineral_pickups[0]
+	var depleted: float = game.flight.shields
 	game._advance_salvage(0.01, core.global_position, core.global_position)
 	check(game.campaign.stats["minerals"] == 1 and game.campaign.credits == credited, "Mineral collection records salvage and leaves the wallet alone")
+	check(game.flight.shields == depleted + MineralPickup.SHIELD_CHARGE, "A collected mineral immediately replenishes shields")
+	game.flight.shields = game.flight.max_shields - 2
+	game._spawn_mineral(game.camera.global_position, true)
+	game._advance_salvage(0.01, game.camera.global_position, game.camera.global_position)
+	check(game.flight.shields == game.flight.max_shields and game.hud.message.contains("+2 SHIELDS"), "Nutrient cargo caps the actual recharge at capacity")
 	game._clear_stage()
 	check(game.mineral_pickups.is_empty() and game.volatile_blasts.is_empty(), "Phase cleanup removes uncollected cores and outstanding blasts")
 	game.queue_free()

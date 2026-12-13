@@ -7,6 +7,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	verify_migration()
+	verify_branch_city()
 	await verify_gates()
 	await verify_flight()
 	await process_frame
@@ -45,6 +46,35 @@ func verify_migration() -> void:
 	check(not CampaignState.new().restore(invalid).is_empty(), "Replay entitlement without the required clears is rejected")
 	DirAccess.remove_absolute(store.migration_backup_path)
 	DirAccess.remove_absolute(path)
+
+func verify_branch_city() -> void:
+	var pavement_clear := true
+	var towers_clear := true
+	var outer_towers := 0
+	var start := floorf(GroundRoute.FORK / VectorArt.CHUNK_LENGTH) * VectorArt.CHUNK_LENGTH
+	while start < GroundRoute.REJOIN:
+		var chunk := VesperaArt.terrain_chunk(start, true)
+		var edge := {}
+		for child in chunk.get_children():
+			if child is MeshInstance3D and child.material_override == GroundArt.materials["vespera"]:
+				for vertex: Vector3 in child.mesh.get_meta("fragment_vertices"):
+					edge[-vertex.z] = maxf(edge.get(-vertex.z, -INF), vertex.x)
+			elif child is MultiMeshInstance3D and not child.multimesh.has_meta("species"):
+				for pose: Transform3D in child.multimesh.get_meta("placements"):
+					if pose.origin.x - FlightState.rail_point(-pose.origin.z).x <= 160:
+						continue
+					outer_towers += 1
+					var local := GroundRoute.frame(-pose.origin.z).affine_inverse() * pose
+					var bounds: AABB = local * child.multimesh.mesh.get_aabb()
+					towers_clear = towers_clear and bounds.position.x > FlightState.WIDE_HALF_WIDTH
+		# Check both ends of every chunk, including the fork and rejoin curves.
+		for row in 9:
+			var travel := start + row * 16
+			pavement_clear = pavement_clear and is_equal_approx(edge.get(travel, -INF), GroundRoute.point(travel).x + 160)
+		chunk.free()
+		start += VectorArt.CHUNK_LENGTH
+	check(pavement_clear, "The outer street edge follows the hazard lane across every Vespera chunk seam")
+	check(outer_towers > 0 and towers_clear, "The outer skyline leaves the full Vespera steering corridor clear")
 
 func verify_gates() -> void:
 	var course := Transform3D(Basis(Vector3.UP, 0.7), Vector3(1300, 900, -2400))

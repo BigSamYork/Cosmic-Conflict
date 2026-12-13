@@ -10,10 +10,10 @@ func run() -> void:
 	check_reactor()
 	check_steering()
 	await check_sensor_picture()
-	check_belt("vespera", false)
-	check_belt("xylo", false)
-	check_belt("vespera", true)
-	check_belt("xylo", true)
+	for sector in ["vespera", "xylo"]:
+		check_belt(sector, [false, false, false])
+		check_belt(sector, [true, true, true])
+	check_belt("xylo", [true, false, true])
 	print("PILOT_AVIONICS_FAILURES=", failures)
 	quit(failures)
 
@@ -106,7 +106,7 @@ func check_sensor_picture() -> void:
 		node.queue_free()
 	await process_frame
 
-func check_belt(sector: String, collect: bool) -> void:
+func check_belt(sector: String, intended: Array[bool]) -> void:
 	var world := MissionWorld.new()
 	root.add_child(world)
 	var course := Transform3D(Basis(Vector3.UP, 0.83), Vector3(500, 91, -1206))
@@ -129,7 +129,7 @@ func check_belt(sector: String, collect: bool) -> void:
 	var dt := 1.0 / 30
 	while not state.complete():
 		state.aim = Vector2.ZERO
-		if collect and world.next_hoop < MissionWorld.BELT_HOOPS.size():
+		if world.next_hoop < intended.size() and intended[world.next_hoop]:
 			var gate: Vector2 = MissionWorld.BELT_HOOPS[world.next_hoop]
 			if state.distance >= gate.x - MissionWorld.HOOP_APPROACH:
 				state.aim.x = 0.215 * signf(gate.y)
@@ -145,10 +145,13 @@ func check_belt(sector: String, collect: bool) -> void:
 			if closest.distance_to(rock.global_position) <= rock.collision_radius() + state.collision_radius:
 				hits += 1
 		paid += world.collect_belt_hoops(dt, previous, pilot.global_position, campaign, state)
-	var route := sector + (" salvage lane" if collect else " centre line")
+	var route := "%s belt %s" % [sector, intended]
+	var collected := intended.count(true)
+	var perfect := collected == 3
 	check(hits == 0 and alerts == 0, "%s clears the curved path (%d hits, %d warning frames)" % [route, hits, alerts])
-	check(world.next_hoop == 3 and paid == (300 if collect else 0) and campaign.credits == paid and campaign.earned == paid, "%s only pays for rings actually crossed" % route)
-	if sector == "vespera" and not collect:
+	check(world.hoop_results == intended and paid == 100 * collected and campaign.credits == paid and campaign.earned == paid, "%s only pays for rings actually crossed" % route)
+	check(world.perfect_belt() == perfect and campaign.combat_score == (600 if perfect else 0), "%s awards the three-hoop score once without extra credits" % route)
+	if sector == "vespera" and collected == 0:
 		state.elapsed = 0
 		state.distance = 0
 		state.aim.x = -0.11

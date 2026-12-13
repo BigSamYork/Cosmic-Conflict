@@ -15,6 +15,8 @@ func run() -> void:
 	root.add_child(pilot)
 	pilot.make_current()
 	verify_fork_display()
+	verify_reeds()
+	verify_late_transfer()
 	for job in SurfacePatrol.Job.values():
 		verify_job(job)
 	for missing_hull in [0.0, 20.0]:
@@ -31,6 +33,8 @@ func run() -> void:
 		verify_rescue(id, false, false)
 		verify_rescue(id, true, true)
 	verify_rescue("kharon", true, false)
+	for id in ["cryo", "kharon", "thalassa"]:
+		verify_rescue(id, false, true)
 	var rovers := XyloRovers.new()
 	root.add_child(rovers)
 	var drivetrain: AnimationPlayer = rovers.drivetrains[0]
@@ -65,6 +69,7 @@ func verify_fork_display() -> void:
 	check(branch.fork_notice(ship.distance - 1).is_empty(), "Fork notice waits until the approach")
 	branch.advance(0.016, Vector3.ZERO, Vector3.ZERO, state, ship)
 	check(branch.fork_notice(ship.distance).contains("20s") and branch.objective(ship.distance).contains("GATE 1 OF 3"), "The fork countdown leaves the first slalom gate on the center display")
+	check(branch.fork_notice(ship.distance, 0).get_slice("\n", 0).ends_with("SAFE") and branch.fork_notice(ship.distance, 4).get_slice("\n", 0).ends_with("HAZARD"), "Preview reports the route that steering would select")
 	ship.distance = SurfacePatrol.MARKS[0]
 	var gate := branch.patrol.main_model.global_transform
 	branch.advance(0.016, gate * Vector3.BACK, gate * Vector3.FORWARD, state, ship)
@@ -72,6 +77,53 @@ func verify_fork_display() -> void:
 	branch.route.advance(GroundRoute.FORK, 0)
 	check(branch.fork_notice(GroundRoute.FORK).is_empty(), "Committing to the route clears its countdown")
 	branch.free()
+
+func verify_late_transfer() -> void:
+	var run := preload("res://scripts/rescue_run.gd").new()
+	root.add_child(run)
+	var state := CampaignState.new()
+	state.sector = "cryo"
+	var ship := FlightState.new()
+	ship.configure_campaign(state)
+	ship.distance = run.ENTRY + 215
+	var wing := FlightState.rail_frame(ship.distance) * Vector3(1, 2, 0)
+	run.formation = 1.5
+	run.advance(0.1, wing, wing, state, ship, GroundRoute.new())
+	check(run.in_formation and not run.marker.visible and run.prompt.contains("80%"), "A late wing transfer keeps progress visible as the tender leaves the screen")
+	run.free()
+
+func verify_reeds() -> void:
+	for scoop in [true, false]:
+		var state := CampaignState.new()
+		state.sector = "xylo"
+		state.phase = "ground"
+		var ship := FlightState.new()
+		ship.configure_campaign(state)
+		var branch := GroundBranch.new()
+		branch.sector = state.sector
+		root.add_child(branch)
+		branch.patrol.next_job = 1
+		branch.route.advance(GroundRoute.FORK, 0)
+		var rail := FlightState.rail_frame(branch.RescueRun.ENTRY)
+		var target := rail.translated_local(Vector3(6, 2, 0)) if scoop else rail
+		ship.distance = branch.RescueRun.ENTRY
+		branch.advance(0.1, target * Vector3.BACK, target.origin, state, ship)
+		ship.distance = branch.RescueRun.END + 1
+		branch.advance(0.1, target.origin, target * Vector3.FORWARD, state, ship)
+		check(state.combat_score == (360 if scoop else 0), "Reeds award score once and the water backup awards none")
+		var legacy := state.to_dict()
+		legacy.erase("xylo_reeds")
+		var restored := CampaignState.new()
+		check(restored.restore(legacy).is_empty() and restored.xylo_reeds == state.rescue_method, "Older checkpoints preserve a known surface pickup")
+		var retry := state.copy()
+		retry.eject()
+		check(retry.xylo_reeds.is_empty(), "Ejection discards the undelivered pallet")
+		state.rescue_method = "detour"
+		state.dock(true)
+		var arrival := state.copy()
+		var report := SectorCatalog.home_report("xylo", arrival.home_manifest, "", arrival.xylo_reeds)
+		check(report.contains("outside passage") and report.contains("You brought" if scoop else "by water"), "Docking remembers both the reed transfer and the hive route")
+		branch.free()
 
 func begin(job: int) -> void:
 	campaign = CampaignState.new()
@@ -101,9 +153,11 @@ func verify_rescue(id: String, right_lane: bool, miss: bool) -> void:
 	for i in 550:
 		ship.distance = 1150 + i * 2.1
 		var frame := GroundRoute.frame(ship.distance) if right_lane else FlightState.rail_frame(ship.distance)
-		var at := frame * Vector3(80 if miss else 6 if id == "xylo" else 1, 2, 0)
+		var at := frame.origin if miss else frame * Vector3(6 if id == "xylo" else 1, 2, 0)
 		outcome = run.advance(0.05, previous, at, state, ship, branch)
 		if not outcome.is_empty(): break
+		if i == 380 and (id in ["cryo", "thalassa"] or (id == "kharon" and not right_lane)):
+			check(is_instance_valid(run.wing_light) and run.in_formation == (not miss), "The visible wing station requires deliberate alignment on " + id)
 		if not miss and is_instance_valid(run.battery):
 			run.battery.receive_hit(run.battery.armor)
 		if not miss and is_instance_valid(run.walker_effect):

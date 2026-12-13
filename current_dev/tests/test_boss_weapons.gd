@@ -65,12 +65,43 @@ func run() -> void:
 	for sector in SectorCatalog.AVAILABLE:
 		for orbital in [false, true]:
 			check_escalation(sector, orbital)
+	check_pursuit(false)
+	check_pursuit(true)
 	await check_radar_tracking()
 	check_disabled_banks()
 	check_blind_barrage()
 	await process_frame
 	print("BOSS_WEAPON_FAILURES=", failures)
 	quit(failures)
+
+func check_pursuit(orbital: bool) -> void:
+	var boss := BossEncounter.new()
+	boss.sector = "xylo" if orbital else "kharon"
+	boss.orbital = orbital
+	root.add_child(boss)
+	check(boss.modules_in_range() and boss.seconds_to_range() == 0, "A stationary encounter has no approach countdown")
+	boss.configure_pursuit(Transform3D.IDENTITY)
+	var feed := boss.parts[0]
+	check(boss.objective().ends_with("9s") and not boss.objective().contains("PURSUIT"), "The approach clock starts without repeating the phase title")
+	check(boss.target_hint(feed).contains("OUT OF RANGE") and boss.target_hint(boss.core).contains("SEALED"), "Range locks and core interlocks have distinct hints")
+	boss.advance(2.0, Vector3.ZERO, Vector3.ZERO)
+	check(boss.objective().ends_with("7s"), "The countdown follows elapsed combat time")
+	boss.pursuit_range = 260.0 if orbital else 230.0
+	check(not boss.modules_in_range() and boss.seconds_to_range() == 1, "At the exact firing threshold the range lock still holds")
+	# The original approach crosses the threshold at 8.216s in orbit and 8.922s on the ground.
+	boss.advance(6.21 if orbital else 6.92, Vector3.ZERO, Vector3.ZERO)
+	feed.receive_hit()
+	check(boss.objective().ends_with("1s") and feed.armor == feed.maximum_armor, "The last instant of the countdown still blocks hits")
+	boss.advance(0.01, Vector3.ZERO, Vector3.ZERO)
+	feed.receive_hit()
+	check(boss.seconds_to_range() == 0 and not boss.objective().contains("CLOSING") and feed.armor == feed.maximum_armor - 1, "The objective changes on the tick modules take damage")
+	check(boss.target_hint(feed).contains("WEAKEN") and not boss.core.unlocked, "The live feed explains its tactical effect while the core stays sealed")
+	if not orbital:
+		check(boss.target_hint(boss.parts[1]).contains("LEFT RELAY FIRST") and not boss.parts[1].unlocked, "Kharon's right relay still needs the left relay")
+		feed.receive_hit(feed.armor)
+		boss.advance(0.01, Vector3.ZERO, Vector3.ZERO)
+		check(boss.parts[1].unlocked and boss.target_hint(boss.parts[1]).contains("WEAKEN"), "Breaking the left relay clears the interlock hint")
+	boss.free()
 
 func check_radar_tracking() -> void:
 	var misses: Array[float] = []

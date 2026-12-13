@@ -13,6 +13,7 @@ const CreditHoops := preload("res://scripts/credit_hoops.gd")
 const BELT_HOOPS := [Vector2(712, 8), Vector2(1579, -8), Vector2(2446, 8)]
 const HOOP_APPROACH := 144.0
 const HOOP_REWARD := 100
+const PERFECT_BELT_SCORE := 600
 const DOGFIGHT_BRIEFS := {
 	"ignis": "SOLAR SLINGSHOT / LEAD THE BOOSTING INTERCEPTORS",
 	"cryo": "FROST RELAY / BREAK A GUNSHIP TO STUN ITS ESCORTS",
@@ -43,7 +44,9 @@ var pirates: Array[PirateSkirmisher] = []
 var pirate_index: int = 0
 var asteroid_course: Transform3D
 var belt_hoops: CreditHoops
-var next_hoop := 0
+var hoop_results: Array[bool] = []
+var next_hoop: int:
+	get: return hoop_results.size()
 var visual_time: float = 0.0
 var drone_clock: float = 3.0
 var carrier_drones: Array[EnemyFighter] = []
@@ -132,15 +135,23 @@ func collect_belt_hoops(delta: float, previous: Vector3, current: Vector3, campa
 	if belt_hoops.hoop == null:
 		var pose := asteroid_course * FlightDirector.asteroid_frame(gate.x)
 		belt_hoops.spawn_fixed(pose.translated_local(Vector3.RIGHT * gate.y), HOOP_REWARD)
-		encounter_notice.emit("OPTIONAL / %s HOOP / %d CR" % ["RIGHT" if gate.y > 0 else "LEFT", HOOP_REWARD])
+		var notice := "OPTIONAL / %s HOOP / %d CR" % ["RIGHT" if gate.y > 0 else "LEFT", HOOP_REWARD]
+		if next_hoop == 0:
+			notice += " / ALL THREE +%d SCORE" % PERFECT_BELT_SCORE
+		encounter_notice.emit(notice)
 		sound_requested.emit("radar_ping")
 	var collected := belt_hoops.advance(delta, previous, current, campaign, flight)
 	if collected > 0 or flight.distance > gate.x + 12:
 		belt_hoops.clear()
-		next_hoop += 1
+		hoop_results.append(collected > 0)
+		if perfect_belt():
+			campaign.combat_score += PERFECT_BELT_SCORE
 		if collected == 0 and absf(flight.offset.x) > 2:
 			encounter_notice.emit("HOOP PASSED / RETURN TO CENTER")
 	return collected
+
+func perfect_belt() -> bool:
+	return next_hoop == BELT_HOOPS.size() and not hoop_results.has(false)
 
 func advance(delta: float, pilot: Transform3D) -> void:
 	pilot_frame = pilot

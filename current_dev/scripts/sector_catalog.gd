@@ -49,7 +49,7 @@ static func dispatch_for(sector: String, boarding: String) -> String:
 		return ("The covered ramp got all three groups aboard." if boarding == "covered" else "All three groups crossed the quiet lane.") + " An empty train just asked to unload them again."
 	return DISPATCH.get(sector, "")
 
-static func home_report(sector: String, arrivals: Dictionary, boarding: String = "") -> String:
+static func home_report(sector: String, arrivals: Dictionary, boarding: String = "", reeds: String = "") -> String:
 	var method: String = arrivals.get(sector, "")
 	var detail := {
 		"mold":"The apprentice brought the mold across.", "converter":"The converter held through launch.",
@@ -60,4 +60,8 @@ static func home_report(sector: String, arrivals: Dictionary, boarding: String =
 	var backups := {"ignis":"They used the service tunnel.", "cryo":"The battery cart made the transfer.",
 		"kharon":"The crew copied the relay cartridge aboard.", "thalassa":"The long tow cable held."}
 	var prefix: String = backups.get(sector, "") if method == "backup" else detail.get(method, "")
+	if sector == "xylo" and not method.is_empty() and not reeds.is_empty():
+		var cargo := "You brought the reeds." if reeds == "pallet" else "The skiff got the reeds by water."
+		var route := "The clinic took the outside passage." if method == "detour" else "The brood stayed calm."
+		return "%s %s I hear the reeds on both channels. One is unplugged." % [cargo, route]
 	return (prefix + " " if not prefix.is_empty() else "") + dispatch_for(sector, method if sector == "vespera" and not method.is_empty() else boarding)

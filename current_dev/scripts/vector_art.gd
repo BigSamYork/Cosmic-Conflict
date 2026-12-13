@@ -210,6 +210,49 @@ static func enemy_missile(tint: Color = HOSTILE) -> Node3D:
 	projectile.get_child(0).set_instance_shader_parameter(&"nav_tint", tint)
 	return projectile
 
+static func _canyon_chunk(start: float, branching: bool, icy: bool, scenery: Array[Transform3D]) -> Node3D:
+	var terrain := GeometryBatch.new()
+	var points := PackedVector3Array()
+	var triangles := PackedInt32Array()
+	var solid_faces := PackedVector3Array()
+	var columns := 38 if branching else 25
+	for row in 17:
+		var travel := start + row * 8.0
+		# The outer wall follows the branch until it reaches the same 108 m
+		# shoulder as the main canyon. Taper it back into the existing ridge.
+		var edge := maxf(153.0, GroundRoute.lateral_offset(travel) + 108.0) if branching else 108.0
+		for column in columns:
+			points.append(ground_point(minf((column - 12) * 9.0, edge), travel, branching))
+	for row in 16:
+		for column in range(columns - 1):
+			var a := row * columns + column
+			var b := a + 1
+			var c := a + columns
+			var d := c + 1
+			if column < 29:
+				# Match the two diagonals used by canyon_clearance.
+				var cell := PackedInt32Array([a, b, d, a, d, c] if icy else [a, c, b, b, c, d])
+				triangles.append_array(cell)
+				if branching:
+					for index in cell:
+						solid_faces.append(points[index])
+			else:
+				# Skip collapsed triangles where the outer ridge tapers off.
+				if points[a] != points[b]:
+					triangles.append_array(PackedInt32Array([a, b, d] if icy else [a, c, b]))
+				if points[c] != points[d]:
+					triangles.append_array(PackedInt32Array([a, d, c] if icy else [b, c, d]))
+	terrain.surface(points, triangles, Color.WHITE)
+	var chunk := GroundArt.finish_chunk(Node3D.new(), terrain, scenery, "cryo" if icy else "ignis", start, branching)
+	if branching:
+		# Keep the original collision mesh ending at 153 m. The extra rim
+		# shares the terrain draw and normals but never intercepts a shot.
+		var cover := ConcavePolygonShape3D.new()
+		cover.backface_collision = true
+		cover.set_faces(solid_faces)
+		chunk.get_child(0).mesh.set_meta("ground_cover", cover)
+	return chunk
+
 static func terrain_chunk(start: float, branching: bool = false, icy: bool = false) -> Node3D:
 	if icy:
 		return _ice_chunk(start, branching)
@@ -218,25 +261,7 @@ static func terrain_chunk(start: float, branching: bool = false, icy: bool = fal
 	var cached: Node3D = cached_model(key)
 	if cached != null:
 		return cached
-	var terrain := GeometryBatch.new()
 	var scenery: Array[Transform3D] = []
-	var points := PackedVector3Array()
-	var triangles := PackedInt32Array()
-	var columns := 30 if branching else 25
-	const ROWS: int = 17
-	for row in range(ROWS):
-		var travel: float = start + float(row) * 8.0
-		for column in range(columns):
-			var x: float = float(column - 12) * 9.0
-			points.append(ground_point(x, travel, branching))
-	for row in range(ROWS - 1):
-		for column in range(columns - 1):
-			var a: int = row * columns + column
-			var b: int = a + 1
-			var c: int = a + columns
-			var d: int = c + 1
-			triangles.append_array(PackedInt32Array([a, c, b, b, c, d]))
-	terrain.surface(points, triangles, Color.WHITE)
 	for i in range(6):
 		var travel: float = start + 12.0 + i * 19.0
 		var side: float = -1.0 if i % 2 == 0 else 1.0
@@ -247,7 +272,7 @@ static func terrain_chunk(start: float, branching: bool = false, icy: bool = fal
 		var size := Vector3(1.0, 0.72 + (i % 3) * 0.36, 1.0)
 		scenery.append(GroundArt.placement(center, size, travel * 0.47))
 	var station: Vector3 = ground_point(-28.0 if branching or int(start / CHUNK_LENGTH) % 2 == 0 else 28.0, start + 64.0)
-	var chunk := GroundArt.finish_chunk(Node3D.new(), terrain, scenery, "ignis", start, branching)
+	var chunk := _canyon_chunk(start, branching, false, scenery)
 	GroundArt.add_landmarks(chunk, "canyon_substation", [GroundArt.placement(station, Vector3.ONE)])
 	return remember_model(key, chunk) if start < TERRAIN_CACHE_CHUNKS * CHUNK_LENGTH else chunk
 
@@ -257,24 +282,7 @@ static func _ice_chunk(start: float, branching: bool) -> Node3D:
 	var cached: Node3D = cached_model(key)
 	if cached != null:
 		return cached
-	var terrain := GeometryBatch.new()
 	var scenery: Array[Transform3D] = []
-	var points := PackedVector3Array()
-	var triangles := PackedInt32Array()
-	var columns := 30 if branching else 25
-	for row in range(17):
-		var travel: float = start + row * 8.0
-		for column in range(columns):
-			var x: float = (column - 12) * 9.0
-			points.append(ground_point(x, travel, branching))
-	for row in range(16):
-		for column in range(columns - 1):
-			var a := row * columns + column
-			var b := a + 1
-			var d := a + columns
-			var c := d + 1
-			triangles.append_array(PackedInt32Array([a, b, c, a, c, d]))
-	terrain.surface(points, triangles, Color.WHITE)
 	for i in range(8):
 		var travel: float = start + 8 + i * 15
 		var x: float = (-1 if i % 2 == 0 else 1) * (25 + (i % 3) * 18)
@@ -283,5 +291,5 @@ static func _ice_chunk(start: float, branching: bool) -> Node3D:
 		var at: Vector3 = ground_point(x, travel, branching)
 		var height := (18.0 + i % 4 * 7) / 22.0
 		scenery.append(GroundArt.placement(at, Vector3(1, height, 1), travel * 0.23))
-	var chunk := GroundArt.finish_chunk(Node3D.new(), terrain, scenery, "cryo", start, branching)
+	var chunk := _canyon_chunk(start, branching, true, scenery)
 	return remember_model(key, chunk) if start < TERRAIN_CACHE_CHUNKS * CHUNK_LENGTH else chunk

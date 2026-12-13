@@ -9,7 +9,7 @@ var sector := ""
 const ESCORT_OFFSET := Vector2(-1.8, 0.5)
 const ESCORT_RADIUS := 1.1
 const ESCORT_DURATION := 2.0
-var wing_light: MeshInstance3D
+var wing_light: Marker3D
 var formation_time := 0.0
 var escorted := false
 
@@ -47,12 +47,7 @@ func escort(delta: float, frame: Transform3D, flight: FlightState, clear_view: b
 		formation_time = 0
 		return false
 	if wing_light == null:
-		var circle := PackedVector3Array()
-		for i in 32:
-			for j in [i, i + 1]:
-				var angle: float = j * TAU / 32
-				circle.append(Vector3(cos(angle), sin(angle), 0) * ESCORT_RADIUS)
-		wing_light = VectorArt.lines(circle, Color("#78ffb8"))
+		wing_light = Marker3D.new()
 		add_child(wing_light)
 	wing_light.show()
 	wing_light.global_transform = frame.translated_local(Vector3(ESCORT_OFFSET.x, ESCORT_OFFSET.y, -12))
