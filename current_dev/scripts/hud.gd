@@ -878,29 +878,28 @@ func _draw_console() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _draw_canopy_rail(side: float, spill: Color, intensity: float) -> void:
-	var hinge := Vector2(688 + side * 446, 210)
-	var knee := Vector2(688 + side * 561, 391)
-	var sill := Vector2(688 + side * 627, 563)
-	var rail := PackedVector2Array([hinge, knee, sill])
-	# A recessed fiber-optic bus follows the metal spar down to the console.
-	draw_polyline(rail, Color("#142126"), 6.5, true)
-	draw_polyline(rail, Color(spill, 0.24 + intensity * 0.55), 2.4, true)
-	for i in [0.17, 0.47, 0.84]:
-		var at := hinge.lerp(knee, i)
-		var along := hinge.direction_to(knee)
-		var cross := along.orthogonal()
-		var bracket := PackedVector2Array([at - along * 5 - cross * 6, at + along * 5 - cross * 6, at + along * 5 + cross * 6, at - along * 5 + cross * 6])
-		draw_colored_polygon(bracket, Color("#3a444a"))
-		draw_line(bracket[0], bracket[3], Color("#adbbba"), 1.2, true)
-		draw_line(bracket[1], bracket[2], Color("#111a20"), 1.4, true)
-		draw_circle(at, 2.2, Color("#12191c"))
-		draw_line(at - cross * 1.3, at + cross * 1.3, Color("#738888"), 1)
 	var ship := campaign.ship if campaign != null and not flight.training else "rook"
-	var paint: Color = Color("#db985c") if ship == "titan" else Color("#8bb3d2") if ship == "hawk" else Color("#adb775") if ship == "bastion" else Color("#74b3b4")
-	for i in range(3):
-		var at := knee.lerp(sill, 0.23 + 0.035 * i)
-		var axis := knee.direction_to(sill).orthogonal()
-		draw_line(at - axis * 5, at + axis * 5, paint, 2.6, true)
+	if ship in ["hawk", "emergency"]:
+		# Frameless bubble canopies have no interior pillars.
+		return
+	var cy := 556.0
+	var rx := 571.0
+	var ry := 623.0
+	if ship == "titan":
+		cy = 566.0
+		rx = 539.0
+		ry = 625.0
+	elif ship == "bastion":
+		cy = 548.0
+		rx = 611.0
+		ry = 611.0
+	# Subtle curved optical glint along the inner bevel of the circular canopy arch.
+	var arc := PackedVector2Array()
+	for step in range(17):
+		var theta := lerpf(0.05, 1.04, float(step) / 16.0)
+		arc.append(Vector2(688.0 + side * rx * cos(theta), cy - ry * sin(theta)))
+	draw_polyline(arc, Color(spill, intensity * 0.16), 5.0, true)
+	draw_polyline(arc, Color(spill, 0.08 + intensity * 0.34), 1.5, true)
 
 func _draw_glass_fracture(side: float) -> void:
 	var origin := Vector2(145, 359) if side < 0 else Vector2(1250, 395)

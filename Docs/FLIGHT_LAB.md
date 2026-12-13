@@ -154,11 +154,14 @@ station music continues. Asteroid artwork now takes less time to generate.
 
 ## Flight and cockpit features
 
-- **Cockpit and guns:** the side braces and roof supports now match the front
-  canopy pillars, with bolted, worn steel faces and unchanged window openings.
-  Quad Plasma adds two six-barrel clusters: hold fire to spin them up and
-  release to watch them coast. Tachyon replaces the clusters with forked,
-  illuminated emitter rails. Astra Market shows the fitted exterior beside
+- **Cockpit and guns:** each cockpit matches its exterior bubble canopy—curved
+  circular arches on Rook Scout, Aegis Titan and Nova Bastion, and frameless
+  clear bubble canopies on Vector Hawk and Rescue Skiff—with realistic brushed
+  alloy, carbon-fiber and anti-glare elastomer finishes and unchanged display
+  panels. Primary weapons sit inside shrouded high-tech emitter cowlings with
+  no exposed gun barrels in the cockpit view: Quad Plasma spins an internal
+  cyclotron flux core while firing, and Tachyon mounts recessed harmonic
+  wave-guide projectors. Astra Market shows the fitted exterior beside
   the shop. All five hulls carry the Twin Pulse pair and mount the equipped
   upgrade outboard.
 - **Named games:** choose **Save / Load Game** while paused or in Astra Market.
@@ -825,11 +828,10 @@ Developer assistance remains marked for the entire operation, including later to
   bow. The port sill carries the hull name. From the Rescue Skiff’s offset
   seat you can see the recovery pod to starboard. Buying or resuming a hull
   restores its cockpit and equipped guns together.
-- Quad Plasma and Tachyon Beam reuse the supplied plasma-shroud and outboard
-  autocannon artwork. The guns sit behind the canopy/consoles, preserving the
-  MFD screens; artwork is composited once per hull/tier rather than every frame.
-  The additional gun designs and animated Vulcan frames remain available for
-  later weapon expansion.
+- Quad Plasma and Tachyon Beam use shrouded plasma-cyclotron and harmonic
+  projector cowlings with no exposed barrels inside the cockpit. The shrouds
+  sit behind the canopy/consoles, preserving all six MFD and combiner screens;
+  artwork is composited once per hull/tier rather than every frame.
 
 ## Controls
 

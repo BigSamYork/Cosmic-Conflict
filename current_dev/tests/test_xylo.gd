@@ -205,6 +205,7 @@ func verify_world() -> void:
 	var was_reduced: bool = game.settings["reduced_effects"]
 	game.settings["reduced_effects"] = false
 	game._apply_settings()
+	parasite.advance(0.0)
 	check(parasite.legs[0].x > 0.99 and not parasite.toe_prints.visible, "The brood emerges with folded legs")
 	game._advance_parasites(CanopyParasite.LEAP + 0.05)
 	check(parasite.legs[0].y > 0.99 and parasite.legs[7].y == 0, "The leading foot plants before the trailing pair")
@@ -216,7 +217,7 @@ func verify_world() -> void:
 	parasite.advance(0.0)
 	check(parasite.shadow_strength() == 0 and parasite.legs[0].z == 0, "Reduced effects removes the eclipse and leg recoil")
 	check(parasite.film.get_shader_parameter("squeeze") == 0 and parasite.gripping(), "Reduced motion removes the rebound without releasing the latch")
-	game.settings["reduced_effects"] = was_reduced
+	game.settings["reduced_effects"] = false
 	game._apply_settings()
 	game._advance_parasites(2.75)
 	check(game.canopy_shade > 0.0 and parasite.legs[7].y > 0.99, "The full grip shades the hive")
@@ -244,6 +245,8 @@ func verify_world() -> void:
 	game._advance_parasites(0.5)
 	check(game.canopy_shade == 0.0, "The hive returns to full light when the parasite clears")
 	check(game.parasites.is_empty() and not game.sound.parasite_voice.playing, "The latch clears its view and sound after release")
+	game.settings["reduced_effects"] = was_reduced
+	game._apply_settings()
 	var loose := CanopyParasite.new()
 	loose.launch(game.camera, game.camera.to_global(Vector3(0, 0, -25)), 0.19, true)
 	game.parasites.append(loose)
