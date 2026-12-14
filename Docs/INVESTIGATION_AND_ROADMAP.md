@@ -1,9 +1,8 @@
 # Cosmic Conflict: Investigation and Development Roadmap
 
-Last updated: 2026-11-19
+Last updated: 2026-12-14
 
-Status: **Cosmic Conflict v0.19.0 is ready.** The shutdown checkpoint in section
-46 has been resumed and superseded by final acceptance in **section 47**.
+Status: **Cosmic Conflict v1.0.20 is released on GitHub.** Building on the v0.19.0 six-world acceptance in **section 47** and v1.0.0–v1.0.19 releases, **section 48** summarizes *Two Knocks Home* & [*The Second Manifest*](HORROR_PASS.md), 12 escalating voiced bosses, exterior-matched GIMP 3.2.8–weathered cockpits & shrouded high-tech weapons, progressive canopy glass fractures & cabin smoke/fire, dirty/blaster-scarred player and enemy exteriors, and the expanded 404 m point-lit Astra Hangar with 10 damaged ships in active repair bays. Automated GitHub Actions builds publish Windows x64 (`Setup.exe` & portable ZIP) and universal macOS releases. See [`README.md`](../README.md) and [`FLIGHT_LAB.md`](FLIGHT_LAB.md) for current player documentation.
 Thalassa Reach and Kharon Dunes, two purchasable player battleships, shootable
 hull-mounted boss scanners, closer pursuit and exact shorter transitions are
 verified. The installer now offers an optional desktop shortcut. All **1,254
@@ -4001,3 +4000,10 @@ Screenshots, logs, fingerprints and results remain. All owned validation
 processes finished; no game, installer or helper was left running. The original
 player manual's SHA-256 still matches
 `64E4F4282609AFBF1BEB4B6EEC57045B19BD6F277E1E528624ADC1DE1CFACDD9`.
+
+## 48. GitHub releases v1.0.0 – v1.0.20: Two Knocks Home, The Second Manifest, weathered cockpits, progressive cabin damage, and expanded Astra Hangar
+
+Between November 21 and December 14, 2026, the project transitioned to `https://github.com/BigSamYork/Cosmic-Conflict` with automated multi-platform GitHub Actions packaging (`Windows x64` installer + portable ZIP, `macOS` universal `.app` archive, and `Android` touch APK pipeline) and 33 automated release verification runs:
+
+- **Story, voice cast & atmospheric worlds (`v1.0.10` – `v1.0.19`, PRs #16–#29):** Delivered the *Two Knocks Home* six-sector evacuation campaign, Chattered-Turbo character & rescue dialogue, MOSS-SoundEffect v2.0 procedural audio cues, 12 escalating bosses with destructible subsystems and recast radio transmissions ([`HORROR_PASS.md`](HORROR_PASS.md)), per-sector atmospheric haze and surface shaders, curved belt collision forecasting, 3×100 CR optional belt hoops (+600 pt bonus), 15-shield salvage core recovery, 50 CR unusable-supply salvage, 200 CR first-rescue guarantee, and the rebuilt articulated Xylo canopy parasite with timed `B` barrel-roll escape.
+- **Exterior-matched weathered cockpits, shrouded weapons, progressive damage & expanded Astra Hangar (`v1.0.19` – `v1.0.20`, PRs #30–#32):** Matched all five cockpits to their exterior canopies (circular/elliptical arches on Rook, Titan, and Bastion; frameless clear bubbles on Hawk and Rescue Skiff), replaced protruding cockpit gun barrels with 1-point-perspective shrouded emitter cowlings, authored seamless grime/oil/scratch/blaster-scorch/craze/smoke-fire textures in GIMP 3.2.8 (`tools/fleet/build_gimp3_textures.py`), added progressive dual-ply canopy glass chips/cracks/frame dents and rising volumetric cabin smoke & blackbody cabin flames (`CabinHazards`), applied triplanar dirt and blaster craters to all mechanical player and enemy exteriors, and expanded Astra Hangar to a 384 m ring and 404 m × 168 m × 68 m concourse lined with 10 severed/battle-damaged ships under active arc-welded repair and 28 `OmniLight3D` point lights.

@@ -1,5 +1,7 @@
 # Cosmic Conflict 1.0.0: release findings and next steps
 
+> **Update (v1.0.20 — December 2026):** This document records the initial November 2026 `v1.0.0` local release milestone. For the current **v1.0.20** release—including *Two Knocks Home* & [*The Second Manifest*](HORROR_PASS.md), 12 voiced escalating bosses, exterior-matched weathered cockpits & shrouded weapons, progressive canopy fractures & cabin smoke/fire, battle-scarred exteriors, the expanded 404 m Astra Hangar, and automated Windows / macOS / Android builds—see [`README.md`](../README.md), [`Docs/FLIGHT_LAB.md`](FLIGHT_LAB.md), and [`Docs/Cosmic_Conflict_Development_Outline.md`](Cosmic_Conflict_Development_Outline.md).
+
 **Result:** Built and tested the Windows x64 installer on November 21, 2026. The candidate passed the release checks below. This is a local release artifact, not a publication to a distribution service.
 
 - [Windows installer](../releases/1.0.0/CosmicConflict-1.0.0-Setup.exe) (62,699,804 bytes)
