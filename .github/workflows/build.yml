@@ -391,7 +391,7 @@ jobs:
 
   release:
     needs: [build, macos]
-    if: github.ref == 'refs/heads/main'
+    if: always() && needs.build.result == 'success' && (needs.macos.result == 'success' || needs.macos.result == 'cancelled') && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     permissions:
       contents: write
@@ -408,6 +408,7 @@ jobs:
           name: CosmicConflict-${{ env.VERSION }}-app-${{ env.BUILD_SHA }}
           path: release/app
       - uses: actions/download-artifact@v7
+        if: needs.macos.result == 'success'
         with:
           name: CosmicConflict-${{ env.VERSION }}-macOS-${{ env.BUILD_SHA }}
           path: release
@@ -422,23 +423,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          gh release view "v$env:VERSION" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release v$env:VERSION already exists; skipping."
+            exit 0
+          }
           $folder = "release"
           $installer = "$folder/CosmicConflict-$env:VERSION-Setup.exe"
           $portable = "$folder/CosmicConflict-$env:VERSION-Windows-x64.zip"
           $mac = "$folder/CosmicConflict-$env:VERSION-macOS-universal.zip"
-          $assets = @($installer, $portable, $mac)
+          $assets = @($installer, $portable)
+          if (Test-Path -LiteralPath $mac) { $assets += $mac }
           if ('${{ needs.build.outputs.android_release }}' -eq 'true') { $assets += "$folder/CosmicConflict-$env:VERSION-Android.apk" }
           Compress-Archive -Path "$folder/app/*" -DestinationPath $portable -Force
           $notes = @(
             "### Downloads & Documentation"
             "- **Windows Installer:** ``CosmicConflict-$env:VERSION-Setup.exe`` (per-user setup with Start-menu & optional desktop shortcuts)"
             "- **Windows Portable:** ``CosmicConflict-$env:VERSION-Windows-x64.zip`` (extract all files and launch ``CosmicConflict.exe``)"
-            "- **macOS Universal (Apple Silicon & Intel):** ``CosmicConflict-$env:VERSION-macOS-universal.zip``"
+            $(if (Test-Path -LiteralPath $mac) { "- **macOS Universal (Apple Silicon & Intel):** ``CosmicConflict-$env:VERSION-macOS-universal.zip``" })
             "- **Documentation:** [README](https://github.com/$env:GH_REPO/blob/main/README.md) · [Player Guide](https://github.com/$env:GH_REPO/blob/main/Docs/FLIGHT_LAB.md) · [The Second Manifest](https://github.com/$env:GH_REPO/blob/main/Docs/HORROR_PASS.md)"
             ""
             '| File | SHA-256 |'
             '| --- | --- |'
             foreach ($file in $assets) { "| $(Split-Path $file -Leaf) | ``$((Get-FileHash $file -Algorithm SHA256).Hash)`` |" }
-          ) -join "`n"
-          gh release create "v$env:VERSION" @assets --target $env:BUILD_SHA --title "Cosmic Conflict $env:VERSION" --notes $notes --generate-notes
+          ) | Where-Object { $_ -ne $null }
+          $notesText = $notes -join "`n"
+          gh release create "v$env:VERSION" @assets --target $env:BUILD_SHA --title "Cosmic Conflict $env:VERSION" --notes $notesText --generate-notes
           if ($LASTEXITCODE -ne 0) { throw 'Release creation failed.' }
