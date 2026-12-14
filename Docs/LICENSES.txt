@@ -1,10 +1,14 @@
 Cosmic Conflict
 
-Procedural game geometry, live HUD graphics, shaders and synthesized sound
-effects were created for this project. The cockpit and gun-upgrade bitmaps were
-supplied by the project owner for integration; rights to those images remain
-with their creator.
-The project owner confirms that these images may be redistributed with the game.
+Procedural game geometry, live HUD graphics, shaders, PBR cockpit and shrouded
+weapon-cowling renders, and synthesized sound effects were created for this
+project. Multi-channel cockpit grime, exterior hull dirt/oil, blaster-scorch,
+canopy-fracture, and cabin smoke/fire textures in current_dev/assets/textures
+were authored locally with GIMP 3.2.8 (GEGL procedural filters) and are
+distributed under the project license. Reference cockpit and gun-upgrade
+concept bitmaps in Cockpit_Overlays and Gun_Overlays were supplied by the
+project owner; rights to those images remain with their creator, who confirms
+that they may be redistributed with the game.
 No recordings, music, or models from the historical reference games are included.
 
 Music by Kevin MacLeod (incompetech.com)

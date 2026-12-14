@@ -1,8 +1,10 @@
 # Cosmic Conflict - Game Design and Development Outline
 
-**Reviewed:** 2026-11-19  
-**Current verified release:** v0.19.0 - Six Worlds and Player Battleships  
-**Scope:** Original, single-player, offline Windows rail shooter.
+**Reviewed:** 2026-12-14
+
+**Current verified release:** v1.0.20 - Two Knocks Home, The Second Manifest, Weathered Cockpits, Progressive Battle Damage & Expanded Astra Hangar
+
+**Scope:** Original, single-player, offline 3D space combat game (Windows x64 installer & portable ZIP, universal macOS app bundle, and Android touch build).
 
 This is the current working specification, updated from the original expanded
 outline, subsequent user decisions, implemented behavior, and release evidence.
@@ -57,17 +59,17 @@ Title/trademark clearance remains a distribution task.
 
 ### 1.1 Current delivery boundary
 
-| Area | Verified status in v0.19.0 |
+| Area | Verified status in v1.0.20 |
 | --- | --- |
-| Playable planets | DELIVERED: six complete launch/ground/boss/orbit/boss/survival/docking loops |
-| Pilot systems | DELIVERED: heat, cooling, reactor routing, banking side-dash, combat streaks |
+| Playable planets | DELIVERED: six complete launch/ground/boss/orbit/boss/survival/docking loops with *Two Knocks Home* rescues and per-world daylight/fog atmospheres |
+| Pilot systems | DELIVERED: WASD + mouse steering, hold-line (`F`), heat & burst governor (`V`), shield surge (`X`), cooling, reactor routing, side-dash (`Shift`) & barrel roll (`B`), combat streaks |
 | Tactical equipment | DELIVERED: Concussion, Swarm, EMP, tactical selection and separate chaff/flares |
-| Encounters | DELIVERED: branches/supplies, radars/webs, thermal/frost/acid/spore hazards, warned shootable falling ice, gates, cloaking, drones, salvage and optional pirates/guardians |
-| Presentation | Six environments, biological hive/egg fleet, curved opaque arrivals, animated station, original-color breakup, computer speech and nine credited Kevin MacLeod recordings |
-| Progression | DELIVERED: six-world tours, preserved four-world records, Rook/Hawk, two purchasable player battleships, rescue, upgrades, saves and debriefs |
-| Weapons | DELIVERED: Twin Pulse, travelling Quad Plasma and a continuous wider/brighter piercing Tachyon Beam |
-| Campaign/endgame | DELIVERED: tour/lifetime statistics, ranks/medals, local Hall of Fame, resumable retirement and capped-health repeat tours |
-| Distribution | DELIVERED private scope: versioned installers, isolated install/upgrade/uninstall tests and checksum-verified source archives; clean-machine/public-release gates remain |
+| Encounters | DELIVERED: route preview & 50 CR supply salvage, radars/webs, thermal/frost/acid/spore hazards, Glacier Mauler, Xylo burrow serpent & rebuilt canopy parasite with timed roll escape, 12 escalating voiced bosses, 3-hoop belt bonus, and 15-shield core/pod recovery |
+| Presentation | DELIVERED: exterior-matched weathered PBR cockpits, shrouded primary cowlings, progressive canopy chips/cracks/dents, cabin smoke & fire, GIMP 3.2.8 hull grime & blaster scars, expanded 404 m point-lit Astra Hangar with 10 damaged repair ships, Chatterbox-Turbo cast & 12 Kevin MacLeod tracks |
+| Progression | DELIVERED: six-world tours, free parked-hull hangar switching across five ships, green **$** credit hoops, 200 CR first-rescue floor, named saves, and debriefs |
+| Weapons | DELIVERED: shrouded Twin Pulse, cyclotron Quad Plasma, and harmonic-projector piercing Tachyon Beam |
+| Campaign/endgame | DELIVERED: tour/lifetime statistics, *Second Manifest* homecoming epilogue, ranks/medals, local Hall of Fame, resumable retirement and capped-health repeat tours |
+| Distribution | DELIVERED: GitHub Actions Windows x64 (`Setup.exe` + portable ZIP), universal macOS `.app` ZIP, and Android APK pipeline; 33 automated build checks |
 
 ## 2. Controls, cockpit and combat systems
 
@@ -103,8 +105,7 @@ the corresponding playback. Music defaults to 60% and ducks under speech.
 The full-loadout pause overlay keeps its controls inside the 1080p viewport.
 Broader UI scaling, keyboard-focus and accessibility validation remain planned.
 
-Training is a separate 75-second, nonlethal practice course with heat-free
-primary fire and no campaign rewards. It does not replay the station departure.
+Training is a separate 75-second, nonlethal practice course that runs heat-free for the first 55 seconds and introduces live weapon heat and missile interception in the final 20 seconds, with no campaign rewards. It does not replay the station departure.
 
 ### 2.2 Delivered mechanics and limits
 
@@ -369,16 +370,21 @@ manual steering, moving fragments or close volatile blasts harmless.
 
 ### 3.5 Astra Market and ship progression - DELIVERED core
 
-Astra has an approximately 96 x 40 x 166 m hangar with eight parked craft in
-four designs. The 256 m outer ring has service modules, trusses, six scanning
-domes, four marine-style radar towers and eight swiveling/elevating friendly
-turrets. Decorative parked craft are not additional playable hulls.
+Astra features an expanded **168 x 68 x 404 m** hangar concourse and drydock
+approach with a **384 m** outer orbital ring, six scanning domes, four marine
+radar towers, eight swiveling friendly turrets, six animated overhead cargo
+gantries, **28 `OmniLight3D` point lights**, eight reserve craft in four
+designs, and **ten battle-damaged ships** (with severed wings on repair dollies,
+exposed structural spars, scorched craters, and active blue-white arc-welding
+sparks) lining both sides of the pilot's landing corridor.
 
-The market provides thumbnails, prices, benefits, current upgrades, tactical
-selection and exact debrief accounting. Docking repairs hull/shields fully for
-free. Completion pays 350 credits; hull bonus is one credit per remaining hull
-point; accuracy pays up to 200 with at least twenty sortie shots.
-Already-earned combat/mineral credits are not paid again at settlement.
+The market provides live 3D exterior previews, purchase receipts, parked-hull
+switching (**In Hangar / Switch Free**), tactical secondary selection, named
+save slots, and exact debrief accounting. Docking repairs hull and shields fully
+for free. Credits are earned in flight by flying through green **$** hoops
+dropped by defeated targets (plus three optional 100 CR belt hoops and 50 CR
+for unusable branch supplies); a pilot's first successful sector rescue brings
+any balance below 200 credits up to 200 so a first upgrade is always affordable.
 
 | Hull | Current status |
 | --- | --- |
@@ -875,6 +881,14 @@ surface. Native tests cover the intermediate alignment that the earlier
 opaque-globe/late-handoff checks missed, without changing ground gameplay.
 
 ## 10. Verified baseline and future acceptance
+
+### v1.0.20 weathered cockpits, progressive battle damage, and expanded Astra Hangar
+
+- **All 33 automated build invocations** (32 headless suites + voice editor exit check) plus native OpenGL/Vulkan render suites (`test_cockpit_composite.gd`, `test_combat_effects_render.gd`, `test_debris_fade_render.gd`, `test_primary_render.gd`, `test_xylo_render.gd`) and exported `--smoke-test` pass with zero failures.
+- **Exterior-matched weathered cockpits & shrouded weapons:** Rook Scout, Aegis Titan, and Nova Bastion render 3D circular/elliptical canopy arches while Vector Hawk and Rescue Skiff use frameless clear bubble canopies. GIMP 3.2.8–authored soot, hydraulic oil streaks, and scuffed bare-metal bevels weather all interiors without obscuring the six calibrated `CockpitInstruments.PANELS` displays; primary weapons sit in 1-point-perspective shrouded emitter cowlings with no protruding barrels.
+- **Progressive canopy & cabin damage:** `CabinHazards` (`canopy_damage.gdshader` and `cabin_smoke_fire.gdshader`) renders progressive glass chips, dual-ply spiderweb fractures, delamination fringes, and 3D frame dents alongside rising volumetric console smoke (< 80% hull), electrical sparks, and blackbody turbulent cabin flames (< 40% hull), freezing on pause and respecting `reduced_effects`.
+- **Expanded Astra Hangar & lived-in fleet:** `astra_terminal.glb` spans 384.8 m across its outer ring and 404.0 m along the concourse, with 10 severed/battle-scarred ships on active arc-welded repair cradles and 28 `OmniLight3D` point lights lining the landing corridor while keeping `|x| < 22 m` clear. All mechanical player and enemy exteriors display triplanar GIMP 3.2.8 grime and scorched blaster craters.
+- Includes all v1.0.0–v1.0.19 post-expansion deliveries: *Two Knocks Home* & [*The Second Manifest*](HORROR_PASS.md) (48 recast boss radio clips, opening spoofed-beacon reveal, boss-approach cockpit scares, six atmospheric haze/surface worlds), rebuilt Xylo canopy parasite with timed `B` roll escape, curved belt collision forecasting, 3×100 CR belt hoops (+600 pt bonus), 15-shield core/pod recovery, Android touch controls, and automated GitHub Actions Windows/macOS/Android packaging.
 
 ### v0.19.0 six-world expansion and optional desktop shortcut
 

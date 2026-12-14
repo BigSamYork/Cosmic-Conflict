@@ -1,4 +1,4 @@
-# Cosmic Conflict - Player Guide v1.0.0
+# Cosmic Conflict - Player Guide (v1.0.20)
 
 Six complete planetary loops are playable: Ignis Prime, Cryo-Vex, Vespera-9,
 Xylo-Mire, Thalassa Reach and Kharon Dunes. Completing a tour awards a campaign rank and original medal,
@@ -6,6 +6,14 @@ with a local Hall of Fame and repeat tours.
 The 75-second training range is non-lethal. Practice freely for 55 seconds,
 then try to intercept a missile with live weapon heat. Use short bursts or
 press **V** on desktop to let the governor manage cooling.
+
+## Latest release highlights (v1.0.19 – v1.0.20)
+
+- **Exterior-matched weathered cockpits & shrouded weapons:** All five ships feature canopies matched to their exterior 3D hulls (circular/elliptical arches on Rook Scout, Aegis Titan, and Nova Bastion; frameless clear bubble canopies on Vector Hawk and Rescue Skiff), weathered with GIMP 3.2.8 soot, hydraulic oil streaks, and scuffed bare-metal bevels while keeping all six live displays crisp. Primary weapons mount inside high-tech shrouded emitter cowlings with no exposed gun barrels in the cockpit view.
+- **Progressive canopy damage, cabin smoke & cabin fire:** As hull integrity drops, dual-ply laminated glass chips, bullseye craters, spiderweb fractures, and 3D frame dents spread across the outer canopy, followed by rising volumetric console smoke (< 80% hull), electrical sparks, and turbulent cabin flames (< 40% hull).
+- **Expanded 404 m Astra Hangar & active repair slips:** Glide through a 384 m outer docking ring into a 404 m × 168 m × 68 m point-lit hangar concourse lined on both sides of the approach by 10 battle-damaged ships on hydraulic repair jacks, severed wings on dollies, 6 animated cargo gantries, and active blue-white arc-welding sparks.
+- **Lived-in fleet exteriors:** Both your ships (including cockpit foredecks) and all enemy fighters, gunships, and capital ships carry GIMP 3.2.8 hull grime, oil streaks, chipped armor edges, and scorched blaster craters.
+- **The Second Manifest, playtest & route refinements:** Recast all 48 boss radio transmissions with sentence-synced captions and optional cockpit scares ([details](HORROR_PASS.md)); curved belt collision forecasting; three optional 100 CR belt hoops (+600-point sweep bonus); 15-shield core/pod salvage recovery; 50 CR unusable-supply salvage; 200 CR first-rescue minimum; and timed **B** barrel-roll escapes from Xylo canopy parasites.
 
 ## Surface hazards
 
@@ -1293,6 +1301,17 @@ unneeded templates for other platforms; it is not a full-archive SHA-512 check.
 Inno Setup 6 is required to compile the installer. Its compiler path can be
 supplied with `build.ps1 -Iscc 'C:\path\to\ISCC.exe'`. Existing cached tools support
 offline build/test use. Bootstrap requires internet when checking remote entries.
+
+To regenerate the GIMP 3.2.8 weathering/damage/smoke-fire textures, normal-mapped
+cockpit & shrouded-gun overlays, expanded Astra Hangar `.glb`, and exterior-matched
+cockpit foredecks from source:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\GIMP 3\bin\gimp-console-3.2.exe" -i -d -f --batch-interpreter=python-fu-eval -b "exec(open('tools/fleet/build_gimp3_textures.py', encoding='utf-8').read())" --quit
+python .\tools\fleet\build_astra_hangar_glb.py
+python .\tools\fleet\build_cockpits_and_guns.py --assets-dir .\current_dev\assets
+& '.\.tools\godot\Godot_v4.7.2-stable_win64_console.exe' --rendering-method gl_compatibility --rendering-driver opengl3 --path '.\current_dev' --script "$PWD\tools\fleet\render_cockpit_foredecks.gd"
+```
 
 #### Android
 
