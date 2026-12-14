@@ -5,6 +5,7 @@ uniform vec4 enamel : source_color;
 uniform vec4 stripe : source_color;
 // Width, spacing and count of the recognition bands on each canopy rail.
 uniform vec3 bands;
+uniform sampler2D grime_tex : repeat_enable, filter_linear_mipmap;
 
 void fragment() {
 	vec4 metal = texture(TEXTURE, UV);
@@ -26,14 +27,20 @@ void fragment() {
 			(1.0 - step(bands.y * bands.z, band));
 		vec3 paint = mix(enamel.rgb, stripe.rgb, marking);
 		float cyan_light = smoothstep(0.06, 0.23, metal.b - metal.r);
-		// Preserve 3D cylindrical tube shading, brushed grain, seams, and specular highlights.
+		// Preserve 3D cylindrical tube shading, brushed grain, seams, and specular highlights,
+		// and weather the livery enamel with GIMP-authored soot, grease streaks, and chipped paint.
+		vec4 grime = texture(grime_tex, p / 280.0);
+		float soot = smoothstep(0.28, 0.76, grime.r);
+		float oil = smoothstep(0.45, 0.82, grime.g);
+		float chipped = smoothstep(0.56, 0.84, grime.b);
 		float micro_relief = clamp(light * 1.55, 0.05, 1.18);
 		float spec_keep = smoothstep(0.50, 0.82, light);
 		float bevel = clamp(dot(slope, vec2(0.44, 0.89)) * 2.1, 0.0, 0.34);
-		vec3 anodized = mix(metal.rgb * (0.32 + 0.95 * paint), paint * micro_relief, 0.34);
-		anodized = mix(anodized, metal.rgb * vec3(0.96, 0.99, 1.03), spec_keep * 0.78);
-		anodized += vec3(0.52, 0.76, 0.94) * bevel * 0.38;
-		float blend = (sill_zone > canopy_zone ? 0.56 : 0.72) * coverage * alloy_mask * (1.0 - cyan_light);
+		vec3 weathered_paint = paint * (1.0 - 0.42 * soot - 0.32 * oil);
+		vec3 anodized = mix(metal.rgb * (0.32 + 0.95 * weathered_paint), weathered_paint * micro_relief, 0.34);
+		anodized = mix(anodized, metal.rgb * vec3(0.88, 0.92, 0.97), max(spec_keep * 0.78, chipped * 0.68));
+		anodized += vec3(0.52, 0.76, 0.94) * bevel * 0.34 * (1.0 - 0.5 * soot);
+		float blend = (sill_zone > canopy_zone ? 0.56 : 0.70) * coverage * alloy_mask * (1.0 - cyan_light);
 		metal.rgb = mix(metal.rgb, clamp(anodized, vec3(0.0), vec3(1.0)), blend);
 	}
 	COLOR = metal;

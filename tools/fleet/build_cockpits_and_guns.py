@@ -105,6 +105,24 @@ def load_or_make_textures(gimp_dir: Path | None) -> dict[str, np.ndarray]:
     carbon = np.clip(fiber_profile, -0.6, 1.0).astype(np.float32)
     carbon_aniso = np.where(warp, 1.0, -1.0).astype(np.float32)
 
+    def tile_01(arr_2d: np.ndarray) -> np.ndarray:
+        th, tw = arr_2d.shape
+        reps_y = (H + th - 1) // th + 1
+        reps_x = (W + tw - 1) // tw + 1
+        return np.clip(np.tile(arr_2d, (reps_y, reps_x))[:H, :W], 0.0, 1.0).astype(np.float32)
+
+    if gimp_dir and (gimp_dir / "cockpit_grime.png").exists():
+        cg = np.asarray(Image.open(gimp_dir / "cockpit_grime.png").convert("RGBA"), dtype=np.float32) / 255.0
+        grime_soot = tile_01(cg[:, :, 0])
+        grime_oil = tile_01(cg[:, :, 1])
+        grime_scratch = tile_01(cg[:, :, 2])
+        grime_smudge = tile_01(cg[:, :, 3])
+    else:
+        grime_soot = np.clip(patina * 0.25 + 0.5, 0.0, 1.0)
+        grime_oil = np.clip(brushed.T[:H, :W] * 0.25 + 0.5, 0.0, 1.0)
+        grime_scratch = np.clip(np.abs(patina) * 0.5, 0.0, 1.0)
+        grime_smudge = np.clip(pebble * 0.25 + 0.5, 0.0, 1.0)
+
     # Fine micro-sparkle / anodized grain
     micro = rng.standard_normal((H, W)).astype(np.float32)
     return {
@@ -114,6 +132,10 @@ def load_or_make_textures(gimp_dir: Path | None) -> dict[str, np.ndarray]:
         "carbon": carbon,
         "carbon_aniso": carbon_aniso,
         "micro": micro,
+        "grime_soot": grime_soot,
+        "grime_oil": grime_oil,
+        "grime_scratch": grime_scratch,
+        "grime_smudge": grime_smudge,
     }
 
 
@@ -126,6 +148,63 @@ def box_blur_2d(arr: np.ndarray, radius: int) -> np.ndarray:
     p_y = np.pad(blur_x, ((radius, radius), (0, 0)), mode="edge")
     cs_y = np.cumsum(np.pad(p_y, ((1, 0), (0, 0)), mode="constant"), axis=0)
     return ((cs_y[w:, :] - cs_y[:-w, :]) / float(w)).astype(np.float32)
+
+
+def apply_interior_grime(
+    albedo: np.ndarray,
+    height: np.ndarray,
+    rough: np.ndarray,
+    metal: np.ndarray,
+    mask: np.ndarray,
+    tex: dict[str, np.ndarray],
+    xx: np.ndarray,
+    yy: np.ndarray,
+    is_gun: bool = False,
+) -> None:
+    """Weather cockpit/gun surfaces using GIMP 3.2.8 soot, oil drips, scratches, and smudges."""
+    active = mask > 0.05
+    h_smooth_3 = box_blur_2d(height, 3)
+    h_smooth_8 = box_blur_2d(height, 8)
+    convex = np.clip((height - h_smooth_3) / 2.6, 0.0, 1.0) * active
+    crevice = np.clip((h_smooth_8 - height) / 3.2, 0.0, 1.0) * active
+
+    soot_raw = tex["grime_soot"]
+    oil_raw = tex["grime_oil"]
+    scr_raw = tex["grime_scratch"]
+    smudge_raw = tex["grime_smudge"]
+
+    # 1. Heavy carbon soot, grime & brown-grey dust in crevices, bolt wells, lower corners, and around bezels
+    corner_bias = 0.14 + 0.48 * smoothstep(320.0, 680.0, np.abs(xx - 688.0)) + 0.34 * smoothstep(635.0, 764.0, yy)
+    if is_gun:
+        # Extra muzzle blast carbon & exhaust heat scorch near forward emitter mouths
+        corner_bias = 0.32 + 0.92 * (1.0 - smoothstep(488.0, 542.0, yy))
+    soot_patch = smoothstep(0.26, 0.78, soot_raw)
+    soot_amt = np.clip(soot_patch * (0.44 * corner_bias + 1.55 * crevice), 0.0, 0.92) * active
+    dirt_tint = np.array([0.042, 0.034, 0.028], dtype=np.float32)
+    albedo[:] = albedo * (1.0 - 0.64 * soot_amt[..., None]) + dirt_tint * (0.38 * soot_amt[..., None])
+    rough[:] = np.where(active, np.clip(rough + 0.38 * soot_amt, 0.05, 0.96), rough)
+    metal[:] = np.where(active, metal * (1.0 - 0.50 * soot_amt), metal)
+
+    # 2. Vertical hydraulic oil / lubricant drip stains below seams, bolts, and louvers
+    oil_amt = smoothstep(0.54, 0.84, oil_raw) * (0.28 + 0.95 * crevice + 0.32 * smoothstep(565.0, 748.0, yy)) * active
+    oil_amt = np.clip(oil_amt, 0.0, 0.82)
+    oil_tint = np.array([0.028, 0.020, 0.015], dtype=np.float32)
+    albedo[:] = albedo * (1.0 - 0.56 * oil_amt[..., None]) + oil_tint * (0.32 * oil_amt[..., None])
+    rough[:] = np.where(oil_amt > 0.12, np.clip(rough - 0.18 * oil_amt, 0.12, 0.95), rough)
+
+    # 3. Subtle oily glove/handling smudges across panels & arches
+    smudge_amt = smoothstep(0.42, 0.82, smudge_raw) * active
+    albedo[:] *= 1.0 - 0.16 * smudge_amt[..., None]
+    rough[:] = np.where(active, np.clip(rough + 0.16 * (smudge_amt - 0.4), 0.08, 0.94), rough)
+
+    # 4. Crisp fine scratches & chipped bare metal strictly along true convex edges, bezels & high-wear rims
+    fine_scr = smoothstep(0.68, 0.95, scr_raw)
+    scratch_amt = np.clip(fine_scr * (0.12 + 1.55 * convex) + 0.38 * convex * smoothstep(0.48, 0.82, soot_raw), 0.0, 0.88) * active
+    height[:] -= 0.38 * fine_scr * active
+    bare_alloy = np.array([0.52, 0.57, 0.63], dtype=np.float32)
+    albedo[:] = albedo * (1.0 - 0.55 * scratch_amt[..., None]) + bare_alloy * (0.55 * scratch_amt[..., None])
+    rough[:] = np.where(scratch_amt > 0.2, np.clip(rough - 0.20 * scratch_amt, 0.15, 0.90), rough)
+    metal[:] = np.where(scratch_amt > 0.2, np.maximum(metal, 0.86 * scratch_amt), metal)
 
 
 def compute_ssao(height: np.ndarray, mask: np.ndarray) -> np.ndarray:
@@ -765,32 +844,40 @@ def render_cockpit(ship: str, tex: dict[str, np.ndarray], ship_accent: tuple[flo
     cny = np.where(use_canopy, canopy["ny"], 0.0)
     cnb = np.where(use_canopy, canopy["n_blend"], 0.0)
 
+    # Apply GIMP 3.2.8 cockpit dirt, crevice soot, hydraulic oil streaks, smudges & edge scratches!
+    apply_interior_grime(albedo, height, rough, metal, total_alpha, tex, xx, yy, is_gun=False)
+
     # Run PBR Ray/Normal Shader!
     shaded = pbr_shade(albedo, height, rough, metal, total_alpha, cnx, cny, cnb)
     shaded = np.clip(shaded + emissive, 0.0, 1.0)
 
     # 6. Render Realistic Recessed Display Substrates Inside Exact PANELS Quads (alpha=255 preserved!)
-    # Combiner smoked dichroic HUD glass: crisp dark-teal optical plate so HUD text is razor sharp
+    # Include subtle dusty corner grime inside outer display corners while keeping glyph centers crisp!
+    corner_dust = tex["grime_soot"]
     comb_mask = comb_inside > 0.5
     comb_u = np.clip((xx - 504.0) / 367.0, 0.0, 1.0)
     comb_v = np.clip((yy - 98.0) / 90.0, 0.0, 1.0)
+    comb_edge_grime = (1.0 - smoothstep(0.0, 0.14, np.minimum(np.minimum(comb_u, 1.0 - comb_u), np.minimum(comb_v, 1.0 - comb_v)))) * corner_dust
     comb_rgb = (
         np.array([15.0, 32.0, 41.0], dtype=np.float32)
         + 6.0 * (1.0 - comb_v)[..., None] * np.array([0.4, 0.9, 1.0], dtype=np.float32)
         + 3.0 * np.sin(comb_u * math.pi)[..., None]
+        + 16.0 * comb_edge_grime[..., None] * np.array([0.48, 0.44, 0.38], dtype=np.float32)
     ) / 255.0
     shaded = np.where(comb_mask[..., None], comb_rgb, shaded)
     total_alpha = np.where(comb_mask, 1.0, total_alpha)
 
-    # Left, Right, Radar OLED screens: deep anti-reflective glass with subtle inner bezel shadow
+    # Left, Right, Radar OLED screens: deep anti-reflective glass with dusty bezel corner residue
     for sname in ("left", "right", "radar"):
         pts = PANELS[sname]
         sdf = poly_sdf(pts, xx, yy)
         inside = sdf <= 0.0
         inner_ao = smoothstep(-8.0, 0.0, sdf)
+        screen_dust = smoothstep(-14.0, -1.0, sdf) * corner_dust
         oled = (
             np.array([10.0, 17.0, 24.0], dtype=np.float32) * (1.0 - 0.35 * inner_ao[..., None])
             + 2.5 * np.clip(1.0 - (yy - 580.0) / 170.0, 0.0, 1.0)[..., None]
+            + 18.0 * screen_dust[..., None] * np.array([0.46, 0.42, 0.36], dtype=np.float32)
         ) / 255.0
         shaded = np.where(inside[..., None], oled, shaded)
         total_alpha = np.where(inside, 1.0, total_alpha)
@@ -1001,6 +1088,7 @@ def render_gun_upgrade(tier: int, tex: dict[str, np.ndarray]) -> Image.Image:
         rough = np.where(upd, 0.24 + 0.14 * spine_m, rough)
         metal = np.where(upd, 0.88 * (1.0 - 0.55 * spine_m), metal)
 
+    apply_interior_grime(albedo, height, rough, metal, alpha, tex, xx, yy, is_gun=True)
     shaded = pbr_shade(albedo, height, rough, metal, alpha)
     shaded = np.clip(shaded + emissive, 0.0, 1.0)
 
