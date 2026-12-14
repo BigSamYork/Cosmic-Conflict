@@ -2,6 +2,8 @@ class_name FleetArt
 extends RefCounted
 
 const HULL_SHADER: Shader = preload("res://shaders/fleet_hull.gdshader")
+const HULL_GRIME: Texture2D = preload("res://assets/textures/hull_grime.png")
+const HULL_SCARS: Texture2D = preload("res://assets/textures/hull_blaster_scars.png")
 const PILOT_LAYER := 16
 static var hull_material := ShaderMaterial.new()
 static var scenery := ShaderMaterial.new()
@@ -18,6 +20,9 @@ static func _static_init() -> void:
 	egg_shell.shader = scenery.shader
 	egg_shell.set_shader_parameter("living_shell", true)
 	egg_shell.set_shader_parameter("weathered", false)
+	for surface in [hull_material, scenery, limb, egg_shell]:
+		surface.set_shader_parameter("hull_grime_tex", HULL_GRIME)
+		surface.set_shader_parameter("hull_scars_tex", HULL_SCARS)
 
 static func set_pulse_strength(strength: float) -> void:
 	for surface in [hull_material, scenery, limb, egg_shell]:

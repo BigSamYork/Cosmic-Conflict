@@ -58,11 +58,12 @@ void fragment() {
         sheen += 0.34 * (1.0 - smoothstep(0.04, 0.27, abs(rivulet - 0.71))) * detail;
         stain += vec3(0.34, 0.21, 0.16) * sheen;
     } else {
-        float buckled = 1.0 - smoothstep(0.02, 0.10, abs(d - 0.78));
-        float molten = 1.0 - smoothstep(0.01, 0.085, abs(d - 0.54));
-        stain *= 1.0 - detail * 0.63 * buckled * (1.0 - lit_side);
-        stain += detail * (vec3(0.42, 0.57, 0.69) * buckled * lit_side +
-            vec3(0.91, 0.24, 0.021) * molten * smoothstep(-0.24, 0.37, grain));
+        float buckled = 1.0 - smoothstep(0.02, 0.11, abs(d - 0.76));
+        float molten = 1.0 - smoothstep(0.01, 0.11, abs(d - 0.48));
+        float spall_rays = pow(max(0.0, cos(atan(surface.x + surface.z, surface.y + 0.001) * 9.0 + grain * 2.2)), 6.0) * smoothstep(0.45, 0.95, d);
+        stain *= 1.0 - detail * 0.68 * buckled * (1.0 - lit_side);
+        stain += detail * (vec3(0.52, 0.64, 0.75) * (buckled * lit_side + spall_rays * 0.45) +
+            vec3(0.98, 0.30, 0.03) * molten * smoothstep(-0.28, 0.35, grain));
     }
     ALBEDO = OUTPUT_IS_SRGB ? pow(stain, vec3(1.0 / 2.2)) : stain;
     ALPHA = max(1.0 - smoothstep(0.75, 1.0, d), rivulet * 0.9) * 0.94;

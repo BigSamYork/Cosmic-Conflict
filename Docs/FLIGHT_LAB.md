@@ -154,16 +154,18 @@ station music continues. Asteroid artwork now takes less time to generate.
 
 ## Flight and cockpit features
 
-- **Cockpit and guns:** each cockpit matches its exterior bubble canopy—curved
-  circular arches on Rook Scout, Aegis Titan and Nova Bastion, and frameless
-  clear bubble canopies on Vector Hawk and Rescue Skiff—with realistic brushed
-  alloy, carbon-fiber and anti-glare elastomer finishes and unchanged display
-  panels. Primary weapons sit inside shrouded high-tech emitter cowlings with
-  no exposed gun barrels in the cockpit view: Quad Plasma spins an internal
-  cyclotron flux core while firing, and Tachyon mounts recessed harmonic
-  wave-guide projectors. Astra Market shows the fitted exterior beside
-  the shop. All five hulls carry the Twin Pulse pair and mount the equipped
-  upgrade outboard.
+- **Cockpit, battle damage, and Astra Hangar:** each cockpit matches its
+  exterior bubble canopy—curved circular arches on Rook Scout, Aegis Titan and
+  Nova Bastion, and frameless clear bubble canopies on Vector Hawk and Rescue
+  Skiff—with GIMP 3.2.8–weathered alloy, soot, hydraulic oil streaks, scuffed
+  edges, and unchanged display panels. As your hull takes damage, progressive
+  chips, spiderweb glass cracks, and frame dents spread across the canopy,
+  followed by rising cabin smoke and flickering cabin fire along the coaming.
+  Primary weapons sit inside shrouded high-tech emitter cowlings with no exposed
+  gun barrels in the cockpit view. All player and enemy ship exteriors show
+  combat grime and scorched blaster impacts, and the expanded 400 m Astra Hangar
+  lines the landing approach with battle-damaged ships under active arc-welded
+  repair and multi-bay point lighting.
 - **Named games:** choose **Save / Load Game** while paused or in Astra Market.
   Enter a name and choose **Save As**, or select a saved name to load. A flight
   save restores the phase checkpoint, not mid-flight damage, kills or rewards.

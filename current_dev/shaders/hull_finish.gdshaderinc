@@ -4,9 +4,12 @@ render_mode ambient_light_disabled, diffuse_lambert, cull_disabled;
 // A broad key and cool reflected light hold the armor's shape in space.
 // Real work lights, headlamps and combat flashes add local highlights.
 varying vec3 hull_normal;
+varying vec3 model_normal;
 varying vec3 local_position;
 
 uniform float pulse_strength : hint_range(0.0, 1.0) = 1.0;
+uniform sampler2D hull_grime_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D hull_scars_tex : repeat_enable, filter_linear_mipmap;
 
 float surface_grain(vec3 p) {
     vec3 cell = floor(p);
@@ -18,24 +21,32 @@ float surface_grain(vec3 p) {
     return mix(mix(values.x, values.y, f.y), mix(values.z, values.w, f.y), f.z);
 }
 
-// Project onto Astra's two banks of overhead work lights in station space.
-// The strips have a 16 m pitch and stop at the pressure hull. This also
-// works while looking back through the bay and costs no reflection viewport.
+// Project onto Astra's expanded banks of overhead work lights in station space.
+// Strips run across the grand concourse and repair slips without a reflection pass.
 vec3 deck_reflection(vec3 p, vec3 ray, float polish) {
-    float travel = (23.1 - p.y) / max(ray.y, 0.01);
+    float travel = (42.0 - p.y) / max(ray.y, 0.01);
     vec2 ceiling = p.xz + travel * ray.xz;
-    float across = min(abs(abs(ceiling.x) - 25.0), abs(abs(ceiling.x) - 40.0));
-    float along = abs(mod(ceiling.y, 16.0) - 8.0);
+    float across = min(min(abs(abs(ceiling.x) - 26.0), abs(abs(ceiling.x) - 52.0)), abs(abs(ceiling.x) - 74.0));
+    float along = abs(mod(ceiling.y, 20.0) - 10.0);
     float blur = mix(0.095, 0.025, polish) * travel;
-    float strip = (1.0 - smoothstep(0.2, 0.8 + blur, across)) *
-        (1.0 - smoothstep(3.4, 4.1 + blur, along));
-    float inside = 1.0 - smoothstep(75.0, 84.0, abs(ceiling.y));
+    float strip = (1.0 - smoothstep(0.3, 1.1 + blur, across)) *
+        (1.0 - smoothstep(4.2, 5.2 + blur, along));
+    float inside = 1.0 - smoothstep(140.0, 195.0, abs(ceiling.y - 25.0));
     vec3 lamp = ceiling.x < 0.0 ? vec3(0.42, 0.78, 1.0) : vec3(1.0, 0.63, 0.31);
-    return lamp * strip * inside * smoothstep(0.02, 0.22, ray.y) * (0.54 / (1.0 + blur));
+    return lamp * strip * inside * smoothstep(0.02, 0.22, ray.y) * (0.62 / (1.0 + blur));
+}
+
+vec4 triplanar_sample(sampler2D tex, vec3 pos, vec3 weights, float scale, vec2 shift) {
+    // Align texture Y with ship fore-aft axis (local Z) so oil and soot streak aft.
+    vec4 sx = texture(tex, pos.yz * scale + shift);
+    vec4 sy = texture(tex, pos.xz * scale + shift * 1.37);
+    vec4 sz = texture(tex, pos.xy * scale - shift * 0.73);
+    return sx * weights.x + sy * weights.y + sz * weights.z;
 }
 
 void vertex() {
     hull_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+    model_normal = NORMAL;
     local_position = VERTEX * hull_detail_transform.w + hull_detail_transform.xyz;
     if (living_shell) {
         float breath = sin(TIME * 1.65 + VERTEX.y * 2.0 + float(INSTANCE_ID));
@@ -93,6 +104,60 @@ void fragment() {
         paint *= 0.77 + 0.42 * coarse;
         paint *= mix(1.0, 0.75 + 0.40 * deposit, detail);
     }
+    // GIMP 3.2.8 hull dirt, hydraulic grease streaks, chipped paint & scorched blaster scars
+    // across all mechanical ships (both player fleet and enemy hulls).
+    float scar_crater_glow = 0.0;
+    float scar_rim_boost = 0.0;
+    if (!tissue && finish < 0.69 && glass < 0.5) {
+        vec3 tw = pow(abs(normalize(model_normal)), vec3(4.0));
+        tw /= max(tw.x + tw.y + tw.z, 0.0001);
+        float g_scale = terminal ? 0.026 : 0.165;
+        vec4 grime = triplanar_sample(hull_grime_tex, local_position, tw, g_scale, vec2(0.13, 0.29));
+        vec4 grime_macro = triplanar_sample(hull_grime_tex, local_position, tw, g_scale * 0.29, vec2(0.61, 0.47));
+        float detail_fade = 1.0 - smoothstep(0.08, 0.85, pixel);
+
+        // Carbon soot & panel dirt (heavier in frame seams and underside/aft recesses)
+        float seam_bias = finish < 0.19 ? 1.32 : 1.0;
+        float soot = clamp((grime.r * 0.62 + grime_macro.r * 0.52 - 0.18) * seam_bias, 0.0, 1.0);
+        float oil_streak = smoothstep(0.42, 0.78, grime.g) * detail_fade;
+        float warm_rust = smoothstep(0.50, 0.84, grime.a);
+
+        paint *= 1.0 - 0.42 * soot - 0.34 * oil_streak;
+        paint = mix(paint, paint * vec3(0.72, 0.58, 0.46) + vec3(0.028, 0.018, 0.010), warm_rust * soot * 0.55);
+        polish *= 1.0 - 0.48 * soot + 0.18 * oil_streak;
+
+        // Chipped paint & micrometeorite bare-alloy scuffs along hull edges
+        float edge_wear = smoothstep(0.58, 0.86, grime.b) * detail_fade * (0.35 + 0.65 * rim);
+        paint = mix(paint, vec3(0.54, 0.60, 0.66), edge_wear * 0.45);
+        polish = clamp(polish + edge_wear * 0.28, 0.05, 0.96);
+
+        // Scorched blaster impacts & plasma burn grazes on ship exteriors (player & enemy)
+        if (!terminal && finish < 0.40) {
+            // Break symmetry between port and starboard hull halves
+            vec2 side_shift = local_position.x < 0.0 ? vec2(0.37, 0.19) : vec2(0.81, 0.63);
+            vec4 scars_a = triplanar_sample(hull_scars_tex, local_position, tw, 0.115, side_shift);
+            vec4 scars_b = triplanar_sample(hull_scars_tex, local_position * 0.53 + vec3(3.7, -2.1, 5.3), tw, 0.085, side_shift.yx);
+            vec4 scars = max(scars_a, scars_b * 0.92) * mix(0.45, 1.0, detail_fade);
+
+            float pit = scars.r;
+            float spall_rim = scars.g;
+            float blast_soot = scars.b;
+            float heat_halo = smoothstep(0.08, 0.65, scars.a);
+
+            // Trailing carbon blast plume & scorched oxidation ring
+            paint *= 1.0 - 0.72 * blast_soot;
+            vec3 temper_tint = mix(vec3(0.44, 0.26, 0.12), vec3(0.22, 0.28, 0.48), grime.a);
+            paint = mix(paint, paint * temper_tint * 2.2, heat_halo * 0.52);
+            // Bright spalled bare-metal crater rim + radial splash rays
+            paint = mix(paint, vec3(0.68, 0.74, 0.81), spall_rim * 0.76);
+            // Deep blackened vaporized blaster pit
+            paint = mix(paint, vec3(0.014, 0.012, 0.015), smoothstep(0.15, 0.65, pit));
+            polish = mix(polish, 0.85, spall_rim * 0.65);
+            polish *= 1.0 - 0.75 * max(blast_soot, pit);
+            scar_rim_boost = spall_rim * detail_fade;
+            scar_crater_glow = smoothstep(0.48, 0.92, pit) * detail_fade;
+        }
+    }
     // glTF COLOR_0 is linear. Compatibility writes its unshaded result to sRGB.
     float shine = pow(highlight, mix(14.0, 112.0, polish * polish));
     vec3 color = paint * (0.30 + 0.80 * max(0.0, dot(n, key)) + 0.14 * max(n.y, 0.0));
@@ -102,6 +167,8 @@ void fragment() {
     float edge = clamp(dot(reflect_dir, vec3(0.62, 0.31, -0.72)), 0.0, 1.0);
     color += vec3(0.28, 0.69, 1.0) * pow(edge, 54.0) * polish * (0.19 + rim);
     color += sky_band * paint * metal * 0.19;
+    color += vec3(0.55, 0.68, 0.82) * scar_rim_boost * (0.22 + 0.48 * highlight);
+    color += vec3(0.72, 0.20, 0.03) * scar_crater_glow * 0.28;
     if (glass > 0.0 && !tissue) {
         float horizon = 1.0 - smoothstep(0.0, 0.045, abs(reflect_dir.y - 0.065));
         float fresnel = 0.26 + 0.74 * rim;
@@ -122,13 +189,14 @@ void fragment() {
         vec3 interference = 0.5 + 0.5 * cos(6.283 * (residue * 1.9 + facing * 0.46 + vec3(0.07, 0.40, 0.73)));
         color = mix(color, color * 0.52 + (interference * 0.074 + vec3(0.011)) * (0.25 + rim + 0.6 * sky_band) + shine * 0.31, film);
     }
-    if (terminal && finish < 0.69 && abs(local_position.x) < 48.0 &&
-            local_position.y < 23.5 && local_position.y > -16.1) {
-        float inside = 1.0 - smoothstep(63.0, 88.0, abs(local_position.z));
-        color *= mix(vec3(1.0), vec3(0.52, 0.64, 0.73), inside);
+    if (terminal && finish < 0.69 && abs(local_position.x) < 92.0 &&
+            local_position.y < 44.0 && local_position.y > -28.5) {
+        float inside = 1.0 - smoothstep(135.0, 195.0, abs(local_position.z - 25.0));
+        // Darker baseline shadow in the cavernous interior so OmniLight3D point lights carve rich pools of light
+        color *= mix(vec3(1.0), vec3(0.28, 0.35, 0.43), inside);
         vec3 ray = transpose(mat3(MODEL_MATRIX)) * reflect_dir;
-        if (local_position.y < 4.0 && ray.y > 0.02) {
-            color += deck_reflection(local_position, ray, polish) * (0.35 + rim);
+        if (local_position.y < 8.0 && ray.y > 0.02) {
+            color += deck_reflection(local_position, ray, polish) * (0.45 + rim);
         }
     }
     if (finish > 0.69 && finish < 0.78) {

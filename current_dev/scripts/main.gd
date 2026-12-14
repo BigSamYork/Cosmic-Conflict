@@ -40,6 +40,7 @@ var surface_weather := SurfaceWeather.new()
 var surface_events := preload("res://scripts/surface_events.gd").new()
 var canopy_shade := 0.0
 var interference := preload("res://scripts/signal_interference.gd").new()
+var cabin_hazards := CabinHazards.new()
 var surface_flight := false
 const PlayerDestruction := preload("res://scripts/player_destruction.gd")
 var ship_loss: PlayerDestruction
@@ -412,6 +413,7 @@ func _build_cockpit() -> void:
 	layer.add_child(artwork)
 	artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cockpit_livery.shader = preload("res://shaders/cockpit_livery.gdshader")
+	cockpit_livery.set_shader_parameter("grime_tex", preload("res://assets/textures/hull_grime.png"))
 	artwork.add_child(hull_plate_mount)
 	hull_plate_mount.add_child(hull_plate)
 	# The port sill stays clear of the warning strip above the central gauges.
@@ -433,6 +435,7 @@ func _build_cockpit() -> void:
 		rotor.flip_h = right
 		rotor_mount.add_child(rotor)
 		rotors.append(rotor)
+	artwork.add_child(cabin_hazards)
 	artwork.resized.connect(_place_cockpit_fittings)
 	_place_cockpit_fittings()
 	_set_cockpit("rook")
@@ -441,6 +444,7 @@ func _place_cockpit_fittings() -> void:
 	var placement := CockpitInstruments.artwork_transform(cockpit_artwork.size)
 	rotor_mount.transform = placement
 	hull_plate_mount.transform = placement
+	cabin_hazards.transform = placement
 
 func _advance_rotors(delta: float, firing: bool) -> void:
 	if not rotor_mount.visible:
@@ -1161,6 +1165,7 @@ func _apply_pilot_damage(reason: String, damage: float = 18.0, direct_hull: bool
 			sound.play_cue("shield_hit")
 	if damaged and flight.fractured_panes(flight.hull) > flight.fractured_panes(previous_hull):
 		sound.play_glass_break()
+	_refresh_cabin_hazards(0.0)
 	if not automation.is_empty():
 		automation_hull_damage += maxf(0, previous_hull - flight.hull)
 	if is_campaign and flight.hull < previous_hull:
@@ -2454,7 +2459,14 @@ func _update_contacts() -> void:
 func _has_hazard_warning() -> bool:
 	return hud.frost_warning or hud.vent_warning or hud.gate_warning or hud.lightning_warning or hud.acid_warning or hud.web_warning or hud.blast_warning
 
+func _refresh_cabin_hazards(delta: float) -> void:
+	var active_cockpit := is_campaign and ship_loss == null and mode in [Mode.FLIGHT, Mode.PAUSE, Mode.DEBUG, Mode.NAMED_GAMES, Mode.TRANSITION]
+	var paused := mode in [Mode.PAUSE, Mode.DEBUG, Mode.NAMED_GAMES, Mode.SAVE_ERROR]
+	var ship_id := campaign.ship if campaign != null and not campaign.ship.is_empty() else cockpit_skin
+	cabin_hazards.update_state(delta, flight, ship_id, active_cockpit, paused, bool(settings["reduced_effects"]))
+
 func _process(delta: float) -> void:
+	_refresh_cabin_hazards(delta)
 	if interference.running:
 		if mode in [Mode.FLIGHT, Mode.PAUSE, Mode.DEBUG, Mode.NAMED_GAMES]:
 			interference.advance(delta, mode != Mode.FLIGHT)
@@ -2567,6 +2579,8 @@ func _apply_settings() -> void:
 		hatchling.reduced_motion = combat_lights.reduced
 	if combat_lights.reduced:
 		interference.cancel()
+	if cabin_hazards != null:
+		_refresh_cabin_hazards(0.0)
 	RenderingServer.global_shader_parameter_set("ground_motion", 0.0 if combat_lights.reduced else 1.0)
 	if ocean_material != null:
 		_configure_ocean_material()
@@ -2576,6 +2590,7 @@ func _apply_settings() -> void:
 		get_world_3d().environment.glow_enabled = not combat_lights.reduced
 	surface_weather.configure(campaign.sector if is_campaign and campaign != null else "ignis", surface_flight, combat_lights.reduced)
 	PrimaryArt.set_reduced_effects(bool(settings["reduced_effects"]))
+	StationHangar.reduced_effects = bool(settings["reduced_effects"])
 	if launch_approach == null:
 		for target in targets:
 			if target is EnemyFighter and not target.destroyed and target.cloak != null:
@@ -2593,6 +2608,8 @@ func _apply_settings() -> void:
 
 func _clear_stage(preserve_boss_radio := false) -> void:
 	interference.cancel()
+	if cabin_hazards != null:
+		cabin_hazards.reset()
 	hud.guide_radius = 0
 	rescue_convoy = null # Parented to world; world owns its lifetime.
 	hud.story_seconds = 0

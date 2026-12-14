@@ -281,7 +281,7 @@ func _hardline_station() -> void:
 	focus = Vector3(1, 1.1, 0)
 
 func _hangar(launch: bool) -> void:
-	_model("astra_terminal", "ground", Vector3(-26, -5, -53), 76, -0.55)
+	_model("astra_terminal", "ground", Vector3(-26, -5, -53), 122, -0.55)
 	_model("cargo_gantry", "ground", Vector3(-11, -4, -9), 22, -0.2)
 	var rails := GeometryBatch.new()
 	rails.box(Vector3(0, -3.9, -13), Vector3(46, 0.9, 83), Color("#344754"), Color("#202e38"))

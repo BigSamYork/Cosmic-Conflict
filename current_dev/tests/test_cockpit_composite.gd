@@ -84,6 +84,35 @@ func run() -> void:
 					hull_samples += 1
 		check(hull_samples >= 12, "Forward hull is visible through the glazing on " + ship)
 		game.cockpit_foredeck.show()
+	check(FleetArt.hull_material.get_shader_parameter("hull_grime_tex") != null and FleetArt.hull_material.get_shader_parameter("hull_scars_tex") != null, "Exterior fleet hulls bind grime and blaster-scorch textures")
+	# Verify progressive canopy damage, cabin smoke, and cabin fire as hull drops
+	game.is_campaign = true
+	game.campaign = CampaignState.new()
+	game.flight = FlightState.new()
+	game.flight.configure_campaign(game.campaign)
+	game.mode = game.Mode.FLIGHT
+	game._set_cockpit("rook", 0)
+	game._refresh_cabin_hazards(0.0)
+	check(not game.cabin_hazards.canopy_layer.visible and not game.cabin_hazards.smoke_fire_layer.visible, "Undamaged campaign hull has no canopy cracks, smoke, or fire")
+	await RenderingServer.frame_post_draw
+	var clean_pane: Image = root.get_texture().get_image()
+	game.flight.hull = game.flight.max_hull * 0.50
+	game._refresh_cabin_hazards(0.4)
+	check(game.cabin_hazards.canopy_layer.visible and game.cabin_hazards.smoke_active and not game.cabin_hazards.fire_active, "Moderate hull damage cracks the canopy and starts cabin smoke before fire")
+	game.flight.hull = game.flight.max_hull * 0.16
+	game._refresh_cabin_hazards(0.5)
+	check(game.cabin_hazards.fire_active and game.cabin_hazards.smoke_fire_layer.visible, "Severe hull damage ignites cabin fire alongside heavy canopy fractures")
+	await RenderingServer.frame_post_draw
+	var damaged_pane: Image = root.get_texture().get_image()
+	var crack_crop := Rect2i(Vector2i((placement * Vector2(180, 300)) * pixel_scale), Vector2i(Vector2(120, 110) * placement.get_scale() * pixel_scale))
+	var fire_crop := Rect2i(Vector2i((placement * Vector2(150, 480)) * pixel_scale), Vector2i(Vector2(100, 105) * placement.get_scale() * pixel_scale))
+	check(clean_pane.get_region(crack_crop).get_data() != damaged_pane.get_region(crack_crop).get_data(), "Progressive canopy fractures and chips render visibly on the outer windshield")
+	check(clean_pane.get_region(fire_crop).get_data() != damaged_pane.get_region(fire_crop).get_data(), "Progressive cabin smoke and fire render visibly above the damaged coaming")
+	var frozen_cabin_clock: float = game.cabin_hazards.cabin_age
+	game.mode = game.Mode.PAUSE
+	game._refresh_cabin_hazards(1.0)
+	check(is_equal_approx(game.cabin_hazards.cabin_age, frozen_cabin_clock), "Pausing freezes cabin smoke and fire animation")
+	game.is_campaign = false
 	game._set_cockpit("", 2)
 	check(game.cockpit_foredeck.texture == null and game.hull_plate.text.is_empty() and game.cockpit_artwork.material == null and game.gun_level_displayed == 0, "Recovery clears the previous hull and its upgrades")
 	game.queue_free()

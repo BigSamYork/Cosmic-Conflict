@@ -36,7 +36,17 @@ func run() -> void:
 	var hull: MeshInstance3D = station.get_child(0).get_child(0)
 	var bounds: AABB = hull.mesh.get_aabb()
 	check(bounds.size.x > 180 and bounds.size.z > 230, "Station shell and docking apron are substantially larger than the original bay")
-	check(bounds.size.x >= 256 and bounds.size.y >= 256, "The detailed station outer ring is more than twice the previous diameter")
+	check(bounds.size.x >= 380 and bounds.size.y >= 380 and bounds.size.z >= 400, "Enlarged Astra concourse and outer ring span over 380m across and 400m long")
+	var repair_clear := true
+	var scarred_repairs := 0
+	for broken in station.repair_ships:
+		var world_bay: Vector3 = broken.get_parent().position
+		repair_clear = repair_clear and absf(world_bay.x) >= 28.0 and world_bay.z > 10.0
+		var surface := broken.get_child(0) as MeshInstance3D
+		if surface != null and surface.material_overlay != null:
+			scarred_repairs += 1
+	check(station.repair_ships.size() == 10 and repair_clear and scarred_repairs == 10, "Ten battle-damaged ships line both sides of the landing approach without encroaching on the flight lane")
+	check(station.hangar_lights.size() >= 20 and station.weld_arcs.size() >= 4, "Hangar concourse and repair bays include multi-bay OmniLight3D point lighting and active welding arcs")
 	var dome_before: Basis = station.radar_domes[0].basis
 	var marine_before: Basis = station.marine_radars[0].basis
 	var gun_before: Basis = station.gun_heads[0].basis
