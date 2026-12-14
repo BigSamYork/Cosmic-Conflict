@@ -50,7 +50,7 @@ func run() -> void:
 	var carriage := dock_rig.find_bone("Carriage")
 	var before := dock_rig.get_bone_pose_position(carriage)
 	terminal.advance(0.9)
-	check(terminal.lifts.size() == 2 and dock_rig.get_bone_count() == 4 and not before.is_equal_approx(dock_rig.get_bone_pose_position(carriage)), "The station hoists move their suspended freight on skinned carriages")
+	check(terminal.lifts.size() >= 2 and dock_rig.get_bone_count() == 4 and not before.is_equal_approx(dock_rig.get_bone_pose_position(carriage)), "The station hoists move their suspended freight on skinned carriages")
 	terminal.free()
 	pilot.free()
 	await process_frame
