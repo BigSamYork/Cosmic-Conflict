@@ -127,20 +127,27 @@ func verify_turn(sector: String, fps: int) -> void:
 
 func verify_render(sector: String) -> void:
 	await prepare(sector)
+	# Match the shader clock as well as the manually advanced simulation.
+	# Exhaust pulses and position lights otherwise tick between captures.
+	var time_scale := Engine.time_scale
+	Engine.time_scale = 0.0
 	var without := await world_image("")
 	game._finish_phase()
 	var preview: MissionWorld = game.approaching_boss
 	var prepared: BossEncounter = preview.boss
 	var before := await world_image(sector + "-turn-start.png")
+	Engine.time_scale = time_scale
 	check(changed(without, before, Rect2i(180, 300, 1560, 460)) == 0, "%s preparation changes no forward-canopy pixels before the turn" % sector)
 	for moment in [0.25, 0.5, 0.75]:
 		while game.sequence_time < moment:
 			game._physics_process(1.0 / 60)
 		await image("%s-turn-%02d.png" % [sector, int(moment * 100)])
+	Engine.time_scale = 0.0
 	var with_boss := await world_image("")
 	prepared.hide()
 	var hidden := await world_image("")
 	prepared.show()
+	Engine.time_scale = time_scale
 	var visible: int = changed(with_boss, hidden, Rect2i(180, 290, 1560, 490))
 	check(visible > 250, "%s boss is genuinely rendered during the turn, not only present as a node (%d pixels)" % [sector, visible])
 	var remaining: float = game.director.transition_duration - game.director.transition_time
@@ -149,9 +156,11 @@ func verify_render(sector: String) -> void:
 	game._update_camera()
 	var pose: Transform3D = prepared.global_transform
 	var visual_time: float = prepared.visual_age
+	Engine.time_scale = 0.0
 	var handoff_before := await world_image(sector + "-handoff-before.png")
 	game._enter_phase(true)
 	var handoff_after := await world_image(sector + "-handoff-after.png")
+	Engine.time_scale = time_scale
 	var pixels: int = changed(handoff_before, handoff_after, Rect2i(180, 290, 1560, 490))
 	check(pixels == 0 and game.boss == prepared and pose.is_equal_approx(prepared.global_transform) and visual_time == prepared.visual_age, "%s boss activation changes zero canopy pixels and preserves the exact pose/appearance (%d changes)" % [sector, pixels])
 	await image(sector + "-pursuit-active.png")

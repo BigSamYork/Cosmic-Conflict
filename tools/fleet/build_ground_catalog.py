@@ -19,6 +19,7 @@ import build_astra_station as station
 import build_kharon_walker as driver
 import build_surface_life as life
 import build_walkers as walkers
+import hangar_crane as crane
 import marine_walker as marine
 import pursuit_hulls as pursuit
 import station_equipment as equipment
@@ -74,7 +75,8 @@ def catalog():
     for model in (geology.ice_calving, geology.ice_cornice, geology.ruin_arch,
                   geology.ruin_corbel, geology.ruin_keystone):
         models[model.__name__] = model
-    for model in (equipment.astra_launch_catapult, equipment.astra_promenade_dome,
+    for model in (crane.hangar_bridge_girder, crane.hangar_crane_payload,
+                  equipment.astra_launch_catapult, equipment.astra_promenade_dome,
                   equipment.orbital_jump_gate, equipment.hangar_scissor_lift, equipment.hangar_crane_trolley,
                   equipment.hangar_tracked_robot, equipment.hangar_humanoid_bot):
         models[model.__name__] = model

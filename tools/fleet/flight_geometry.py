@@ -103,6 +103,7 @@ class Airframe(Skin):
                 return color(k, j)
             return color if isinstance(color, str) else color[k]
 
+        first_face = len(self.faces)
         self.bands(rows, surface, reverse=axis == "y", caps=caps, smooth=smooth, ends=ends)
         cap = len(self.faces) - 2
         for k, closure in enumerate((stern, bow)):
@@ -110,7 +111,7 @@ class Airframe(Skin):
                 assert caps and axis == "y"
                 depth, face, lip = closure
                 self._end_plate(cap + k, depth if k == 0 else -depth, face, lip)
-        return Surface(self, original, axis == "y")
+        return Surface(self, original, axis == "y", first_face=None if joints else first_face)
 
     def _end_plate(self, face, depth, panel, lip):
         """Fold the original perimeter into a bevel, lip and recessed seal.
@@ -310,7 +311,7 @@ class Airframe(Skin):
 
     def drive(self, outlet, r, length, *, color="paint", accent="stripe", sides=32,
               intake=True, body=.91, port_lamp=None, flare=1.0, active=True, door=.037,
-              taper=False):
+              taper=False, door_wrap=1):
         """One turned casing from recessed exhaust well to inlet centre.
 
         The flare sits at the specified outlet. Both collars, the exhaust
@@ -366,9 +367,10 @@ class Airframe(Skin):
         sign = -1 if x < 0 else 1
         if sides >= 28:
             cowl.cover((21.11, 21.87, port + sign * sides * door, port + sign * sides * (door + .072)),
-                       "undercoat" if color == "paint" else "frame", .029 * r, slots=4)
+                         "undercoat" if color == "paint" else "frame", .029 * r,
+                         slots=4, wrap=door_wrap)
             cowl.cover((18.29, 18.93, port - sign * sides * .055, port + sign * sides * .035),
-                       "alloy", .036 * r, catches=True)
+                         "alloy", .036 * r, catches=True, wrap=door_wrap)
         if active:
             self.exhaust(outlet, .54 * r, sides // 2, flare)
         return cowl

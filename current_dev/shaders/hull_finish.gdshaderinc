@@ -10,10 +10,12 @@ render_mode ambient_light_disabled, diffuse_lambert, cull_disabled;
 varying vec3 hull_normal;
 varying vec3 model_normal;
 varying vec3 local_position;
+varying vec3 mesh_position;
 
 uniform float pulse_strength : hint_range(0.0, 2.0) = 1.0;
 uniform sampler2D hull_grime_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D hull_scars_tex : repeat_enable, filter_linear_mipmap;
+#include "hull_plating.gdshaderinc"
 
 float surface_grain(vec3 p) {
     vec3 cell = floor(p);
@@ -56,6 +58,7 @@ void vertex() {
     hull_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
     model_normal = NORMAL;
     local_position = VERTEX * abs(hull_detail_transform.w) + hull_detail_transform.xyz;
+    mesh_position = VERTEX;
     if (living_shell) {
         float breath = sin(TIME * 1.65 + VERTEX.y * 2.0 + float(INSTANCE_ID));
         VERTEX.xz *= 1.0 + 0.018 * breath * pulse_strength;
@@ -66,7 +69,7 @@ void vertex() {
 
 // Packed masks contain fractions of a surface, not additional light. In particular,
 // a grazing view of an old impact should never look like a fresh luminous hit.
-void patina(vec3 pos, vec3 axis, float pixel, float finish, float underside,
+void patina(vec3 pos, vec3 axis, float pixel, float finish, float underside, float seam,
         inout vec3 pigment, inout float polish, inout float relief) {
     vec3 w = pow(abs(axis), vec3(4.0));
     w /= max(dot(w, vec3(1.0)), 0.0001);
@@ -75,7 +78,7 @@ void patina(vec3 pos, vec3 axis, float pixel, float finish, float underside,
     vec4 dirt = triplanar_sample(hull_grime_tex, pos, w, scale, vec2(0.13, 0.29));
     float steel = smoothstep(0.24, 0.28, finish);
     float frame = 1.0 - smoothstep(0.004, 0.009, abs(finish - 0.18));
-    float recess = clamp(0.22 + 0.53 * frame + 0.32 * underside + 0.18 * steel, 0.0, 1.0);
+    float recess = clamp(0.22 + 0.53 * frame + 0.32 * underside + 0.18 * steel + 0.50 * seam, 0.0, 1.0);
     float deposit = smoothstep(0.32, 0.61, dirt.r) * resolved;
     float oil = smoothstep(0.45, 0.68, dirt.g) * resolved * recess;
     float rust = smoothstep(0.54, 0.72, dirt.a) * deposit;
@@ -86,8 +89,7 @@ void patina(vec3 pos, vec3 axis, float pixel, float finish, float underside,
     pigment = mix(pigment, vec3(0.32, 0.34, 0.36), abrasion * (0.11 + 0.16 * frame));
     relief += (0.0007 * dirt.b - 0.0006 * deposit) * resolved;
     // Maintenance equipment gets age and oil, but no repeated impact marks.
-#ifndef SCENERY_FINISH
-    if (!terminal && finish < 0.34) {
+    if (battle_scarred && !terminal && finish < 0.34) {
         // A single projection softens to a neutral value in the coarsest mips.
         // Modulate groups of impacts, rather than repeating the entire stamp.
         vec4 scar = triplanar_sample(hull_scars_tex, pos, w, 0.125, vec2(0.18, 0.72));
@@ -103,11 +105,10 @@ void patina(vec3 pos, vec3 axis, float pixel, float finish, float underside,
         polish += 0.20 * chip - 0.26 * carbon;
         relief += 0.0015 * chip - 0.0045 * pit;
     }
-#endif
 }
 
 void fragment() {
-    vec3 n = normalize(hull_normal);
+    vec3 n = normalize(hull_normal) * (FRONT_FACING ? 1.0 : -1.0);
     vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
     vec3 key = normalize(sector_key);
     float pixel = length(fwidth(local_position));
@@ -131,6 +132,8 @@ void fragment() {
     vec3 paint = COLOR.rgb;
     float relief = 0.0;
     float vascular = 0.0;
+    vec3 bevel = vec3(0.0);
+    float seam = 0.0;
     if (tissue) {
         // Evaluate the pigment before the breathing deformation so the membrane
         // does not slide along the ribs. Capillaries fade before they alias.
@@ -156,6 +159,18 @@ void fragment() {
         polish = mix(0.36, 0.71, vascular) + 0.12 * fiber;
         relief = (0.009 * fiber - 0.004 * thin + 0.001 * pore) * visibility / scale;
     } else if (finish < 0.4) {
+        // Clean factory paint still has a skin. Sample before the wear pass,
+        // independently of the per-instance dirt and damage coordinates.
+        if (graphics_tier > 1.5 && panel_material(finish)) {
+            float scale = terminal ? 0.028 : (battle_scarred ? 0.19 : 0.16);
+            float strength = terminal ? 0.34 : (battle_scarred ? 1.0 : 0.64);
+            float satin;
+            panel_response(mesh_position, normalize(model_normal), finish, scale, seam, satin, bevel);
+            bevel *= strength;
+            seam *= strength;
+            paint *= (1.0 - 0.41 * seam) * (1.0 + 0.32 * satin * strength);
+            polish += 0.50 * satin * strength - 0.19 * seam;
+        }
         if (graphics_tier > 0.5 && detail > 0.0) {
             float brush = surface_grain(local_position * vec3(3.8, 39.0, 6.7)) - 0.5;
             polish += brush * detail * (0.10 + metal * 0.27);
@@ -169,7 +184,7 @@ void fragment() {
         }
         if (can_weather && graphics_tier > 0.5) {
             patina(local_position, normalize(model_normal), pixel, finish,
-                max(0.0, -model_normal.y), paint, polish, relief);
+                max(0.0, -model_normal.y), seam, paint, polish, relief);
         }
     }
     polish = clamp(polish, 0.06, 0.91);
@@ -182,7 +197,8 @@ void fragment() {
             max(dot(dx, dx) + dot(dy, dy), 0.000002);
         grad -= model_normal * dot(grad, model_normal);
         float k = min(1.0, 0.18 / max(0.001, length(grad)));
-        n = normalize(n - MODEL_NORMAL_MATRIX * grad * k / max(0.01, length(MODEL_NORMAL_MATRIX * model_normal)));
+        vec3 slope = (bevel - grad * k) * (FRONT_FACING ? 1.0 : -1.0);
+        n = normalize(n + MODEL_NORMAL_MATRIX * slope / max(0.01, length(MODEL_NORMAL_MATRIX * model_normal)));
         NORMAL = normalize(mat3(VIEW_MATRIX) * n);
     }
 

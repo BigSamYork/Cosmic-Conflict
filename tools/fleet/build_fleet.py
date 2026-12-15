@@ -55,6 +55,7 @@ FINISH = {
     "frame": 0.18,
     "paint": 0.15,
     "stripe": 0.16,
+    "stencil": 0.16,
     "membrane": 0.205,
     "ceramic": 0.12,
     "lining": 0.55,

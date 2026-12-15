@@ -4,6 +4,7 @@ extends RefCounted
 const HULL_SHADER: Shader = preload("res://shaders/fleet_hull.gdshader")
 const HULL_GRIME: Texture2D = preload("res://assets/textures/hull_grime.png")
 const HULL_SCARS: Texture2D = preload("res://assets/textures/hull_blaster_scars.png")
+const HULL_HIGH_DETAIL: Texture2D = preload("res://assets/textures/hull_high_detail.png")
 const PILOT_LAYER := 16
 static var hull_material := ShaderMaterial.new()
 static var scenery := ShaderMaterial.new()
@@ -30,6 +31,7 @@ static func _static_init() -> void:
 	for surface in [hull_material, scenery, limb, cuticle, egg_shell, distant_shell]:
 		surface.set_shader_parameter("hull_grime_tex", HULL_GRIME)
 		surface.set_shader_parameter("hull_scars_tex", HULL_SCARS)
+		surface.set_shader_parameter("hull_detail_tex", HULL_HIGH_DETAIL)
 
 static func set_pulse_strength(strength: float) -> void:
 	for surface in [hull_material, scenery, limb, egg_shell, distant_shell]:

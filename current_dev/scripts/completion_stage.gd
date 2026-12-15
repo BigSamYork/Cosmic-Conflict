@@ -58,11 +58,14 @@ func _ready() -> void:
 func _model(id: String, folder: String, at: Vector3, span: float, yaw := 0.0, primary := 0) -> Node3D:
 	var vessel := folder == "fleet" and CampaignState.SHIPS.has(id)
 	var model := FrontierArt.player_ship(id, primary) if vessel else FleetArt.model(id, folder)
+	var raw_span := FleetArt.mesh_for(id, folder).get_aabb().get_longest_axis_size()
 	if span > 0.0:
-		model.scale = Vector3.ONE * (span / FleetArt.mesh_for(id, folder).get_aabb().get_longest_axis_size())
+		model.scale = Vector3.ONE * (span / raw_span)
 	model.rotation.y = yaw
 	model.position = at
-	Cine.skin(model, surface)
+	var finish := Cine.model_finish(DECK_PBR, 0.48, id, folder, raw_span)
+	finish.set_shader_parameter("lamp_power", 0.76)
+	Cine.skin(model, finish)
 	set_pieces.add_child(model)
 	return model
 
@@ -180,10 +183,10 @@ func _stage_touchdown(selected: String) -> void:
 	hero_ship.add_child(adapter)
 	landing_gear = StageArt.landing_gear(adapter, selected)
 	landing_height = float(landing_gear.get_meta("height")) * adapter.global_basis.y.length()
-	var parked := surface.duplicate() as ShaderMaterial
+	var parked := hero_ship.get_child(0).material_override as ShaderMaterial
 	parked.set_shader_parameter("berthed", true)
 	parked.set_shader_parameter("lamp_power", 0.46)
-	Cine.skin(hero_ship, parked)
+	Cine.skin(landing_gear, surface)
 	landing_shadow = StageArt.shadow(set_pieces, pad, Vector2(1, 1))
 	landing_shadow.material_override = landing_shadow.material_override.duplicate()
 	landing_shadow.rotation.y = hero_ship.rotation.y
@@ -206,8 +209,9 @@ func _stage_touchdown(selected: String) -> void:
 func _stage_promenade(selected: String) -> void:
 	_model("astra_promenade_dome", "ground", Vector3.ZERO, 0)
 	Reunion.pressure_wall(set_pieces)
-	# Lay the walking finish over the tiled backing, inside the brass inlays.
-	Cine.floor_slab(set_pieces, Vector3(0, GALLERY + 0.003, 2), Vector2(24.81, 41.92), DECK_PBR, 0.86)
+	# The floor in station_equipment.py is centered on Blender Y=2 (Godot
+	# Z=-2), extending to the spectators and rails inside the brass inlays.
+	Cine.floor_slab(set_pieces, Vector3(0, GALLERY + 0.003, -2), Vector2(24.81, 41.92), DECK_PBR, 0.86)
 	StageArt.shadow(set_pieces, Vector3(0, GALLERY, -12), Vector2(3.3, 3.3), 0.72)
 	for at: Vector3 in [Vector3(-10.8, 0, -16.2), Vector3(-8.2, 0, -19.1), Vector3(-2.4, 0, -18.4),
 			Vector3(4.1, 0, -16.6), Vector3(8.6, 0, -19.3)]:

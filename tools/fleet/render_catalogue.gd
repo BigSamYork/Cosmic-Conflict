@@ -43,6 +43,8 @@ func camera_rig() -> void:
 	camera.position.z = 24.0
 	view.add_child(camera)
 	VectorArt.set_graphics_quality(2)
+	# A portrait uses steady running lights at every bake time.
+	FleetArt.set_pulse_strength(0.0)
 	RenderingServer.global_shader_parameter_set("sector_ambient", Vector3.ONE)
 	RenderingServer.global_shader_parameter_set("sector_key", Vector3(-0.68, 0.45, 0.77).normalized())
 

@@ -98,9 +98,39 @@ def hawk():
     return s
 
 
+def titan_casing(pod, side, upper):
+    """Seat the four strakes, twin supply lines and thermal saddle in the skin."""
+    # Each strake is shouldered on both sides of a sunken mounting bed.
+    # Leave the inlet and aft nozzle castings uncut and interrupt every
+    # line at the central ochre collar. The sections follow the pod taper.
+    rail = [(.044, 0), (.14, -.012), (.24, -.012), (.31, .011),
+            (.69, .011), (.76, -.012), (.86, -.012), (.956, 0)]
+    rail_colors = ["frame", "seam", "alloy", "panel", "alloy", "seam", "frame"]
+    feed = [(.05, 0), (.145, -.023), (.235, -.023), (.27, -.007),
+            (.395, .005), (.605, .005), (.73, -.007), (.765, -.023),
+            (.855, -.023), (.95, 0)]
+    feed_colors = ["frame", "seam"] + ["copper"] * 5 + ["seam", "frame"]
+    for bay in (18, 21):
+        for face in (5, 10, 21, 26):
+            pod.channel(bay, face, rail, rail_colors)
+        for face in ((4, 27) if side > 0 else (11, 20)):
+            pod.channel(bay, face, feed, feed_colors, .031)
+
+    # The two half-shell tiles on each saddle meet either side of the
+    # crown. Flip the lower set to the exposed underside of the ship.
+    crown = 8 if upper else 24
+    for a, b in ((18.25, 18.74), (21.47, 21.92)):
+        for offset in (-.98, .02):
+            v = crown + offset
+            pod.stamp((a, b, v, v + .96), "ceramic", .012, cut=.063, seam=True)
+    a, b = ((21.11, 21.32) if side > 0 else (21.32, 21.11))
+    pod.number((a, b, crown + .79 * side, crown - .79 * side), "39")
+
+
 def titan():
     s = Airframe("titan", "gunmetal")
-    s.palette.update(paint="536879", stripe="b3814c", glass="11222b", ceramic="b3b4a6")
+    s.palette.update(paint="536879", stripe="b3814c", glass="11222b",
+                     ceramic="a0a39e", copper="896349")
     # Preserve the four-corner stance and octagonal cabin of the CAD hull.
     # The lower booms sit farther forward than the upper ones, leaving the
     # low central docking ring clear in the hangar.
@@ -151,10 +181,8 @@ def titan():
             if upper:
                 wing.cover((3.61, 4.79, 6.34, 9.62), h=.02, catches=True)
             pod = s.drive((side * x, -3.42 + y, height), .753, 6.53, body=.923, sides=32,
-                          port_lamp="red" if side < 0 else "green")
-            pod.cover((21.50, 21.92, 6.88, 9.12), "panel", .025, catches=True)
-            if upper:
-                pod.number((21.11, 21.32, 8.79, 7.21) if side > 0 else (21.32, 21.11, 7.21, 8.79), "39")
+                          port_lamp="red" if side < 0 else "green", door_wrap=4)
+            titan_casing(pod, side, upper)
             # Scalloped saddles distribute each wing root into the nacelle.
             s.loft([(-2.37, .31, .271, -.102 * sign), (-1.89, .624, .479, -.09 * sign),
                     (-1.53, .686, .536, -.06 * sign), (.73, .681, .513, -.05 * sign),
@@ -162,9 +190,14 @@ def titan():
                    ["alloy", "frame", "paint", "alloy", "frame"],
                    at=(side * (x - .228), y, height), profile=OCTAGON, joints=(2,))
             if upper:
-                s.loft([(-.86, .15, .096, .906), (-.37, .32, .18, 1.029),
-                        (1.11, .374, .219, 1.051), (1.58, .231, .11, .988)],
-                       ["alloy", "frame", "paint"], at=(side * 2.45, 0, 0))
+                # A low, faired socket remains when the upper station is
+                # vacant. Its nose closes inside the leading-edge bevel.
+                s.loft([(-.69, .129, .065, .92), (-.24, .293, .123, .985),
+                        (.695, .321, .184, 1.016), (1.032, .30, .162, 1.001),
+                        (1.285, .266, .135, .977), (1.46, .21, .113, .965),
+                        (1.528, .186, .10, .963)],
+                       ["frame", "frame", "panel", "paint", "alloy", "panel"],
+                       at=(side * 2.45, 0, 0), profile=OCTAGON, bow=(.045, "frame", "alloy"))
     return s
 
 

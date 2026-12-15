@@ -6,6 +6,10 @@ const Service := preload("res://scripts/service_tools.gd")
 const RepairHull := preload("res://scripts/repair_hull.gd")
 const RUNWAY := -25.12
 const APRON := -25.325
+const BERTH_Z := 4.0
+# Mating faces in tools/fleet/hangar_crane.py, relative to each part's origin.
+const TROLLEY_RAIL_TOP := 0.87
+const HOIST_PICKUP := 0.63
 const SCAR_SHADER := preload("res://shaders/impact_scar.gdshader")
 const OIL_SHADER := preload("res://shaders/oil_slick.gdshader")
 const DROP_SHADER := preload("res://shaders/oil_drop.gdshader")
@@ -62,6 +66,7 @@ static func berth_finish(clean: bool) -> ShaderMaterial:
 		finish.set_shader_parameter("hull_detail_transform", Vector4(0, 0, 0, -1.0 if clean else 1.0))
 		finish.set_shader_parameter("hull_grime_tex", FleetArt.HULL_GRIME)
 		finish.set_shader_parameter("hull_scars_tex", FleetArt.HULL_SCARS)
+		finish.set_shader_parameter("hull_detail_tex", FleetArt.HULL_HIGH_DETAIL)
 		berth_finishes[clean] = finish
 	return berth_finishes[clean]
 
@@ -452,30 +457,40 @@ func _advance_oil(leak: Dictionary, bridges: Vector3) -> void:
 	drop.material_override.set_shader_parameter(&"station_drop", Vector4(point.x, point.y, point.z, tension))
 
 func _build_bridge_cranes() -> void:
-	StageArt.fitting(self, "rails", Fittings.rails)
+	StageArt.fitting(self, "rails", Fittings.rails).name = "CraneRunways"
+	var tread := FleetArt.mesh_for("hangar_crane_trolley", "ground").get_aabb().position.y
 	var crane_bases: Array[float] = [96.0, 14.0, 174.0]
 	for i in crane_bases.size():
 		var bridge := Node3D.new()
 		bridge.name = "TravelingBridgeCrane_%d" % i
 		bridge.position = Vector3(0.0, 23.4, crane_bases[i])
 		add_child(bridge)
-		StageArt.fitting(bridge, "beam", Fittings.span)
+		var girder := FleetArt.model("hangar_bridge_girder", "ground")
+		girder.name = "BridgeGirder"
+		bridge.add_child(girder)
 		var trolley := FleetArt.model("hangar_crane_trolley", "ground")
-		trolley.position.y = 0.87 - FleetArt.mesh_for("hangar_crane_trolley", "ground").get_aabb().position.y
+		trolley.name = "CraneTrolley"
+		trolley.position.y = TROLLEY_RAIL_TOP - tread
 		bridge.add_child(trolley)
 		var hook := Node3D.new()
+		hook.name = "CraneHook"
 		trolley.add_child(hook)
-		StageArt.fitting(hook, "engine sling", Fittings.load_frame)
+		var payload := FleetArt.model("hangar_crane_payload", "ground")
+		payload.name = "CranePayload"
+		hook.add_child(payload)
 		var ropes := StageArt.fitting(trolley, "wire rope", Fittings.ropes)
+		ropes.name = "HoistCables"
 		if i == 0:
 			crane_cam_mount = Node3D.new()
 			crane_cam_mount.name = "CraneLoadCamMount"
-			crane_cam_mount.position = Vector3(3.2, -1.1, 6.8)
-			crane_cam_mount.basis = Basis.looking_at(Vector3(-2.2, -1.46, -7.4), Vector3.UP)
+			# Look past the retaining hoop into the recessed fan, leaving
+			# the right side of the view open to the launch lane.
+			crane_cam_mount.position = Vector3(3.05, -0.25, 5.5)
+			crane_cam_mount.basis = Basis.looking_at(Vector3(-2.36, -1.16, -5.7), Vector3.UP)
 			hook.add_child(crane_cam_mount)
 		bridge_cranes.append({
 			"bridge": bridge, "trolley": trolley, "hook": hook,
-			"ropes": ropes, "base_z": crane_bases[i], "phase": float(i) * 2.05
+			"cables": ropes, "base_z": crane_bases[i], "phase": float(i) * 2.05
 		})
 
 static func _exhaust_plume_mesh() -> ArrayMesh:
@@ -618,7 +633,7 @@ static func hangar_scale_for(ship_id: String) -> float:
 		return 3.0
 	if ship_id == "bastion":
 		return 3.2
-	return 1.0
+	return 2.0
 
 func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0) -> void:
 	var became_active := active and not docked_view_active
@@ -649,15 +664,31 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 			player_berth_ship.scale = Vector3.ONE * h_scale
 			var gear := StageArt.landing_gear(player_berth_ship, ship_id)
 			var hull_aabb := FleetArt.mesh_for(ship_id, "fleet").get_aabb()
-			var berth_z := 4.0 if h_scale > 1.5 else -18.0
-			player_berth_ship.position = Vector3(0.0, RUNWAY + float(gear.get_meta("height")) * h_scale, berth_z)
+			# The emergency skiff is narrower than the standard carriage.
+			# Fit the whole gear uniformly so the round pivots stay circular.
+			var gear_box := FleetArt.mesh_for("landing_gear", "ground").get_aabb()
+			var fit := minf(1.0, 0.75 * hull_aabb.size.x / gear_box.size.x)
+			gear.scale = Vector3.ONE * fit
+			var height := -gear.position.y - gear_box.position.y * fit
+			gear.set_meta("height", height)
+			player_berth_ship.position = Vector3(0.0, RUNWAY + height * h_scale, BERTH_Z)
 			var radii := Vector2(minf(11.8, hull_aabb.size.x * h_scale * 0.82), hull_aabb.size.z * h_scale * 0.81)
-			player_shadow = StageArt.shadow(self, Vector3(0, RUNWAY, berth_z), radii, 0.74)
+			player_shadow = StageArt.shadow(self, Vector3(0, RUNWAY, BERTH_Z), radii, 0.74)
 			player_berth_ship.rotation.y = PI
 			player_berth_half_extents = hull_aabb.size * (0.5 * h_scale)
 			add_child(player_berth_ship)
 	if active:
 		_advance_traffic()
+
+func berth_camera_transform() -> Transform3D:
+	# Frame the hull and landing pads together at the default field of view.
+	# Stay inside the nearest repair slip even alongside the largest hull.
+	var focus := player_berth_ship.position
+	focus.y -= (focus.y - RUNWAY) * 0.14
+	var radius := Vector2(player_berth_half_extents.x, player_berth_half_extents.z).length()
+	var eye := focus + Vector3(0.77, 0.47, 1.0).normalized() * (1.90 * radius)
+	eye.x = minf(17.5, eye.x)
+	return Transform3D(Basis.looking_at(focus - eye), eye)
 
 func get_crane_load_camera_transform(look_offset: Vector2 = Vector2.ZERO) -> Transform3D:
 	if crane_cam_mount == null:
@@ -844,9 +875,9 @@ func advance(delta: float) -> void:
 		var hook: Node3D = crane["hook"]
 		bridge.position.z = float(crane["base_z"]) + sin(age * 0.24 + p) * 21.0
 		trolley.position.x = sin(age * 0.38 + p * 1.3) * 26.0
-		hook.position.y = -5.5 + sin(age * 0.62 + p * 0.8) * 1.35
-		var cables: MeshInstance3D = crane["ropes"]
-		cables.position.y = hook.position.y + 0.63
+		hook.position.y = -5.87 + sin(age * 0.62 + p * 0.8) * 1.35
+		var cables: MeshInstance3D = crane["cables"]
+		cables.position.y = hook.position.y + HOIST_PICKUP
 		cables.scale.y = -cables.position.y
 	for bot in repair_robots:
 		Service.advance_arm(bot, age)

@@ -115,13 +115,13 @@ func stage(id: String) -> void:
 
 func _model(id: String, folder: String, at: Vector3, span: float, yaw: float = 0, refl := 0.54) -> Node3D:
 	var model := FrontierArt.player_ship(id) if folder == "fleet" and CampaignState.SHIPS.has(id) else FleetArt.model(id, folder)
-	var size := FleetArt.mesh_for(id, folder).get_aabb().size
-	model.scale = Vector3.ONE * span / size[size.max_axis_index()]
+	var raw_span := FleetArt.mesh_for(id, folder).get_aabb().get_longest_axis_size()
+	model.scale = Vector3.ONE * span / raw_span
 	model.rotation.y = yaw
 	model.position = at
 	if id == "hangar_humanoid_bot":
 		StageArt.robot_arm(model, false, true)
-	Cine.skin(model, Cine.finish(APRON_PBR, refl))
+	Cine.skin(model, Cine.model_finish(APRON_PBR, refl, id, folder, raw_span))
 	set_pieces.add_child(model)
 	return model
 

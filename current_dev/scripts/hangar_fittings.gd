@@ -63,33 +63,6 @@ static func ropes() -> IndustrialArt:
 			kit.rod(Vector3(x, 0.0, z), Vector3(x, 1.0, z), 0.041, Color("#6d7476"), STEEL, 8)
 	return kit
 
-static func load_frame() -> IndustrialArt:
-	var kit := IndustrialArt.new()
-	for x: float in [-1.15, 1.15]:
-		for z: float in [-0.45, 0.45]:
-			var lug := Vector3(x, 0.68, z)
-			kit.rod(lug, lug - Vector3.UP * 0.27, 0.105, IRON)
-			kit.hoop(lug - Vector3.UP * 0.19, Vector3.RIGHT, 0.144, 0.044, SILVER)
-		kit.box(Vector3(x, 0.30, 0), Vector3(0.32, 0.35, 1.63), PAINT, 0.046)
-		for z: float in [-0.62, 0.62]:
-			kit.rod(Vector3(x, 0.25, z), Vector3(0.76 * x, -0.85, z * 2.35), 0.078, IRON)
-	for z: float in [-0.68, 0.68]:
-		kit.box(Vector3(0, 0.16, z), Vector3(3.65, 0.37, 0.27), YELLOW, 0.045)
-	# Fluted cargo casing with two retaining hoops, flanges and a capped well.
-	var axis := Vector3.BACK
-	var p := Vector3.DOWN * 0.95
-	kit.rod(p - axis * 2.13, p + axis * 2.13, 0.83, IRON, STEEL, 28, 0.95)
-	for z: float in [-2.09, -1.53, -1.28, 0.45, 1.46, 2.04]:
-		kit.rod(p + axis * (z - 0.079), p + axis * (z + 0.079), 1.02, PAINT if absf(z) > 1.45 else SILVER, FRAME, 28)
-	for i in 24:
-		var angle := i * TAU / 24
-		var radial := Vector3(cos(angle), sin(angle), 0)
-		kit.rod(p + radial * 0.84 - axis * 2, p + radial * 0.94 + axis * 2, 0.047, SILVER, STEEL, 6)
-	for side: float in [-1, 1]:
-		kit.rod(p + axis * 2.11 * side, p + axis * 2.35 * side, 0.75, DARK, FRAME, 24, 0.53)
-		kit.hoop(p + axis * 2.31 * side, axis, 0.59, 0.061, SILVER)
-	return kit
-
 static func scaffold() -> IndustrialArt:
 	var kit := IndustrialArt.new()
 	for i in range(3):

@@ -53,6 +53,7 @@ func _run() -> void:
 		var hull: MeshInstance3D = intro_stage.subject.get_child(0)
 		check(hull.material_override is ShaderMaterial and hull.material_override.shader == OpeningStageScript.Cine.PBR,
 			"The lead ship in " + shot_id + " uses the undamaged cinematic material")
+		check_plating(hull, shot_id)
 		var all_pristine := true
 		for node in intro_stage.set_pieces.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
@@ -225,13 +226,34 @@ func _run() -> void:
 		"Landed hangar ships remain permanently parked on their pads and never disappear")
 	await _save_shot(game.get_viewport(), "v23_05_hangar_landed_ships_and_platforms.png")
 
-	# Also verify 3.2x Nova Bastion in hangar + Debug Menu all-ships & play_completion button!
+	# Also verify 3.2x Nova Bastion and 2.0x smaller playable ships (Rook Scout & Vector Hawk) + High-tier hull detail texture!
+	var hi_tex := FleetArt.hull_material.get_shader_parameter("hull_detail_tex") as Texture2D
+	check(hi_tex != null and hi_tex.get_width() == 1024 and hi_tex.get_height() == 1024,
+		"High graphics mode binds the 1024x1024 panel and bevel texture")
+	for finish in [FleetArt.scenery, StationHangar.berth_finish(true), StationHangar.berth_finish(false)]:
+		check(finish.get_shader_parameter("hull_detail_tex") == FleetArt.HULL_HIGH_DETAIL,
+			"Workshop, pristine and worn berth finishes share the flight panel texture")
+	for id in ["boss_heart", "boss_membrane"]:
+		var organ := FleetArt.model(id)
+		check(organ.get_child(0).get_instance_shader_parameter("chitin") == true,
+			"Living tissue bypasses the panel finish on " + id)
+		organ.free()
+
 	game.campaign._equip_hull("bastion")
 	game.campaign.phase = "market"
 	game.hangar_cam_preset = 3
 	game._show_market()
 	check(st.player_berth_ship != null and is_equal_approx(st.player_berth_ship.scale.x, 3.2),
 		"Nova Bastion in hangar is scaled 3.2x between the repair slips")
+
+	for small_ship in ["rook", "hawk"]:
+		game.campaign._equip_hull(small_ship)
+		game.campaign.phase = "market"
+		game.hangar_cam_preset = 3
+		game._show_market()
+		check(st.player_berth_ship != null and is_equal_approx(st.player_berth_ship.scale.x, 2.0) and st.player_berth_half_extents.x * 2.0 > 12.0,
+			"Smaller playable ship '%s' is scaled 2.0x (>12m span) in the hangar" % small_ship)
+		await _save_shot(game.get_viewport(), "v24_hangar_2x_%s_high.png" % small_ship)
 
 	game._toggle_debug()
 	await process_frame
@@ -289,11 +311,20 @@ func _run() -> void:
 	print("FLEET_HANGAR_COMPLETION_FAILURES=", failures)
 	quit(failures)
 
+func check_plating(hull: MeshInstance3D, shot: String) -> void:
+	var material := hull.material_override as ShaderMaterial
+	check(material != null and material.get_shader_parameter("is_ship_hull") == true
+			and material.get_shader_parameter("hull_detail_tex") == FleetArt.HULL_HIGH_DETAIL
+			and material.get_shader_parameter("hull_detail_scale") > 0.0
+			and material.get_shader_parameter("tile_size") == 0.0,
+			shot + " has a dedicated hull finish with a positive panel scale")
+
 func check_reunion(stage: CompletionStage) -> void:
 	var plates := FleetArt.mesh_for("landing_gear", "ground").get_aabb()
 	for id: String in CampaignState.SHIPS:
 		stage.player_hull = id
 		stage.stage("armada")
+		check_plating(stage.hero_ship.get_child(0), id + " in formation")
 		var visible := stage.wingmen.size() == 6
 		var ships: Array[Node3D] = [stage.flagship, stage.hero_ship]
 		ships.append_array(stage.wingmen)
@@ -308,6 +339,10 @@ func check_reunion(stage: CompletionStage) -> void:
 		check(stage.hero_ship.position.z > -140 and stage.camera.position.z > -140 and stage.wingmen.size() == 3,
 			"The honor flight stays outside the terminal on the last frame with " + id)
 		stage.stage("touchdown")
+		check_plating(stage.hero_ship.get_child(0), id + " at touchdown")
+		check(stage.cloth.get_shader_parameter("is_ship_hull") != true
+				and stage.dock_guest.material_override == stage.cloth,
+				"Passengers keep their own unplated material")
 		var last := INF
 		var clearance_ok := true
 		var hull_box := FleetArt.mesh_for(id).get_aabb()
@@ -325,6 +360,12 @@ func check_reunion(stage: CompletionStage) -> void:
 				"Greeter hand, forearm and shoulder stay linked")
 	stage.stage("promenade")
 	check(stage.set_pieces.has_node("PressureGlazing"), "The gallery has a glazed outer wall")
+	var slab := stage.set_pieces.get_node("FloorSlab") as MeshInstance3D
+	var floor_bounds := slab.transform * slab.get_aabb()
+	check(floor_bounds.position.z < -21.5 and floor_bounds.end.z > 18.5
+			and slab.material_override.get_shader_parameter("tile_size") > 0.0
+			and slab.material_override.get_shader_parameter("is_ship_hull") != true,
+			"Walking tiles extend past the spectators to the observation railing")
 	var positions := PackedVector3Array()
 	for ship in stage.promenade_ships:
 		positions.append(ship.position)

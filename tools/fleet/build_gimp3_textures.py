@@ -1,8 +1,11 @@
 """GIMP 3.2.8 batch texture generator for Cosmic Conflict.
 
-Invoke with GIMP 3.2.8 console:
+Run from the checkout root with the GIMP 3.2.8 console.
   gimp-console-3.2.exe -i -d -f --batch-interpreter=python-fu-eval \
-      -b "exec(open(r'C:/temp/Cosmic_Conflict/tools/fleet/build_gimp3_textures.py').read())" --quit
+      -b "import runpy; runpy.run_path('tools/fleet/build_gimp3_textures.py')" --quit
+
+To rebuild just the packed hull texture, run
+  python tools/fleet/build_hull_plating.py
 
 Generates seamless weathering, blaster impact, canopy fracture detail, cabin
 smoke/fire turbulence, and cockpit surface/grime maps using GIMP 3.2.8's native
@@ -18,9 +21,9 @@ gi.require_version("Gimp", "3.0")
 gi.require_version("Gegl", "0.4")
 from gi.repository import Gimp, Gegl, Gio
 
-REPO = Path(r"C:\temp\Cosmic_Conflict")
+REPO = Path(__file__).resolve().parents[2]
 RUNTIME_TEX = REPO / "current_dev" / "assets" / "textures"
-WORK_TEX = Path(r"c:\Users\lakdu\.copilot\session-state\79d0da13-abb0-4224-98c0-aa993c97fcbe\files\gimp3_work")
+WORK_TEX = REPO / ".tools" / "gimp3_work"
 RUNTIME_TEX.mkdir(parents=True, exist_ok=True)
 WORK_TEX.mkdir(parents=True, exist_ok=True)
 
@@ -509,11 +512,24 @@ def build_intro_photoreal_maps():
     save_rgba_via_gimp(RUNTIME_TEX / "intro_apron_pbr.png", w, h, bytes(rgba_apron))
 
 
+def build_high_ship_detail_map():
+    """The flight and cinematic materials share one periodic data texture."""
+    import runpy
+
+    source = runpy.run_path(str(REPO / "tools/fleet/build_hull_plating.py"))
+    size = source["SIZE"]
+    # Alpha encodes a slope. Filtering an RGBA color image here would mix the
+    # two signed normal channels with coverage and bend the highlights.
+    save_rgba_via_gimp(RUNTIME_TEX / "hull_high_detail.png", size, size, source["packed"]())
+
+
 if not (WORK_TEX / "cockpit_grime.png").exists():
     build_cockpit_base_maps()
 if not (RUNTIME_TEX / "hull_blaster_scars.png").exists():
     build_hull_grime_and_blasters()
 if not (RUNTIME_TEX / "hangar_oil_pool.png").exists():
     build_oil_and_completion_maps()
-build_intro_photoreal_maps()
+if not (RUNTIME_TEX / "intro_orbit_panorama.png").exists():
+    build_intro_photoreal_maps()
+build_high_ship_detail_map()
 print("ALL GIMP 3.2.8 TEXTURES GENERATED SUCCESSFULLY!")

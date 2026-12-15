@@ -9,11 +9,12 @@ class Surface:
     """Sample the actual section grid. The first coordinate follows the
     loft stations and the second runs around the section, across the seam.
     """
-    def __init__(self, owner, rows, reverse=True):
+    def __init__(self, owner, rows, reverse=True, *, first_face=None):
         self.skin = owner
         self.rows = rows
         self.n = len(rows[0])
         self.reverse = reverse
+        self.first_face = first_face
 
     def point(self, u, v, depth):
         i = max(0, min(floor(u), len(self.rows) - 2))
@@ -26,13 +27,55 @@ class Surface:
         normal = tangent.cross(across).normalized()
         return a.lerp(b, dv).lerp(c.lerp(d, dv), du) + normal * (depth if self.reverse else -depth)
 
-    def stamp(self, rect, color, h, *, cut=.14, seam=False):
+    def channel(self, i, j, profile, finishes, runout=.042):
+        """Fold one longitudinal quad into a recessed channel.
+
+        The original four edges are shared with the surrounding casing.
+        Widths follow its taper while recess depth stays in model units.
+        Return the channel into the uncut skin before both end collars.
+        """
+        assert self.first_face is not None and self.reverse
+        assert len(finishes) == len(profile) - 1 and 0 < runout < .5
+        j %= self.n
+        skin = self.skin
+        face = self.first_face + i * self.n + j
+        c, d, b, a = skin.faces[face]
+        paint = skin.finishes[face]
+        rows = []
+        for t, scale in ((.009, 0), (runout, 1), (1 - runout, 1), (.991, 0)):
+            start = len(skin.vertices)
+            skin.vertices.extend(self.point(i + t, j + w, scale * h) for w, h in profile)
+            rows.append(range(start, len(skin.vertices)))
+        for section, (rear, front) in enumerate(zip(rows, rows[1:])):
+            for k, finish in enumerate(finishes):
+                # An alloy ferrule catches the supply line just before
+                # the lip. The outer shoulders stay dark into the joint.
+                if section != 1 and finish == "copper":
+                    finish = "alloy"
+                skin.face((rear[k], front[k], front[k + 1], rear[k + 1]),
+                          finish, finish == "copper")
+        # Both margins and the two flat triangular fans close the section
+        # without a buried face, a floating cap or a split in the next panel.
+        skin.faces[face] = (a, c, rows[2][0], rows[1][0])
+        skin.face((a, rows[1][0], rows[0][0]), paint)
+        skin.face((c, rows[3][0], rows[2][0]), paint)
+        skin.face((b, rows[1][-1], rows[2][-1], d), paint)
+        skin.face((b, rows[0][-1], rows[1][-1]), paint)
+        skin.face((d, rows[2][-1], rows[3][-1]), paint)
+        for left, right, row in ((a, b, rows[0]), (d, c, rows[-1][::-1])):
+            mid = len(row) // 2
+            skin.face((left, row[mid], right), paint)
+            for k in range(len(row) - 1):
+                skin.face((left if k < mid else right, row[k], row[k + 1]), paint)
+
+    def stamp(self, rect, color, h, *, cut=.14, seam=False, wrap=1):
         """Sink the skirt into the parent to keep the bevel sealed at
         grazing angles. Interior rings follow the curvature of the skin.
         """
         a, b, c, d = rect
-        corners = [(cut, 0), (1 - cut, 0), (1, cut), (1, 1 - cut),
-                   (1 - cut, 1), (cut, 1), (0, 1 - cut), (0, cut)]
+        edge = [cut, *(cut + (1 - 2 * cut) * i / wrap for i in range(1, wrap)), 1 - cut]
+        corners = ([(cut, 0), (1 - cut, 0)] + [(1, t) for t in edge]
+                   + [(1 - cut, 1), (cut, 1)] + [(0, t) for t in reversed(edge)])
         levels = [(1, -1.5), (1, .21), (.927, .29), (.88, 1), (.47, 1)] if seam else [
             (1, -1), (1, 1)]
         rows = []
@@ -45,10 +88,19 @@ class Surface:
             rows.append(row)
         colors = ["seal", "rubber", "alloy", color] if seam else [color]
         reverse = self.reverse == ((b - a) * (d - c) < 0)
-        self.skin.bands(rows, colors, reverse=reverse, smooth=False, ends=("seal", color))
+        base = len(self.skin.vertices)
+        self.skin.bands(rows, colors, reverse=reverse, smooth=False, caps=wrap == 1, ends=("seal", color))
+        if wrap > 1:
+            # A broad door on a round housing needs faceted caps. One
+            # chord across the barrel would cut through its own frame.
+            n = len(corners)
+            for row, finish, flip in ((0, "seal", not reverse), (len(rows) - 1, color, reverse)):
+                for k in range(n // 2 - 1):
+                    face = [base + n * row + j % n for j in (-k, k + 1, k + 2, -k - 1)]
+                    self.skin.face(face[::-1] if flip else face, finish, False)
 
-    def cover(self, rect, color="panel", h=.012, *, slots=0, catches=False):
-        self.stamp(rect, color, h, seam=True)
+    def cover(self, rect, color="panel", h=.012, *, slots=0, catches=False, wrap=1):
+        self.stamp(rect, color, h, seam=True, wrap=wrap)
         a, b, c, d = rect
         u, v = b - a, d - c
         if slots:
@@ -64,6 +116,10 @@ class Surface:
 
     def number(self, rect, digits, color="ceramic", h=.006, *, transpose=False):
         """Compact stencil numerals on access and wing panels."""
+        # The pale ID ink matches the ceramic pigment, without tile seams.
+        if color == "ceramic":
+            color = "stencil"
+            self.skin.palette[color] = self.skin.palette["ceramic"]
         strokes = ((.08, .92, 0, .13), (.77, 1, .09, .46), (.77, 1, .54, .91),
                    (.08, .92, .87, 1), (0, .23, .54, .91), (0, .23, .09, .46),
                    (.08, .92, .44, .56))

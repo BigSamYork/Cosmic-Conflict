@@ -288,9 +288,17 @@ def cruiser():
                  (.218, .716 * r), (.163, .65 * r), (.186, .537 * r), (.231, .32 * r)],
                  ["frame", "alloy", "steel", "seal", "copper", "glass"],
                  count=20, ends=("frame", "glass"))
+    # Turn the lamp frames into the lens seats along the optical axis.
+    # Keep only the corners of the clipped rectangle. Midpoints on the
+    # straight edges can leave zero-area cap triangles after the rack tilt.
+    lamp = [(1, .71), (.83, 1), (-.83, 1), (-1, .71),
+            (-1, -.71), (-.83, -1), (.83, -1), (1, -.71)]
     for z in (-.598, -.758):
-        s.block((.987, 17.747, z), (.088, .049, .05), "frame")
-        s.block((.988, 17.794, z), (.049, .019, .026), "light")
+        s.loft([(-.049, .084, .046, 0), (.035, .088, .05, 0),
+                (.046, .081, .043, 0), (.046, .055, .031, 0),
+                (.04, .049, .026, 0), (.059, .049, .026, 0),
+                (.066, .043, .021, 0)], ["frame", "alloy", "frame", "seal", "alloy", "light"],
+               at=(.987, 17.747, z), profile=lamp, ends=("frame", "light"))
     for vertex in s.vertices[start:]:
         y, z = vertex[1] - 17.742, vertex[2] + .295
         vertex[1] = 17.742 + y * cos(.13) - z * sin(.13)

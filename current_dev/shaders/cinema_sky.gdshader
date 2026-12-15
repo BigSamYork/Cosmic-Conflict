@@ -20,6 +20,16 @@ vec3 orbital_sky(vec3 ray, vec2 uv) {
 	return color;
 }
 
+// A pair of pixels can span the 1 -> 0 longitude wrap. Use their short
+// angular separation for mip selection to avoid a blurred vertical stripe.
+vec3 dawn_sample(sampler2D map, vec2 uv) {
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	dx.x -= round(dx.x);
+	dy.x -= round(dy.x);
+	return textureGrad(map, uv, dx, dy).rgb;
+}
+
 vec3 dawn_sky(vec3 ray, vec2 uv, vec3 sun) {
 	// At low angles the short wavelengths are scattered out of the sun's
 	// direct path. Keep this warm layer thin below the blue overhead sky.
@@ -30,18 +40,20 @@ vec3 dawn_sky(vec3 ray, vec2 uv, vec3 sun) {
 	vec3 blue = mix(vec3(0.008, 0.020, 0.053), vec3(0.106, 0.203, 0.322), exp(-max(h, 0.0) * 4.8));
 	vec3 rim = mix(vec3(0.554, 0.366, 0.305), vec3(1.68, 0.39, 0.068), pow(cd, 11.0));
 	vec3 color = mix(blue, rim, band);
-	color += texture(panorama, uv).rgb * vec3(0.142, 0.107, 0.14);
+	color += dawn_sample(panorama, uv) * vec3(0.142, 0.107, 0.14);
 
 	// High streaks and a low, more densely packed bank. Offset the shadow
 	// sample toward the light for a thin bright edge on the darker clouds.
-	vec2 q = vec2(uv.x * 0.89, 0.31 + h * 0.76);
-	vec3 cirrus = texture(weather_map, q).rgb;
+	// Longitude wraps in the observation window. Both banks must cover a
+	// whole number of texture widths across the sky to meet at the meridian.
+	vec2 q = vec2(uv.x, 0.31 + h * 0.76);
+	vec3 cirrus = dawn_sample(weather_map, q);
 	float veil = smoothstep(0.37, 0.76, 0.59 * cirrus.r + 0.41 * cirrus.g);
-	vec2 low_uv = vec2(uv.x * 1.3, 0.575 + h * 1.92 + cirrus.g * 0.019);
-	vec3 clouds = texture(weather_map, low_uv).rgb;
+	vec2 low_uv = vec2(uv.x, 0.575 + h * 1.92 + cirrus.g * 0.004);
+	vec3 clouds = dawn_sample(weather_map, low_uv);
 	float front = 0.58 * clouds.g + 0.42 * clouds.r;
 	float occlusion = smoothstep(0.374, 0.671, front) * exp(-abs(h - 0.059) * 9.6);
-	float slope = front - dot(texture(weather_map, low_uv + vec2(0.0004, -0.0022)).rg, vec2(0.42, 0.58));
+	float slope = front - dot(dawn_sample(weather_map, low_uv + vec2(0.0004, -0.0022)).rg, vec2(0.42, 0.58));
 	vec3 mist = mix(vec3(0.213, 0.178, 0.225), vec3(0.913, 0.334, 0.125), exp(-abs(h - 0.069) * 6.7));
 	color = mix(color, mist, veil * 0.46);
 	vec3 deck = mix(vec3(0.053, 0.044, 0.059), mist, clamp(0.183 + slope * 2.13, 0.0, 1.0));

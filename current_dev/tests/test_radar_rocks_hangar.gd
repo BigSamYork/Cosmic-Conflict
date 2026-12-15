@@ -5,6 +5,99 @@ var failures: int = 0
 func _initialize() -> void:
 	call_deferred("run")
 
+func tally_finish(mesh: Mesh, values: Dictionary, weight: int) -> void:
+	var arrays := mesh.surface_get_arrays(0)
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var paint: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i: int in arrays[Mesh.ARRAY_INDEX]:
+		var key := [uv[i], paint[i]]
+		values[key] = values.get(key, 0) + weight
+
+func verify_rig(id: String, clip: StringName, count: int, moving: Array) -> void:
+	var model := SurfaceRig.model(id)
+	root.add_child(model)
+	var animation := SurfaceRig.start(model, clip, 0.0)
+	await process_frame
+	var attached := model.find_children("*", "BoneAttachment3D", true, false)
+	var meshes := model.find_children("*", "MeshInstance3D", true, false)
+	var rigid := attached.size() == count and meshes.size() == count
+	var finishes := {}
+	tally_finish(FleetArt.mesh_for(id, "ground"), finishes, 1)
+	var initial := {}
+	for piece: MeshInstance3D in meshes:
+		rigid = rigid and piece.skin == null and piece.material_override == FleetArt.scenery
+		rigid = rigid and piece.get_parent() is BoneAttachment3D
+		initial[piece.name] = piece.global_transform
+		tally_finish(piece.mesh, finishes, -1)
+	check(rigid and finishes.values().all(func(n): return n == 0),
+			"%s keeps every textured face on its own rigid assembly" % id)
+	animation.advance(1.5)
+	await process_frame
+	for piece: MeshInstance3D in meshes:
+		if String(piece.name) in moving and not piece.global_transform.is_equal_approx(initial[piece.name]):
+			moving.erase(String(piece.name))
+	check(moving.is_empty(), "%s attachments follow the %s clip" % [id, clip])
+	model.free()
+
+func verify_cranes(station: StationHangar) -> void:
+	var girder := FleetArt.mesh_for("hangar_bridge_girder", "ground").generate_triangle_mesh()
+	var winch := FleetArt.mesh_for("hangar_crane_trolley", "ground").generate_triangle_mesh()
+	var payload := FleetArt.mesh_for("hangar_crane_payload", "ground").generate_triangle_mesh()
+	var runway := (station.get_node("CraneRunways") as MeshInstance3D).mesh.generate_triangle_mesh()
+	var fitted := station.bridge_cranes.size() == 3
+	var rolling := true
+	var clear := true
+	for crane in station.bridge_cranes:
+		var bridge: Node3D = crane["bridge"]
+		var hook: Node3D = crane["hook"]
+		var trolley: Node3D = crane["trolley"]
+		fitted = fitted and bridge.has_node("BridgeGirder") and hook.has_node("CranePayload")
+		for a: float in [-1, 1]:
+			for b: float in [-1, 1]:
+				var rope := Vector3(a * 1.15, 0, b * 0.45)
+				var top := winch.intersect_segment(rope - Vector3.UP * 0.3, rope + Vector3.UP * 0.1)
+				var lug := payload.intersect_segment(rope + Vector3.UP, rope + Vector3.UP * 0.5)
+				fitted = fitted and not top.is_empty() and not lug.is_empty()
+				var truck := Vector3(a * 40.5, -0.2, b * 1.88)
+				var wheel := girder.intersect_ray(truck, Vector3.UP)
+				var rail := runway.intersect_ray(bridge.position + truck + Vector3.UP, Vector3.DOWN)
+				rolling = rolling and not wheel.is_empty() and not rail.is_empty()
+				rolling = rolling and (bridge.position + wheel.position).distance_to(rail.position) < 0.003
+				var axle := Vector3(a * 1.87, -1, b * 1.43)
+				var tread := winch.intersect_ray(axle, Vector3.UP)
+				var track := girder.intersect_ray(trolley.position + axle + Vector3.UP, Vector3.DOWN)
+				rolling = rolling and not tread.is_empty() and not track.is_empty()
+				rolling = rolling and (trolley.position + tread.position).distance_to(track.position) < 0.003
+	check(fitted, "Three bridge assemblies have four seated rope guides and pickup points")
+	check(rolling, "End trucks and carriage treads meet the modeled running surfaces")
+	# Sweep the entire cable slot, including both edges of each wire.
+	for x in range(-272, 273):
+		for z: float in [-0.49, -0.45, -0.41, 0.41, 0.45, 0.49]:
+			var p := Vector3(x * 0.1, 0, z)
+			clear = clear and girder.intersect_segment(p + Vector3.UP * 1.6, p + Vector3.DOWN).is_empty()
+	check(clear, "The full cable path stays clear of girder ties and braces")
+
+func fits_default_view(view: Transform3D, bounds: AABB) -> bool:
+	# Use the default 75 degree vertical field of view at 16:10.
+	for i in 8:
+		var p := view * bounds.get_endpoint(i)
+		var half_height := -p.z * tan(deg_to_rad(37.5))
+		if absf(p.y) >= half_height or absf(p.x) >= half_height * 1.6:
+			return false
+	return true
+
+func verify_berth(station: StationHangar, id: String) -> void:
+	var ship := station.player_berth_ship
+	var gear := ship.get_node("LandingGear") as Node3D
+	var gear_box := FleetArt.mesh_for("landing_gear", "ground").get_aabb()
+	var sole := gear.global_transform * (Vector3.UP * gear_box.position.y)
+	var grounded := absf(sole.y - StationHangar.RUNWAY) < 0.001
+	grounded = grounded and absf(station.player_shadow.position.z - ship.position.z) < 0.001
+	var camera := station.berth_camera_transform().affine_inverse()
+	var bounds := FleetArt.mesh_for(id).get_aabb().merge(gear.transform * gear_box)
+	var visible := fits_default_view(camera * ship.transform, bounds)
+	check(grounded and visible, "%s sits on the runway with hull and feet in the berth camera" % id)
+
 func verify_equipment(station: StationHangar) -> void:
 	var deck := FleetArt.mesh_for("astra_terminal", "ground").generate_triangle_mesh()
 	var pad_y := FleetArt.mesh_for("landing_gear", "ground").get_aabb().position.y
@@ -33,6 +126,8 @@ func verify_equipment(station: StationHangar) -> void:
 	check(drains, "Every leak starts at a service deck and lands on a solid apron panel")
 	var maximum_error := 0.0
 	var cable_error := 0.0
+	var load_box := FleetArt.mesh_for("hangar_crane_payload", "ground").get_aabb()
+	var framed := true
 	var deck_error := 0.0
 	var fan_error := 0.0
 	var inspected := 0
@@ -71,10 +166,13 @@ func verify_equipment(station: StationHangar) -> void:
 			var elbow := arm.transform * (Vector3.BACK * float(bot["length"]))
 			maximum_error = maxf(maximum_error, elbow.distance_to(torch.position))
 		for crane in station.bridge_cranes:
-			var rope: Node3D = crane["ropes"]
+			var rope: Node3D = crane["cables"]
 			var hook: Node3D = crane["hook"]
 			cable_error = maxf(cable_error, absf(rope.position.y + rope.scale.y))
 			cable_error = maxf(cable_error, absf(rope.position.y - hook.position.y - 0.63))
+		var load_view := station.get_crane_load_camera_transform().affine_inverse()
+		var carrier: Node3D = station.bridge_cranes[0]["hook"]
+		framed = framed and fits_default_view(load_view * carrier.global_transform, load_box)
 		if lift.mesh.get_blend_shape_count() == 1:
 			var gap := station.humanoid_robot.position.y - lerpf(2.4, 3.5, lift.get_blend_shape_value(0))
 			deck_error = maxf(deck_error, absf(gap))
@@ -103,6 +201,7 @@ func verify_equipment(station: StationHangar) -> void:
 	check(growing > 50 and attached, "Growing oil drops stay attached to the drain lips until release")
 	check(falling > 200 and landed, "Oil drops reach the slick without clipping the deck or lingering through the ripple")
 	check(maximum_error < 0.001 and cable_error < 0.001, "The manipulator joints, welding tips and hoist lines remain registered")
+	check(framed, "The moving load camera keeps the complete turbine and spreader in view")
 	check(inspected > 0 and fan_error < 0.001, "Moving scan fans start on their camera lens")
 	check(seated > 0 and deck_error < 0.001, "The lift rider and arriving traffic remain on their respective deck surfaces")
 	check(plume_fit, "Both thruster tiers use every modeled port on the four traffic hulls")
@@ -158,7 +257,7 @@ func run() -> void:
 		if surface != null and surface.material_overlay != null:
 			scarred_repairs += 1
 	check(station.repair_ships.size() == 8 and repair_clear and scarred_repairs == 8, "Eight battle-damaged ships (four per side) line the landing approach without encroaching on the flight lane")
-	check(station.humanoid_robot != null and station.scissor_lifts.size() == 8 and station.oil_leaks.size() == 5, "Hangar includes FreeCAD scissor lifts, reflective oil pools, and one humanoid repair robot")
+	check(station.humanoid_robot != null and station.scissor_lifts.size() == 8 and station.oil_leaks.size() == 5, "Hangar includes scissor lifts, reflective oil pools and one humanoid repair robot")
 	check(station.hangar_lights.size() >= 20 and station.weld_arcs.size() >= 4, "Hangar concourse and repair bays include multi-bay OmniLight3D point lighting and active welding arcs")
 	var dome_before: Basis = station.radar_domes[0].basis
 	var marine_before: Basis = station.marine_radars[0].basis
@@ -168,10 +267,15 @@ func run() -> void:
 	check(station.radar_domes.size() == 6 and station.marine_radars.size() == 8 and station.gun_heads.size() == 8 and not station.radar_domes[0].basis.is_equal_approx(dome_before) and not station.marine_radars[0].basis.is_equal_approx(marine_before) and not station.gun_heads[0].basis.is_equal_approx(gun_before), "Radar domes, marine scanners, and gun heads all move independently")
 	check(station.transform.is_equal_approx(station_before), "Animated station equipment never moves the docking reference frame")
 
-	# Hangar Motion Study: 600 frames (60s @ 10Hz) for both 3.0x Titan and 3.2x Bastion
+	await verify_rig("cargo_gantry", &"Transfer", 4, ["Carriage", "Cable", "Container"])
+	await verify_rig("field_rover", &"Patrol", 8, ["Panorama", "Wheel_-1_0", "Wheel_1_2"])
+	verify_cranes(station)
+
+	# Hangar Motion Study: 300 frames (60s @ 5Hz) across all playable hulls (2.0x Rook/Hawk/Skiff + 3.0x Titan + 3.2x Bastion)
 	station.apply_graphics_quality(2)
-	for heavy_hull in ["titan", "bastion"]:
-		station.set_docked_view(true, heavy_hull, 2)
+	for playable_hull in ["rook", "hawk", "titan", "bastion", "emergency"]:
+		station.set_docked_view(true, playable_hull, 2)
+		verify_berth(station, playable_hull)
 		var min_crane := INF
 		var min_hook := INF
 		var min_berth_traffic := INF
@@ -192,10 +296,10 @@ func run() -> void:
 			if station.get_crane_load_camera_transform().origin.distance_to(cam_pos0) > 4.0:
 				cam_moved = true
 		print("MOTION_STUDY[%s]: crane_gap=%.2fm hook_clr=%.2fm traffic_gap=%.2fm wingtip_gap=%.2fm robot_clr=%.2fm plat_margin=%.2fm" % [
-			heavy_hull, min_crane, min_hook, min_berth_traffic, min_wingtip, min_robot, min_platform
+			playable_hull, min_crane, min_hook, min_berth_traffic, min_wingtip, min_robot, min_platform
 		])
 		check(min_crane > 20.0 and min_hook > 3.0 and min_berth_traffic > 5.0 and min_wingtip > 4.0 and min_robot > 0.8 and min_platform > 3.5 and cam_moved,
-			"Motion & platform study for %s proves zero interference and >3.5m platform edge margin" % heavy_hull)
+			"Motion & platform study for %s proves zero interference and >3.5m platform edge margin" % playable_hull)
 	station.apply_graphics_quality(1)
 	station.set_docked_view(false)
 	verify_equipment(station)

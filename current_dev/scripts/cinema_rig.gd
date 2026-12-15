@@ -86,6 +86,19 @@ static func finish(texture: Texture2D, strength := 0.53, pitch := 0.0) -> Shader
 	surface.set_shader_parameter("tile_size", pitch)
 	return surface
 
+static func model_finish(texture: Texture2D, strength: float, id: String, folder: String, span: float) -> ShaderMaterial:
+	# Each model has its own scale and motion. Keep this material separate from
+	# the shared architecture, deck and people in the same shot.
+	var surface := finish(texture, strength)
+	if folder == "fleet" or id.begins_with("hangar_") or id in [
+			"orbital_jump_gate", "astra_launch_catapult", "cargo_gantry", "astra_terminal"]:
+		surface.set_shader_parameter("hull_detail_tex", FleetArt.HULL_HIGH_DETAIL)
+		surface.set_shader_parameter("is_ship_hull", true)
+		# Small craft retain the flight finish. Capital ships have wider
+		# plates, independent of the scale used to place them in the scene.
+		surface.set_shader_parameter("hull_detail_scale", clampf(3.8 / maxf(span, 1.0), 0.028, 0.19))
+	return surface
+
 static func skin(model: Node3D, material: ShaderMaterial) -> void:
 	for child: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if child.name == "Occlusion":
@@ -95,6 +108,7 @@ static func skin(model: Node3D, material: ShaderMaterial) -> void:
 
 static func floor_slab(parent: Node3D, center: Vector3, size: Vector2, texture: Texture2D, pitch: float) -> MeshInstance3D:
 	var slab := MeshInstance3D.new()
+	slab.name = "FloorSlab"
 	var block := BoxMesh.new()
 	block.size = Vector3(size.x, 0.8, size.y)
 	slab.mesh = block

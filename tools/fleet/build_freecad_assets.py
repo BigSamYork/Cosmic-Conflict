@@ -134,7 +134,6 @@ class FreeCADAssembly:
         mirror_mat = Base.Matrix()
         mirror_mat.scale(-1.0, 1.0, 1.0)
         mirrored = shape.transformGeometry(mirror_mat)
-        mirrored.reverse()
         m_jet = (-jet_center[0], jet_center[1]) if jet_center is not None else None
         self.add(mirrored, finish, lin_deflect, m_jet)
 
@@ -171,6 +170,14 @@ class FreeCADAssembly:
                 if n_len < 1e-8:
                     continue
                 nrm = (float(nx / n_len), float(ny / n_len), float(nz / n_len))
+                # Guarantee counter-clockwise winding agrees with outward facet normal
+                e1x, e1y, e1z = v1[0] - v0[0], v1[1] - v0[1], v1[2] - v0[2]
+                e2x, e2y, e2z = v2[0] - v0[0], v2[1] - v0[1], v2[2] - v0[2]
+                cx_n = e1y * e2z - e1z * e2y
+                cy_n = e1z * e2x - e1x * e2z
+                cz_n = e1x * e2y - e1y * e2x
+                if (cx_n * nrm[0] + cy_n * nrm[1] + cz_n * nrm[2]) < 0.0:
+                    v1, v2 = v2, v1
 
                 base_idx = len(out_positions)
                 for vx, vy, vz in (v0, v1, v2):
@@ -445,11 +452,31 @@ def build_aegis_titan() -> None:
         fwd_retro = make_cyl_z(0.34, 0.08, nx, ny, -4.36)
         asm.add_mirrored_x(fwd_retro, "steel", 0.04)
 
-        # Circumferential heat-sink collar rings & gimbal trunnion drum
+        # Circumferential heat-sink collar rings, longitudinal armor strakes & propellant conduits
         for z_ring in (-2.65, -1.15, 0.35, 1.85):
             collar = make_cyl_z(0.74, 0.22, nx, ny, z_ring)
             asm.add_mirrored_x(collar, "frame" if z_ring < 0.5 else "steel", 0.04)
         asm.add_mirrored_x(make_cyl_z(0.75, 0.38, nx, ny, -0.35), "stripe", 0.04)
+        # 4 longitudinal armored spline strakes + copper cryo-fuel feed pipes along each 6.2m nacelle
+        for strake_deg in (0, 90, 180, 270):
+            sang = math.radians(strake_deg)
+            sx_p = nx + math.cos(sang) * 0.72
+            sy_p = ny + math.sin(sang) * 0.72
+            strake_w = 0.14 if strake_deg in (90, 270) else 0.12
+            strake_h = 0.12 if strake_deg in (90, 270) else 0.14
+            asm.add_mirrored_x(
+                make_centered_box(strake_w, strake_h, 5.15, sx_p, sy_p, -0.35),
+                "steel" if strake_deg in (0, 180) else "frame",
+                0.04,
+            )
+        for pipe_deg in (52, -52):
+            pang = math.radians(pipe_deg)
+            px_p = nx + math.cos(pang) * 0.72
+            py_p = ny + math.sin(pang) * 0.72
+            asm.add_mirrored_x(make_cyl_z(0.048, 4.90, px_p, py_p, -2.55), "copper", 0.03)
+        # Ceramic thermal armor saddle panels & aft RCS cluster
+        asm.add_mirrored_x(make_centered_box(0.50, 0.10, 0.96, nx, ny + 0.72 * sy, -1.88), "ceramic", 0.04)
+        asm.add_mirrored_x(make_centered_box(0.50, 0.10, 0.92, nx, ny + 0.72 * sy, 1.12), "ceramic", 0.04)
 
         # 4 copper RCS Vernier thruster nozzles around forward & aft pod collars
         for ang_deg in (45, 135, 225, 315):
@@ -458,6 +485,8 @@ def build_aegis_titan() -> None:
             ry_p = ny + math.sin(ang) * 0.72
             rcs = make_centered_box(0.16, 0.16, 0.28, rx_p, ry_p, -3.10)
             asm.add_mirrored_x(rcs, "copper", 0.03)
+            rcs_aft = make_centered_box(0.15, 0.15, 0.26, rx_p, ry_p, 2.38)
+            asm.add_mirrored_x(rcs_aft, "copper", 0.03)
 
         # Aft flared magnetic-confinement bell nozzle + glowing plasma jet disc
         aft_bell = make_cone_z(0.66, 0.82, 0.88, nx, ny, 2.80)
@@ -614,6 +643,91 @@ def build_hangar_crane_trolley() -> None:
 
     v_cnt, f_cnt = asm.export_glb(GROUND_OUT / "hangar_crane_trolley.glb")
     print(f"Built hangar_crane_trolley.glb: {v_cnt} verts, {f_cnt} tris")
+
+
+def build_hangar_bridge_girder() -> None:
+    """82m twin-box-girder overhead traveling bridge crane with rails, web stiffeners & end-truck bogies."""
+    asm = FreeCADAssembly("hangar_bridge_girder", "industrial_yellow")
+
+    # Twin 82m structural box girders (z = ±1.45, y = -0.05..+1.15) + steel top railway tracks
+    for z_g in (-1.45, 1.45):
+        asm.add(make_centered_box(82.0, 1.12, 0.88, 0.0, 0.54, z_g), "paint", 0.12)
+        # Upper & lower wide flange plates + machined steel trolley rail
+        asm.add(make_centered_box(82.2, 0.14, 1.06, 0.0, 1.14, z_g), "frame", 0.12)
+        asm.add(make_centered_box(82.2, 0.14, 1.06, 0.0, -0.04, z_g), "frame", 0.12)
+        asm.add(make_centered_box(81.6, 0.12, 0.24, 0.0, 1.26, z_g), "steel", 0.12)
+
+    # Vertical web stiffener ribs, cross-diaphragms & copper festoon power busbar every 5.0m
+    for rib_i in range(-8, 9):
+        rx = float(rib_i) * 4.8
+        for z_g in (-1.45, 1.45):
+            asm.add(make_centered_box(0.22, 1.08, 1.02, rx, 0.55, z_g), "frame", 0.06)
+        # Cross-tie diaphragm beam between twin girders
+        asm.add(make_centered_box(0.30, 0.56, 2.04, rx, 0.52, 0.0), "steel", 0.06)
+        if rib_i < 8:
+            # Diagonal horizontal wind-bracing truss pipe between girders
+            asm.add(make_cyl_between((rx, 0.92, -1.05), (rx + 4.8, 0.92, 1.05), 0.09), "frame", 0.05)
+
+    # Festoon power conduit & maintenance catwalk along forward girder (-Z face)
+    asm.add(make_centered_box(79.0, 0.10, 0.68, 0.0, 0.12, -2.18), "frame", 0.10)
+    asm.add(make_centered_box(79.0, 0.07, 0.07, 0.0, 1.08, -2.48), "paint", 0.10)
+    asm.add(make_centered_box(79.0, 0.06, 0.06, 0.0, 0.60, -2.48), "stripe", 0.10)
+    for post_i in range(-10, 11):
+        px = float(post_i) * 3.9
+        asm.add(make_centered_box(0.08, 0.98, 0.08, px, 0.60, -2.48), "frame", 0.05)
+    asm.add(make_centered_box(80.0, 0.14, 0.16, 0.0, 0.25, 2.02), "copper", 0.10)
+
+    # Heavy end-truck wheel bogies riding the hangar wall runway beams (x = ±40.5, z = -2.9..+2.9)
+    asm.add_mirrored_x(make_centered_box(2.35, 1.65, 5.75, 40.5, 0.42, 0.0), "frame", 0.08)
+    asm.add_mirrored_x(make_centered_box(2.48, 0.34, 5.82, 40.5, 0.48, 0.0), "paint", 0.08)
+    for wz in (-2.15, 2.15):
+        wheel = transform_shape(Part.makeCylinder(0.48, 0.36, Vector(-0.18, 0, 0), Vector(1, 0, 0)), (41.15, -0.22, wz))
+        asm.add_mirrored_x(wheel, "steel", 0.05)
+    # End-truck amber warning beacons & underside floodlamp pods
+    asm.add_mirrored_x(make_centered_box(0.32, 0.28, 0.32, 39.2, 1.38, -2.45), "light", 0.04)
+    for lx in (14.4, 28.8):
+        asm.add_mirrored_x(make_centered_box(1.15, 0.16, 0.42, lx, -0.16, 0.0), "light", 0.05)
+
+    v_cnt, f_cnt = asm.export_glb(GROUND_OUT / "hangar_bridge_girder.glb")
+    print(f"Built hangar_bridge_girder.glb: {v_cnt} verts, {f_cnt} tris")
+
+
+def build_hangar_crane_payload() -> None:
+    """Detailed hoist pulley block, hazard spreader beam & cradled starship fusion-turbine pod."""
+    asm = FreeCADAssembly("hangar_crane_payload", "industrial_yellow")
+
+    # Twin 2-sheave pulley hook blocks (x = ±1.15, y = 0.62..1.08) + forged crossbar
+    for sx in (1.15,):
+        asm.add_mirrored_x(make_centered_box(0.52, 0.54, 1.18, sx, 0.84, 0.0), "frame", 0.04)
+        for sz in (-0.38, 0.38):
+            sheave = transform_shape(Part.makeCylinder(0.24, 0.14, Vector(-0.07, 0, 0), Vector(1, 0, 0)), (sx, 0.92, sz))
+            asm.add_mirrored_x(sheave, "steel", 0.03)
+    # Main riveted hazard-yellow spreader beam (y = 0.12..0.62)
+    asm.add(make_centered_box(3.85, 0.50, 1.95, 0.0, 0.36, 0.0), "paint", 0.05)
+    asm.add(make_centered_box(3.92, 0.14, 2.02, 0.0, 0.36, 0.0), "frame", 0.05)
+    asm.add_mirrored_x(make_centered_box(0.28, 0.22, 0.22, 1.82, 0.68, -0.82), "light", 0.03)
+
+    # Hydraulic saddle clamps descending from spreader beam around the starship turbine module
+    for sx in (1.35,):
+        asm.add_mirrored_x(make_centered_box(0.32, 0.95, 1.88, sx, -0.32, 0.0), "frame", 0.04)
+        asm.add_mirrored_x(make_cyl_between((sx + 0.18, 0.18, -0.75), (sx + 0.34, -0.58, -0.75), 0.065), "copper", 0.03)
+        asm.add_mirrored_x(make_cyl_between((sx + 0.18, 0.18, 0.75), (sx + 0.34, -0.58, 0.75), 0.065), "copper", 0.03)
+
+    # Cradled starship fusion-reactor / turbine replacement canister (centered at y = -0.82, length 4.6m along Z? Wait: X-oriented or Z-oriented!)
+    # Oriented along Z (z = -2.15..+2.15, leaving z < -2.25 completely clear for CraneLoadCamMount at z = -2.65!)
+    asm.add(make_cyl_z(0.76, 4.20, 0.0, -0.82, -2.10), "seam", 0.05)
+    for z_flange in (-1.95, -0.70, 0.55, 1.80):
+        asm.add(make_cyl_z(0.83, 0.18, 0.0, -0.82, z_flange), "steel", 0.04)
+    # Lateral stabilizer shock-skids & copper cryo-coolant pipes (replacing the old untextured cyan box!)
+    asm.add_mirrored_x(make_centered_box(0.82, 0.36, 3.65, 1.18, -0.84, 0.0), "stripe", 0.05)
+    asm.add_mirrored_x(make_centered_box(0.14, 0.14, 3.10, 1.60, -0.84, 0.0), "light", 0.04)
+    asm.add_mirrored_x(make_cyl_z(0.075, 3.85, 0.78, -0.34, -1.92), "copper", 0.03)
+    # Armored end-caps
+    asm.add(make_cone_z(0.74, 0.48, 0.22, 0.0, -0.82, 2.08), "frame", 0.04)
+    asm.add(make_cone_z(0.48, 0.74, 0.22, 0.0, -0.82, -2.30), "frame", 0.04)
+
+    v_cnt, f_cnt = asm.export_glb(GROUND_OUT / "hangar_crane_payload.glb")
+    print(f"Built hangar_crane_payload.glb: {v_cnt} verts, {f_cnt} tris")
 
 
 def build_hangar_scissor_lift() -> None:
@@ -977,6 +1091,8 @@ def main() -> None:
     build_aegis_titan()
     build_intro_cruiser()
     build_hangar_crane_trolley()
+    build_hangar_bridge_girder()
+    build_hangar_crane_payload()
     build_hangar_scissor_lift()
     build_hangar_tracked_robot()
     build_hangar_humanoid_bot()
@@ -985,7 +1101,7 @@ def main() -> None:
     build_blockade_dreadnought()
     build_orbital_jump_gate()
     build_astra_launch_catapult()
-    print("All 11 FreeCAD .glb assets built successfully!")
+    print("All 13 FreeCAD .glb assets built successfully!")
 
 
 if __name__ == "__main__":
