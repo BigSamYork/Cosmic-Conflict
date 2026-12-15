@@ -1,6 +1,6 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 84 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 86 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
@@ -468,7 +468,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Keep the source fragment and let a folded edge catch the light.
 3. **Surface and light**  Show painted faces meeting a subdued, torn metal edge.
 4. **In context**  Preserve one chip per light impact and the existing source color.
-5. **Change**  Give the retained triangle a folded torn edge and verify one chip per impact.
+5. **Change**  ~~Give the retained triangle a folded torn edge and verify one chip per impact.~~
 
 ### E047
 
@@ -478,7 +478,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Give source-colored fragments thickness, edge shading and varied spin axes.
 3. **Surface and light**  Preserve original pigments and lower the glow on exposed edges.
 4. **In context**  Keep fragment budgets fixed, vary angular speed by size and preserve opacity decay.
-5. **Change**  Extrude source triangles into tumbling fragments and verify color, count and opacity decay.
+5. **Change**  ~~Extrude source triangles into tumbling fragments and verify color, count and opacity decay.~~
 
 ### E048
 

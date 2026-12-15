@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 31 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 41 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -618,7 +618,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Grow tapered ribs directly from a slightly asymmetric green shell.
 3. **Surface and light**  Let olive ribs fade into a darker green body with soft contact shading.
 4. **In context**  Stay inside the egg collision radius during a close tumbling pass.
-5. **Change**  Root tapered olive ribs in an asymmetric shell and close both poles.
+5. **Change**  ~~Root tapered olive ribs in an asymmetric shell and close both poles.~~
 
 ### F062
 
@@ -628,7 +628,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Match the main silhouette and merge the coarse ribs into both poles.
 3. **Surface and light**  Keep broad green value bands and dark folds legible with little fine detail.
 4. **In context**  Retain the near silhouette using fewer polygons for the dense background field.
-5. **Change**  Simplify the green shell and embed reduced ribs along the near model’s spiral.
+5. **Change**  ~~Simplify the green shell and embed reduced ribs along the near model’s spiral.~~
 
 ### F063
 
@@ -638,7 +638,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Narrow the ridges and curl them onto a fuller, darker body.
 3. **Surface and light**  Use muted purple folds, lighter crests and a darker vascular substrate.
 4. **In context**  Keep the violet body visible against black space at various spin angles.
-5. **Change**  Narrow the curling ridges to reveal more of the dark plum body.
+5. **Change**  ~~Narrow the curling ridges to reveal more of the dark plum body.~~
 
 ### F064
 
@@ -648,7 +648,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Retain the broad violet centre and embed the lower-detail ridges.
 3. **Surface and light**  Hold the violet value range and match the near model’s ridge contrast.
 4. **In context**  Match the near hue when the distant and foreground fields overlap.
-5. **Change**  Embed broad violet ridges in a coarse shell matching the foreground colour and profile.
+5. **Change**  ~~Embed broad violet ridges in a coarse shell matching the foreground colour and profile.~~
 
 ### F065
 
@@ -658,7 +658,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Put short luminous seams within shallow crests on a distinctly tapered shell.
 3. **Surface and light**  Restrict warm gold light to the centres of muted amber crests.
 4. **In context**  Maintain a strong cargo cue at approach distance without flooding the shell.
-5. **Change**  Taper the gold body and confine light to short seams beneath the crests.
+5. **Change**  ~~Taper the gold body and confine light to short seams beneath the crests.~~
 
 ### F066
 
@@ -668,7 +668,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Carry the tapered outer profile into the coarse mesh with narrow inset seams.
 3. **Surface and light**  Trade wide yellow stripes for a readable amber silhouette with selective emission.
 4. **In context**  Keep this spare distant version recognisable alongside both other egg colours.
-5. **Change**  Match the distant cargo silhouette and retain short glowing seams on a lighter mesh.
+5. **Change**  ~~Match the distant cargo silhouette and retain short glowing seams on a lighter mesh.~~
 
 ### F067
 
@@ -678,7 +678,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Taper the articulated plates into a rounded joint and short curved hooks.
 3. **Surface and light**  Use dark joint membranes, moss-green chitin and ivory only at the claw tips.
 4. **In context**  Keep each joint seated as all six legs swing independently.
-5. **Change**  Articulate overlapping chitin plates into curved hooks and verify six swinging root contacts.
+5. **Change**  ~~Articulate overlapping chitin plates into curved hooks and verify six swinging root contacts.~~
 
 ### F068
 
@@ -688,7 +688,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Build a swollen, segmented brood abdomen and curved wings rooted in the thorax.
 3. **Surface and light**  Replace the glass belly with dusky tissue, olive plates and fine amber veins.
 4. **In context**  Preserve the heavy nurse silhouette and scale behind its shield.
-5. **Change**  Join curved wings to a segmented brood abdomen with organic belly shading.
+5. **Change**  ~~Join curved wings to a segmented brood abdomen with organic belly shading.~~
 
 ### F069
 
@@ -698,7 +698,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Preserve the near model’s curved wing and abdomen contours with fewer sections.
 3. **Surface and light**  Match the near model’s organic pigment and keep highlights broad at distance.
 4. **In context**  Keep the profile consistent without raising the cost of every distant swarm member.
-5. **Change**  Retain the near nurse’s curved wings, segmented silhouette and organic shading at reduced density.
+5. **Change**  ~~Retain the near nurse’s curved wings, segmented silhouette and organic shading at reduced density.~~
 
 ### F070
 
@@ -708,7 +708,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Unify the abdomen, inset compound eyes and join curved wing veins to the thorax.
 3. **Surface and light**  Use dark translucent-looking wing panels with branching brown veins and small honey-coloured eyes.
 4. **In context**  Allow the six moving legs to clear the wing edges through their full swing.
-5. **Change**  Recess the eyes and root veined wings in a continuous thorax above the swinging legs.
+5. **Change**  ~~Recess the eyes and root veined wings in a continuous thorax above the swinging legs.~~
 
 ### F071
 

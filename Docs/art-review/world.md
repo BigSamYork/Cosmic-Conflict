@@ -1,12 +1,22 @@
 # Planets and atmosphere
 
-[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 0 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 9 / 94 completed
 
 Orbital views, approach, six surface environments, water, weather, terrain and natural hazards.
 
 **Starting frames**
 
 [Arrival](views/before-world-arrival.jpg) · [Flight](views/before-world-flight.jpg) · [Frames 01](views/before-world-frames-01.jpg) · [Frames 02](views/before-world-frames-02.jpg)
+
+**Revised frames**
+
+[Horizon](views/after-world-horizon.jpg) · [Orbit](views/after-world-orbit.jpg)
+
+## Implementation and checks
+
+- The orbit study pairs each incoming world with the same camera, lighting phase and atmospheric reveal in v1.0.23. The horizon study compares Godot Mobile and Compatibility at a second camera position.
+- The weather field uses four independent channels. Terrain, high cloud and a moving lower deck use separate projections. The same daylight direction drives specular glints, twilight and the thinner outer shell.
+- The combined Xylo-to-Thalassa arrival exposed a Compatibility shader buffer limit. Sharing static hull finishes and moving the animated emitter settings off the instance buffer reduced Xylo’s count from 152 to 8 in the transition fixture. The test uses both sectors consecutively without restarting the process.
 
 ## Five rounds
 
@@ -48,7 +58,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Separate large weather systems, billowing edges and small turbulence by channel.
 3. **Surface and light**  Reserve broad values for cloud density and fine values for veil breakup.
 4. **In context**  Keep tiling seamless and preserve usable lower mip levels.
-5. **Change**  Rebuild the packed sky map with distinct density and turbulence scales.
+5. **Change**  ~~Rebuild the packed sky map with distinct density and turbulence scales.~~
 
 ### W005
 
@@ -178,7 +188,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Give oceans, land and weather visibly different feature scales.
 3. **Surface and light**  Match the day side, terminator and atmospheric limb to one light direction.
 4. **In context**  Keep macro features coherent through approach and the final dive.
-5. **Change**  Shade distinct continental and weather scales beneath a directional terminator.
+5. **Change**  ~~Shade distinct continental and weather scales beneath a directional terminator.~~
 
 ### W018
 
@@ -188,7 +198,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Concentrate fissures in broad rifts connected by colder plateaus.
 3. **Surface and light**  Use dim warm cracks punctuated by bright volcanic centers under smoke.
 4. **In context**  Resolve broad rifts from orbit and soften fine fissures with altitude.
-5. **Change**  Cluster incandescent faults into dark basalt provinces beneath drifting ash.
+5. **Change**  ~~Cluster incandescent faults into dark basalt provinces beneath drifting ash.~~
 
 ### W019
 
@@ -198,7 +208,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Group frozen shelves into connected fields and deep irregular channels.
 3. **Surface and light**  Scatter cool light through glacial fractures under diffuse snow.
 4. **In context**  Attenuate high frequency snow grain before it sparkles from orbit.
-5. **Change**  Link large ice shelves with dim blue channels and filtered snow.
+5. **Change**  ~~Link large ice shelves with dim blue channels and filtered snow.~~
 
 ### W020
 
@@ -208,7 +218,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Cluster urban lights along coastlines with unlit terrain between cities.
 3. **Surface and light**  Reduce ambient purple and concentrate amber and cyan light on the night side.
 4. **In context**  Keep city chains coherent as the globe rotates toward descent.
-5. **Change**  Cluster night lights over dim terrain with partial cloud occlusion.
+5. **Change**  ~~Cluster night lights over dim terrain with partial cloud occlusion.~~
 
 ### W021
 
@@ -218,7 +228,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Join forests into drainage basins and widen pale coastal shelves.
 3. **Surface and light**  Mix humid desaturated forest with sunlit shallow water and pale haze.
 4. **In context**  Keep forest boundaries readable while descending into mist.
-5. **Change**  Break saturated patches into connected forest, wetlands and shallow coastlines.
+5. **Change**  ~~Break saturated patches into connected forest, wetlands and shallow coastlines.~~
 
 ### W022
 
@@ -228,7 +238,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Wrap pale, branching frontal systems around a continuous dark ocean.
 3. **Surface and light**  Broaden the subdued sun path over moving dark water.
 4. **In context**  Fade tiny glints before orbital aliasing and preserve storm scale.
-5. **Change**  Draw coherent ocean fronts with irregular clouds and filtered glints.
+5. **Change**  ~~Draw coherent ocean fronts with irregular clouds and filtered glints.~~
 
 ### W023
 
@@ -238,7 +248,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Alternate large rock basins with windward dunes and uneven dust fronts.
 3. **Surface and light**  Contrast warm sand seas against darker mineral shelves and suspended dust.
 4. **In context**  Retain visible major basins even through strong atmospheric scattering.
-5. **Change**  Vary mineral provinces and windblown desert bands at continental scale.
+5. **Change**  ~~Vary mineral provinces and windblown desert bands at continental scale.~~
 
 ### W024
 
@@ -248,7 +258,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Thin the outer limb and vary scattering toward the light.
 3. **Surface and light**  Separate pale forward scattering from the deeper blue grazing rim.
 4. **In context**  Fade smoothly as the camera enters the shell across all sectors.
-5. **Change**  Vary the limb with sunlight, density and viewing angle during entry.
+5. **Change**  ~~Vary the limb with sunlight, density and viewing angle during entry.~~
 
 ### W025
 
