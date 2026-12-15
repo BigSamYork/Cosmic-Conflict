@@ -1,6 +1,6 @@
 # Planets and atmosphere
 
-[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 69 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 77 / 94 completed
 
 Orbital views, approach, six surface environments, water, weather, terrain and natural hazards.
 
@@ -10,7 +10,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 
 **Revised frames**
 
-[Clouds](views/after-world-clouds.jpg) · [Descent](views/after-world-descent.jpg) · [Handoff Inner](views/after-world-handoff-inner.jpg) · [Handoff Outer](views/after-world-handoff-outer.jpg) · [Haze](views/after-world-haze.jpg) · [Horizon](views/after-world-horizon.jpg) · [Lightning](views/after-world-lightning.jpg) · [Ocean](views/after-world-ocean.jpg) · [Orbit](views/after-world-orbit.jpg) · [Reflections](views/after-world-reflections.jpg) · [Satellites](views/after-world-satellites.jpg) · [Seating](views/after-world-seating.jpg) · [Skyline](views/after-world-skyline.jpg) · [Viaduct](views/after-world-viaduct.jpg)
+[Banked](views/after-world-banked.jpg) · [Clouds](views/after-world-clouds.jpg) · [Descent](views/after-world-descent.jpg) · [Handoff Inner](views/after-world-handoff-inner.jpg) · [Handoff Outer](views/after-world-handoff-outer.jpg) · [Haze](views/after-world-haze.jpg) · [Horizon](views/after-world-horizon.jpg) · [Lightning](views/after-world-lightning.jpg) · [Mist](views/after-world-mist.jpg) · [Ocean](views/after-world-ocean.jpg) · [Orbit](views/after-world-orbit.jpg) · [Precipitation](views/after-world-precipitation.jpg) · [Reflections](views/after-world-reflections.jpg) · [Satellites](views/after-world-satellites.jpg) · [Seating](views/after-world-seating.jpg) · [Skyline](views/after-world-skyline.jpg) · [Viaduct](views/after-world-viaduct.jpg) · [Visibility](views/after-world-visibility.jpg)
 
 ## Implementation and checks
 
@@ -28,6 +28,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 - The cloud layer hides the change from globe to local geometry at 280 m. The same animated finishes now run across the handoff. The first integrated run of [the fixed-camera comparison](../../current_dev/tests/test_planet_arrival_render.gd) changed at most 166 of 166,500 samples per sector above a 0.04 channel difference on Mobile and Compatibility. The lighting phases can differ between separate launches.
 - Across 465 land tiles on three graphics settings, every tested footing met the ground. [Route checks](../../current_dev/tests/test_ground_routes.gd) also verify shared normals and unchanged collision along the new terrain extensions. Shadow geometry is drawn separately so the isolated plates can show its exact placement.
 - Vespera’s suspended beams and bridge piers clear the flight corridors. The geometry studies show 153 staggered towers and the 217 tree crowns of Xylo’s outer forest under a uniform sky to expose the silhouette.
+- [Weather tests](../../current_dev/tests/test_surface_weather_render.gd) bank the camera by 90° with time held still and compare the rotated square image to the level view. All six fields retained their position and orientation relative to the horizon on both renderers, moved with elapsed time and stopped on Reduced. The particle sheet magnifies isolated samples against a neutral field so tiny shapes can be inspected without the scenery.
 
 ## Five rounds
 
@@ -309,7 +310,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Weight low haze by sector while keeping the near lane open.
 3. **Surface and light**  Balance ambient fill and fog tint against day and night exposure.
 4. **In context**  Preserve sector sight distances and Low depth cues during rapid descent.
-5. **Change**  Tune sector extinction colors and night fill using low altitude comparisons.
+5. **Change**  ~~Tune sector extinction colors and night fill using low altitude comparisons.~~
 
 ### W029
 
@@ -319,7 +320,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Vary aspect, drift and edge falloff by particle family.
 3. **Surface and light**  Use soft translucent edges with darker or brighter cores by particle type.
 4. **In context**  Preserve reduced effects behavior and avoid abrupt near camera clipping.
-5. **Change**  Differentiate grain, flake and droplet silhouettes with filtered soft edges.
+5. **Change**  ~~Differentiate grain, flake and droplet silhouettes with filtered soft edges.~~
 
 ### W030
 
@@ -329,7 +330,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Mix small rising cinders with dimmer broad ash motes.
 3. **Surface and light**  Let a few hot grains fade into cooler matte ash.
 4. **In context**  Maintain sparse upward motion outside the targeting line.
-5. **Change**  Mix irregular rising ash with short lived ember glints.
+5. **Change**  ~~Mix irregular rising ash with short lived ember glints.~~
 
 ### W031
 
@@ -339,7 +340,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Give flakes uneven descent, tumbling profiles and a range of sizes.
 3. **Surface and light**  Use cool diffuse scattering and vary opacity as flakes turn.
 4. **In context**  Check contrast across dark sky and white cliffs in a bank.
-5. **Change**  Vary snowflake size, brightness and lateral drift under a shared wind.
+5. **Change**  ~~Vary snowflake size, brightness and lateral drift under a shared wind.~~
 
 ### W032
 
@@ -349,7 +350,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Stagger drop lengths and slopes around one consistent shower direction.
 3. **Surface and light**  Catch intermittent colored city reflections in otherwise gray drops.
 4. **In context**  Prevent rain streaks from masking approaching gate warnings.
-5. **Change**  Vary rain lengths and highlights beneath a consistent city wind.
+5. **Change**  ~~Vary rain lengths and highlights beneath a consistent city wind.~~
 
 ### W033
 
@@ -359,7 +360,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Vary drifting seed sizes with slower eddies near the canopy.
 3. **Surface and light**  Give translucent pollen a warm edge above darker foliage.
 4. **In context**  Keep pollen distinct from damaging spore blooms at speed.
-5. **Change**  Animate faint amber pollen with gentle eddies through the marsh.
+5. **Change**  ~~Animate faint amber pollen with gentle eddies through the marsh.~~
 
 ### W034
 
@@ -369,7 +370,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Mix slanting downpour with shorter airborne spray driven across waves.
 3. **Surface and light**  Limit white flashes to small spray droplets near the wave surface.
 4. **In context**  Keep spray readable with storm flashes and the pilot banking.
-5. **Change**  Layer short windblown spray drops into the longer rain streaks.
+5. **Change**  ~~Layer short windblown spray drops into the longer rain streaks.~~
 
 ### W035
 
@@ -379,7 +380,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Cluster finer particles into short uneven crosswind streams.
 3. **Surface and light**  Darken denser dust grains and soften distant scattered sand.
 4. **In context**  Avoid repeated streak grids when crossing a dune or rolling.
-5. **Change**  Group muted crosswind grains into irregular sand streamers.
+5. **Change**  ~~Group muted crosswind grains into irregular sand streamers.~~
 
 ### W036
 
