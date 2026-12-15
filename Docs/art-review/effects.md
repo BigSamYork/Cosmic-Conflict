@@ -1,6 +1,6 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 18 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 43 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
@@ -248,7 +248,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Anchor the charge to the active socket and diffuse the projected lanes.
 3. **Surface and light**  Ramp the source against subdued moving guide light without obscuring targets.
 4. **In context**  Keep all projected lanes legible through the countdown and remove them on the firing frame.
-5. **Change**  Anchor the luminous charge and animate faint approach guides that disappear exactly on release.
+5. **Change**  ~~Anchor the luminous charge and animate faint approach guides that disappear exactly on release.~~
 
 ### E025
 
@@ -518,7 +518,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Launch successive dense slag cores trailing ablated material.
 3. **Surface and light**  Show dark crust split by orange heat fissures and bright forward rims.
 4. **In context**  Separate the three arrivals by the existing 0.23 second intervals and cool each tail.
-5. **Change**  Render three sequential, crusted slag bodies with cooling fissures and inspect their stagger.
+5. **Change**  ~~Render three sequential, crusted slag bodies with cooling fissures and inspect their stagger.~~
 
 ### E052
 
@@ -538,7 +538,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Stagger the apparent burn phases within the radial group.
 3. **Surface and light**  Separate each core with a short sunlit tail and hotter fissures.
 4. **In context**  Spread five distinct hot bodies out of one flash without obscuring the central lane.
-5. **Change**  Vary incandescent cracks across the five live cores and compare each visible path.
+5. **Change**  ~~Vary incandescent cracks across the five live cores and compare each visible path.~~
 
 ### E054
 
@@ -558,7 +558,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Give the broadside progressively heated, streaming wakes.
 3. **Surface and light**  Use a molten center with cooling orange filaments around each shot.
 4. **In context**  Resolve all three lateral paths at launch and fade only the hot wake near impact.
-5. **Change**  Give the three plasma bodies heated filaments that taper immediately behind them.
+5. **Change**  ~~Give the three plasma bodies heated filaments that taper immediately behind them.~~
 
 ### E056
 
@@ -578,7 +578,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Fracture each body into irregular tapered planes without detached rings.
 3. **Surface and light**  Combine cool transmission with glints along fresh edges.
 4. **In context**  Keep the shards separate across all three lanes even against pale ice.
-5. **Change**  Create three asymmetric ice shards with chipped reflective edges and no floating rings.
+5. **Change**  ~~Create three asymmetric ice shards with chipped reflective edges and no floating rings.~~
 
 ### E058
 
@@ -588,7 +588,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Orient broken ice along the actual curved path with trailing vapor.
 3. **Surface and light**  Raise transmitted blue light at edges and darken the denser axis.
 4. **In context**  Rotate along the curved path as the three shots tighten near the pilot.
-5. **Change**  Turn the faceted shards and cold wakes along the sampled spiral tangent.
+5. **Change**  ~~Turn the faceted shards and cold wakes along the sampled spiral tangent.~~
 
 ### E059
 
@@ -608,7 +608,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Give the staggered ice masses a longer frozen profile.
 3. **Surface and light**  Vary the frost cover and trail vapor along each tapered aft surface.
 4. **In context**  Keep each delayed shot visible as its predecessor approaches the cockpit.
-5. **Change**  Elongate the three staggered ice bodies and verify their separate vapor wakes.
+5. **Change**  ~~Elongate the three staggered ice bodies and verify their separate vapor wakes.~~
 
 ### E061
 
@@ -628,7 +628,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Scatter uneven frozen fragments around the expanding pattern.
 3. **Surface and light**  Give each facet a distinct glint with a faint mist tail.
 4. **In context**  Separate five glints quickly at launch and keep cold tails clear of the center.
-5. **Change**  Scatter broken ice facets across all five trajectories and vary the trailing glints.
+5. **Change**  ~~Scatter broken ice facets across all five trajectories and vary the trailing glints.~~
 
 ### E063
 
@@ -668,7 +668,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Launch three polished, elongated prisms with beveled noses.
 3. **Surface and light**  Differentiate dark mirrored faces from violet refractive seams.
 4. **In context**  Separate the three reflections early without hiding incoming bodies against neon scenery.
-5. **Change**  Bevel the three prism noses and check readable reflections against city lights.
+5. **Change**  ~~Bevel the three prism noses and check readable reflections against city lights.~~
 
 ### E067
 
@@ -688,7 +688,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Aim each prism along the local trajectory tangent.
 3. **Surface and light**  Catch alternating violet edge glints against almost black glass.
 4. **In context**  Align each prism with the helical path while preserving convergence and cover hits.
-5. **Change**  Rotate dark refractive bodies along the sampled spiral and verify close convergence.
+5. **Change**  ~~Rotate dark refractive bodies along the sampled spiral and verify close convergence.~~
 
 ### E069
 
@@ -698,7 +698,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Pull viscous material behind each staggered shot.
 3. **Surface and light**  Give the trailing film a wet highlight and darker absorbing center.
 4. **In context**  Keep the delayed droplets distinguishable against foliage and end their trails at impact.
-5. **Change**  Shape three staggered, glossy droplets with a stretched green tail and check impact cleanup.
+5. **Change**  ~~Shape three staggered, glossy droplets with a stretched green tail and check impact cleanup.~~
 
 ### E070
 
@@ -708,7 +708,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Shed fine droplets outward from the moving group.
 3. **Surface and light**  Backlight each membrane edge with restrained yellow-green secretion.
 4. **In context**  Spread five individual membranes without veiling the central incoming spore.
-5. **Change**  Expose translucent membrane rims and short secretion trails on all five spores.
+5. **Change**  ~~Expose translucent membrane rims and short secretion trails on all five spores.~~
 
 ### E071
 
@@ -718,7 +718,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Thread a narrow fluid streak behind each separated pod.
 3. **Surface and light**  Vary transmission through thin green mist and denser membranes.
 4. **In context**  Keep three green shots separate across the fan and end mist before contact.
-5. **Change**  Add narrow translucent streaks behind the three green pods and check fan separation.
+5. **Change**  ~~Add narrow translucent streaks behind the three green pods and check fan separation.~~
 
 ### E072
 
@@ -728,7 +728,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Align each spore and trailing secretion with the spiral tangent.
 3. **Surface and light**  Taper translucent streaks away from wet reflective heads.
 4. **In context**  Follow the tightening curve without twisting the tails across the other paths.
-5. **Change**  Orient the three wet bodies and secretion trails along the actual spiral tangent.
+5. **Change**  ~~Orient the three wet bodies and secretion trails along the actual spiral tangent.~~
 
 ### E073
 
@@ -738,7 +738,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Elongate the attacking spines and seat each trail at its root.
 3. **Surface and light**  Catch side light on the spines against a darker fluid tail.
 4. **In context**  Align all three spines with their trajectories and prevent excessive trail overlap.
-5. **Change**  Taper all three spines and attach dark trails at their roots.
+5. **Change**  ~~Taper all three spines and attach dark trails at their roots.~~
 
 ### E074
 
@@ -748,7 +748,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Carry a brief membrane trail outward from the sac release.
 3. **Surface and light**  Mix thin translucent strands with darker flecks behind the pods.
 4. **In context**  Let the initial cloud separate into five readable bodies before they approach.
-5. **Change**  Stream thin, broken secretion trails behind five divergent bodies and preserve the center lane.
+5. **Change**  ~~Stream thin, broken secretion trails behind five divergent bodies and preserve the center lane.~~
 
 ### E075
 
@@ -758,7 +758,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Enclose dense cores in rounded, fluid envelopes.
 3. **Surface and light**  Catch broken white specular highlights on a cyan edge.
 4. **In context**  Resolve three translucent caps against the ocean from launch through close approach.
-5. **Change**  Build three rounded pressure caps with broken cyan highlights and check ocean contrast.
+5. **Change**  ~~Build three rounded pressure caps with broken cyan highlights and check ocean contrast.~~
 
 ### E076
 
@@ -778,7 +778,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Stretch a dense rounded body behind each blunt pressure cap.
 3. **Surface and light**  Darken the center under a bright wet rim and faint aerated trail.
 4. **In context**  Maintain staggered arrival timing and avoid overlapping the preceding fluid wake.
-5. **Change**  Wrap each delayed dark core in a wet pressure rim and fading aerated wake.
+5. **Change**  ~~Wrap each delayed dark core in a wet pressure rim and fading aerated wake.~~
 
 ### E078
 
@@ -808,7 +808,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Seat elongated ion wakes on the helical path tangent.
 3. **Surface and light**  Build a cool inner glow behind a brighter rippled leading edge.
 4. **In context**  Keep the three wakes aligned as they close in and spread apart.
-5. **Change**  Align rippled leading edges and blue tails with the turning flight path.
+5. **Change**  ~~Align rippled leading edges and blue tails with the turning flight path.~~
 
 ### E081
 
@@ -838,7 +838,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Replace cages with solid tapered dense bodies and short trails.
 3. **Surface and light**  Use dark metal sides with gold reflections and heated noses.
 4. **In context**  Fan the five silhouettes outward while maintaining their existing radial spacing.
-5. **Change**  Replace all five wire cages with tapered, hot-nosed metal bodies and short wakes.
+5. **Change**  ~~Replace all five wire cages with tapered, hot-nosed metal bodies and short wakes.~~
 
 ### E084
 
@@ -848,7 +848,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Shape each staggered projectile as a solid, stepped metal dart.
 3. **Surface and light**  Distinguish the hot leading shoulder from recessed, darker surfaces.
 4. **In context**  Preserve the timed spacing of three rounds and remove spent trails on contact.
-5. **Change**  Shape the three staggered rounds as stepped, solid metal darts with glowing shoulders.
+5. **Change**  ~~Shape the three staggered rounds as stepped, solid metal darts with glowing shoulders.~~
 
 ### E085
 
@@ -858,7 +858,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Give each outgoing round a dense, contoured shoulder and taper.
 3. **Surface and light**  Highlight the circumferential shoulder without outlining the entire body.
 4. **In context**  Read all three dark bodies against space from launch through close broadside.
-5. **Change**  Use three solid rounds with contoured shoulders and compare both side lanes.
+5. **Change**  ~~Use three solid rounds with contoured shoulders and compare both side lanes.~~
 
 ### E086
 
@@ -878,7 +878,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Drive the burst from the exposed core with sector-specific solid bodies.
 3. **Surface and light**  Boost the initial core flare and decay into the usual sector colors.
 4. **In context**  Use the existing five lanes and avoid a new flash obscuring the charge deadline.
-5. **Change**  Add a brief core flare before five sector-specific bodies split into their original paths.
+5. **Change**  ~~Add a brief core flare before five sector-specific bodies split into their original paths.~~
 
 ### E088
 
@@ -888,7 +888,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Emit the ordinary five paths through a brief visceral spray.
 3. **Surface and light**  Replace space-fire colors with a wet, acidic glow during release.
 4. **In context**  Keep the five organic trails separate while the exposed heart remains readable.
-5. **Change**  Give the exposed heart a wet pressure burst and verify all five organic paths.
+5. **Change**  ~~Give the exposed heart a wet pressure burst and verify all five organic paths.~~
 
 ### E089
 
@@ -898,4 +898,4 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Preserve the unguided lane while showing uneven emitter intensity.
 3. **Surface and light**  Dim the charge rhythm and retain each sector's legible payload.
 4. **In context**  Maintain fixed unguided lanes and the longer countdown through both alternating patterns.
-5. **Change**  Vary source intensity while retaining the original blind lanes and both attack timings.
+5. **Change**  ~~Vary source intensity while retaining the original blind lanes and both attack timings.~~

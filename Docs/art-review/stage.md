@@ -1,6 +1,6 @@
 # Materials, lighting, cinematics and hangar
 
-[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 0 / 59 completed
+[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 10 / 59 completed
 
 Shared finishes, work lights, opening and closing shots, standby feeds, service bays and traffic.
 
@@ -18,7 +18,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Read the large volume under one key before looking at small details.
 3. **Surface and light**  Reserve sharp glints for burnished edges and keep paint broad and satin.
 4. **In context**  Hold value separation during a bank and under low light.
-5. **Change**  Distinguish painted panels from exposed frames through directional lighting and roughness.
+5. **Change**  ~~Distinguish painted panels from exposed frames through directional lighting and roughness.~~
 
 ### S002
 
@@ -28,7 +28,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Anchor the glass to its recessed sill and suggest depth below it.
 3. **Surface and light**  Add a dark interior, a reflected horizon and grazing glare.
 4. **In context**  Reflections must follow the eye when the ship banks or rotates on display.
-5. **Change**  Give canopies depth, directional reflections and a subdued center.
+5. **Change**  ~~Give canopies depth, directional reflections and a subdued center.~~
 
 ### S003
 
@@ -38,7 +38,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Confine residue to sheltered surfaces and the lower parts of the frame.
 3. **Surface and light**  Let streaks change roughness more than paint hue.
 4. **In context**  Filter the small deposits away from the eye.
-5. **Change**  Move dirt into recesses and suppress iridescent blotches on clean panels.
+5. **Change**  ~~Move dirt into recesses and suppress iridescent blotches on clean panels.~~
 
 ### S004
 
@@ -48,7 +48,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Break up repeated marks and leave large panels intact.
 3. **Surface and light**  Use dark soot, a recessed pit and a narrow heat-affected edge.
 4. **In context**  Scars should disappear into the finish at a distance and leave actual hits legible.
-5. **Change**  Replace white starbursts with sparse dark pitting and localized scorch.
+5. **Change**  ~~Replace white starbursts with sparse dark pitting and localized scorch.~~
 
 ### S005
 
@@ -58,7 +58,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Start at a narrow hot throat and progressively lose cohesion downstream.
 3. **Surface and light**  Fade hot white gas through uneven, cooler transparent-looking edges.
 4. **In context**  Keep jets dark in parking and readable during acceleration.
-5. **Change**  Soften the jet boundary and taper the shock pattern into a fading wake.
+5. **Change**  ~~Soften the jet boundary and taper the shock pattern into a fading wake.~~
 
 ### S006
 
@@ -68,7 +68,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Separate recessed lamp faces from nearby reflective trim.
 3. **Surface and light**  Keep pale hot centers within the colored navigation lens.
 4. **In context**  Ensure the warning rhythm remains distinct from running lights.
-5. **Change**  Control the intensity and color falloff of navigation lights and alarm pulses.
+5. **Change**  ~~Control the intensity and color falloff of navigation lights and alarm pulses.~~
 
 ### S007
 
@@ -78,7 +78,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Follow orbital ribs and limb curvature with vascular relief.
 3. **Surface and light**  Use diffuse transmission through thin edges and damp recessed seams.
 4. **In context**  Keep folds fixed to the skin as limbs flex and eggs tumble.
-5. **Change**  Break up glossy skin with ridged plates, vessel variation and softer tissue response.
+5. **Change**  ~~Break up glossy skin with ridged plates, vessel variation and softer tissue response.~~
 
 ### S008
 
@@ -98,7 +98,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Keep material and emission values separate until output.
 3. **Surface and light**  Use the same linear response and a soft knee in both renderers.
 4. **In context**  Compare the same exposure in Vulkan and compatibility mode.
-5. **Change**  Add a shared highlight rolloff for intense emissive surfaces.
+5. **Change**  ~~Add a shared highlight rolloff for intense emissive surfaces.~~
 
 ### S010
 
@@ -108,7 +108,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Reserve line work for light paths and guidance.
 3. **Surface and light**  Soften the outer lobe and retain a stable center at a distance.
 4. **In context**  Avoid clipped line ends near the camera or across arrival curvature.
-5. **Change**  Filter the beam profile and protect strokes crossing the near plane.
+5. **Change**  ~~Filter the beam profile and protect strokes crossing the near plane.~~
 
 ### S011
 
@@ -118,7 +118,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Align the key on curved hulls and built structures with the sector light.
 3. **Surface and light**  Balance direct light against warmer ground and cooler sky reflections.
 4. **In context**  Blend the light change through entry and exit without a jump in cockpit exposure.
-5. **Change**  Align directional lighting and reflected fill with the sector sky.
+5. **Change**  ~~Align directional lighting and reflected fill with the sector sky.~~
 
 ### S012
 

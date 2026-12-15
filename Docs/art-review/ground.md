@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 2 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 21 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -108,7 +108,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Break the outline into uneven lobes, clustered buds and a rooted skirt.
 3. **Surface and light**  Shade blue-green lobes from the roots up to pale, translucent buds.
 4. **In context**  Keep a solid center and flexible tips at the edge of the slope.
-5. **Change**  Replace the glowing balls with shaded lobes and clusters of pale buds.
+5. **Change**  ~~Replace the glowing balls with shaded lobes and clusters of pale buds.~~
 
 ### G011
 
@@ -138,7 +138,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Replace rigid tiers with drooping tapered boughs and dense short sprays.
 3. **Surface and light**  Cool the upper tips and deepen the shade where needles overlap.
 4. **In context**  Keep the trunk solid at 3.5 m and the side branches permeable.
-5. **Change**  Grow layered needle sprays on bent boughs around the solid trunk.
+5. **Change**  ~~Grow layered needle sprays on bent boughs around the solid trunk.~~
 
 ### G014
 
@@ -148,7 +148,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Curve the branches under the load of hanging leaf sprays.
 3. **Surface and light**  Contrast muted blue leaf tips against weathered woody forks.
 4. **In context**  Embed roots on steep slopes and keep the hanging canopy flexible.
-5. **Change**  Sweep the willow forks into cascading tapered sprays with shaded bark.
+5. **Change**  ~~Sweep the willow forks into cascading tapered sprays with shaded bark.~~
 
 ### G015
 
@@ -228,7 +228,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Build a fleshy spiral of curved leaves and a tapered flower stalk.
 3. **Surface and light**  Darken the fleshy leaf bases and confine warm highlights to bud tips.
 4. **In context**  Let slim leaves bend without adding solid hit surfaces.
-5. **Change**  Sculpt a curved spiral rosette with clustered, restrained flower tips.
+5. **Change**  ~~Sculpt a curved spiral rosette with clustered, restrained flower tips.~~
 
 ### G023
 
@@ -238,7 +238,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Branch the trunks and cut the fans into staggered radiating sprays.
 3. **Surface and light**  Fade the ochre sprays toward dry ashy edges over charred bark.
 4. **In context**  Keep the crown visible above ash and the lower stem grounded.
-5. **Change**  Replace flat fans with divided, staggered sprays on tapered stems.
+5. **Change**  ~~Replace flat fans with divided, staggered sprays on tapered stems.~~
 
 ### G024
 
@@ -258,7 +258,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Curve the stems and split the hanging bells into overlapping petals.
 3. **Surface and light**  Transmit warm light through thin petal margins above muted stems.
 4. **In context**  Let the bloom hang clear of the swaying stem and sloped bank.
-5. **Change**  Hang overlapping petal bells from curved, branching stems.
+5. **Change**  ~~Hang overlapping petal bells from curved, branching stems.~~
 
 ### G026
 
@@ -298,7 +298,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Grow smaller divided sprays on crooked boughs with gaps between crowns.
 3. **Surface and light**  Vary dusty olive sprays over dark, deeply shaded forks.
 4. **In context**  Keep the forked trunk solid and the canopy open above the dunes.
-5. **Change**  Replace ball-shaped crowns with divided leaf sprays on gnarled forks.
+5. **Change**  ~~Replace ball-shaped crowns with divided leaf sprays on gnarled forks.~~
 
 ### G030
 
@@ -308,7 +308,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Break up the ribs with staggered areoles, spines and layered blooms.
 3. **Surface and light**  Darken furrows beneath dusty sage ribs, pale spines and rust-colored petals.
 4. **In context**  Leave tips flexible while retaining the solid fleshy body.
-5. **Change**  Detail the ribbed cacti with staggered spines and layered flowers.
+5. **Change**  ~~Detail the ribbed cacti with staggered spines and layered flowers.~~
 
 ### G031
 
@@ -398,7 +398,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Layer curled sword leaves over old skirts below branched seed heads.
 3. **Surface and light**  Mix straw-colored lower skirts with matte green hooked growth.
 4. **In context**  Keep hard trunk contact separate from narrow flexible blades.
-5. **Change**  Build staggered sword leaves, dry skirts and branched seed stalks.
+5. **Change**  ~~Build staggered sword leaves, dry skirts and branched seed stalks.~~
 
 ### G040
 
@@ -688,7 +688,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Build branching ribbon fronds with paired bladders integrated into the blade.
 3. **Surface and light**  Shift orange beads toward translucent olive bladders with darker seams.
 4. **In context**  Follow each swell without adding underwater collision obstacles.
-5. **Change**  Grow paired olive bladders within branching seaweed fronds.
+5. **Change**  ~~Grow paired olive bladders within branching seaweed fronds.~~
 
 ### G069
 
@@ -698,7 +698,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Curl varied blades away from a tied stipe and holdfast.
 3. **Surface and light**  Vary olive blades with thin amber edges and softened wet glints.
 4. **In context**  Keep the blade roots together through swell motion and lateral wind.
-5. **Change**  Curl varied, translucent blades away from a shared holdfast.
+5. **Change**  ~~Curl varied, translucent blades away from a shared holdfast.~~
 
 ### G070
 
@@ -718,7 +718,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Separate notched pads and layer petals around individual seed heads.
 3. **Surface and light**  Shade radial folds in waxy green and use pale petals with warm centers.
 4. **In context**  Float each blossom near the wave surface without hardening the leaf pads.
-5. **Change**  Separate cupped, layered blooms from their broad notched floating pads.
+5. **Change**  ~~Separate cupped, layered blooms from their broad notched floating pads.~~
 
 ### G072
 
@@ -828,7 +828,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Scale the trunk in old leaf bases and taper the arching pinnae.
 3. **Surface and light**  Distinguish dusty old leaf bases from soft dark-green new growth.
 4. **In context**  Anchor the trunk and flex the outer leaves as the ship passes.
-5. **Change**  Layer old leaf bases beneath fine, arching divided fronds.
+5. **Change**  ~~Layer old leaf bases beneath fine, arching divided fronds.~~
 
 ### G083
 
@@ -838,7 +838,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Fork the branches into short shoots carrying many smaller lobed leaves.
 3. **Surface and light**  Mix green and ochre across naturally shaded fan clusters.
 4. **In context**  Keep branch tips sparse enough to see the guideway behind them.
-5. **Change**  Grow smaller clusters of lobed leaves along forked branches.
+5. **Change**  ~~Grow smaller clusters of lobed leaves along forked branches.~~
 
 ### G084
 
@@ -868,7 +868,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Twist stems around a branching canopy and taper cascading flower clusters.
 3. **Surface and light**  Use dusty violet flowers with warm translucent tips above shaded wood.
 4. **In context**  Leave the lower opening clear under independently swaying clusters.
-5. **Change**  Grow twisting woody stems with fine, tapering flower cascades.
+5. **Change**  ~~Grow twisting woody stems with fine, tapering flower cascades.~~
 
 ### G087
 
@@ -1128,7 +1128,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Branch arching roots and spread smaller leaves and pods across a divided crown.
 3. **Surface and light**  Darken damp lower bark and vary its leaves around muted fruit clusters.
 4. **In context**  Retain solid prop roots with soft upper foliage.
-5. **Change**  Reshape the prop roots and branch out a smaller-leaved canopy.
+5. **Change**  ~~Reshape the prop roots and branch out a smaller-leaved canopy.~~
 
 ### G113
 
@@ -1138,7 +1138,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Curve pitchers of different ages around swollen bases and rolled lips.
 3. **Surface and light**  Give the vessels shadowed interiors, red veined lips and translucent green skin.
 4. **In context**  Keep body contact near the ground and the lids permeable.
-5. **Change**  Model curved swollen pitchers with rolled lips and shaded interiors.
+5. **Change**  ~~Model curved swollen pitchers with rolled lips and shaded interiors.~~
 
 ### G114
 
@@ -1168,7 +1168,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Stagger the fronds and fold asymmetric leaf margins around raised midribs.
 3. **Surface and light**  Use subtle light transmission across blades and darken the basal rosette.
 4. **In context**  Avoid solid contact on the folding leaf tips at lane edges.
-5. **Change**  Cup the staggered broad leaves over raised midribs and a shaded rosette.
+5. **Change**  ~~Cup the staggered broad leaves over raised midribs and a shaded rosette.~~
 
 ### G117
 
@@ -1348,7 +1348,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Read the material channels independently for wood, flowers and foliage.
 3. **Surface and light**  Balance filtered backlight, waxy glints and root shade by material class.
 4. **In context**  Keep rigid trunks planted with lighter response on moving tips across quality levels.
-5. **Change**  Light wood, petals and leaf blades separately and anchor the lower stems.
+5. **Change**  ~~Light wood, petals and leaf blades separately and anchor the lower stems.~~
 
 ### G135
 

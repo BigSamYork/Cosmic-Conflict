@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 0 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 8 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -18,7 +18,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Broaden the wing roots into boxed spars that carry both pods into the fuselage.
 3. **Surface and light**  Keep a chalk-white pressure cabin and worn red drives over a dark, recessed joint.
 4. **In context**  Keep both drives visible from the prologue chase camera and in the market preview.
-5. **Change**  Join the red drives to the white cabin with shadowed, load-bearing wing roots.
+5. **Change**  ~~Join the red drives to the white cabin with shadowed, load-bearing wing roots.~~
 
 ### F002
 
@@ -28,7 +28,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Blend the forward sweep into a low shoulder around flush, paired intakes.
 3. **Surface and light**  Separate the satin blue-grey wing from a charcoal sill and thin amber leading stripe.
 4. **In context**  Preserve separation of both wingtips when the ejection sequence breaks the fighter apart.
-5. **Change**  Blend the forward wing into paired dark intakes and carry amber edging through the sweep.
+5. **Change**  ~~Blend the forward wing into paired dark intakes and carry amber edging through the sweep.~~
 
 ### F003
 
@@ -38,7 +38,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Carry tapered wing boxes into shaped nacelle saddles and inset the octagonal canopy.
 3. **Surface and light**  Shade the sockets in dark steel against satin gunmetal casings and narrow ochre trim.
 4. **In context**  Keep the four-drive silhouette distinct from aft and clear each spar of mounted upgrades.
-5. **Change**  Integrate the four drive saddles and octagonal bridge into tapered, ochre-edged wing boxes.
+5. **Change**  ~~Integrate the four drive saddles and octagonal bridge into tapered, ochre-edged wing boxes.~~
 
 ### F004
 
@@ -48,7 +48,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Give the split bow a recessed crossbeam and carry the cabin into both shoulders.
 3. **Surface and light**  Frame the smoky glass in dark alloy and carry muted purple paint onto both arms.
 4. **In context**  Keep the forked prow readable from behind the mounted Pulse pair.
-5. **Change**  Join the forked bow beneath smoky glazing and keep the gap visible around mounted emitters.
+5. **Change**  ~~Join the forked bow beneath smoky glazing and keep the gap visible around mounted emitters.~~
 
 ### F005
 
@@ -58,7 +58,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Fit conformal straps, a close-fitting cradle and a tapered belly under the offset cabin.
 3. **Surface and light**  Use rescue orange for the shell, warm ceramic for the tank and steel retention bands.
 4. **In context**  Check the offset port fittings against the capsule and surviving rescue mark.
-5. **Change**  Replace the projecting shelf with a shaped cradle and straps fitted to the rescue tank.
+5. **Change**  ~~Replace the projecting shelf with a shaped cradle and straps fitted to the rescue tank.~~
 
 ### F006
 
@@ -68,7 +68,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Enclose the taper in a stepped cowling and seat the foot against the hull.
 3. **Surface and light**  Replace cyan stripes with restrained light inside a dark, heat-stained muzzle.
 4. **In context**  The pair must attach cleanly at all ten stock hull stations.
-5. **Change**  Seat stepped cowlings on all five hulls and recess the cyan light inside each aperture.
+5. **Change**  ~~Seat stepped cowlings on all five hulls and recess the cyan light inside each aperture.~~
 
 ### F007
 
@@ -78,7 +78,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Carry one cooled shroud around the cluster with a recessed circular front.
 3. **Surface and light**  Separate the ceramic lip from a shadowed hub and a narrow, burnished copper joint.
 4. **In context**  Retain a readable rotary silhouette when paired with the stock emitters.
-5. **Change**  Enclose the rotary tips under a ceramic lip with a shadowed, fitted hub.
+5. **Change**  ~~Enclose the rotary tips under a ceramic lip with a shadowed, fitted hub.~~
 
 ### F008
 
@@ -88,7 +88,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Taper a common spine into two shielded channels with a narrow central slot.
 3. **Surface and light**  Confine blue light to inner channels against brushed, bevelled metal.
 4. **In context**  Clear the canopy and keep both tips legible during hangar rotation.
-5. **Change**  Integrate both illuminated channels into one bevelled spine and check canopy clearance in rotation.
+5. **Change**  ~~Integrate both illuminated channels into one bevelled spine and check canopy clearance in rotation.~~
 
 ### F009
 
