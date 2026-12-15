@@ -1,6 +1,6 @@
 # Flight and mission scenery
 
-[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 23 / 72 completed
+[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 32 / 72 completed
 
 Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical interference.
 
@@ -228,7 +228,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Build a segmented recovery hoop with recessed inward lights and a clear centre.
 3. **Surface and light**  Seat green glass indicators into a brushed alloy rim with dark recessed joints.
 4. **In context**  Leave the 4.8 metre opening clear and hide payout before it fills the cockpit.
-5. **Change**  Build a segmented alloy hoop with recessed green guides and a range-limited payout.
+5. **Change**  ~~Build a segmented alloy hoop with recessed green guides and a range-limited payout.~~
 
 ### N022
 
@@ -238,7 +238,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Fit a cross-shaped charge indicator into a reinforced six-sided case.
 3. **Surface and light**  Set cyan glass behind machined edge guards and recess the charge cross.
 4. **In context**  Keep the cyan cross readable throughout rotation and preserve the 3.2 metre pickup radius.
-5. **Change**  Create a six-sided shield case with recessed cyan crosses visible from opposing sides.
+5. **Change**  ~~Create a six-sided shield case with recessed cyan crosses visible from opposing sides.~~
 
 ### N023
 
@@ -248,7 +248,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Seat a pair of covered canisters in an angular transport cradle.
 3. **Surface and light**  Use warm clamp hardware and paired amber status windows on a scuffed dark case.
 4. **In context**  Read both amber indicators from alternate viewing angles during a fast pass.
-5. **Change**  Fit the two covered canisters into a scuffed cradle with paired amber indicators.
+5. **Change**  ~~Fit the two covered canisters into a scuffed cradle with paired amber indicators.~~
 
 ### N024
 
@@ -258,7 +258,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  House a single sealed cartridge inside an octagonal protective case.
 3. **Surface and light**  Set one rose-colored lamp beneath a protective cover with a contrasting steel rim.
 4. **In context**  Keep the single rose indicator recognizable in silhouette at cockpit scale.
-5. **Change**  Build a protected single-cartridge case with a recessed pink lamp and distinct octagonal edges.
+5. **Change**  ~~Build a protected single-cartridge case with a recessed pink lamp and distinct octagonal edges.~~
 
 ### N025
 
@@ -268,7 +268,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Expose offset crystal faces and chipped inclusions in a weathered mineral matrix.
 3. **Surface and light**  Keep deep green transmission with brighter fractured edges and short amber inclusions.
 4. **In context**  Maintain the 2.6 metre collection test and avoid sparkling when the mineral shrinks.
-5. **Change**  Replace the wire octahedron with a chipped green crystal cluster carrying short amber seams.
+5. **Change**  ~~Replace the wire octahedron with a chipped green crystal cluster carrying short amber seams.~~
 
 ### N026
 
@@ -278,7 +278,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Use the close egg shell with uneven translucent grooves enclosing an amber core.
 3. **Surface and light**  Let amber light through thin membrane sections and darken the recessed organic folds.
 4. **In context**  Hold a distinct silhouette while tumbling and retain the twelve second expiry.
-5. **Change**  Render a detailed nutrient shell and verify membrane contrast at pickup range.
+5. **Change**  ~~Render a detailed nutrient shell and verify membrane contrast at pickup range.~~
 
 ### N027
 
@@ -288,7 +288,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Connect both endpoints with a tapered field aligned in local space.
 3. **Surface and light**  Fade soft teal scatter between the illuminated anchor and the receiving end.
 4. **In context**  Span the full off-axis 32 metre range and vanish on obstruction or collection.
-5. **Change**  Align a tapered beam in local space and verify both endpoints at an oblique angle.
+5. **Change**  ~~Align a tapered beam in local space and verify both endpoints at an oblique angle.~~
 
 ### N028
 
@@ -298,7 +298,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Anchor shielded lanterns on broad footings at each edge of the route.
 3. **Surface and light**  Protect a bright amber lens behind a dark hood and weathered mounting plate.
 4. **In context**  Keep all four fixtures anchored to terrain or sea level and visible during approach.
-5. **Change**  Replace stacked boxes with anchored amber lanterns and verify both fork and rejoin visibility.
+5. **Change**  ~~Replace stacked boxes with anchored amber lanterns and verify both fork and rejoin visibility.~~
 
 ### N029
 
@@ -308,7 +308,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Set numbered, individually extinguishable signal lamps on grounded terminal housings.
 3. **Surface and light**  Enclose each warm flare in a shaded base with soft amber spill.
 4. **In context**  Bound label width against nine metre spacing and extinguish each group independently.
-5. **Change**  Build three hooded flares and constrain each numbered label to its own projected gap.
+5. **Change**  ~~Build three hooded flares and constrain each numbered label to its own projected gap.~~
 
 ### N030
 

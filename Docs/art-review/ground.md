@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 74 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 83 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -448,7 +448,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Cross-brace the deck, terminate the crane line and frame the hut.
 3. **Surface and light**  Shade the underside against salt-worn paint, steel and dark glazing.
 4. **In context**  Preserve the offshore platform collision and leave space beneath the crane.
-5. **Change**  Brace the offshore deck and seat the crane line and service hut.
+5. **Change**  ~~Brace the offshore deck and seat the crane line and service hut.~~
 
 ### G045
 
@@ -458,7 +458,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Offset podium heights and recess service housings into the roof.
 3. **Surface and light**  Vary smoked glazing and sparse occupied floors over dark spandrels.
 4. **In context**  Keep repeated street-facing elevations quiet behind active gate and boss warnings.
-5. **Change**  Break up the stepped skyline with service roofs and varied occupied floors.
+5. **Change**  ~~Break up the stepped skyline with service roofs and varied occupied floors.~~
 
 ### G046
 
@@ -468,7 +468,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Flare the roots and distribute divided leaf sprays over tapering boughs.
 3. **Surface and light**  Replace metal sheen with rough bark and translucent shaded leaves.
 4. **In context**  Keep branch gaps around the flight path and maintain the trunk silhouette.
-5. **Change**  Replace the lacquered tree with flared bark roots and a divided canopy.
+5. **Change**  ~~Replace the lacquered tree with flared bark roots and a divided canopy.~~
 
 ### G047
 
@@ -478,7 +478,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Connect the wheel hubs with a wrapped track and braced turntable.
 3. **Surface and light**  Use oil-dark wheel recesses beneath worn white track guards.
 4. **In context**  Let the head traverse above the track guards without touching.
-5. **Change**  Fit linked track guards and visible hubs beneath the turntable.
+5. **Change**  ~~Fit linked track guards and visible hubs beneath the turntable.~~
 
 ### G048
 
@@ -488,7 +488,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Seat an angular bearing housing over four broad buttresses.
 3. **Surface and light**  Use soot-dark recesses and small bronze bearing edges against dull slate.
 4. **In context**  Keep the feet grounded on the canyon edge and preserve head clearance.
-5. **Change**  Turn the smooth base into a braced bearing over four anchored feet.
+5. **Change**  ~~Turn the smooth base into a braced bearing over four anchored feet.~~
 
 ### G049
 
@@ -908,7 +908,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Build tank saddles and guide their pipes into a supported deck.
 3. **Surface and light**  Occlude the tank saddles and soften the sea-worn painted drums.
 4. **In context**  Keep the paired reservoir shape visible above the storm swell.
-5. **Change**  Mount the reservoir pair on saddles and return the piping to the deck.
+5. **Change**  ~~Mount the reservoir pair on saddles and return the piping to the deck.~~
 
 ### G091
 
@@ -918,7 +918,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Introduce distinct setbacks and seat the antenna in a utility headhouse.
 3. **Surface and light**  Separate cool glazed setbacks from intermittent warm office floors.
 4. **In context**  Resolve the stepped outline behind traffic without flickering rows of lights.
-5. **Change**  Shape distinct setbacks with a utility crown and sparse lit windows.
+5. **Change**  ~~Shape distinct setbacks with a utility crown and sparse lit windows.~~
 
 ### G092
 
@@ -928,7 +928,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Flute the cap edges and grow gills into tapered stems and root flares.
 3. **Surface and light**  Show a soft mottled cap over dark radial gills and a fibrous stalk.
 4. **In context**  Separate the cap silhouettes against the swamp haze during a pass.
-5. **Change**  Build gilled, mottled mushroom caps and fluted stems with rooted feet.
+5. **Change**  ~~Build gilled, mottled mushroom caps and fluted stems with rooted feet.~~
 
 ### G093
 
@@ -1358,7 +1358,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Assign dedicated surface families while retaining shared scenery meshes.
 3. **Surface and light**  Give stone, ice and tissue distinct roughness and relief, excluding mechanical decals.
 4. **In context**  Keep one shared material with a cheap low-tier path and unchanged arrival fallback.
-5. **Change**  Route natural surfaces through rock, ice and tissue finishes without metal damage overlays.
+5. **Change**  ~~Route natural surfaces through rock, ice and tissue finishes without metal damage overlays.~~
 
 ### G136
 

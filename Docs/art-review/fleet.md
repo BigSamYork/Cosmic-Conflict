@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 68 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 73 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -438,7 +438,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Curve the vessel trunks back into the chest and taper surface branches into tissue.
 3. **Surface and light**  Differentiate scarlet arterial branches from blue-violet vessels and dark muscular folds.
 4. **In context**  Retain the contraction morph and the exposed area from three pilot angles.
-5. **Change**  Route tapering vessels into the chamber and preserve their attachment during contraction.
+5. **Change**  ~~Route tapering vessels into the chamber and preserve their attachment during contraction.~~
 
 ### F044
 
@@ -488,7 +488,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Shape a folded valve with a thick rim and tissue tucked beneath the lips.
 3. **Surface and light**  Use muted moss tissue, dark clefts and paler ridges along the folded edge.
 4. **In context**  Keep the spare folded form within the existing circular cover footprint.
-5. **Change**  Fold the valve lips into a broad organic rim with deep, shaded clefts.
+5. **Change**  ~~Fold the valve lips into a broad organic rim with deep, shaded clefts.~~
 
 ### F049
 
@@ -498,7 +498,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Taper branching folds from the host into a cupped seat for the sacs.
 3. **Surface and light**  Grade from deep burgundy recesses to olive outer folds and branching vascular tissue.
 4. **In context**  Allow the pulsing sac to expand and remain joined throughout its beat.
-5. **Change**  Sculpt a cupped gland with vascular folds that follow the host into the pulsing sac.
+5. **Change**  ~~Sculpt a cupped gland with vascular folds that follow the host into the pulsing sac.~~
 
 ### F050
 
@@ -548,7 +548,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Wrap uneven sacs in a folded sheath that grows into the gland.
 3. **Surface and light**  Expose amber light through deep maroon folds and vary brightness across the sacs.
 4. **In context**  Keep the amber targets obvious while pulsing, bleeding and detaching from the host.
-5. **Change**  Vary the amber sacs and embed them within an overlapping, pulsing maroon sheath.
+5. **Change**  ~~Vary the amber sacs and embed them within an overlapping, pulsing maroon sheath.~~
 
 ### F055
 
@@ -738,7 +738,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Follow the oblique muscle bundles with broad relief under the moving membrane.
 3. **Surface and light**  Break broad glints with local wetness, capillary colour and warm light at grazing angles.
 4. **In context**  Prevent fine vascular detail from flickering as the heart contracts behind the ribs.
-5. **Change**  Align muscle ridges with the ventricles and filter wet highlights through the heartbeat.
+5. **Change**  ~~Align muscle ridges with the ventricles and filter wet highlights through the heartbeat.~~
 
 ### F074
 
