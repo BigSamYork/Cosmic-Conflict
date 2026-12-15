@@ -1,12 +1,22 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 73 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 76 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
 **Starting frames**
 
 [Foes](views/before-fleet-foes.jpg) · [Ground 1](views/before-fleet-ground-1.jpg) · [Ground 2](views/before-fleet-ground-2.jpg) · [Models 01](views/before-fleet-models-01.jpg) · [Models 02](views/before-fleet-models-02.jpg) · [Models 03](views/before-fleet-models-03.jpg) · [Models 04](views/before-fleet-models-04.jpg) · [Models 05](views/before-fleet-models-05.jpg) · [Mounts](views/before-fleet-mounts.jpg) · [Pilot Side](views/before-fleet-pilot-side.jpg) · [Pilot](views/before-fleet-pilot.jpg) · [Space 1](views/before-fleet-space-1.jpg) · [Space 2](views/before-fleet-space-2.jpg) · [V123 Fleet 01](views/before-fleet-v123-fleet-01.jpg)
+
+**Revised frames**
+
+[F001 F007](views/after-fleet-F001-F007.jpg) · [F008 F014](views/after-fleet-F008-F014.jpg) · [F015 F021](views/after-fleet-F015-F021.jpg) · [F022 F028](views/after-fleet-F022-F028.jpg) · [F029 F035](views/after-fleet-F029-F035.jpg) · [F036 F042](views/after-fleet-F036-F042.jpg) · [F043 F049](views/after-fleet-F043-F049.jpg) · [F050 F056](views/after-fleet-F050-F056.jpg) · [F057 F063](views/after-fleet-F057-F063.jpg) · [F064 F070](views/after-fleet-F064-F070.jpg) · [F071 F076](views/after-fleet-F071-F076.jpg)
+
+## Implementation and checks
+
+- Each row in the comparison sheets shows the original and revised meshes from two camera positions. The sheets use the in-game lighting and material paths. All 74 meshes have an editable source in one of the [four Blender libraries](../../Art).
+- Blender 4.5.3 reopened all 74 source objects. Rebuilding preserved the geometry and color arrays. The import check covered 764,122 triangles and found one surface per GLB, a consistent finish within each triangle and no metal or glazing tags on the 20 organic parts.
+- The assembled cardiac seal was sampled across 240 poses and viewpoints. The [boss render test](../../current_dev/tests/test_boss_render.gd) checks closed and exposed states in the game. The closed shell hid the heart from all three test positions.
 
 ## Five rounds
 
@@ -318,7 +328,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Grow a continuous bending abdomen into a broad thorax with muscular, tapering limbs.
 3. **Surface and light**  Use mottled olive plates over purplish vascular muscle and pale, worn horn.
 4. **In context**  Preserve all six spitter positions and the protected, off-centre cardiac opening.
-5. **Change**  Sculpt one armoured thorax, curved abdomen and six muscular arms around the cardiac opening.
+5. **Change**  ~~Sculpt one armoured thorax, curved abdomen and six muscular arms around the cardiac opening.~~
 
 ### F032
 
@@ -328,7 +338,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Carve the removable surface from the same sculpted shell and match its rim.
 3. **Surface and light**  Continue the host pigment, surface coordinates and soft anatomical shadows across the lid.
 4. **In context**  Block every sealed view but reveal part of the beating heart when removed.
-5. **Change**  Cut a fitted cover from the chest, align its pigment and verify the sealed sight lines.
+5. **Change**  ~~Cut a fitted cover from the chest, align its pigment and verify the sealed sight lines.~~
 
 ### F033
 
@@ -728,7 +738,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Separate organic surfaces from glass and alloy through consistent material selection.
 3. **Surface and light**  Bake short-range cavity shading into linear colour, preserving emission, glass and existing alpha.
 4. **In context**  Retain one surface per mesh and the existing finish tags for breakup and cloaking.
-5. **Change**  Correct organic material assignments and bake cavity shading into linear vertex colours across the fleet.
+5. **Change**  ~~Correct organic material assignments and bake cavity shading into linear vertex colours across the fleet.~~
 
 ### F073
 

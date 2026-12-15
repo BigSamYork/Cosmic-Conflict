@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 83 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 88 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -168,7 +168,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Tie the reflector backs to a pivot saddle and seat the feed.
 3. **Surface and light**  Separate dark backing ribs from a muted satin reflector.
 4. **In context**  Keep the spinning scanner exposed to reticle rays through a complete turn.
-5. **Change**  Reinforce the boss dish with a ribbed saddle and mounted feed.
+5. **Change**  ~~Reinforce the boss dish with a ribbed saddle and mounted feed.~~
 
 ### G017
 
@@ -558,7 +558,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Brace the mast foot and cap it with a stepped bearing housing.
 3. **Surface and light**  Separate the darker bearing from pale weathered foot plates.
 4. **In context**  Keep the mast seated on terrain, mobile bosses and the hangar.
-5. **Change**  Anchor the mast on a flared foot and fit a capped swivel bearing.
+5. **Change**  ~~Anchor the mast on a flared foot and fit a capped swivel bearing.~~
 
 ### G056
 
@@ -598,7 +598,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Replace spindly brackets with vascular ribs converging on a sensory bud.
 3. **Surface and light**  Let warm light show through thin mottled lobes and dark veins.
 4. **In context**  Keep the lobes visible and attached as the scanner pivots.
-5. **Change**  Grow the receiver from a veined, translucent fan on a connected stem.
+5. **Change**  ~~Grow the receiver from a veined, translucent fan on a connected stem.~~
 
 ### G060
 
@@ -608,7 +608,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Grow buttressed roots into a ridged neck and overlapping bud sheath.
 3. **Surface and light**  Show longitudinal fibers beneath the saturated crown and damp root creases.
 4. **In context**  Support the moving fan at both short and tall mast scales.
-5. **Change**  Build a rooted, fibrous stem with a cupped rotating joint.
+5. **Change**  ~~Build a rooted, fibrous stem with a cupped rotating joint.~~
 
 ### G061
 
@@ -648,7 +648,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Add a rear tension frame and an axle housing under the reflector.
 3. **Surface and light**  Cut the mirror glare with a satin face and shadowed support ribs.
 4. **In context**  Retain a clear receiver outline as the face turns away.
-5. **Change**  Mount the reflector on a framed axle with a shadowed rear truss.
+5. **Change**  ~~Mount the reflector on a framed axle with a shadowed rear truss.~~
 
 ### G065
 

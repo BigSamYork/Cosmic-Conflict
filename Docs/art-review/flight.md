@@ -1,6 +1,6 @@
 # Flight and mission scenery
 
-[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 32 / 72 completed
+[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 38 / 72 completed
 
 Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical interference.
 
@@ -17,6 +17,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 - The two rotating-rock studies show a common angle on the eight silhouettes with ordinary and glacial finishes. The checks also sampled seven more angles and compared the near and distant models.
 - [Mining](../../current_dev/tests/test_asteroid_mining.gd) checks the mesh edge pairs. The completed belt placed 38 peripheral rocks at 2,250 m in [the visual check](../../current_dev/tests/test_belt_visual.gd).
 - The protected brood warning was checked at seven distances between 17 and 200.1 m. Its anchor follows the upper edge of the rotating shell.
+- The Vespera web checks both ends of every moving line. The eleven lanes on each side of the gate share one draw. The [gate tests](../../current_dev/tests/test_vespera_render.gd) verify the open passage and shutter response. Two renderers covered 128 views with at most 1.9% beam coverage.
 
 ## Five rounds
 
@@ -318,7 +319,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Model inset optical ports in a solid gimbal housing facing the opposite node.
 3. **Surface and light**  Set a red aperture inside dark alloy, with a subdued cyan status lens.
 4. **In context**  Keep the optical housing inside the existing 1.5 metre contact radius.
-5. **Change**  Create solid recessed optical nodes and check opposing alignment in both web states.
+5. **Change**  ~~Create solid recessed optical nodes and check opposing alignment in both web states.~~
 
 ### N031
 
@@ -328,7 +329,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Project intermittent pilot pulses from charging lenses along the future beam path.
 3. **Surface and light**  Scatter short amber pulses in an uneven haze, with stronger light at the ports.
 4. **In context**  Preserve 1.2 seconds of unmistakable advance warning before any damage.
-5. **Change**  Project animated amber pilot pulses with a sustained source before activation.
+5. **Change**  ~~Project animated amber pilot pulses with a sustained source before activation.~~
 
 ### N032
 
@@ -338,7 +339,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Connect opposing lenses with a bright continuous core inside a narrow scattering envelope.
 3. **Surface and light**  Grade a pale red core into a thin envelope of crimson scattering.
 4. **In context**  Match the 0.45 metre hazard and extinguish both ends immediately when disabled.
-5. **Change**  Join both ports with a continuous red scattering beam and confirm shutdown on disarm.
+5. **Change**  ~~Join both ports with a continuous red scattering beam and confirm shutdown on disarm.~~
 
 ### N033
 
@@ -348,7 +349,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Launch dim pilot pulses through aperture slots at each moving row.
 3. **Surface and light**  Run warm amber scatter from each port while keeping the center passage dark.
 4. **In context**  Keep the warning visible during its two second cycle without lighting the safe center.
-5. **Change**  Add port-based amber previews for every moving lane and verify the untouched passage.
+5. **Change**  ~~Add port-based amber previews for every moving lane and verify the untouched passage.~~
 
 ### N034
 
@@ -358,7 +359,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Project a thin radiant core and taper the scattering at the lane boundary.
 3. **Surface and light**  Give opposing banks cyan and magenta scattering with narrower, hotter cores.
 4. **In context**  Track the moving 0.22 metre beam radius and preserve 5.5 metres of half-clearance.
-5. **Change**  Render tapered cyan and magenta columns whose ends match the existing safe corridor.
+5. **Change**  ~~Render tapered cyan and magenta columns whose ends match the existing safe corridor.~~
 
 ### N035
 
@@ -368,7 +369,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Tie lens brightness to charging, firing and temporary shutdown at each tower.
 3. **Surface and light**  Recess the hot lens within the existing projector and dim it between pulses.
 4. **In context**  Reflect charging, firing and jammed phases separately without moving the collision post.
-5. **Change**  Couple aperture brightness to each gate state and verify independent jamming and shutdown.
+5. **Change**  ~~Couple aperture brightness to each gate state and verify independent jamming and shutdown.~~
 
 ### N036
 
