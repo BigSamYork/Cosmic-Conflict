@@ -1,8 +1,22 @@
-# HANDOFF: Cosmic Conflict — v1.0.23 Photorealistic Intro, Debug Ship/Completion Menu & Hangar/Docking Polish
+# HANDOFF: Cosmic Conflict — v1.0.24 Locked Crane Textures, High-Detail Ship Plating & 2× Smaller Hangar Ships
 
 Read this document first when resuming work, alongside [`README.md`](../README.md), [`Docs/FLIGHT_LAB.md`](FLIGHT_LAB.md), and [`Docs/INVESTIGATION_AND_ROADMAP.md`](INVESTIGATION_AND_ROADMAP.md).
 
-All user-requested features for `v1.0.23` (building on `v1.0.22`) are **implemented, verified across all 35 automated test suites + 600-frame Hangar Motion Study + exported `--smoke-test` + native OpenGL render suites with 0 errors, packaged into `CosmicConflict-1.0.23-Setup.exe` and `CosmicConflict-1.0.23-Windows-x64.zip`, and published as `v1.0.23` (`Latest`) on GitHub Releases**.
+All user-requested features for `v1.0.24` (building on `v1.0.23`) are **implemented, verified across all 35 automated test suites + 5-ship Hangar Motion Study + exported `--smoke-test` + native OpenGL render suites with 0 errors, packaged into `CosmicConflict-1.0.24-Setup.exe` and `CosmicConflict-1.0.24-Windows-x64.zip`, and published as `v1.0.24` (`Latest`) on GitHub Releases**.
+
+---
+
+## 0. Summary of `v1.0.24` Deliveries
+
+1. **Hangar Crane Textures Fixed Solidly to Moving Cranes (`current_dev/scripts/surface_rig.gd`, `current_dev/scripts/station_hangar.gd`, `current_dev/shaders/scenery_hull.gdshader`, `tools/fleet/build_freecad_assets.py`):**
+   - `SurfaceRig.model` now converts skinned rigid glTF assemblies (`cargo_gantry`, `field_rover`) into per-bone `BoneAttachment3D` unskinned child `MeshInstance3D` nodes transformed into bone-local rest space (`Rail`, `Carriage`, `Cable`, `Container`), preventing skeletal skinning from mutating `VERTEX` prior to `vertex()` and eliminating all triplanar texture swimming as cranes slide and hoist.
+   - Replaced the untextured `GeometryBatch` bridge crane beams and loads with full FreeCAD 26.3 `.glb` models (`hangar_bridge_girder.glb` and `hangar_crane_payload.glb`) paired with `hangar_crane_trolley.glb` and dynamic 4-rope steel hoist cables, and gated combat blaster-crater overlays (`battle_scarred = false` in `scenery_hull.gdshader`) off indoor cranes and hangar equipment.
+2. **High-Detail Ship Textures in High Graphics Mode (`tools/fleet/build_gimp3_textures.py`, `current_dev/assets/textures/hull_high_detail.png`, `current_dev/shaders/hull_finish.gdshaderinc`, `current_dev/shaders/completion_pbr.gdshader`, `current_dev/scripts/opening_stage.gd`, `tools/fleet/build_freecad_assets.py`):**
+   - Authored a mipmapped `1024×1024` seamless GIMP 3.2.8 spacecraft hull detail map (`hull_high_detail.png`) packing staggered aerospace armor seams, inspection hatches, radiator louvers, subtle perimeter fasteners, per-plate Aztec satin-titanium reflectance, and pre-baked analytical tangent bevel slopes (`dH/du`, `dH/dv`).
+   - Enabled High-Graphics (`graphics_tier > 1.5`) triplanar armor plating, ceramic TPS nose tile grids, sunlit plate-edge bevel glints, and 3D bevel normal perturbation on **both** pristine and weathered hulls in `hull_finish.gdshaderinc` and `completion_pbr.gdshader`.
+   - Added longitudinal nacelle armor strakes, copper cryo-fuel lines, and ceramic saddle shields to FreeCAD `titan.glb`, and fixed mirrored-shape outward normal orientation in `build_freecad_assets.py` + `FRONT_FACING` normal handling in `cull_disabled` shaders.
+3. **`2.0×` Hangar Scaling for Smaller Playable Ships (`current_dev/scripts/station_hangar.gd`, `current_dev/scripts/main.gd`):**
+   - Updated `StationHangar.hangar_scale_for` so `Rook Scout` (`rook`), `Vector Hawk` (`hawk`), and `Rescue Skiff` (`emergency`) render at **`2.0×`** scale (`12.2 m` and `14.0 m` fighter spans) on the central hangar berth (`z = +4.0`), updated `[4] MY SHIP` camera framing in `main.gd`, and verified zero interference across all 5 playable hulls in the Hangar Motion Study (`test_radar_rocks_hangar.gd`).
 
 ---
 
@@ -10,9 +24,9 @@ All user-requested features for `v1.0.23` (building on `v1.0.22`) are **implemen
 
 - **Repository:** `https://github.com/BigSamYork/Cosmic-Conflict`
 - **Local path:** `C:\temp\Cosmic_Conflict`
-- **Current verified release:** `v1.0.23` (`Cosmic Conflict 1.0.23`, marked `Latest` on GitHub Releases)
-  - `CosmicConflict-1.0.23-Setup.exe` (`138,070,381` bytes, SHA-256 `1B3E827A0FCC9633C3B44F123E70B59E20DD2C574416A4D6C380B9E5D8A2EDDF`)
-  - `CosmicConflict-1.0.23-Windows-x64.zip` (`151,912,131` bytes, SHA-256 `14D534A629D6DDEF6497736100726BC1306961FA14657FE953A7CCF720E745F5`)
+- **Current verified release:** `v1.0.24` (`Cosmic Conflict 1.0.24`, marked `Latest` on GitHub Releases)
+  - `CosmicConflict-1.0.24-Setup.exe` (`138,589,537` bytes, SHA-256 `A1E2FAA511C2E41E04CDA229FA4429FDD40EDA50729F0A1771F52539D7E163ED`)
+  - `CosmicConflict-1.0.24-Windows-x64.zip` (`152,456,498` bytes, SHA-256 `3E1C6D3B0D5263F8C90BE88D7627A566252BA570E75B6FB8B9DB523723198DFD`)
 - **Pinned toolchain on this PC:**
   - Godot 4.7.2-stable console binary: `C:\temp\Cosmic_Conflict\.tools\godot\Godot_v4.7.2-stable_win64_console.exe`
   - FreeCAD 26.3 Python CAD solid builder: `C:\Users\lakdu\AppData\Local\Programs\FreeCAD 26.3\bin\python.exe` (`tools/fleet/build_freecad_assets.py`)

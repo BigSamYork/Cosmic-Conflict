@@ -512,45 +512,46 @@ func _build_bridge_cranes() -> void:
 		bridge.position = Vector3(0.0, 23.4, crane_bases[i])
 		add_child(bridge)
 
-		var girder := GeometryBatch.new()
-		girder.box(Vector3(0, 0.55, -1.45), Vector3(82.0, 1.20, 0.95), Color("#2d3e4a"), Color("#e39b3b"))
-		girder.box(Vector3(0, 0.55, 1.45), Vector3(82.0, 1.20, 0.95), Color("#2d3e4a"), Color("#e39b3b"))
-		for side in [-1.0, 1.0]:
-			girder.box(Vector3(side * 40.5, 0.35, 0), Vector3(2.4, 1.75, 5.8), Color("#3b4f5e"), Color("#ffba5c"))
-		for brace_i in range(-8, 9):
-			var bx := float(brace_i) * 4.8
-			girder.line(Vector3(bx - 2.4, 1.18, -1.45), Vector3(bx + 2.4, 1.18, 1.45), Color("#7fa2b5"))
-			girder.line(Vector3(bx - 2.4, -0.05, -1.45), Vector3(bx + 2.4, -0.05, 1.45), Color("#597687"))
-		bridge.add_child(girder.build())
+		# Full FreeCAD 26.3 twin-box-girder crane bridge (textures locked in girder local space!)
+		var girder := FleetArt.model("hangar_bridge_girder", "ground")
+		girder.name = "BridgeGirder"
+		bridge.add_child(girder)
 
 		var hi_girder := GeometryBatch.new()
-		hi_girder.line(Vector3(-39.5, 2.05, -1.85), Vector3(39.5, 2.05, -1.85), Color("#ffc46b"))
-		for post_i in range(-10, 11):
+		for post_i in range(-10, 10):
 			var px := float(post_i) * 3.9
-			hi_girder.line(Vector3(px, 1.15, -1.85), Vector3(px, 2.05, -1.85), Color("#d98f32"))
-			if post_i < 10:
-				var mid_x := px + 1.95
-				hi_girder.line(Vector3(px, -0.1, 1.85), Vector3(mid_x, -1.05, 1.85), Color("#455d6b"))
-				hi_girder.line(Vector3(mid_x, -1.05, 1.85), Vector3(px + 3.9, -0.1, 1.85), Color("#455d6b"))
+			var mid_x := px + 1.95
+			hi_girder.line(Vector3(px, -0.10, 1.45), Vector3(mid_x, -0.95, 1.45), Color("#5c788a"))
+			hi_girder.line(Vector3(mid_x, -0.95, 1.45), Vector3(px + 3.9, -0.10, 1.45), Color("#5c788a"))
 		var hi_girder_node := hi_girder.build()
 		bridge.add_child(hi_girder_node)
 		high_detail_nodes.append(hi_girder_node)
 
 		var trolley := FleetArt.model("hangar_crane_trolley", "ground")
-		trolley.position = Vector3(0.0, 0.65, 0.0)
+		trolley.name = "CraneTrolley"
+		trolley.position = Vector3(0.0, 1.92, 0.0)
 		bridge.add_child(trolley)
 
-		var hook := Node3D.new()
-		hook.position = Vector3(0.0, -5.2, 0.0)
-		trolley.add_child(hook)
-		var payload_geo := GeometryBatch.new()
+		# Dynamic 4-rope steel hoist cables spanning from trolley winch drums to hook sheaves
+		var cables := Node3D.new()
+		cables.name = "HoistCables"
+		cables.position = Vector3(0.0, 0.25, 0.0)
+		var rope_pts := PackedVector3Array()
 		for cx_rope in [-1.15, 1.15]:
-			for cz_rope in [-0.45, 0.45]:
-				payload_geo.line(Vector3(cx_rope, 5.0, cz_rope), Vector3(cx_rope, 0.6, cz_rope), Color("#9bc0d1"))
-		payload_geo.box(Vector3(0, 0.38, 0), Vector3(3.6, 0.58, 2.1), Color("#e39b3b"), Color("#ffdf96"))
-		payload_geo.tube(Vector3(0, -0.82, 0), 0.78, 4.8, Color("#2b4250"), 16)
-		payload_geo.box(Vector3(0, -0.82, 0), Vector3(5.0, 0.42, 2.2), Color("#3c5666"), Color("#6ce2ff"))
-		hook.add_child(payload_geo.build())
+			for cz_rope in [-0.38, 0.38]:
+				rope_pts.append_array([Vector3(cx_rope, 0.0, cz_rope), Vector3(cx_rope, -1.0, cz_rope)])
+		cables.add_child(VectorArt.lines(rope_pts, Color("#9ec2d4")))
+		trolley.add_child(cables)
+
+		var hook := Node3D.new()
+		hook.name = "CraneHook"
+		hook.position = Vector3(0.0, -5.87, 0.0)
+		trolley.add_child(hook)
+
+		# FreeCAD 26.3 hoist pulley block, hazard spreader beam & starship turbine payload
+		var payload := FleetArt.model("hangar_crane_payload", "ground")
+		payload.name = "CranePayload"
+		hook.add_child(payload)
 
 		if i == 0 and crane_cam_mount == null:
 			crane_cam_mount = Node3D.new()
@@ -562,6 +563,7 @@ func _build_bridge_cranes() -> void:
 		bridge_cranes.append({
 			"bridge": bridge,
 			"trolley": trolley,
+			"cables": cables,
 			"hook": hook,
 			"base_z": crane_bases[i],
 			"phase": float(i) * 2.05
@@ -704,7 +706,7 @@ static func hangar_scale_for(ship_id: String) -> float:
 		return 3.0
 	if ship_id == "bastion":
 		return 3.2
-	return 1.0
+	return 2.0
 
 func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0) -> void:
 	var became_active := active and not docked_view_active
@@ -906,10 +908,12 @@ func advance(delta: float) -> void:
 		var p: float = crane["phase"]
 		var bridge: Node3D = crane["bridge"]
 		var trolley: Node3D = crane["trolley"]
+		var cables: Node3D = crane["cables"]
 		var hook: Node3D = crane["hook"]
 		bridge.position.z = float(crane["base_z"]) + sin(age * 0.24 + p) * 21.0
 		trolley.position.x = sin(age * 0.38 + p * 1.3) * 26.0
-		hook.position.y = -4.6 + sin(age * 0.62 + p * 0.8) * 1.35
+		hook.position.y = -5.87 + sin(age * 0.62 + p * 0.8) * 1.35
+		cables.scale.y = maxf(0.5, 0.25 - (hook.position.y + 0.92))
 	for bot in repair_robots:
 		var bp: float = bot["phase"]
 		var root_node: Node3D = bot["root"]

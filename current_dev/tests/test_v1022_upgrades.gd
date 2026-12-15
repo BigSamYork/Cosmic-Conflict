@@ -200,13 +200,26 @@ func _run() -> void:
 		"Landed hangar ships remain permanently parked on their pads and never disappear")
 	await _save_shot(game.get_viewport(), "v23_05_hangar_landed_ships_and_platforms.png")
 
-	# Also verify 3.2x Nova Bastion in hangar + Debug Menu all-ships & play_completion button!
+	# Also verify 3.2x Nova Bastion and 2.0x smaller playable ships (Rook Scout & Vector Hawk) + High-tier hull detail texture!
+	var hi_tex := FleetArt.hull_material.get_shader_parameter("hull_detail_tex") as Texture2D
+	check(hi_tex != null and hi_tex.get_width() == 1024 and hi_tex.get_height() == 1024,
+		"High graphics mode binds 1024x1024 GIMP spacecraft aztec plating & bevel detail texture")
+
 	game.campaign._equip_hull("bastion")
 	game.campaign.phase = "market"
 	game.hangar_cam_preset = 3
 	game._show_market()
 	check(st.player_berth_ship != null and is_equal_approx(st.player_berth_ship.scale.x, 3.2),
 		"Nova Bastion in hangar is scaled 3.2x between the repair slips")
+
+	for small_ship in ["rook", "hawk"]:
+		game.campaign._equip_hull(small_ship)
+		game.campaign.phase = "market"
+		game.hangar_cam_preset = 3
+		game._show_market()
+		check(st.player_berth_ship != null and is_equal_approx(st.player_berth_ship.scale.x, 2.0) and st.player_berth_half_extents.x * 2.0 > 12.0,
+			"Smaller playable ship '%s' is scaled 2.0x (>12m span) in the hangar" % small_ship)
+		await _save_shot(game.get_viewport(), "v24_hangar_2x_%s_high.png" % small_ship)
 
 	game._toggle_debug()
 	await process_frame

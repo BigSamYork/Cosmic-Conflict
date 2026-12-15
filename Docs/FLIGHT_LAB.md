@@ -1,4 +1,4 @@
-# Cosmic Conflict - Player Guide (v1.0.23)
+# Cosmic Conflict - Player Guide (v1.0.24)
 
 Six complete planetary loops are playable: Ignis Prime, Cryo-Vex, Vespera-9,
 Xylo-Mire, Thalassa Reach and Kharon Dunes. Completing a tour awards a campaign rank and original medal,
@@ -7,7 +7,9 @@ The 75-second training range is non-lethal. Practice freely for 55 seconds,
 then try to intercept a missile with live weapon heat. Use short bursts or
 press **V** on desktop to let the governor manage cooling.
 
-## Latest release highlights (v1.0.19 – v1.0.23)
+## Latest release highlights (v1.0.19 – v1.0.24)
+
+- **Locked Hangar Crane Textures, High-Detail Aztec Ship Plating & `2×` Smaller Hangar Ships (`v1.0.24`):** Converted skeletal crane rigs into rigid per-bone attachments and replaced bridge crane girders/loads with FreeCAD 26.3 `.glb` models so every crane texture stays locked to moving crane parts; added a mipmapped `1024×1024` GIMP 3.2.8 spacecraft hull armor-seam, inspection-hatch, Aztec reflectance, and 3D bevel-normal map in **High** graphics mode; and scaled **Rook Scout**, **Vector Hawk**, and **Rescue Skiff** to `2×` size on the central Astra Hangar berth.
 
 - **Photorealistic FreeCAD 26.3 + GIMP 3.2.8 Intro Sequence, Expanded Debug Menu & Hangar/Docking Refinements (`v1.0.23`):** Rebuilt the *Two Knocks Home* opening prologue with ACES-tonemapped PBR lighting, GIMP orbital/stratospheric sky panoramas, and four new FreeCAD 26.3 sets (`USV Aegis-4` rotating-ring colony ship, twin-railgun blockade dreadnought & Cherenkov jump gates, wet-apron electromagnetic launch catapult bay, and `UESS Vanguard` stratospheric ascent). Added Debug Menu (`` ` ``) buttons to equip all five flyable ships, unlock all ships to the hangar, and launch the Ending Completion Sequence. Upgraded the Astra Hangar with widened 1-to-1 centered repair platforms (`>= 4.18 m` deck margin), off-screen aft-bay takeoffs, persistent non-disappearing landed arrivals, **mouse-wheel zoom**, and a `2×`-slower Astra Station docking approach (`16 s`).
 
