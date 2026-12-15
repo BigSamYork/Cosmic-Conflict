@@ -60,6 +60,8 @@ For the hull map, red stores the joint mask, green controls surface sheen and bl
 
 The pilot library uses a calibrated perspective camera. Keep that camera fixed when checking an instrument surround or making a replacement trim mask. Run the cockpit script without `--only` to save the complete Blender library. The market render creates twelve intermediate equipment portraits under `.tools/fleet/catalogue`. Godot then assembles the equipment, ships and destination views into two atlases.
 
+Check the rendered portraits against a dark background at their in-game size. The light beams, shield and flare trails use the alpha channel for their falloff. Cycles can produce small shading differences across devices. The cooling unit in the editable library uses a single surface on each end tank to prevent overlapping faces from rendering black on the CPU.
+
 ```powershell
 & $blender @background -P tools/fleet/build_cockpits_and_guns.py -- --assets-dir current_dev/assets
 & $blender @background -P tools/fleet/build_cockpit_trim.py

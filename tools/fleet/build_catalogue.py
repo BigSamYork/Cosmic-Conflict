@@ -348,7 +348,6 @@ def cooling(m):
     for s in (-1, 1):
         m.block((63 * s, 0, 20), (19, 142, 54), "blue-grey", 5, 2.31)
         m.block((0, 68 * s, 18), (122, 18, 59), "pump", 6, 2.61)
-        m.block((0, 70 * s, 43), (104, 10, 9), "blue-grey", 4, 1.97)
         m.cable((74 * s, -49, 3), (74 * s, 49, 3), 8.41, "copper", name="Coolant return")
         for t in (-1, 1):
             m.block((s * 72, t * 48, 4), (23, 13, 22), "grey", 3, 1.91)

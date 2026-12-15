@@ -208,15 +208,14 @@ def cargo_gantry(scene, material):
 
 
 def main():
+    objects = {o.name for o in bpy.context.scene.objects}
+    if bpy.data.filepath or not bpy.app.background or objects != {"Cube", "Camera", "Light"}:
+        raise RuntimeError("Use a fresh Blender background session")
+    # Start without the factory scene's installation-specific brush library.
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
-    if bpy.data.filepath or {o.name for o in scene.objects} != {
-        "Cube",
-        "Camera",
-        "Light",
-    }:
-        raise RuntimeError("Use a fresh Blender factory scene")
-    bpy.data.objects.remove(bpy.data.objects["Cube"], do_unlink=True)
-    scene.name = "Astra station"
+    # Match the scene metadata from build_ground_catalog during GLB export.
+    scene.name = "Runtime scenery"
     material = flight_material()
     bake(terminal(), scene, material, OUTPUT, occlusion=True)
     carriage = landing_gear()
@@ -224,6 +223,7 @@ def main():
     gear.location = (0, 12, 0)
     hoist = cargo_gantry(scene, material)
     hoist.location = (30, 30, 22.5)
+    scene.name = "Astra station"
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type == "VIEW_3D":
