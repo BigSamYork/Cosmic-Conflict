@@ -41,11 +41,13 @@ func _run() -> void:
 	check(titan_cockpit.get_pixel(688, 350).a == 0.0 and titan_cockpit.get_pixel(391, 365).a > 0.85 and titan_cockpit.get_pixel(436, 94).a > 0.85,
 		"Titan interior cockpit matches exterior faceted multi-pane octagonal canopy struts")
 
-	# Items 2 & 3: Intro sequence ships have zero battle damage (pristine) & departure/answer uses FreeCAD intro_cruiser
+	# Items 2 & 3 + v1.0.23 Photorealistic Intro Sequence (FreeCAD + GIMP + ACES)
 	VectorArt.set_graphics_quality(2)
 	var intro_stage := OpeningStageScript.new()
 	root.add_child(intro_stage)
 	await process_frame
+	check(intro_stage.get_world_3d().environment.tonemap_mode == Environment.TONE_MAPPER_ACES,
+		"Intro sequence enables ACES filmic tonemapping and sky radiance reflections")
 	for shot_id in ["aegis", "blockade", "departure", "answer"]:
 		intro_stage.stage(shot_id)
 		var all_pristine := true
@@ -56,16 +58,31 @@ func _run() -> void:
 				if not (param is Vector4 and (param as Vector4).w < 0.0):
 					all_pristine = false
 		check(all_pristine, "All ships in intro shot '%s' have damage disabled (pristine)" % shot_id)
-		if shot_id == "departure":
+		if shot_id == "aegis":
+			check((intro_stage.subject.get_child(0) as MeshInstance3D).mesh == FleetArt.mesh_for("usv_aegis_colony_ship", "fleet"),
+				"Intro shot 'aegis' uses the new FreeCAD USV Aegis-4 Colony Transport")
+			intro_stage.advance(1.2)
+			await _save_shot(root, "v23_01_intro_aegis_photoreal.png")
+		elif shot_id == "blockade":
+			check((intro_stage.subject.get_child(0) as MeshInstance3D).mesh == FleetArt.mesh_for("blockade_dreadnought", "fleet"),
+				"Intro shot 'blockade' uses the new FreeCAD Blockade Railgun Dreadnought & Jump Gates")
+			intro_stage.advance(1.2)
+			await _save_shot(root, "v23_02_intro_blockade_photoreal.png")
+		elif shot_id == "departure":
 			var subj_mesh := (intro_stage.subject.get_child(0) as MeshInstance3D).mesh
 			check(subj_mesh == FleetArt.mesh_for("intro_cruiser", "fleet"),
 				"Intro sequence pilot ship uses the new FreeCAD Command Cruiser (intro_cruiser.glb)")
-			await _save_shot(root, "v22_01_intro_cruiser_departure_pristine.png")
+			intro_stage.advance(2.8)
+			await _save_shot(root, "v23_03_intro_departure_photoreal.png")
 		elif shot_id == "answer":
 			intro_stage.advance(1.4)
-			await _save_shot(root, "v22_02_intro_cruiser_ascent_high_exhaust.png")
+			await _save_shot(root, "v23_04_intro_answer_photoreal.png")
 	intro_stage.free()
 	await process_frame
+
+	# Verify 2x slower Astra Station docking schedule (8s approach + 8s docking = 16s)
+	check(is_equal_approx(FlightDirector.STATION_APPROACH_DURATION, 8.0) and is_equal_approx(FlightDirector.DOCK_DURATION, 8.0),
+		"Astra station docking approach and berth transition take 2x longer (8s + 8s = 16s)")
 
 	# Items 5, 6, 7: Off-screen dogfight spawns, more shielded ships (1/3 wide & transparent on High), 8 asteroid variants & wide sizes
 	var m_world := MissionWorld.new()
@@ -147,19 +164,63 @@ func _run() -> void:
 		"High hangar enables reflective leaking oil pools and volumetric glowing departure exhausts")
 	await _save_shot(game.get_viewport(), "v22_04_hangar_3x_starfury_titan_and_oil.png")
 
-	# Switch to Crane Load Cam [2]
+	# Switch to Crane Load Cam [2] + verify mouse-wheel zoom in/out + off-screen takeoff & persistent landing!
 	game._select_hangar_camera(1)
 	st.advance(1.8)
 	game._apply_hangar_camera()
-	await _save_shot(game.get_viewport(), "v22_05_hangar_crane_load_mounted_cam.png")
+	var fov_default: float = game.camera.fov
+	var wheel_up := InputEventMouseButton.new()
+	wheel_up.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel_up.pressed = true
+	for _w in range(4):
+		game._unhandled_input(wheel_up)
+	var fov_zoomed_in: float = game.camera.fov
+	var wheel_down := InputEventMouseButton.new()
+	wheel_down.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel_down.pressed = true
+	for _w in range(6):
+		game._unhandled_input(wheel_down)
+	var fov_zoomed_out: float = game.camera.fov
+	check(fov_zoomed_in < fov_default - 15.0 and fov_zoomed_out > fov_zoomed_in + 20.0,
+		"Mouse wheel zooms Hangar camera smoothly in (%.1f deg) and out (%.1f deg)" % [fov_zoomed_in, fov_zoomed_out])
+	game.hangar_zoom_fov = 75.0
+	game._apply_hangar_camera()
 
-	# Also verify 3.2x Nova Bastion in hangar
-	game.campaign.ship = "bastion"
+	# Verify outbound launch ships start behind camera in aft hangar (z <= -140) & landing ships stay parked permanently!
+	st.docked_session_start = st.age
+	st.traffic_ships[0]["offset"] = 0.0
+	st._advance_traffic()
+	var aft_start_z: float = (st.traffic_ships[0]["node"] as Node3D).position.z
+	check(aft_start_z <= -145.0, "Outbound takeoff ships enter from off-screen aft hangar bay (z=%.1fm)" % aft_start_z)
+	st.advance(35.0)
+	var dock1_node := st.traffic_ships[1]["node"] as Node3D
+	var dock2_node := st.traffic_ships[3]["node"] as Node3D
+	st.advance(25.0)
+	check(bool(st.traffic_ships[1]["landed"]) and bool(st.traffic_ships[3]["landed"]) and dock1_node.visible and dock2_node.visible and not (st.traffic_ships[1]["plume"] as Node3D).visible,
+		"Landed hangar ships remain permanently parked on their pads and never disappear")
+	await _save_shot(game.get_viewport(), "v23_05_hangar_landed_ships_and_platforms.png")
+
+	# Also verify 3.2x Nova Bastion in hangar + Debug Menu all-ships & play_completion button!
+	game.campaign._equip_hull("bastion")
+	game.campaign.phase = "market"
 	game.hangar_cam_preset = 3
 	game._show_market()
 	check(st.player_berth_ship != null and is_equal_approx(st.player_berth_ship.scale.x, 3.2),
 		"Nova Bastion in hangar is scaled 3.2x between the repair slips")
-	await _save_shot(game.get_viewport(), "v22_06_hangar_3x_nova_bastion.png")
+
+	game._toggle_debug()
+	await process_frame
+	await process_frame
+	var ship_grid := game.hud.menu.find_child("DebugShipSelectorGrid", true, false) as GridContainer
+	check(ship_grid != null and ship_grid.get_child_count() == 6 and game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()),
+		"Debug menu exposes all 5 selectable ships + Unlock All Ships and fits 1920x1080")
+	await _save_shot(game.get_viewport(), "v23_06_debug_menu_all_ships_and_completion.png")
+	for test_ship in ["emergency", "titan", "bastion", "hawk", "rook"]:
+		game._debug_action(test_ship)
+		check(game.campaign.ship == test_ship, "Debug menu equips ship: " + test_ship)
+	game._debug_action("all_ships")
+	check(game.campaign.parked_ships.size() == 3, "Debug menu unlocks all remaining ships to hangar")
+	game._debug_action("close")
 
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))

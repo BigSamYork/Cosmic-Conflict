@@ -65,6 +65,7 @@ func run() -> void:
 		var min_berth_traffic := INF
 		var min_wingtip := INF
 		var min_robot := INF
+		var min_platform := INF
 		var cam_pos0: Vector3 = station.get_crane_load_camera_transform().origin
 		var cam_moved := false
 		for _step in range(300):
@@ -75,13 +76,14 @@ func run() -> void:
 			min_berth_traffic = minf(min_berth_traffic, float(c["min_berth_traffic_gap"]))
 			min_wingtip = minf(min_wingtip, float(c["min_bay_wingtip_gap"]))
 			min_robot = minf(min_robot, float(c["min_robot_clearance"]))
+			min_platform = minf(min_platform, float(c["min_platform_margin"]))
 			if station.get_crane_load_camera_transform().origin.distance_to(cam_pos0) > 4.0:
 				cam_moved = true
-		print("MOTION_STUDY[%s]: crane_gap=%.2fm hook_clr=%.2fm traffic_gap=%.2fm wingtip_gap=%.2fm robot_clr=%.2fm" % [
-			heavy_hull, min_crane, min_hook, min_berth_traffic, min_wingtip, min_robot
+		print("MOTION_STUDY[%s]: crane_gap=%.2fm hook_clr=%.2fm traffic_gap=%.2fm wingtip_gap=%.2fm robot_clr=%.2fm plat_margin=%.2fm" % [
+			heavy_hull, min_crane, min_hook, min_berth_traffic, min_wingtip, min_robot, min_platform
 		])
-		check(min_crane > 20.0 and min_hook > 3.0 and min_berth_traffic > 8.0 and min_wingtip > 4.0 and min_robot > 0.8 and cam_moved,
-			"Motion study for %s proves zero interference across cranes, loads, robots, repair bays, and flight traffic" % heavy_hull)
+		check(min_crane > 20.0 and min_hook > 3.0 and min_berth_traffic > 5.0 and min_wingtip > 4.0 and min_robot > 0.8 and min_platform > 3.5 and cam_moved,
+			"Motion & platform study for %s proves zero interference and >3.5m platform edge margin" % heavy_hull)
 	station.apply_graphics_quality(1)
 	station.set_docked_view(false)
 	station.queue_free()

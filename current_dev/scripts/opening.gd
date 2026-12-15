@@ -52,8 +52,13 @@ func _ready() -> void:
 	if env != null:
 		env.glow_enabled = not reduced
 		if quality >= 2:
-			env.glow_intensity = 1.26
-			env.glow_bloom = 0.13
+			env.glow_intensity = 1.28
+			env.glow_bloom = 0.16
+	var vp := get_viewport()
+	if vp != null:
+		vp.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else (Viewport.MSAA_4X if quality >= 2 else Viewport.MSAA_2X)
+		if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	VectorArt.set_graphics_quality(quality)
 	voice_on = sound_on and voice_level > 0
 	radio_bus = ComputerVoice.create_radio_bus("LarkOpening-%d" % get_instance_id())
@@ -181,8 +186,9 @@ func _paginate(line: String, speech_length: float) -> void:
 
 func _show_telemetry(shot: String) -> void:
 	var is_feed: bool = shot in stage.FEEDS
+	var need_views: bool = is_feed or shot == "departure"
 	$Overlay/Feeds.visible = is_feed
-	if is_feed and feed_views.is_empty():
+	if need_views and feed_views.is_empty():
 		for i in stage.FEEDS.size():
 			var view := SubViewport.new()
 			view.size = Vector2i(288, 144)

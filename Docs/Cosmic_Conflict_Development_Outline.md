@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-12-14
 
-**Current verified release:** v1.0.22 - FreeCAD X-Wing Aegis Titan & Intro Cruiser, High-Detail Hangar Motion Study, 1/3 Wide Shields, Varied Asteroids & Photorealistic Completion Sequence
+**Current verified release:** v1.0.23 - Photorealistic FreeCAD/GIMP Intro Sequence, All-Ships & Completion Debug Menu, Hangar Platform Seating, Persistent Traffic, Mouse-Wheel Zoom & 2x Docking
 
 **Scope:** Original, single-player, offline 3D space combat game (Windows x64 installer & portable ZIP, universal macOS app bundle, and Android touch build).
 

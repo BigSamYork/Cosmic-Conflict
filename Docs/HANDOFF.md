@@ -1,8 +1,8 @@
-# HANDOFF: Cosmic Conflict — v1.0.22 FreeCAD Fleet, High-Detail Hangar Motion Study, 1/3 Shields & Photorealistic Completion
+# HANDOFF: Cosmic Conflict — v1.0.23 Photorealistic Intro, Debug Ship/Completion Menu & Hangar/Docking Polish
 
 Read this document first when resuming work, alongside [`README.md`](../README.md), [`Docs/FLIGHT_LAB.md`](FLIGHT_LAB.md), and [`Docs/INVESTIGATION_AND_ROADMAP.md`](INVESTIGATION_AND_ROADMAP.md).
 
-All **twelve user-requested features** for `v1.0.22` (building on `v1.0.21`) are **implemented, verified across all 35 automated test suites + 600-frame Hangar Motion Study + exported `--smoke-test` + native OpenGL render suites with 0 errors, packaged into `CosmicConflict-1.0.22-Setup.exe` and `CosmicConflict-1.0.22-Windows-x64.zip`, and published as `v1.0.22` (`Latest`) on GitHub Releases**.
+All user-requested features for `v1.0.23` (building on `v1.0.22`) are **implemented, verified across all 35 automated test suites + 600-frame Hangar Motion Study + exported `--smoke-test` + native OpenGL render suites with 0 errors, packaged into `CosmicConflict-1.0.23-Setup.exe` and `CosmicConflict-1.0.23-Windows-x64.zip`, and published as `v1.0.23` (`Latest`) on GitHub Releases**.
 
 ---
 
@@ -10,9 +10,9 @@ All **twelve user-requested features** for `v1.0.22` (building on `v1.0.21`) are
 
 - **Repository:** `https://github.com/BigSamYork/Cosmic-Conflict`
 - **Local path:** `C:\temp\Cosmic_Conflict`
-- **Current verified release:** `v1.0.22` (`Cosmic Conflict 1.0.22`, marked `Latest` on GitHub Releases)
-  - `CosmicConflict-1.0.22-Setup.exe` (`135,156,104` bytes, SHA-256 `397BD47858C28D30A521D5EE7F478340E45D84CD8D2B4C586F7C8DA8D8A1AD5A`)
-  - `CosmicConflict-1.0.22-Windows-x64.zip` (`148,813,259` bytes, SHA-256 `340214C05535C5BD11D2A45B2E4C0DE34DE6F2C7F51EA292194C1A6AA5ACA71C`)
+- **Current verified release:** `v1.0.23` (`Cosmic Conflict 1.0.23`, marked `Latest` on GitHub Releases)
+  - `CosmicConflict-1.0.23-Setup.exe` (`138,070,381` bytes, SHA-256 `1B3E827A0FCC9633C3B44F123E70B59E20DD2C574416A4D6C380B9E5D8A2EDDF`)
+  - `CosmicConflict-1.0.23-Windows-x64.zip` (`151,912,131` bytes, SHA-256 `14D534A629D6DDEF6497736100726BC1306961FA14657FE953A7CCF720E745F5`)
 - **Pinned toolchain on this PC:**
   - Godot 4.7.2-stable console binary: `C:\temp\Cosmic_Conflict\.tools\godot\Godot_v4.7.2-stable_win64_console.exe`
   - FreeCAD 26.3 Python CAD solid builder: `C:\Users\lakdu\AppData\Local\Programs\FreeCAD 26.3\bin\python.exe` (`tools/fleet/build_freecad_assets.py`)
@@ -20,6 +20,20 @@ All **twelve user-requested features** for `v1.0.22` (building on `v1.0.21`) are
   - Inno Setup 6.7.3 compiler: `C:\Users\lakdu\AppData\Local\Programs\Inno Setup 6\ISCC.exe`
   - **Blender is NOT installed** on this PC.
   - **`gh` CLI is NOT on `PATH`**; GitHub PRs and Releases use `git credential fill` + PowerShell `Invoke-RestMethod` against `https://api.github.com/repos/BigSamYork/Cosmic-Conflict/...` (authenticated as `BigSamYork`).
+
+---
+
+## 1A. Summary of `v1.0.23` Deliveries
+
+1. **Photorealistic FreeCAD 26.3 + GIMP 3.2.8 Intro Sequence (`tools/fleet/build_freecad_assets.py`, `tools/fleet/build_gimp3_textures.py`, `current_dev/scripts/opening_stage.gd`, `current_dev/scripts/opening.gd`):**
+   - Built 4 new FreeCAD 26.3 `.glb` models (`usv_aegis_colony_ship.glb`, `blockade_dreadnought.glb`, `orbital_jump_gate.glb`, and `astra_launch_catapult.glb`) and 3 new GIMP 3.2.8 textures (`intro_orbit_panorama.png`, `intro_ascent_panorama.png`, and `intro_apron_pbr.png`).
+   - Upgraded `opening_stage.gd` & `opening.gd` to `TONE_MAPPER_ACES`, `RADIANCE_SIZE_256` PBR sky reflections, Schlick-GGX metallic specular (`completion_pbr.gdshader`) with zero hull blaster scars, `MSAA_4X` on `High`, three-quarter bow reveals, wet-reflective spaceport apron, 4-screen live Tactical Holo-Table, and high-altitude stratospheric ascent with volumetric quad-engine exhausts.
+2. **Debug Menu (`` ` ``) All-Ships Selector & Completion Launcher (`current_dev/scripts/hud.gd`, `current_dev/scripts/main.gd`):**
+   - Added buttons to immediately equip all 5 flyable hulls (`Rook Scout`, `Vector Hawk`, `Aegis Titan`, `Nova Bastion`, `Rescue Skiff`), unlock all ships to the hangar (`all_ships`), and launch the Ending Completion Sequence (`play_completion`).
+3. **Hangar Traffic Persistence, Centered Platform Seating, Mouse-Wheel Zoom & `2×` Docking (`tools/fleet/build_astra_hangar_glb.py`, `astra_terminal.glb`, `station_hangar.gd`, `flight_director.gd`, `main.gd`):**
+   - Rebuilt `astra_terminal.glb` so its 8 widened `29 m × 36 m` repair platforms and `19.5 m × 28.5 m` aft parking platforms align 1-to-1 with `StationHangar.REPAIR_SLIPS` (`plat_margin >= 4.18 m` on all sides, zero overhang).
+   - Outbound takeoff ships enter off-screen from the enclosed aft hangar bay (`z = -152 m`), while inbound docking ships land on port pads (`z = 72, 134`) and remain permanently parked (`landed = true`) without disappearing.
+   - Added mouse-wheel zoom (`18°–96°` FOV) in Hangar Observation Mode and doubled Astra Station docking duration (`8.0 s + 8.0 s = 16.0 s` total at `9.0 m/s` ring handoff speed).
 
 ---
 
