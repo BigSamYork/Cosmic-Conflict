@@ -1,12 +1,22 @@
 # Flight and mission scenery
 
-[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 0 / 72 completed
+[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 22 / 72 completed
 
 Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical interference.
 
 **Starting frames**
 
 [Frames 01](views/before-flight-frames-01.jpg) · [Frames 02](views/before-flight-frames-02.jpg) · [Frames 03](views/before-flight-frames-03.jpg) · [V123 Supp Rock](views/before-flight-v123-supp-rock.jpg)
+
+**Revised frames**
+
+[Boulders](views/after-flight-boulders.jpg) · [Giants](views/after-flight-giants.jpg) · [Materials](views/after-flight-materials.jpg)
+
+## Implementation and checks
+
+- The two rotating-rock studies show a common angle on the eight silhouettes with ordinary and glacial finishes. The checks also sampled seven more angles and compared the near and distant models.
+- [Mining](../../current_dev/tests/test_asteroid_mining.gd) checks the mesh edge pairs. The completed belt placed 38 peripheral rocks at 2,250 m in [the visual check](../../current_dev/tests/test_belt_visual.gd).
+- The protected brood warning was checked at seven distances between 17 and 200.1 m. Its anchor follows the upper edge of the rotating shell.
 
 ## Five rounds
 
@@ -18,7 +28,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Carve a dominant basin into one shoulder and break its rim with smaller impacts.
 3. **Surface and light**  Darken the basin and pick out narrow sunlit crests in pale silicate.
 4. **In context**  Keep the uneven silhouette within the existing swept sphere at every rotation.
-5. **Change**  Carve an asymmetric main basin and check the rounded profile through a full spin.
+5. **Change**  ~~Carve an asymmetric main basin and check the rounded profile through a full spin.~~
 
 ### N002
 
@@ -28,7 +38,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Break the columns with a sheared crown and an offset lower mass.
 3. **Surface and light**  Expose a darker band below the broken cap and scatter bright grit sparingly.
 4. **In context**  Retain clearance at both tips through the entire tumbling cycle.
-5. **Change**  Introduce a broken crown and distinct lower shoulder, checking both extremes for clearance.
+5. **Change**  ~~Introduce a broken crown and distinct lower shoulder, checking both extremes for clearance.~~
 
 ### N003
 
@@ -38,7 +48,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Cut asymmetric terraces into one flank and leave a broad broken plane.
 3. **Surface and light**  Use layered shale-like values and deep contact shadows below terraces.
 4. **In context**  Keep leading edges readable during a fast lateral pass and in distant batches.
-5. **Change**  Cut stepped flank planes and inspect the silhouette at near and distant detail levels.
+5. **Change**  ~~Cut stepped flank planes and inspect the silhouette at near and distant detail levels.~~
 
 ### N004
 
@@ -48,7 +58,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Build a deep equatorial ledge around a heavily battered core.
 3. **Surface and light**  Keep ledges matte and dusty, with a distinct day and night side.
 4. **In context**  Check the profile from below during ascent without changing the protected exit path.
-5. **Change**  Cut a broad equatorial shelf and verify its scale against smaller nearby rocks.
+5. **Change**  ~~Cut a broad equatorial shelf and verify its scale against smaller nearby rocks.~~
 
 ### N005
 
@@ -58,7 +68,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Differentiate the two lobes with a narrower, rubble-filled contact saddle.
 3. **Surface and light**  Shade the saddle with accumulated dark dust and occasional fresh chips.
 4. **In context**  Retain both lobes at long range, including the reduced-detail mesh.
-5. **Change**  Separate two uneven lobes around a shaded saddle and check the far silhouette.
+5. **Change**  ~~Separate two uneven lobes around a shaded saddle and check the far silhouette.~~
 
 ### N006
 
@@ -68,7 +78,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Trace packed frost into pits and expose clear fractures on the crests.
 3. **Surface and light**  Balance blue absorption in thick ice with milky fractures and subdued grazing reflections.
 4. **In context**  Keep the blue glacial silhouette readable against glare and at low quality.
-5. **Change**  Add recessed frost and fractured blue highlights across the glacial variants.
+5. **Change**  ~~Add recessed frost and fractured blue highlights across the glacial variants.~~
 
 ### N007
 
@@ -78,7 +88,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Break mineral seams into short, clustered inclusions concentrated around exposed faces.
 3. **Surface and light**  Show amber metal glints where short exposed seams meet dark oxide.
 4. **In context**  Retain unmistakable amber patches at cockpit distance and on the dark hemisphere.
-5. **Change**  Restrict amber veins to irregular deposits while preserving mineral identification from the cockpit.
+5. **Change**  ~~Restrict amber veins to irregular deposits while preserving mineral identification from the cockpit.~~
 
 ### N008
 
@@ -88,7 +98,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Expose a few vivid magenta fissures in dark, fractured crust.
 3. **Surface and light**  Keep magenta heat behind a thin black crust with uneven luminous openings.
 4. **In context**  Retain the magenta warning in peripheral vision without masking the fuse.
-5. **Change**  Replace the purple wash with broken luminous fissures and check fuse contrast.
+5. **Change**  ~~Replace the purple wash with broken luminous fissures and check fuse contrast.~~
 
 ### N009
 
@@ -98,7 +108,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Give dense oxidized plates broad rusty faces and dark veinless breaks.
 3. **Surface and light**  Use burnt ochre patches and low-specularity dark stone between rusty slabs.
 4. **In context**  Distinguish rust from reward amber even when only a few pixels are visible.
-5. **Change**  Build a matte rust-and-basalt surface that remains distinct from valuable ore.
+5. **Change**  ~~Build a matte rust-and-basalt surface that remains distinct from valuable ore.~~
 
 ### N010
 
@@ -108,7 +118,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Interrupt concentric rings at landslides and seat broken edges in shallow recesses.
 3. **Surface and light**  Catch light on interrupted ridges while deeper cracks absorb it.
 4. **In context**  Let fine ridges fade through the mip levels without bright grazing artifacts.
-5. **Change**  Replace drawn crater loops with interrupted, shaded edges attached to the stone.
+5. **Change**  ~~Replace drawn crater loops with interrupted, shaded edges attached to the stone.~~
 
 ### N011
 
@@ -118,7 +128,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Separate scattered ejecta, granular grit and branching mineral inclusions across the packed channels.
 3. **Surface and light**  Pack multiscale grain, discontinuous mineral masks and crater relief with distinct tonal ranges.
 4. **In context**  Check the tile on both large rocks and small debris at every mip level.
-5. **Change**  Repack the texture with irregular mineral seams, granular relief and tile-safe crater detail.
+5. **Change**  ~~Repack the texture with irregular mineral seams, granular relief and tile-safe crater detail.~~
 
 ### N012
 
@@ -128,7 +138,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Use height gradients to separate raised crater walls from sunken floors.
 3. **Surface and light**  Turn height into shaded slopes and attenuate indirect return in deep cavities.
 4. **In context**  Use stable filtered slopes as the pilot passes from distant orbit to grazing incidence.
-5. **Change**  Couple filtered relief normals to stronger cavity occlusion and inspect the terminator during rotation.
+5. **Change**  ~~Couple filtered relief normals to stronger cavity occlusion and inspect the terminator during rotation.~~
 
 ### N013
 
@@ -138,7 +148,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Anchor the illuminated hemisphere to one directional source with weaker ambient return.
 3. **Surface and light**  Reduce ambient emission and keep near-black occlusion under overhangs.
 4. **In context**  Keep opaque depth on intact rocks without extra texture passes on low-end devices.
-5. **Change**  Rebalance directional illumination and ambient return while retaining the opaque depth pass.
+5. **Change**  ~~Rebalance directional illumination and ambient return while retaining the opaque depth pass.~~
 
 ### N014
 
@@ -148,7 +158,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Expose rough fracture interiors beneath a thin rim of weathered parent material.
 3. **Surface and light**  Light fresh fracture faces more strongly than the weathered exterior.
 4. **In context**  Preserve the fragment opacity curve with no opaque residue at final fade.
-5. **Change**  Shade newly exposed facets differently and verify complete fade on the debris timeline.
+5. **Change**  ~~Shade newly exposed facets differently and verify complete fade on the debris timeline.~~
 
 ### N015
 
@@ -158,7 +168,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Stretch and shear the fragments into splinters and slab-shaped chunks of different sizes.
 3. **Surface and light**  Vary dust and fracture values within the parent material’s color family.
 4. **In context**  Separate large slabs slowly and let small chips spin faster within current counts.
-5. **Change**  Replace miniature whole rocks with irregular spinning slabs and retain the breakup budget.
+5. **Change**  ~~Replace miniature whole rocks with irregular spinning slabs and retain the breakup budget.~~
 
 ### N016
 
@@ -168,7 +178,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Vary clustering, apparent size and spin across neighboring sections.
 3. **Surface and light**  Reduce far-field contrast gradually and retain distinct sun-facing facets.
 4. **In context**  Keep current batching and deterministic rotation while varying apparent grouping by section.
-5. **Change**  Vary deterministic clusters and scale distribution without adding batches.
+5. **Change**  ~~Vary deterministic clusters and scale distribution without adding batches.~~
 
 ### N017
 
@@ -178,7 +188,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Spread the outer belt around the pilot’s lateral viewing cone without closing the flight path.
 3. **Surface and light**  Shade distant peripheral faces softly enough to avoid flickering specks at the screen edge.
 4. **In context**  Maintain at least twenty peripheral rocks at 2250 metres under the existing visual check.
-5. **Change**  Redistribute outer rocks and rerun the density check at 2250 metres.
+5. **Change**  ~~Redistribute outer rocks and rerun the density check at 2250 metres.~~
 
 ### N018
 
@@ -188,7 +198,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Reserve the largest silhouettes for irregular groups well outside the protected route.
 3. **Surface and light**  Add scattered cold highlights over a dark, blue-gray field with restrained ambient exposure.
 4. **In context**  Preserve the ascent, exit and giant clearance checks at every quality tier.
-5. **Change**  Cluster glacial giants off the flight path and check both transition clearances.
+5. **Change**  ~~Cluster glacial giants off the flight path and check both transition clearances.~~
 
 ### N019
 
@@ -208,7 +218,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Place the warning above the maximum rotating shell envelope.
 3. **Surface and light**  Keep the safety text pale coral against dark glaze and a narrow shadow.
 4. **In context**  Scale at close approach and retain a clear hold-fire cue up to 200 metres.
-5. **Change**  Clear the rotating shell with a height-aware warning and test near and far readability.
+5. **Change**  ~~Clear the rotating shell with a height-aware warning and test near and far readability.~~
 
 ### N021
 
@@ -708,7 +718,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Deepen a narrow, off-centre saddle between unequal angular lobes.
 3. **Surface and light**  Accumulate pale regolith fines in a shadowed neck between darker independent masses.
 4. **In context**  Keep both lobes visible in the distant mesh and within collision clearance.
-5. **Change**  Break the spindle into uneven lobes joined by a shaded rubble saddle.
+5. **Change**  ~~Break the spindle into uneven lobes joined by a shaded rubble saddle.~~
 
 ### N071
 
@@ -718,7 +728,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Expose a long fracture face flanked by broken, sharp shoulders.
 3. **Surface and light**  Darken the fracture ledges and scatter fresh glints unevenly along split edges.
 4. **In context**  Retain a broad cut plane as the shard tumbles at reduced detail.
-5. **Change**  Carve an angular face and check the broken shoulders from both sides.
+5. **Change**  ~~Carve an angular face and check the broken shoulders from both sides.~~
 
 ### N072
 
@@ -728,4 +738,4 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Undercut a broken, uneven equatorial shelf and offset one side.
 3. **Surface and light**  Grade surface roughness through the exposed thickness beneath the sunlit ledge.
 4. **In context**  Keep the profile asymmetric at low detail and avoid a bright rim on glacial variants.
-5. **Change**  Undercut a fractured equatorial ledge and expose layers below the upper slab.
+5. **Change**  ~~Undercut a fractured equatorial ledge and expose layers below the upper slab.~~

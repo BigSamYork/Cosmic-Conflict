@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 51 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 64 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -268,7 +268,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Tie tapered outriggers into a twin-bow hull with a continuous dorsal lens support.
 3. **Surface and light**  Unify cool steel cheeks and restrained orange markings with deep shadows under the bridge.
 4. **In context**  Keep the lens shootable and leave the support on the rolling wreck.
-5. **Change**  Connect the thermal lens to a raised spine and terrace the twin bows into it.
+5. **Change**  ~~Connect the thermal lens to a raised spine and terrace the twin bows into it.~~
 
 ### F027
 
@@ -278,7 +278,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Build stepped side decks and a stern bay that ties the coolant mounts together.
 3. **Surface and light**  Keep the polar ceramic top, cold-blue markings and unpainted dark cantilevers distinct.
 4. **In context**  Preserve the drone exit path and keep the bay independently destructible.
-5. **Change**  Extend stepped decks beneath the coolant pods and hangar while leaving both drone exits clear.
+5. **Change**  ~~Extend stepped decks beneath the coolant pods and hangar while leaving both drone exits clear.~~
 
 ### F028
 
@@ -378,7 +378,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Recess the moving louvers in a deep housing with a fixed hinge rail.
 3. **Surface and light**  Let teal light show between dark, frosted vanes with bright worn edges.
 4. **In context**  Preserve the opening motion and avoid the louver edges hitting their frame.
-5. **Change**  Hinge frosted louvers inside fixed side rails and check their full opening stroke.
+5. **Change**  ~~Hinge frosted louvers inside fixed side rails and check their full opening stroke.~~
 
 ### F038
 
@@ -398,7 +398,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Set a smaller luminous well behind a bevelled, three-part containment ring.
 3. **Surface and light**  Grade a pale centre into a darker teal well surrounded by shaded metal.
 4. **In context**  Keep the well centred through rotation and conceal it behind the closed iris.
-5. **Change**  Recess a luminous well inside a segmented containment ring and check closure under the iris.
+5. **Change**  ~~Recess a luminous well inside a segmented containment ring and check closure under the iris.~~
 
 ### F040
 
@@ -408,7 +408,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Join the two bays under one roof and inset both apertures behind a sill.
 3. **Surface and light**  Keep the openings dark, with pale plate edges and short cyan guide lights.
 4. **In context**  Do not obscure the cue for incoming drones during a pursuit.
-5. **Change**  Join the twin bays under one armoured roof with dark apertures and recessed guide lights.
+5. **Change**  ~~Join the twin bays under one armoured roof with dark apertures and recessed guide lights.~~
 
 ### F041
 
@@ -418,7 +418,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Close the central well and build a deep, tiled refractory throat.
 3. **Surface and light**  Concentrate amber-white heat behind soot-darkened, stepped refractory tile faces.
 4. **In context**  Keep the orange core identifiable after the shield opens at pursuit range.
-5. **Change**  Close the pinhole and step dark refractory tiles down to a luminous amber throat.
+5. **Change**  ~~Close the pinhole and step dark refractory tiles down to a luminous amber throat.~~
 
 ### F042
 
@@ -458,7 +458,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Overlap the leaves and extend an annular skirt back to the target housing.
 3. **Surface and light**  Alternate graphite facets and worn edge strips with dark occlusion between leaves.
 4. **In context**  Keep the disc seated across round and rectangular faces until their interlock releases.
-5. **Change**  Overlap armoured leaves inside a rearward skirt that meets each protected face.
+5. **Change**  ~~Overlap armoured leaves inside a rearward skirt that meets each protected face.~~
 
 ### F046
 
@@ -508,7 +508,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Capture the rotating crystal between aligned bearings inside a deep optical cradle.
 3. **Surface and light**  Use alternating dark violet facets with narrow luminous seams and shadowed metal bearings.
 4. **In context**  Check the refracting crystal at both ends of its movement and at mid-turn.
-5. **Change**  Seat the faceted violet crystal in aligned bearings and verify rotation within its cradle.
+5. **Change**  ~~Seat the faceted violet crystal in aligned bearings and verify rotation within its cradle.~~
 
 ### F051
 
@@ -518,7 +518,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Extend its shoulder into a flanged adaptor that reaches the module back.
 3. **Surface and light**  Place dark, occluded seals between broad brushed shoulders and narrow copper service bands.
 4. **In context**  Protect the front sight line and keep the adaptor with the destroyed assembly.
-5. **Change**  Extend a flanged shoulder to each projecting face and measure contact on assembled bosses.
+5. **Change**  ~~Extend a flanged shoulder to each projecting face and measure contact on assembled bosses.~~
 
 ### F052
 
@@ -528,7 +528,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Give the reflector a ribbed back, central hub and reinforced outer lip.
 3. **Surface and light**  Contrast a subdued silver reflector with a dark central feed and supporting ribs.
 4. **In context**  Preserve the spare dish pivot and thin edge profile in side views.
-5. **Change**  Rib the reflector back and join the rim to a shadowed central feed.
+5. **Change**  ~~Rib the reflector back and join the rim to a shadowed central feed.~~
 
 ### F053
 
@@ -538,7 +538,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Dish the petals into a continuous backing bowl around a smaller collector.
 3. **Surface and light**  Separate angled bronze facets with cooler dark seams and a warm central highlight.
 4. **In context**  Keep the collector discernible as the shutters clear against the bright desert.
-5. **Change**  Dish the bronze mirrors around a smaller collector and close gaps behind the petals.
+5. **Change**  ~~Dish the bronze mirrors around a smaller collector and close gaps behind the petals.~~
 
 ### F054
 
@@ -558,7 +558,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Set a convex optical face deep inside an overlapping aperture and heat shield.
 3. **Surface and light**  Layer amber glass, a smaller hot centre and a dark, heat-stained outer lip.
 4. **In context**  Preserve the thermal sweep origin and clear shot from the pilot’s camera.
-5. **Change**  Set a convex amber centre inside overlapping aperture leaves and a dark heat shield.
+5. **Change**  ~~Set a convex amber centre inside overlapping aperture leaves and a dark heat shield.~~
 
 ### F056
 
@@ -568,7 +568,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Twist the blades between the hub and deep outer shroud.
 3. **Surface and light**  Use worn steel on blade edges against a dark teal well with a small hub light.
 4. **In context**  Balance the turning face around the existing axis without wobble.
-5. **Change**  Twist worn steel vanes into a recessed shroud around a smaller, centred teal hub.
+5. **Change**  ~~Twist worn steel vanes into a recessed shroud around a smaller, centred teal hub.~~
 
 ### F057
 
