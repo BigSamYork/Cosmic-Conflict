@@ -62,9 +62,7 @@ func run() -> void:
 	game._update_camera()
 	check(normal.y.dot(game.camera.global_basis.y) > 0.98 and game.flight.deflect_projectile(), "Reduced motion keeps the canopy level and preserves roll protection")
 	await check_instruments(game)
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await preload("res://tests/native_render.gd").close_game(game)
 	print("PILOT_AVIONICS_RENDER_FAILURES=", failures)
 	quit(failures)
 
