@@ -17,9 +17,14 @@ void fragment() {
 	vec3 sight = VIEW - axis * dot(VIEW, axis);
 	float center = max(dot(normalize(NORMAL), sight) / max(length(sight), 0.001), 0.0);
 	float profile = center * center;
-	float light = corona ? 0.31 * profile * profile : 1.28 * profile;
+	float light = corona ? 0.45 * profile * mix(0.24, 1.0, profile) : 1.28 * profile;
 	float fade = smoothstep(0.0, 0.026, UV.y) * (1.0 - smoothstep(0.965, 1.0, UV.y));
-	vec3 hue = corona ? vec3(1.0, 0.018, 0.006) : mix(vec3(1.0, 0.047, 0.012), vec3(1.0, 0.68, 0.43), profile * profile);
+	vec3 hue = corona ? vec3(1.0, 0.018, 0.006) : mix(vec3(1.0, 0.047, 0.012), vec3(1.0, 0.55, 0.33), profile * profile);
 	ALBEDO = radiance(hue * light * distance_fade * fade);
+	// The sRGB target adds directly to the bright mist, clipping all
+	// three channels of a hot core to white. Keep the surrounding tint.
+	if (OUTPUT_IS_SRGB) {
+		ALBEDO *= vec3(0.94, 0.58, 0.44);
+	}
 	ALPHA = 1.0;
 }

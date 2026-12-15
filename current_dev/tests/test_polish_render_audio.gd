@@ -138,8 +138,7 @@ func verify_visuals() -> void:
 	await verify_boss_score(game)
 	await verify_boss_radio(game)
 	await verify_cabin_signal(game)
-	game.queue_free()
-	await process_frame
+	await preload("res://tests/native_render.gd").close_game(game)
 
 func verify_boss_score(game: Node3D) -> void:
 	game.campaign.sector = "ignis"
@@ -215,7 +214,8 @@ func verify_boss_radio(game: Node3D) -> void:
 	check(voice.player.stream_paused and radio.stream_paused and absf(radio.get_playback_position() - paused_at) < 0.08, "Pausing holds both voices mid-sentence")
 	game.resume_flight()
 	await finish_recording(voice.player)
-	await create_timer(0.4).timeout
+	# Restoring 16 dB at 36 dB/s takes just over 0.44 seconds.
+	await create_timer(0.55).timeout
 	check(radio.playing and is_equal_approx(radio.volume_db, solo_db) and voice.mix_speaking, "The foreground warning ends and the boss regains its solo level while the soundtrack stays ducked")
 	game.boss.advance(60, game.camera.global_position, Vector3.ZERO)
 	var sac: BossPart = game.boss.parts[0]
@@ -262,9 +262,18 @@ func verify_cabin_signal(game: Node3D) -> void:
 	check(not signal_fx.visible and not signal_fx.running and signal_fx.score_gain == 1, "Cancellation clears the lens and restores the music")
 
 func finish_recording(player: AudioStreamPlayer) -> void:
+	# The mixer runs independently of the frame timer. A reaction can
+	# immediately reuse this player, so watch the original stream only.
+	var clip := player.stream
 	if player.playing:
-		player.seek(maxf(0.0, player.stream.get_length() - 0.10))
-	await create_timer(0.45).timeout
+		player.seek(maxf(0.0, clip.get_length() - 0.10))
+		var deadline := Time.get_ticks_msec() + 2000
+		while player.playing and player.stream == clip and Time.get_ticks_msec() < deadline:
+			await process_frame
+		check(not player.playing or player.stream != clip, "Radio recording reaches its end")
+	# Deliver finished and allow ComputerVoice to start the next cue.
+	await process_frame
+	await process_frame
 
 func capture(game: Node3D, name: String) -> void:
 	await process_frame

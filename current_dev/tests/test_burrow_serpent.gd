@@ -197,6 +197,6 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(surface_hit(game.burrow_serpent) and game.burrow_serpent.state == BurrowSerpent.State.BURIED, "A new sortie restores intact terrain and a fresh encounter")
-	game.free()
+	await preload("res://tests/native_render.gd").close_game(game)
 	print("BURROW_SERPENT_FAILURES=", failures)
 	quit(failures)

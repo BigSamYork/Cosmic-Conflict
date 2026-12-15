@@ -49,8 +49,16 @@ func verify_playback() -> void:
 	var pitch := sound.engine_voice.pitch_scale
 	sound.update_engine("engine_surface", 85)
 	check(sound.engine_voice.playing and sound.engine_voice.pitch_scale > pitch, "Engine pitch should follow flight speed")
-	await create_timer(0.20).timeout
-	var peak := AudioServer.get_bus_peak_volume_left_db(bus, 0)
+	# A slow first frame can exhaust a scene timer before the audio thread
+	# has mixed any samples. Sample the engine bus on the audio clock.
+	var started := Time.get_ticks_msec()
+	var peak := -200.0
+	while Time.get_ticks_msec() - started < 1000:
+		await process_frame
+		if sound.engine_voice.get_playback_position() >= 0.15:
+			peak = AudioServer.get_bus_peak_volume_left_db(bus, 0)
+			if peak > -65:
+				break
 	check(peak > -65 and sound.engine_voice.get_playback_position() > 0, "Engine should produce audible samples before master mute")
 	sound.update_engine("engine_space", 65)
 	check(sound.engine_voice.stream == SynthAudio.cue_stream("engine_space") and sound.engine_voice.stream.loop, "Orbital flight should switch to the looping space engine")
@@ -77,7 +85,10 @@ func verify_playback() -> void:
 	sound.stop_all()
 	check(not sound.engine_voice.playing, "Leaving flight should stop its engine")
 	sound.queue_free()
+	if ui != null:
+		ui.queue_free()
 	hud.queue_free()
 	await process_frame
+	await preload("res://tests/native_render.gd").wait_for_mix(self)
 	AudioServer.remove_bus(bus)
 	print("Native SFX mix peak ", peak, " dB")

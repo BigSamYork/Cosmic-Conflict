@@ -4951,6 +4951,20 @@ func _run_campaign_automation() -> void:
 		Engine.time_scale = 1.0 if automation_realtime else 4.0
 		_new_campaign("ignis")
 	if mode == Mode.FLIGHT:
+		# During ground flight, a wide sweep of the reticle can steer the
+		# ship into scenery. Strafe independently within the main lane.
+		if campaign.phase.begins_with("ground") and not automation_hazard:
+			var stick := sin(flight.elapsed * 1.4) * 0.20
+			if surface_events.warning():
+				var obstacle := camera.to_local(surface_events.effect.global_position)
+				stick = 0.29 if obstacle.x < 0.0 else -0.29
+			Input.action_press("strafe_left", maxf(0.0, -stick))
+			Input.action_press("strafe_right", maxf(0.0, stick))
+			Input.action_press("strafe_up", 0.38)
+		else:
+			Input.action_release("strafe_left")
+			Input.action_release("strafe_right")
+			Input.action_release("strafe_up")
 		_automated_aim()
 	if automation_stage == 1 and mode == Mode.MARKET:
 		if campaign.last_result != "completed":

@@ -22,6 +22,7 @@ func verify_exhaust() -> void:
 				steady = steady and at.z > 1.00 and at.z < 1.12 and absf(at.x) < 0.16
 			else:
 				steady = steady and FleetArt.engine_ports("pirate").has(wake.position)
+		steady = steady and roots.size() == 2 and roots[0].distance_to(roots[1]) > 0.1
 		pilot.stun()
 		pilot.advance(0.23, Vector3.ZERO, Vector3.ZERO)
 		var dim := true
@@ -115,7 +116,7 @@ func run() -> void:
 	check(pirate.expired and pirate.collision_layer == 0 and not pirate.visible, "Escaping pirates retire without a bounty or lingering collider")
 	belt.queue_free()
 	await process_frame
-	var scene: PackedScene = load("res://main.tscn")
+	var scene: PackedScene = preload("res://main.tscn")
 	var game: Node3D = scene.instantiate()
 	root.add_child(game)
 	await process_frame

@@ -1355,10 +1355,13 @@ artifact and continues to publish the desktop releases.
 Native render validation supports `-- --smoke-test` or `-- --benchmark`.
 `-- --campaign-test` flies all six sectors and twelve bosses, then exercises the
 final debrief, retirement, exact reload, separate assisted records, next-tour
-reset and another departure. It uses an isolated campaign and adjacent Hall of
-Fame, never normal records. Add `--validation-tour=5 --validation-ship=emergency`
-to play the capped-health campaign with a baseline Rescue Skiff; earlier-tour
-counters are an explicitly labeled validation fixture, not fake gameplay results.
+reset and another departure. On the standard ground route the test pilot
+uses independent strafe inputs to stay in the flight lane while aiming at
+targets along its banks and moving away from surface warnings. Collision and
+damage checks stay active. It uses an isolated campaign and adjacent Hall of
+Fame. Add `--validation-tour=5 --validation-ship=emergency` to play the
+capped-health campaign with a baseline Rescue Skiff. The test identifies
+earlier-tour counters as fixture data.
 This accelerated functional test is not performance evidence. The focused/native
 screen test is `--script res://tests/test_campaign_completion.gd`; native runs can
 use `-- --capture-dir=C:\existing\folder` to retain the new screens.
