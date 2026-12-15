@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 15 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 26 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -138,7 +138,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Use one offset chin fairing and cropped, reinforced wings around a smaller canopy.
 3. **Surface and light**  Use mismatched oxide-red panel replacements over darker, worn framing.
 4. **In context**  Keep the crooked outline visible against the belt at bounty distance.
-5. **Change**  Build a reinforced asymmetric chin and offset worn panels under a compact cockpit.
+5. **Change**  ~~Build a reinforced asymmetric chin and offset worn panels under a compact cockpit.~~
 
 ### F014
 
@@ -148,7 +148,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Open the starboard landing strip and terrace the port island into one hull.
 3. **Surface and light**  Set a charcoal landing surface against cool armour with small, recessed edge lights.
 4. **In context**  Keep the shield fitted around the broad deck and the rear opening readable.
-5. **Change**  Clear the landing strip, terrace the island and recess edge markers into the aft deck.
+5. **Change**  ~~Clear the landing strip, terrace the island and recess edge markers into the aft deck.~~
 
 ### F015
 
@@ -158,7 +158,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Narrow the nacelles and fair a wider chilled shoulder into their sides.
 3. **Surface and light**  Break the pale thermal coating with a blue belt and shaded intake recesses.
 4. **In context**  Preserve dark separation between nacelles against the bright glacier horizon.
-5. **Change**  Narrow both nacelles around broader pale shoulders with deep shaded intake lips.
+5. **Change**  ~~Narrow both nacelles around broader pale shoulders with deep shaded intake lips.~~
 
 ### F016
 
@@ -168,7 +168,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Sink the engines into swept shoulders under a low, continuous canopy.
 3. **Surface and light**  Use a graphite-violet glaze, smoky glazing and narrow, dim magenta slits.
 4. **In context**  Keep the cloak’s outward wave aligned to the span of a single surface.
-5. **Change**  Embed paired drives and smoked glazing into one swept violet hull with recessed vents.
+5. **Change**  ~~Embed paired drives and smoked glazing into one swept violet hull with recessed vents.~~
 
 ### F017
 
@@ -178,7 +178,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Loft a curved, tapered tip with a consistent chord and recessed tip lamps.
 3. **Surface and light**  Trace the marine-blue sweep with restrained ivory edging and pinpoint navigation lights.
 4. **In context**  Retain wingtip landmarks at both forked bolt origins during banking.
-5. **Change**  Rebuild both curved tips with positive chord and inset lamps aligned to the forked effects.
+5. **Change**  ~~Rebuild both curved tips with positive chord and inset lamps aligned to the forked effects.~~
 
 ### F018
 
@@ -188,7 +188,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Merge the outer nacelles with the wing and cant the shorter tails outward.
 3. **Surface and light**  Use darker teal shoulders and salt-pale leading edges to separate the heavier wing.
 4. **In context**  Keep the heavier silhouette distinct behind the curved shield.
-5. **Change**  Carry the heavy drives into swept teal shoulders and angle the abbreviated tails outward.
+5. **Change**  ~~Carry the heavy drives into swept teal shoulders and angle the abbreviated tails outward.~~
 
 ### F019
 
@@ -198,7 +198,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Stagger and curve the vanes around a single carapace with narrow sensor recesses.
 3. **Surface and light**  Let muted green fins emerge from the shaded joints of sand-coloured armour.
 4. **In context**  Retain six discernible tips during oblique approaches over dunes.
-5. **Change**  Fit six curved vanes around a sand-coloured carapace with recessed optical slits.
+5. **Change**  ~~Fit six curved vanes around a sand-coloured carapace with recessed optical slits.~~
 
 ### F020
 
@@ -208,7 +208,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Surround the outboard drives with broad armour flanks above swept vanes.
 3. **Surface and light**  Break ochre side plates with charcoal joints and a deeper, oxidised green underside.
 4. **In context**  Keep the outer pairs visible, while maintaining clearance within the shield.
-5. **Change**  Build ochre side armour over the drives and leave the outer swept vanes visible.
+5. **Change**  ~~Build ochre side armour over the drives and leave the outer swept vanes visible.~~
 
 ### F021
 
@@ -218,7 +218,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Break the cabin into inset window bays over a cargo sill with side access panels.
 3. **Surface and light**  Use dark passenger glazing, an ivory sill and thin amber guidance lamps.
 4. **In context**  Keep the deck silhouette recognisable in both civilian convoys and city passes.
-5. **Change**  Separate dark passenger windows above a cargo sill with fitted hatches and inset lamps.
+5. **Change**  ~~Separate dark passenger windows above a cargo sill with fitted hatches and inset lamps.~~
 
 ### F022
 
@@ -228,7 +228,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Replace the dome with a recessed sensor and integrate the flanks into a forked bow.
 3. **Surface and light**  Reserve the rose glow for small sensor apertures in dark violet composite.
 4. **In context**  Preserve bilateral cues and the wing width during a web deployment.
-5. **Change**  Form a forked bow around a recessed sensor and preserve the web deployment span.
+5. **Change**  ~~Form a forked bow around a recessed sensor and preserve the web deployment span.~~
 
 ### F023
 
@@ -238,7 +238,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Use low shoulder plates placed against each host instead of duplicating drives.
 3. **Surface and light**  Shade the lower lip against the host and use subdued graphite over bronze edges.
 4. **In context**  Test shoulder contact on every heavy host and avoid moving the shield centre.
-5. **Change**  Fit low, dark-edged shoulder panels to each host and verify contact under the shield.
+5. **Change**  ~~Fit low, dark-edged shoulder panels to each host and verify contact under the shield.~~
 
 ### F024
 

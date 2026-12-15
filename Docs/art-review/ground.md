@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 43 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 47 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -1428,7 +1428,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Join wheel cheeks to open drum cradles and enclose the beacon.
 3. **Surface and light**  Brush rotating faces, shade bearing pockets and restrain the beacon.
 4. **In context**  Align wheels and rope exits with the traveling bridge and load.
-5. **Change**  Seat the wheelsets, drums, cable guides and caged lamp in one carriage.
+5. **Change**  ~~Seat the wheelsets, drums, cable guides and caged lamp in one carriage.~~
 
 ### G143
 
@@ -1438,7 +1438,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Fit shoulder cups, seated elbow, finger joints and broader articulated ankles.
 3. **Surface and light**  Use dark flexible seals between matte primer shells and brushed pivots.
 4. **In context**  Keep the moving arm socket aligned in repair and greeting poses.
-5. **Change**  Fit the articulated arm socket and rebuild the fixed hand and leg joints.
+5. **Change**  ~~Fit the articulated arm socket and rebuild the fixed hand and leg joints.~~
 
 ### G144
 
@@ -1448,7 +1448,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Use crossed link pairs anchored to runners above and below.
 3. **Surface and light**  Inset steel pivot caps in darker linkage plates with subdued yellow paint.
 4. **In context**  Keep the platform seated on its links through the existing lift animation.
-5. **Change**  Align paired scissor pivots and fit deck runners, guards and a control box.
+5. **Change**  ~~Align paired scissor pivots and fit deck runners, guards and a control box.~~
 
 ### G145
 
@@ -1458,7 +1458,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Wrap linked tracks around seated wheels and center a recessed turntable.
 3. **Surface and light**  Separate rubber pads and brushed rims from worn protective covers.
 4. **In context**  Maintain deck contact and align the independently rotating manipulator.
-5. **Change**  Join wheel banks with tread belts and frame the manipulator bearing.
+5. **Change**  ~~Join wheel banks with tread belts and frame the manipulator bearing.~~
 
 ### G146
 

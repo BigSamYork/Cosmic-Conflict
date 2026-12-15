@@ -1,6 +1,6 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 73 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 76 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
@@ -318,7 +318,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Concentrate reflected light near contact and cool the flash as it decays.
 3. **Surface and light**  Give the bright contact a softer, cooler decay across nearby surfaces.
 4. **In context**  Constrain the flash to the current light pool and falloff window.
-5. **Change**  Add temperature decay to pooled flashes and verify all three light budgets.
+5. **Change**  ~~Add temperature decay to pooled flashes and verify all three light budgets.~~
 
 ### E032
 
@@ -328,7 +328,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Center the torn edge on each strike and confine spall to the local surface.
 3. **Surface and light**  Break the soot lip into dull steel edges with isolated hot embers.
 4. **In context**  Anchor scars during motion and repair while limiting overlap from repeated hits.
-5. **Change**  Constrain soot and torn edges around the impact and verify hangar repair removal.
+5. **Change**  ~~Constrain soot and torn edges around the impact and verify hangar repair removal.~~
 
 ### E033
 
@@ -338,7 +338,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Reduce the wound footprint and draw finer gravity-driven rivulets.
 3. **Surface and light**  Use a dark central tear with subtle wet glints along tension edges.
 4. **In context**  Keep surface drips grounded and suppress the downward pull on orbital wounds.
-5. **Change**  Localize tissue tears and compare gravity-driven streaks against suspended orbital wounds.
+5. **Change**  ~~Localize tissue tears and compare gravity-driven streaks against suspended orbital wounds.~~
 
 ### E034
 

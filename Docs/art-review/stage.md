@@ -1,12 +1,24 @@
 # Materials, lighting, cinematics and hangar
 
-[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 25 / 59 completed
+[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 32 / 59 completed
 
 Shared finishes, work lights, opening and closing shots, standby feeds, service bays and traffic.
 
 **Starting frames**
 
 [Clinic And Raiders](views/before-stage-clinic-and-raiders.jpg) · [Departure](views/before-stage-departure.jpg) · [Hangar](views/before-stage-hangar.jpg) · [Prologue](views/before-stage-prologue.jpg) · [V123 Ending](views/before-stage-v123-ending.jpg) · [V123 Intro](views/before-stage-v123-intro.jpg) · [V123 Overlay](views/before-stage-v123-overlay.jpg) · [V123 Station](views/before-stage-v123-station.jpg) · [V123 Textures](views/before-stage-v123-textures.jpg)
+
+**Revised frames**
+
+[Lighting](views/after-stage-lighting.jpg) · [Repairs](views/after-stage-repairs.jpg) · [Service](views/after-stage-service.jpg) · [Terminal](views/after-stage-terminal.jpg)
+
+## Implementation and checks
+
+- The two repair views use the same position in the port strike bay. The comparison follows the drone and technician when they move. The traveling shot uses each build’s actual crane mount.
+- The mesh cut now interpolates each triangle that crosses the seam. The jack stand samples the underside and the two arm links meet at an elbow calculated from the measured work point. A separate fan tracks the surface below the inspection drone.
+- The motion study checks both heavy ships for 60 simulated seconds each. It measures a minimum clearance of 1.03 m around the tracked bases and a minimum 3.64 m margin to the platform edges. A further 120 samples check the lift rider, both crane endpoints, the welding joints, the inspection lenses and each arrival.
+- The valve, falling drop and reflected ripple use a common impact time. Ray tests against the imported deck check both ends of each leak. The lighting study shows cloak discharge over 0.48 s and the same dark scene with the headlamp off and on.
+- [Run the station checks](../../current_dev/tests/test_radar_rocks_hangar.gd) with Godot 4.7 from `current_dev` using `godot --headless --script res://tests/test_radar_rocks_hangar.gd`.
 
 ## Five rounds
 
@@ -88,7 +100,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Follow the spine outward in a broken front.
 3. **Surface and light**  Use a short reflected flash and cooler edge scatter.
 4. **In context**  Keep the reveal in sync with restored visibility.
-5. **Change**  Contour the wave across hull panels and let it dissipate without washing out paint.
+5. **Change**  ~~Contour the wave across hull panels and let it dissipate without washing out paint.~~
 
 ### S009
 
@@ -128,7 +140,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Place a central pool inside a wider peripheral cone.
 3. **Surface and light**  Retain detail on ice and pale hulls near the lamp.
 4. **In context**  Keep the headlight optional and preserve the sightline near moving targets.
-5. **Change**  Shape the headlight falloff and control glare on nearby surfaces.
+5. **Change**  ~~Shape the headlight falloff and control glare on nearby surfaces.~~
 
 ### S013
 
@@ -258,7 +270,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Anchor spars to the actual cross-section and cradle the detached piece.
 3. **Surface and light**  Char the open seam and dull the exposed conductor tips.
 4. **In context**  Check left and right hull sections at every repair slip and on all three hull types.
-5. **Change**  Join exposed ribs to damaged hulls and place broken panels on framed dollies.
+5. **Change**  ~~Join exposed ribs to damaged hulls and place broken panels on framed dollies.~~
 
 ### S026
 
@@ -268,7 +280,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Brace decks and keep the crosses seated throughout vertical motion.
 3. **Surface and light**  Contrast worn steel, dark slides and ochre edge paint.
 4. **In context**  Inspect both travel limits with workers and the adjacent ship.
-5. **Change**  Brace service platforms and keep the lift, linkages and crew connected through travel.
+5. **Change**  ~~Brace service platforms and keep the lift, linkages and crew connected through travel.~~
 
 ### S027
 
@@ -338,7 +350,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Carry the base through the ring and connect each bearing to a pedestal.
 3. **Surface and light**  Recess the mounting plates under the brighter moving hardware.
 4. **In context**  Check clearance through full rotations from the outside approach.
-5. **Change**  Seat the radial mounts, brace the side dishes and expose their moving faces.
+5. **Change**  ~~Seat the radial mounts, brace the side dishes and expose their moving faces.~~
 
 ### S034
 
@@ -368,7 +380,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Anchor a deep tray on a supported service shelf outside the moving lanes.
 3. **Surface and light**  Place curved sage blades in a moist root bed and dry a few tips.
 4. **In context**  Check the planter from the berth and clear it through hangar camera pans.
-5. **Change**  Support the clinic tray and grow clustered, tapered reeds from a recessed bed.
+5. **Change**  ~~Support the clinic tray and grow clustered, tapered reeds from a recessed bed.~~
 
 ### S037
 
@@ -498,7 +510,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Link shoulder, elbow and hand to the worker and seat both feet.
 3. **Surface and light**  Add joint seals and dark hose loops to the bright casing.
 4. **In context**  Inspect the hand and working tip throughout the lift cycle.
-5. **Change**  Integrate the moving arm with its body, tool and support deck.
+5. **Change**  ~~Integrate the moving arm with its body, tool and support deck.~~
 
 ### S050
 
