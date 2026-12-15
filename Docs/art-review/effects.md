@@ -1,6 +1,6 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 0 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 18 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
@@ -178,7 +178,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Emit a faint scanning fan with persistent edges from the thermal lens.
 3. **Surface and light**  Blend low-intensity warm scatter into the three targeting lanes.
 4. **In context**  Sustain all three lanes for 1.6 seconds with a softer crest before discharge.
-5. **Change**  Project three tapered preview lanes from the lens and remove them at ignition.
+5. **Change**  ~~Project three tapered preview lanes from the lens and remove them at ignition.~~
 
 ### E018
 
@@ -188,7 +188,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Spread incandescence around a single core threaded through the emitter.
 3. **Surface and light**  Carry a pale hot stripe inside the red thermal haze.
 4. **In context**  Preserve the three second arc and fade the volume around the pilot.
-5. **Change**  Replace three rails with one thermal channel and inspect head-on clipping across the arc.
+5. **Change**  ~~Replace three rails with one thermal channel and inspect head-on clipping across the arc.~~
 
 ### E019
 
@@ -198,7 +198,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Reduce visible tube edges with an optically dense center and soft corona.
 3. **Surface and light**  Let a crimson envelope attenuate quickly outside the near-white center.
 4. **In context**  Keep the two eye paths distinguishable at emergence and through their close pass.
-5. **Change**  Soften and taper both eye discharges while retaining their original endpoints.
+5. **Change**  ~~Soften and taper both eye discharges while retaining their original endpoints.~~
 
 ### E020
 
@@ -528,7 +528,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Bind a single tapered heating channel to the moving emitter.
 3. **Surface and light**  Use a white spine diffusing outward through turbulent amber haze.
 4. **In context**  Track the full lateral sweep and fade near the pilot without masking cover.
-5. **Change**  Sweep one amber heat channel and verify the firing path respects cover.
+5. **Change**  ~~Sweep one amber heat channel and verify the firing path respects cover.~~
 
 ### E053
 
@@ -548,7 +548,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Use a transparent shaft and draw the source separately at head-on angles.
 3. **Surface and light**  Shape a hot center with rapid camera-proximity fade and pale solar glare.
 4. **In context**  Retain the source when aimed at the cockpit and stop the shaft at cover.
-5. **Change**  Fade the near solar shaft and verify an unobstructed cockpit directly under the lance.
+5. **Change**  ~~Fade the near solar shaft and verify an unobstructed cockpit directly under the lance.~~
 
 ### E055
 
@@ -568,7 +568,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Separate two coherent energy cores through their crossing paths.
 3. **Surface and light**  Reduce near-camera opacity and leave a diffuse corona on each arm.
 4. **In context**  Keep both rays visible through convergence and avoid additive wash at the crossing.
-5. **Change**  Blend two soft solar channels and inspect the crossing for opaque cockpit wedges.
+5. **Change**  ~~Blend two soft solar channels and inspect the crossing for opaque cockpit wedges.~~
 
 ### E057
 
@@ -598,7 +598,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Keep only the illuminated core and a soft cold scattering volume.
 3. **Surface and light**  Fade the near section and retain the distant glacial emitter.
 4. **In context**  Preserve a bright source through head-on approach without whiteout on pale ground.
-5. **Change**  Render a blue-white scattering channel and check the glacial source through a direct encounter.
+5. **Change**  ~~Render a blue-white scattering channel and check the glacial source through a direct encounter.~~
 
 ### E060
 
@@ -618,7 +618,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Narrow the active columns around their paired tracked axes.
 3. **Surface and light**  Blend pale centers into cool edges with short refractive highlights.
 4. **In context**  Maintain two distinct axes and soften the intersection through the full crossing.
-5. **Change**  Soften both icy beams and inspect their crossing from the pilot’s position.
+5. **Change**  ~~Soften both icy beams and inspect their crossing from the pilot’s position.~~
 
 ### E062
 
@@ -638,7 +638,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Confine the visible ray to a slender channel with a bright source.
 3. **Surface and light**  Taper sapphire and violet edge dispersion before reaching the camera.
 4. **In context**  Retain the emitter through direct approach and avoid opaque clipping on nearby glass.
-5. **Change**  Feather a violet spectral fringe and verify no opaque wedge appears head-on.
+5. **Change**  ~~Feather a violet spectral fringe and verify no opaque wedge appears head-on.~~
 
 ### E064
 
@@ -648,7 +648,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Maintain intersecting cores with narrow optical fringes.
 3. **Surface and light**  Keep the crossing translucent enough to see the radar source.
 4. **In context**  Keep both violet arms readable at the crossing and stop each one at cover.
-5. **Change**  Cross two partially transparent violet channels and test each beam against cover.
+5. **Change**  ~~Cross two partially transparent violet channels and test each beam against cover.~~
 
 ### E065
 
@@ -658,7 +658,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Follow the moving emitter with one coherent plasma filament.
 3. **Surface and light**  Shift the violet fringe along a white center instead of drawing rails.
 4. **In context**  Follow the moving source smoothly while sweeping across the camera and skyline.
-5. **Change**  Project a single violet sweep and check source tracking through the whole pass.
+5. **Change**  ~~Project a single violet sweep and check source tracking through the whole pass.~~
 
 ### E066
 
@@ -678,7 +678,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Let a fine beam sweep under a wider translucent phase fringe.
 3. **Surface and light**  Fade the fringe by view angle and attenuate it near the cockpit.
 4. **In context**  Fade the near section continuously as the beam sweeps across the canopy.
-5. **Change**  Move a soft interference fringe with the rake and inspect near-camera fade.
+5. **Change**  ~~Move a soft interference fringe with the rake and inspect near-camera fade.~~
 
 ### E068
 
@@ -768,7 +768,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Unify the active sweep around one turbulent forward path.
 3. **Surface and light**  Use soft aqua scattering around a narrow bright filament.
 4. **In context**  Keep one bright axis across the lateral sweep and fade near the cockpit.
-5. **Change**  Render one coherent aqua filament and verify smooth near-camera attenuation.
+5. **Change**  ~~Render one coherent aqua filament and verify smooth near-camera attenuation.~~
 
 ### E077
 
@@ -788,7 +788,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Confine both arcs to their actual sweeping paths.
 3. **Surface and light**  Wrap a wavering electrical sheath around the blue discharge cores.
 4. **In context**  Track two distinct axes past one another without obscuring the safe edges.
-5. **Change**  Cross two narrow electric sheaths and inspect visibility at their brightest intersection.
+5. **Change**  ~~Cross two narrow electric sheaths and inspect visibility at their brightest intersection.~~
 
 ### E079
 
@@ -798,7 +798,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Resolve the turbine flash and the bolt as separate luminous features.
 3. **Surface and light**  Fade the bolt near the viewer and retain a sharp electric core.
 4. **In context**  Preserve a legible distant source when the central bolt crosses the camera.
-5. **Change**  Separate the turbine flare from the soft electric shaft and inspect head-on clipping.
+5. **Change**  ~~Separate the turbine flare from the soft electric shaft and inspect head-on clipping.~~
 
 ### E080
 
@@ -818,7 +818,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Sweep one focused light column with narrow thermal scatter.
 3. **Surface and light**  Keep a nearly white center and sparse gold fringe against dusty skies.
 4. **In context**  Fade the near field during the full lateral crossing against bright terrain.
-5. **Change**  Taper the gold channel and check the camera stays clear across the entire sweep.
+5. **Change**  ~~Taper the gold channel and check the camera stays clear across the entire sweep.~~
 
 ### E082
 
@@ -828,7 +828,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Join each lens source to one converging ray.
 3. **Surface and light**  Keep the two centers distinct under an attenuated warm halo.
 4. **In context**  Keep the two beams legible at convergence and avoid a solid yellow flash.
-5. **Change**  Attenuate paired gold rays at the crossing and test independent cover clipping.
+5. **Change**  ~~Attenuate paired gold rays at the crossing and test independent cover clipping.~~
 
 ### E083
 
@@ -868,7 +868,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Use a narrow radiant path and retain the emitter on axis.
 3. **Surface and light**  Feather the shaft near the pilot and hold amber around the origin.
 4. **In context**  Keep the golden source visible on axis without a near-plane wedge.
-5. **Change**  Feather the golden shaft near the pilot and verify the obelisk remains visible.
+5. **Change**  ~~Feather the golden shaft near the pilot and verify the obelisk remains visible.~~
 
 ### E087
 

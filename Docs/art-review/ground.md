@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 0 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 2 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -1338,7 +1338,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Curve and taper each blade around a folded midrib.
 3. **Surface and light**  Add shaded root gradients, fine blade highlights and occasional dry tips.
 4. **In context**  Allow the same wind bending, distance fade and flattening under the serpent.
-5. **Change**  Curve the bank grasses into folded blades with deeper root shading.
+5. **Change**  ~~Curve the bank grasses into folded blades with deeper root shading.~~
 
 ### G134
 
@@ -1388,7 +1388,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Phase flutter across the folded leaves and lock their roots.
 3. **Surface and light**  Soften edge glare and scatter muted green light through the tip.
 4. **In context**  Respect reduced motion and thin distant blades before individual tips flicker.
-5. **Change**  Vary tip flutter and translucency along rooted blades and retain the distance fade.
+5. **Change**  ~~Vary tip flutter and translucency along rooted blades and retain the distance fade.~~
 
 ### G139
 
