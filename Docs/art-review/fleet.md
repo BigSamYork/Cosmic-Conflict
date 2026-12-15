@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 11 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 15 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -98,7 +98,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Use a short, broad cockpit sill, cropped tail surfaces and a compact wing.
 3. **Surface and light**  Use pale training panels and a restrained yellow flash against dark structural roots.
 4. **In context**  Keep the short profile inside the training range’s existing contact envelope.
-5. **Change**  Lower the glazed cabin and reprofile the trainer wing and tail around a shaded sill.
+5. **Change**  ~~Lower the glazed cabin and reprofile the trainer wing and tail around a shaded sill.~~
 
 ### F010
 
@@ -108,7 +108,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Continue a substantial transverse spar into the short drive casings.
 3. **Surface and light**  Separate intake shadow, brushed rim and heat-stained nozzle from the blue cowling.
 4. **In context**  Show the two intakes head-on, including at the start of an afterburner pass.
-5. **Change**  Connect the blue drives with a wide spar and separate intake lips from dark throats.
+5. **Change**  ~~Connect the blue drives with a wide spar and separate intake lips from dark throats.~~
 
 ### F011
 
@@ -118,7 +118,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Stretch the chine forward and sweep the wing into a tapered stern.
 3. **Surface and light**  Carry one muted vermilion stripe across pale panels, with dark wing-root creases.
 4. **In context**  Keep the swept span unmistakable during a bank against bright volcanic skies.
-5. **Change**  Stretch the nose and sweep striped wings into a tapered stern that reads while banking.
+5. **Change**  ~~Stretch the nose and sweep striped wings into a tapered stern that reads while banking.~~
 
 ### F012
 
@@ -128,7 +128,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Sink the glazing into the wedge and replace thin rods with flush fairings.
 3. **Surface and light**  Contrast a graphite centre with thin ochre insets and a shaded glass sill.
 4. **In context**  Preserve the broad triangular plan and ground-pass clearance using the existing wingspan.
-5. **Change**  Recess the canopy and replace hanging rods with fairings inside the triangular wing.
+5. **Change**  ~~Recess the canopy and replace hanging rods with fairings inside the triangular wing.~~
 
 ### F013
 

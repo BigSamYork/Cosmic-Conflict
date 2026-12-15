@@ -1,6 +1,6 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 58 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 64 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
@@ -68,7 +68,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Replace spokes with a short directional puff and an expanding energy core.
 3. **Surface and light**  Show brief hot sparks cooling through orange into transparent ash.
 4. **In context**  Expand briefly away from contact and fade before the next pooled event.
-5. **Change**  Replace the radial spokes with a fading flash and irregular ejecta aligned to the event.
+5. **Change**  ~~Replace the radial spokes with a fading flash and irregular ejecta aligned to the event.~~
 
 ### E007
 
@@ -138,7 +138,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Model a thin expanding disturbance with a broken luminous edge.
 3. **Surface and light**  Catch blue-white light in irregular filaments along the spherical wavefront.
 4. **In context**  Keep the growing front legible while it crosses the camera without blocking threats.
-5. **Change**  Render a broken spherical wavefront and verify cockpit visibility throughout the 220 metre expansion.
+5. **Change**  ~~Render a broken spherical wavefront and verify cockpit visibility throughout the 220 metre expansion.~~
 
 ### E014
 
@@ -348,7 +348,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Send short hot streaks along the ejection velocity with cooler metal flakes.
 3. **Surface and light**  Separate hot decaying fragments from a cooler gray vapor cloud.
 4. **In context**  Decelerate the spray and cool the brightest fragments first across quality tiers.
-5. **Change**  Shape sparks around their flight vectors and break up the cooler vapor.
+5. **Change**  ~~Shape sparks around their flight vectors and break up the cooler vapor.~~
 
 ### E035
 
@@ -358,7 +358,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Break up the outline of rotating grit and roll dust away from the strike.
 3. **Surface and light**  Vary mineral albedo by facet and shade the recessed dust side.
 4. **In context**  Roll fragments independently while dust expands, then fade the entire group.
-5. **Change**  Replace diamonds with angular mineral chips and mottled, rolling dust.
+5. **Change**  ~~Replace diamonds with angular mineral chips and mottled, rolling dust.~~
 
 ### E036
 
@@ -368,7 +368,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Stretch the first jet along impact pressure and taper secondary droplets.
 3. **Surface and light**  Use blood absorption in thick beads and finer translucent vapor at the edges.
 4. **In context**  Shed small drops early and slow the suspended mist before it disappears.
-5. **Change**  Launch narrow pressure jets into scattered droplets and verify a clean fade.
+5. **Change**  ~~Launch narrow pressure jets into scattered droplets and verify a clean fade.~~
 
 ### E037
 
@@ -378,7 +378,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Vary asymmetry, absorption and fractured mist coverage with particle phase.
 3. **Surface and light**  Feather mist into fine strands and vary wet highlights by droplet thickness.
 4. **In context**  Smooth the transition from dense drops to mist without popping near the camera.
-5. **Change**  Vary droplet profile, wet highlights and mist breakup over each particle’s lifetime.
+5. **Change**  ~~Vary droplet profile, wet highlights and mist breakup over each particle’s lifetime.~~
 
 ### E038
 
