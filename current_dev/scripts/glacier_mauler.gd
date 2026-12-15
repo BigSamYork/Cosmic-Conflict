@@ -41,22 +41,23 @@ func _ready() -> void:
 	mantle.rotation.x = -0.211
 	torso.add_child(head)
 	head.position = Vector3(0,2.27,3.059)
-	_pelt(head, "skull", Vector3(0,0.32,0))
+	_pelt(head, "skull", Art.SKULL_OFFSET)
 	head.add_child(jaw)
 	jaw.position = Art.HINGE
 	face = Art.part(head,"face")
 	Art.part(jaw,"jaw")
 	eyeshine = StandardMaterial3D.new()
 	eyeshine.roughness = 0.209
-	eyeshine.albedo_color = Color("#83532e")
+	eyeshine.albedo_color = Color("#563622")
 	eyeshine.emission_enabled = true
-	eyeshine.emission = Color("#815228")
+	eyeshine.emission = Color("#533219")
 	Art.part(head,"iris",eyeshine)
 	for side: float in [-1,1]:
 		var ear := _pelt(head,"ear",Vector3(side*1.248,1.366,-0.24))
 		ear.rotation.z = -side*0.336
-		var cheek := _pelt(head,"ruff",Vector3(side*1.21,0.032,0.588))
-		cheek.rotation.z = -side*0.204
+		var cheek := _pelt(head,"ruff",Vector3(side*1.159,0.054,0.419))
+		cheek.rotation.z = -side*0.053
+		cheek.rotation.y = -side*0.139
 		hind_legs.append(_limb("thigh"))
 		calves.append(_limb("calf"))
 		heels.append(_limb("paw"))
@@ -108,15 +109,35 @@ func _snowbank(age: float, reduced: bool) -> void:
 func _limb(key: String) -> Node3D:
 	var node := Node3D.new()
 	add_child(node)
-	_pelt(node,key,Vector3(0,0.112,0.078) if key=="paw" else Vector3.ZERO)
+	var pelt := _pelt(node,key,Vector3(0,0.112,0.078) if key=="paw" else Vector3.ZERO)
 	if key=="paw":
 		Art.part(node,"paw")
+	else:
+		pelt.extra_cull_margin = 1.5
 	return node
 
-func _place_limb(joint: Node3D, a: Vector3, b: Vector3, rest_length: float) -> void:
-	var towards := a-b
-	var attitude := Basis(Quaternion(Vector3.UP,towards.normalized()))
-	joint.transform = Transform3D(attitude*Basis.from_scale(Vector3(1,towards.length()/rest_length,1)),(a+b)*0.5)
+# The same lateral axis carries both sections, including when a paw
+# passes overhead. Rotating the shared ring through half the flexion
+# keeps its vertices and fibre tangents continuous on both meshes.
+func _place_leg(upper: Node3D, lower: Node3D, a: Vector3, b: Vector3,
+		hint: Vector3, thigh: float, shin: float) -> void:
+	var joint := _knee(a,b,hint,thigh,shin)
+	var axis := a-b
+	var across := axis.cross(hint).normalized()
+	if across.is_zero_approx():
+		across = axis.cross(Vector3.UP).normalized()
+	var up := (a-joint).normalized()
+	var down := (joint-b).normalized()
+	var bend := up.angle_to(down)*0.5
+	_place_section(upper,across,up,a,joint,thigh,bend)
+	_place_section(lower,across,down,joint,b,shin,-bend)
+
+func _place_section(node: Node3D, x: Vector3, y: Vector3, a: Vector3, b: Vector3,
+		length: float, bend: float) -> void:
+	var stretch := a.distance_to(b)/length
+	node.transform = Transform3D(Basis(x,y*stretch,x.cross(y)),(a+b)*0.5)
+	var pelt := node.get_child(0) as MeshInstance3D
+	pelt.set_instance_shader_parameter(&"bend",Vector3(bend,signf(bend)*length*0.5,stretch))
 
 func _knee(a: Vector3, b: Vector3, hint: Vector3, upper: float, lower: float) -> Vector3:
 	var length := maxf(a.distance_to(b),0.001)
@@ -185,9 +206,8 @@ func advance_event(age: float, reduced: bool) -> void:
 		var hip := torso.transform*Vector3(side*1.843,-0.831,-1.847)
 		var rear := Vector3(side*1.938,maxf(0.0,-side*stride)*0.806,-1.827-side*stride*1.276)
 		_plant(heels[i],rear,Vector3(0,side*0.081,0),course,i+2)
-		var knee := _knee(hip,heels[i].position,Vector3(side*0.364,-0.048,1.0),1.954,1.733)
-		_place_limb(hind_legs[i],hip,knee,1.954)
-		_place_limb(calves[i],knee,heels[i].position,1.733)
+		_place_leg(hind_legs[i],calves[i],hip,heels[i].position,Vector3(side*0.364,-0.048,1.0),
+			Art.BONES.thigh,Art.BONES.calf)
 		var shoulder := torso.transform*Vector3(side*2.864,1.669,1.378)
 		var walk := Vector3(side*3.177,maxf(0.0,side*stride)*1.15,3.47+side*stride*1.208)
 		var overhead := Vector3(side*3.0,11.565,1.48)
@@ -195,9 +215,8 @@ func advance_event(age: float, reduced: bool) -> void:
 		var wrist := walk.lerp(overhead,lift).lerp(hit,slam).lerp(walk,brace)
 		var angle := Vector3(-0.68*(lift-slam),-side*0.14,side*0.19*(lift-slam))
 		_plant(wrists[i],wrist,angle,course,i)
-		var elbow := _knee(shoulder,wrists[i].position,Vector3(side*0.84,0.18,-1.0),3.95,4.16)
-		_place_limb(upper_arms[i],shoulder,elbow,3.95)
-		_place_limb(lower_arms[i],elbow,wrists[i].position,4.16)
+		_place_leg(upper_arms[i],lower_arms[i],shoulder,wrists[i].position,Vector3(side*0.84,0.18,-1.0),
+			Art.BONES.upper,Art.BONES.lower)
 	fur.set_shader_parameter("age", age)
 	fur.set_shader_parameter("wind", 0.25 if reduced else 1.0)
 	var mm := breath.multimesh

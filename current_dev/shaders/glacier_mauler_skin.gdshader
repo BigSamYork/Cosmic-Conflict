@@ -40,11 +40,19 @@ void fragment() {
 		float hair = 0.5+0.5*sin(UV.x*TAU*86.0+UV.y*8.0+strain*4.07);
 		light *= 1.0+0.25*(hair-0.5)*fine;
 	}
-	if (UV.y>5.5) {
-		float pore = smoothstep(0.71,0.88,tissue(rest*vec3(18.0,28.0,17.0)));
-		light *= 1.0-0.52*pore*fine;
+	if (UV.y>7.5 && UV.y<9.5) {
+		// The nose leather is broken up by raised moist islands.
+		float ridges = smoothstep(0.35,0.61,pores);
+		light *= 0.63+0.45*ridges;
+		highlight *= 0.38+0.57*ridges;
 	}
-	light += vec3(0.799,0.851,0.918)*(0.093*edge+0.359*highlight)*wet*(0.65+0.47*pores);
+	if (UV.y>9.5 || (UV.y>5.5 && UV.y<7.5)) {
+		float pore = smoothstep(0.71,0.88,tissue(rest*vec3(18.0,28.0,17.0)));
+		float nap = tissue(rest*vec3(93.0,81.0,15.0)+strain);
+		float follicles = smoothstep(0.184,0.49,abs(rest.x))*smoothstep(1.72,2.34,rest.z);
+		light *= 1.0+(0.57*(nap-0.5)-0.36*pore*follicles)*fine;
+	}
+	light += vec3(0.799,0.851,0.918)*(0.067*edge+0.29*highlight)*wet*(0.65+0.47*pores);
 	light *= fold*mix(vec3(0.65),vec3(1.0),clamp(sector_ambient,vec3(0.0),vec3(1.0)));
 	ALBEDO = pigment*0.48;
 	NORMAL = n;
