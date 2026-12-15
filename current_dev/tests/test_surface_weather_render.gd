@@ -85,6 +85,7 @@ func run() -> void:
 	await verify_weather_banks(camera, weather, bare)
 	await verify_ground_motion(scene, camera)
 	await verify_water_reflection(scene, camera)
+	await verify_ground_shadow(scene, camera)
 	scene.free()
 	print("SURFACE_WEATHER_RENDER_FAILURES=", failures)
 	quit(failures)
@@ -169,6 +170,61 @@ func verify_smooth_ground(game: Node3D, sector: String) -> void:
 						matches += 1
 						first.erase(x)
 	check(matches > 20 and first.is_empty(), sector + " lighting joins across streamed terrain chunks")
+
+
+func verify_ground_shadow(scene: Node3D, camera: Camera3D) -> void:
+	# Isolate the projected silhouette on a flat receiver. The center
+	# strip containing the contact patch is excluded from both samples.
+	var material := GroundArt.TerrainContact.material
+	var atlas: Texture2D = material.get_shader_parameter("profiles")
+	check(atlas.get_size() == Vector2(512, 64 * GroundArt.TerrainContact.shadow_casters().size()),
+			"Each shadow caster has eight silhouette samples")
+	var old_camera := camera.transform
+	var old_projection := camera.projection
+	var old_size := camera.size
+	var tier := VectorArt.graphics_quality
+	var tile := Node3D.new()
+	scene.add_child(tile)
+	VectorArt.set_graphics_quality(2)
+	GroundArt.add_landmarks(tile, "landmark_xylo", [Transform3D(Basis.IDENTITY, Vector3.DOWN)])
+	GroundArt.TerrainContact.new().build(tile, "xylo", false)
+	tile.get_child(0).hide()
+	var floor_tile := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(128, 128)
+	floor_tile.mesh = plane
+	var matte := StandardMaterial3D.new()
+	matte.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	floor_tile.material_override = matte
+	floor_tile.position.y = -1.0
+	tile.add_child(floor_tile)
+	camera.position = Vector3(0, 50, 0)
+	camera.basis = Basis.looking_at(Vector3.DOWN, Vector3.FORWARD)
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 64.0
+	var key := Vector3(1.0, 0.25, 0.0).normalized()
+	for yaw: float in [0.0, PI * 0.5]:
+		tile.rotation.y = yaw
+		VectorArt.set_graphics_quality(0)
+		var bare := await snapshot("")
+		var mid := bare.get_size() / 2
+		var w := floori(bare.get_height() * 0.35)
+		var gap := floori(w * 0.35)
+		var left := Rect2i(mid - Vector2i(w + gap, w), Vector2i(w, 2 * w))
+		var right := Rect2i(mid + Vector2i(gap, -w), Vector2i(w, 2 * w))
+		VectorArt.set_graphics_quality(2)
+		for side: int in [-1, 1]:
+			RenderingServer.global_shader_parameter_set("sector_key", Vector3(key.x * side, key.y, 0))
+			var lit := await snapshot("")
+			var west := different(bare.get_region(left), lit.get_region(left))
+			var east := different(bare.get_region(right), lit.get_region(right))
+			check((west - east) * side > 500,
+					"Ground shadow stays opposite the light at yaw %.2f (%d west, %d east)" % [yaw, west, east])
+	tile.free()
+	camera.transform = old_camera
+	camera.projection = old_projection
+	camera.size = old_size
+	VectorArt.set_graphics_quality(tier)
 
 func verify_ground_motion(scene: Node3D, camera: Camera3D) -> void:
 	# Isolate the actual flight materials from camera travel, sky and airborne weather.
@@ -258,6 +314,8 @@ func verify_water_reflection(scene: Node3D, camera: Camera3D) -> void:
 		for x in range(bare.get_width() / 3, 2 * bare.get_width() / 3, 2):
 			var delta := reflected.get_pixel(x, y) - bare.get_pixel(x, y)
 			pixels += int(delta.r > 0.055 and delta.r > delta.g * 2.0)
+	surface.free()
+	test_rig.free()
 	check(pixels > 30, "Actual rig color appears on nearby waves when reflections are enabled (%d samples)" % pixels)
 
 func snapshot(filename: String) -> Image:

@@ -83,6 +83,8 @@ static func floor_point(x: float, travel: float) -> Vector3:
 static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 	branching = branching and start + VectorArt.CHUNK_LENGTH > GroundRoute.FORK and start < GroundRoute.REJOIN
 	var key: String = ("xylo_branch:%d" if branching else "xylo_terrain:%d") % int(start)
+	if VectorArt.graphics_quality == 0:
+		key += ":low"
 	var cached: Node3D = VectorArt.cached_model(key)
 	if cached != null:
 		return cached
