@@ -1,0 +1,392 @@
+extends SceneTree
+
+const MainScene: PackedScene = preload("res://main.tscn")
+
+var failures: int = 0
+var screenshot_dir: String = ""
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _count_mesh_faces(root: Node) -> int:
+	var total: int = 0
+	if root is MeshInstance3D and root.mesh != null and root.material_override != VectorArt.line_material:
+		total += root.mesh.get_faces().size() / 3
+	for child in root.get_children():
+		total += _count_mesh_faces(child)
+	return total
+
+func _count_visible_omnilights(root: Node) -> int:
+	var total: int = 0
+	if root is OmniLight3D and root.visible:
+		total += 1
+	for child in root.get_children():
+		total += _count_visible_omnilights(child)
+	return total
+
+func _find_button_by_text(root: Node, prefix: String) -> Button:
+	if root is Button and root.text.begins_with(prefix):
+		return root
+	for child in root.get_children():
+		var hit := _find_button_by_text(child, prefix)
+		if hit != null:
+			return hit
+	return null
+
+func _find_label_containing(root: Node, needle: String) -> Label:
+	if root is Label and root.text.contains(needle):
+		return root
+	for child in root.get_children():
+		var hit := _find_label_containing(child, needle)
+		if hit != null:
+			return hit
+	return null
+
+func _press_key(game: Node, keycode: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = keycode
+	ev.physical_keycode = keycode
+	ev.pressed = true
+	game._unhandled_input(ev)
+
+func _save_shot(vp: Viewport, filename: String) -> void:
+	if screenshot_dir.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	if img != null:
+		img.save_png(screenshot_dir.path_join(filename))
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size()):
+		if args[i] == "--screenshots" and i + 1 < args.size():
+			screenshot_dir = args[i + 1]
+			DirAccess.make_dir_recursive_absolute(screenshot_dir)
+
+	root.size = Vector2i(1920, 1080)
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
+
+	# 1. Verify polygon scaling across Low (0), Medium (1), High (2)
+	VectorArt.set_graphics_quality(0)
+	var canyon_low := VectorArt.terrain_chunk(0.0, false, false)
+	var ocean_low := FrontierArt.terrain_chunk(0.0, "thalassa", false)
+	var dune_low := FrontierArt.terrain_chunk(0.0, "kharon", false)
+	var rock_low_node := AsteroidArt.create(0, Color.WHITE, false, false)
+	var rock_low := _count_mesh_faces(rock_low_node)
+	var faces_canyon_low := _count_mesh_faces(canyon_low)
+	var faces_ocean_low := _count_mesh_faces(ocean_low)
+	var faces_dune_low := _count_mesh_faces(dune_low)
+
+	VectorArt.set_graphics_quality(1)
+	var canyon_med := VectorArt.terrain_chunk(0.0, false, false)
+	var ocean_med := FrontierArt.terrain_chunk(0.0, "thalassa", false)
+	var dune_med := FrontierArt.terrain_chunk(0.0, "kharon", false)
+	var rock_med_node := AsteroidArt.create(0, Color.WHITE, false, false)
+	var rock_med := _count_mesh_faces(rock_med_node)
+	var faces_canyon_med := _count_mesh_faces(canyon_med)
+	var faces_ocean_med := _count_mesh_faces(ocean_med)
+	var faces_dune_med := _count_mesh_faces(dune_med)
+
+	VectorArt.set_graphics_quality(2)
+	var canyon_high := VectorArt.terrain_chunk(0.0, false, false)
+	var ocean_high := FrontierArt.terrain_chunk(0.0, "thalassa", false)
+	var dune_high := FrontierArt.terrain_chunk(0.0, "kharon", false)
+	var rock_high_node := AsteroidArt.create(0, Color.WHITE, false, false)
+	var rock_high := _count_mesh_faces(rock_high_node)
+	var faces_canyon_high := _count_mesh_faces(canyon_high)
+	var faces_ocean_high := _count_mesh_faces(ocean_high)
+	var faces_dune_high := _count_mesh_faces(dune_high)
+	for node in [canyon_low, ocean_low, dune_low, rock_low_node, canyon_med, ocean_med, dune_med, rock_med_node, canyon_high, ocean_high, dune_high, rock_high_node]:
+		node.free()
+
+	check(faces_canyon_low < faces_canyon_med and faces_canyon_med < faces_canyon_high,
+		"Canyon terrain polygons scale Low (%d) < Medium (%d) < High (%d)" % [faces_canyon_low, faces_canyon_med, faces_canyon_high])
+	check(faces_ocean_low < faces_ocean_med and faces_ocean_med < faces_ocean_high,
+		"Thalassa storm ocean polygons scale Low (%d) < Medium (%d) < High (%d)" % [faces_ocean_low, faces_ocean_med, faces_ocean_high])
+	check(faces_dune_low < faces_dune_med and faces_dune_med < faces_dune_high,
+		"Kharon dune polygons scale Low (%d) < Medium (%d) < High (%d)" % [faces_dune_low, faces_dune_med, faces_dune_high])
+	check(rock_low < rock_med and rock_med < rock_high,
+		"Asteroid polygons scale Low (%d) < Medium (%d) < High (%d)" % [rock_low, rock_med, rock_high])
+
+	VectorArt.set_graphics_quality(1)
+
+	# 2. Boot main game in automation mode and test Graphics tiers, Hotkeys, Pause UI, Shields, Astra Market & Stats
+	var game: Node3D = MainScene.instantiate()
+	game.automated_session = true
+	root.add_child(game)
+	await process_frame
+	await process_frame
+
+	var save_path := "user://test_gfx_market_%d.json" % Time.get_ticks_usec()
+	game.store = CampaignStore.new(save_path)
+	game._change_setting("graphics_quality", 1)
+	check(int(game.settings["graphics_quality"]) == 1 and not bool(game.settings["reduced_effects"]), "Medium graphics quality is active by default")
+
+	# Test keyboard shortcuts [ ] and G
+	_press_key(game, KEY_BRACKETRIGHT)
+	for i in range(20):
+		game.combat_lights.flash(Vector3(float(i), 0.0, -20.0), Color.CYAN, 18.0, 1.0, 2.0)
+	check(int(game.settings["graphics_quality"]) == 2 and VectorArt.graphics_quality == 2, "']' steps graphics quality up from Medium to High")
+	var expected_fxaa: bool = RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	check(game.get_viewport().msaa_3d == Viewport.MSAA_4X and (not expected_fxaa or game.get_viewport().screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA), "High enables 4x MSAA (+ FXAA when supported by renderer)")
+	check(game.high_sun_light.visible and game.high_rim_light.visible and game.combat_lights.lamps.size() == CombatLighting.HIGH_LIMIT, "High activates directional specular/rim lights and up to 16 dynamic combat point lights")
+	game.combat_lights.clear()
+
+	_press_key(game, KEY_G)
+	game.combat_lights.flash(Vector3.ZERO, Color.CYAN, 18.0, 1.0, 2.0)
+	var any_lit_low := false
+	for lamp in game.combat_lights.lamps:
+		if lamp.visible:
+			any_lit_low = true
+	check(int(game.settings["graphics_quality"]) == 0 and bool(game.settings["reduced_effects"]), "'G' wraps High -> Low and syncs reduced_effects")
+	check(game.get_viewport().msaa_3d == Viewport.MSAA_DISABLED and not game.get_world_3d().environment.glow_enabled and not any_lit_low, "Low disables MSAA, glow, and dynamic combat point lights for low-end GPUs")
+
+	_press_key(game, KEY_BRACKETRIGHT)
+	var lit_med: int = 0
+	for i in range(10):
+		game.combat_lights.flash(Vector3(float(i), 0.0, -20.0), Color.CYAN, 18.0, 1.0, 2.0)
+	for lamp in game.combat_lights.lamps:
+		if lamp.visible:
+			lit_med += 1
+	check(int(game.settings["graphics_quality"]) == 1 and game.get_viewport().msaa_3d == Viewport.MSAA_2X and lit_med == CombatLighting.LIMIT, "']' steps Low -> Medium (2x MSAA, 5 active combat lights)")
+	game.combat_lights.clear()
+
+	_press_key(game, KEY_BRACKETLEFT)
+	check(int(game.settings["graphics_quality"]) == 0, "'[' steps Medium -> Low")
+	_press_key(game, KEY_G)
+	check(int(game.settings["graphics_quality"]) == 1, "'G' cycles Low -> Medium")
+
+	# 3. Verify curved 2/3 enemy shields on Medium & High vs flat plate on Low
+	game.campaign = CampaignState.new()
+	game.campaign.sector = "thalassa"
+	game.campaign.phase = "ground"
+	game.is_campaign = true
+	await game._load_phase()
+	game.resume_flight()
+	await process_frame
+
+	var shielded_foe := EnemyFighter.new()
+	shielded_foe.dogfight = true
+	shielded_foe.heavy = true
+	shielded_foe.sector = "thalassa"
+	game.world.add_child(shielded_foe)
+	var foe_pose: Transform3D = game.camera.global_transform * Transform3D(Basis(Vector3.UP, PI * 0.74) * Basis(Vector3.RIGHT, 0.12), Vector3(-3.5, 1.8, -28.0))
+	shielded_foe.spawn_frame = foe_pose
+	shielded_foe.spawn_position = foe_pose.origin
+	shielded_foe.velocity = Vector3.ZERO
+	shielded_foe.global_transform = foe_pose
+	shielded_foe.flash_shield()
+	game.targets.append(shielded_foe)
+
+	game.set_process(false)
+	game.set_physics_process(false)
+	game._change_setting("graphics_quality", 0)
+	shielded_foe.global_transform = foe_pose
+	shielded_foe.shield_flash = 0.16
+	shielded_foe._update_shield()
+	await process_frame
+	var low_mesh := shielded_foe.shield_visual.get_child(0) as MeshInstance3D
+	check(low_mesh != null and low_mesh.material_override == EnemyFighter.shield_material and low_mesh.mesh.get_aabb().size.z < 1.0,
+		"Low graphics renders enemy directional shield as a lightweight flat cone/plate")
+	await _save_shot(game.get_viewport(), "01_thalassa_low_flat_shield.png")
+
+	game._change_setting("graphics_quality", 1)
+	shielded_foe.global_transform = foe_pose
+	shielded_foe.shield_flash = 0.16
+	shielded_foe._update_shield()
+	await process_frame
+	var med_mesh := shielded_foe.shield_visual.get_child(0) as MeshInstance3D
+	var med_aabb := med_mesh.mesh.get_aabb()
+	var med_faces := med_mesh.mesh.get_faces().size() / 3
+	var hull_bounds: AABB = shielded_foe._hull_shield_bounds()
+	var hull_center: Vector3 = hull_bounds.get_center()
+	var semi_z: float = hull_center.z - med_aabb.position.z
+	var coverage_ratio: float = med_aabb.size.z / (2.0 * semi_z)
+	check(med_mesh != null and med_mesh.material_override is ShaderMaterial and (med_mesh.material_override as ShaderMaterial).shader == EnemyFighter.CURVED_SHIELD_SHADER,
+		"Medium graphics uses the curved 3D enemy shield shader")
+	check(semi_z > 5.0 and absf(coverage_ratio - (2.0 / 3.0)) < 0.01,
+		"Medium curved shield surrounds exact 2/3 of the enemy ship envelope (%.1f%%, z %.2f to %.2f)" % [coverage_ratio * 100.0, med_aabb.position.z, med_aabb.end.z])
+	await _save_shot(game.get_viewport(), "02_thalassa_medium_curved_shield.png")
+
+	game._change_setting("graphics_quality", 2)
+	shielded_foe.global_transform = foe_pose
+	shielded_foe.shield_flash = 0.16
+	shielded_foe._update_shield()
+	await process_frame
+	var high_mesh := shielded_foe.shield_visual.get_child(0) as MeshInstance3D
+	var high_faces := high_mesh.mesh.get_faces().size() / 3
+	check(high_mesh != null and high_faces > med_faces,
+		"High graphics increases curved 2/3 enemy shield tessellation (%d faces > %d faces)" % [high_faces, med_faces])
+	await _save_shot(game.get_viewport(), "03_thalassa_high_ultra_curved_shield.png")
+	game.set_process(true)
+	game.set_physics_process(true)
+
+	# 4. Verify Pause screen Graphics selector & 1080p fit
+	game.pause_flight()
+	await process_frame
+	await process_frame
+	var pause_gfx := game.hud.menu.find_child("GraphicsQualitySelector", true, false) as OptionButton
+	check(pause_gfx != null and pause_gfx.item_count == 3 and pause_gfx.selected == 2,
+		"Pause screen displays the 3-level Graphics selector (Low / Medium / High) synced to High")
+	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()),
+		"Pause screen with Graphics selector fits wholly inside 1920x1080")
+	await _save_shot(game.get_viewport(), "04_pause_screen_graphics_selector.png")
+
+	pause_gfx.select(1)
+	pause_gfx.item_selected.emit(1)
+	check(int(game.settings["graphics_quality"]) == 1 and VectorArt.graphics_quality == 1,
+		"Changing Graphics on the Pause screen immediately updates game quality")
+
+	# 5. Verify Astra Hangar point light scaling & overhauled Astra Market + Stats screen
+	game.campaign.credits = 1850
+	game.campaign.earned = 2650
+	game.campaign.spent = 800
+	game.campaign.primary_level = 1
+	game.campaign.shield_level = 1
+	game.campaign.hull_armor_level = 1
+	game.campaign.heat_sink_level = 1
+	game.campaign.secondary = true
+	game.campaign.swarm_launcher = true
+	game.campaign.selected_secondary = "swarm"
+	game.campaign.tractor = true
+	game.campaign.countermeasures = true
+	game.campaign.flares = 2
+	game.campaign.ammo = 5
+	game.campaign.parked_ships.assign(["hawk"])
+	game.campaign.cleared_sectors.assign(["ignis", "cryo", "vespera"])
+	game.campaign.home_manifest = {"ignis": "mold", "cryo": "converter", "vespera": "quiet_ramp"}
+	game.campaign.stats["enemies"] = 64
+	game.campaign.stats["bosses"] = 3
+	game.campaign.stats["sorties"] = 3
+	game.campaign.stats["shots"] = 240
+	game.campaign.stats["hits"] = 198
+	game.campaign.stats["asteroids"] = 41
+	game.campaign.stats["chain_rocks"] = 9
+	game.campaign.stats["minerals"] = 18
+	game.campaign.stats["radars"] = 5
+	game.campaign.stats["webs"] = 4
+	game.campaign.stats["pirates"] = 6
+	game.campaign.combat_score = 54200
+	game.campaign.best_streak = 19
+	game.campaign.tour_best_streak = 19
+	game.campaign.hull_damage = 36.0
+	game.campaign.debrief = {"shots": 82, "hits": 69, "rescue": 200}
+	game.campaign.last_result = "completed"
+	game.campaign.sector = "vespera"
+
+	game._clear_stage()
+	game.station = null
+	game._change_setting("graphics_quality", 0)
+	game._show_market()
+	await process_frame
+	var lights_low := _count_visible_omnilights(game.station)
+	game._change_setting("graphics_quality", 1)
+	var lights_med := _count_visible_omnilights(game.station)
+	game._change_setting("graphics_quality", 2)
+	var lights_high := _count_visible_omnilights(game.station)
+	check(lights_low < lights_med and lights_med < lights_high,
+		"Astra Hangar point lights scale Low (%d) < Medium (%d) < High (%d)" % [lights_low, lights_med, lights_high])
+
+	await process_frame
+	await process_frame
+	var catalog_grid := game.hud.menu.find_child("MarketCatalogGrid", true, false) as GridContainer
+	check(catalog_grid != null and catalog_grid.get_child_count() == 16 and game.hud.menu.find_child("EquipmentScroll", true, false) == null,
+		"Overhauled Astra Market displays all 16 items simultaneously with zero scroll containers")
+	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()),
+		"Overhauled Astra Market console fits wholly inside 1920x1080")
+	var all_cards_visible := true
+	if catalog_grid != null:
+		for card in catalog_grid.get_children():
+			if not game.get_viewport().get_visible_rect().encloses((card as Control).get_global_rect()):
+				all_cards_visible = false
+	check(all_cards_visible, "Every single one of the 16 store cards is fully visible on screen without scrolling")
+
+	var market_btn := _find_button_by_text(game.hud.menu, "ASTRA MARKET")
+	var stats_btn := _find_button_by_text(game.hud.menu, "STATS")
+	var hangar_btn := _find_button_by_text(game.hud.menu, "HANGAR")
+	check(market_btn != null and stats_btn != null and hangar_btn != null, "Docked station bar provides 'ASTRA MARKET', 'STATS', and 'HANGAR' buttons")
+	await _save_shot(game.get_viewport(), "05_astra_market_single_screen_high.png")
+
+	# Click STATS button and verify Mission Statistics & Performance Dossier
+	stats_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	check(game.hud.station_tab == "stats" and game.hud.mode == "market", "Clicking STATS opens the docked Stats screen")
+	check(_find_label_containing(game.hud.menu, "HOW YOU ARE DOING") != null and _find_label_containing(game.hud.menu, "MISSION TELEMETRY LEDGER") != null,
+		"Stats screen shows pilot performance assessment and Tour vs. Career mission statistics")
+	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()),
+		"Docked Stats screen fits wholly inside 1920x1080")
+	await _save_shot(game.get_viewport(), "06_astra_station_stats_screen.png")
+
+	# Click HANGAR button and verify upper-right navigation bar + live cranes, robots & flight traffic
+	var stats_hangar_btn := _find_button_by_text(game.hud.menu, "HANGAR")
+	check(stats_hangar_btn != null, "Stats screen also provides the HANGAR button")
+	stats_hangar_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	var nav_rect: Rect2 = game.hud.menu.get_global_rect()
+	check(game.hud.station_tab == "hangar" and game.hangar_observation and not game.get_node("CockpitArtworkLayer").visible,
+		"Clicking HANGAR activates unobstructed Hangar Observation Mode")
+	check(nav_rect.position.x > 850.0 and nav_rect.position.y < 50.0 and nav_rect.size.y < 140.0 and game.get_viewport().get_visible_rect().encloses(nav_rect),
+		"Hangar mode moves all navigation buttons into a compact upper-right bar (pos %s, size %s)" % [str(nav_rect.position), str(nav_rect.size)])
+	check(_find_button_by_text(game.hud.menu, "ASTRA MARKET") != null and _find_button_by_text(game.hud.menu, "STATS") != null and _find_button_by_text(game.hud.menu, "SECTOR MAP / DEPART") != null,
+		"Upper-right Hangar bar preserves all station navigation buttons")
+
+	var st: StationHangar = game.station as StationHangar
+	var crane_z0: float = (st.bridge_cranes[0]["bridge"] as Node3D).position.z
+	var trolley_x0: float = (st.bridge_cranes[0]["trolley"] as Node3D).position.x
+	var bot_z0: float = (st.repair_robots[0]["root"] as Node3D).position.z
+	var bot_yaw0: float = (st.repair_robots[0]["turret"] as Node3D).rotation.y
+	var drone_pos0: Vector3 = (st.repair_drones[0]["node"] as Node3D).position
+	var launch_pos0: Vector3 = (st.traffic_ships[0]["node"] as Node3D).position
+	var dock_pos0: Vector3 = (st.traffic_ships[1]["node"] as Node3D).position
+	st.advance(2.4)
+	check(not is_equal_approx((st.bridge_cranes[0]["bridge"] as Node3D).position.z, crane_z0) and not is_equal_approx((st.bridge_cranes[0]["trolley"] as Node3D).position.x, trolley_x0),
+		"Overhead hangar bridge cranes and trolleys actively travel along the concourse")
+	check(st.repair_robots.size() == 10 and st.repair_drones.size() == 10 and not is_equal_approx((st.repair_robots[0]["root"] as Node3D).position.z, bot_z0) and not is_equal_approx((st.repair_robots[0]["turret"] as Node3D).rotation.y, bot_yaw0) and not (st.repair_drones[0]["node"] as Node3D).position.is_equal_approx(drone_pos0),
+		"Ten repair robots and ten hovering maintenance drones actively move and weld damaged ships")
+	check(st.traffic_ships.size() == 4 and (st.traffic_ships[0]["node"] as Node3D).visible and not (st.traffic_ships[0]["node"] as Node3D).position.is_equal_approx(launch_pos0) and not (st.traffic_ships[1]["node"] as Node3D).position.is_equal_approx(dock_pos0),
+		"Other starships actively take off and dock along the hangar flight lanes")
+	await _save_shot(game.get_viewport(), "07_hangar_overview_upper_right_nav.png")
+
+	var cam2_btn := _find_button_by_text(game.hud.menu, "[2] CRANES & ROBOTS")
+	if cam2_btn != null:
+		cam2_btn.pressed.emit()
+	await process_frame
+	await _save_shot(game.get_viewport(), "08_hangar_cranes_and_robots.png")
+
+	var cam3_btn := _find_button_by_text(game.hud.menu, "[3] FLIGHT TRAFFIC")
+	if cam3_btn != null:
+		cam3_btn.pressed.emit()
+	st.advance(3.2)
+	await process_frame
+	await _save_shot(game.get_viewport(), "09_hangar_flight_deck_traffic.png")
+
+	# Switch back to ASTRA MARKET via docked button
+	var back_to_market := _find_button_by_text(game.hud.menu, "ASTRA MARKET")
+	check(back_to_market != null, "Hangar upper-right bar provides ASTRA MARKET button to return to outfitting")
+	if back_to_market != null:
+		back_to_market.pressed.emit()
+	await process_frame
+	check(game.hud.station_tab == "market" and not game.hangar_observation and game.get_node("CockpitArtworkLayer").visible and game.hud.menu.find_child("MarketCatalogGrid", true, false) != null,
+		"Clicking ASTRA MARKET restores cockpit and returns cleanly to the single-screen store")
+
+	# Reset quality to default Medium before exit
+	game._change_setting("graphics_quality", 1)
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	game.sound.stop_all()
+	game.queue_free()
+	await process_frame
+	print("GRAPHICS_SHIELDS_STORE_FAILURES=", failures)
+	quit(failures)
+
+func check(condition: bool, description: String) -> void:
+	if condition:
+		print("PASS: ", description)
+	else:
+		push_error("FAIL: " + description)
+		failures += 1

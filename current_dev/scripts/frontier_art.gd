@@ -9,7 +9,7 @@ const SAND := Color("#e8bf65")
 const SEA_LEVEL := -1.8
 const SEA_COLUMNS := 96
 const SEA_ROWS := 24
-static var sea_indices := PackedInt32Array()
+static var sea_indices_by_tier: Dictionary = {}
 
 static func _static_init() -> void:
 	for shader: Shader in [WATER, WATER_REFLECTION, WATER_ARRIVAL]:
@@ -54,7 +54,9 @@ static func horizon(sector: String) -> Node3D:
 	return VectorArt.remember_model(key, model)
 
 static func terrain_chunk(start: float, sector: String, branching: bool) -> Node3D:
-	var key: String = "%s-terrain:%d:%s" % [sector, int(start), branching]
+	var q: int = VectorArt.graphics_quality
+	var q_suffix: String = "" if q == 1 else (":q%d" % q)
+	var key: String = ("%s-terrain:%d:%s" % [sector, int(start), branching]) + q_suffix
 	var cached: Node3D = VectorArt.cached_model(key)
 	if cached != null:
 		return cached
@@ -73,12 +75,16 @@ static func terrain_chunk(start: float, sector: String, branching: bool) -> Node
 		GroundArt.finish_chunk(result, terrain, scenery, sector, start, branching)
 		return VectorArt.remember_model(key, result) if start < VectorArt.TERRAIN_CACHE_CHUNKS * 128 else result
 	var arches: Array[Transform3D] = []
-	for row in range(16):
-		var travel: float = start + row * 8
-		for column in range(32):
-			var x: float = (column - 16) * 10
+	var dune_rows: int = 8 if q == 0 else (32 if q == 2 else 16)
+	var dune_cols: int = 16 if q == 0 else (64 if q == 2 else 32)
+	var dz: float = 128.0 / dune_rows
+	var dx: float = 320.0 / dune_cols
+	for row in range(dune_rows):
+		var travel: float = start + row * dz
+		for column in range(dune_cols):
+			var x: float = (column - dune_cols * 0.5) * dx
 			var points := PackedVector3Array()
-			for corner in [Vector2(0, 0), Vector2(10, 0), Vector2(10, 8), Vector2(0, 8)]:
+			for corner in [Vector2(0, 0), Vector2(dx, 0), Vector2(dx, dz), Vector2(0, dz)]:
 				points.append(floor_point(x + corner.x, travel + corner.y, sector, branching))
 			terrain.surface(points, PackedInt32Array([0, 1, 2, 0, 2, 3]), Color.WHITE)
 	for side in [-1.0, 1.0]:
@@ -111,21 +117,25 @@ static func _rigs(start: float, branching: bool) -> Array[Transform3D]:
 	return rigs
 
 static func _sea_surface(start: float, rigs: Array[Transform3D]) -> MeshInstance3D:
+	var q: int = VectorArt.graphics_quality
+	var cols: int = 48 if q == 0 else (160 if q == 2 else SEA_COLUMNS)
+	var rows: int = 12 if q == 0 else (40 if q == 2 else SEA_ROWS)
+	var col_width: float = 576.0 / float(cols)
 	var vertices := PackedVector3Array()
 	var rig_masks := PackedVector2Array()
-	var stride := SEA_COLUMNS + 1
-	vertices.resize(stride * (SEA_ROWS + 1))
+	var stride := cols + 1
+	vertices.resize(stride * (rows + 1))
 	rig_masks.resize(vertices.size())
-	for row in range(SEA_ROWS + 1):
-		var z := -start - VectorArt.CHUNK_LENGTH * row / SEA_ROWS
+	for row in range(rows + 1):
+		var z := -start - VectorArt.CHUNK_LENGTH * row / rows
 		for column in range(stride):
 			var index := row * stride + column
-			vertices[index] = Vector3((column - SEA_COLUMNS * 0.5) * 6.0, SEA_LEVEL, z)
+			vertices[index] = Vector3((column - cols * 0.5) * col_width, SEA_LEVEL, z)
 	# UV.x follows the oil plume down-current. UV.y marks disturbed water by the rig.
 	# Include adjacent chunks so both edges agree when a plume crosses the seam.
 	for rig in rigs:
 		var center := Vector2(rig.origin.x, rig.origin.z)
-		for row in range(SEA_ROWS + 1):
+		for row in range(rows + 1):
 			var dz := vertices[row * stride].z - center.y
 			if absf(dz) > 55.0:
 				continue
@@ -138,22 +148,24 @@ static func _sea_surface(start: float, rigs: Array[Transform3D]) -> MeshInstance
 				var wash := 1.0 - Vector2(dx / 23.0, dz / 31.0).length()
 				var mask := rig_masks[index]
 				rig_masks[index] = Vector2(maxf(mask.x, oil), maxf(mask.y, wash))
-	if sea_indices.is_empty():
-		for row in range(SEA_ROWS):
-			for column in range(SEA_COLUMNS):
+	if not sea_indices_by_tier.has(q):
+		var tier_idx := PackedInt32Array()
+		for row in range(rows):
+			for column in range(cols):
 				var a := row * stride + column
-				sea_indices.append_array(PackedInt32Array([a, a + 1, a + stride, a + 1, a + stride + 1, a + stride]))
+				tier_idx.append_array(PackedInt32Array([a, a + 1, a + stride, a + 1, a + stride + 1, a + stride]))
+		sea_indices_by_tier[q] = tier_idx
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_TEX_UV] = rig_masks
-	arrays[Mesh.ARRAY_INDEX] = sea_indices
+	arrays[Mesh.ARRAY_INDEX] = sea_indices_by_tier[q]
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	# Missiles and weapon cover rays only need the mean waterline.
 	var cover := ConcavePolygonShape3D.new()
 	cover.backface_collision = true
-	cover.set_faces(PackedVector3Array([vertices[0], vertices[SEA_COLUMNS], vertices[-1], vertices[0], vertices[-1], vertices[-stride]]))
+	cover.set_faces(PackedVector3Array([vertices[0], vertices[cols], vertices[-1], vertices[0], vertices[-1], vertices[-stride]]))
 	mesh.set_meta("ground_cover", cover)
 	var surface := MeshInstance3D.new()
 	surface.mesh = mesh

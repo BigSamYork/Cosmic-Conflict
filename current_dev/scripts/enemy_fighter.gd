@@ -35,7 +35,10 @@ var motion_age: float = 0.0
 var stun_remaining: float = 0.0
 var shield_flash: float = 0.0
 var shield_visual: Node3D
+var shield_tier: int = -1
+var shield_dome_material: ShaderMaterial
 static var shield_material: StandardMaterial3D
+const CURVED_SHIELD_SHADER := preload("res://shaders/enemy_shield.gdshader")
 
 func _ready() -> void:
 	super._ready()
@@ -68,8 +71,7 @@ func _ready() -> void:
 		var plating := FleetArt.model("heavy_armor")
 		add_child(plating)
 	if has_directional_shield():
-		shield_visual = _create_shield()
-		add_child(shield_visual)
+		refresh_shield_visual()
 	reset()
 
 func reset() -> void:
@@ -229,42 +231,166 @@ func receive_hit(damage: int = 1) -> bool:
 		cloak.restore()
 	return killed
 
+func _hull_shield_bounds() -> AABB:
+	var hull_root := get_child(0) as Node3D
+	if hull_root != null:
+		for child in hull_root.find_children("*", "MeshInstance3D", true, false):
+			var mi := child as MeshInstance3D
+			if mi.mesh != null:
+				var b := mi.mesh.get_aabb()
+				var s := hull_root.scale.abs()
+				return AABB(b.position * s, b.size * s)
+	return AABB(Vector3(-4.2, -1.6, -8.0), Vector3(8.4, 4.4, 16.0))
+
+func refresh_shield_visual() -> void:
+	if not has_directional_shield():
+		return
+	var target_tier: int = VectorArt.graphics_quality
+	if shield_visual != null and shield_tier == target_tier:
+		_update_shield()
+		return
+	if shield_visual != null:
+		remove_child(shield_visual)
+		shield_visual.queue_free()
+		shield_visual = null
+	shield_dome_material = null
+	shield_tier = target_tier
+	var bounds := _hull_shield_bounds()
+	if target_tier == 0:
+		shield_visual = _create_flat_shield(bounds)
+	else:
+		shield_dome_material = ShaderMaterial.new()
+		shield_dome_material.shader = CURVED_SHIELD_SHADER
+		shield_visual = _create_curved_shield(bounds, target_tier, shield_dome_material)
+	add_child(shield_visual)
+	_update_shield()
+
 func _update_shield() -> void:
 	if shield_visual == null:
 		return
+	if shield_tier != VectorArt.graphics_quality:
+		refresh_shield_visual()
+		return
 	shield_visual.visible = shield_active()
-	shield_visual.scale = Vector3.ONE * (1.0 + shield_flash * 0.5)
+	var flash_ratio := clampf(shield_flash / 0.2, 0.0, 1.0)
+	shield_visual.scale = Vector3.ONE * (1.0 + shield_flash * (0.45 if shield_tier == 0 else 0.14))
+	if shield_dome_material != null:
+		shield_dome_material.set_shader_parameter(&"hit_flash", flash_ratio)
 
-static func _create_shield() -> Node3D:
-	var cached: Node3D = VectorArt.cached_model("gunship_directional_shield")
+static func _create_flat_shield(bounds: AABB) -> Node3D:
+	var key := "gunship_flat_shield:%.1f:%.1f:%.1f" % [bounds.size.x, bounds.size.y, bounds.position.z]
+	var cached: Node3D = VectorArt.cached_model(key)
 	if cached != null:
 		return cached
 	var root := Node3D.new()
-	var vertices := PackedVector3Array([Vector3(0, 0, -9.2)])
+	var center := bounds.get_center()
+	var rx := maxf(4.6, bounds.size.x * 0.58)
+	var ry := maxf(2.9, bounds.size.y * 0.65)
+	var front_z := bounds.position.z - 0.85
+	var vertices := PackedVector3Array([Vector3(center.x, center.y, front_z - 0.55)])
 	var triangles := PackedInt32Array()
 	var rim := PackedVector3Array()
-	const SEGMENTS: int = 24
+	const SEGMENTS: int = 16
 	for i in range(SEGMENTS):
 		var angle: float = i * TAU / SEGMENTS
-		vertices.append(Vector3(cos(angle) * 5.0, sin(angle) * 3.1, -8.5))
+		vertices.append(Vector3(center.x + cos(angle) * rx, center.y + sin(angle) * ry, front_z))
 	for i in range(SEGMENTS):
 		var a: int = i + 1
 		var b: int = (i + 1) % SEGMENTS + 1
 		triangles.append_array(PackedInt32Array([0, a, b]))
 		rim.append_array(PackedVector3Array([vertices[a], vertices[b]]))
-		if i % 4 == 0:
-			rim.append_array(PackedVector3Array([vertices[0], vertices[a]]))
 	var face: MeshInstance3D = VectorArt.solid(vertices, triangles, Color.WHITE)
 	if shield_material == null:
 		shield_material = StandardMaterial3D.new()
 		shield_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		shield_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		shield_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		shield_material.albedo_color = Color(0.15, 0.6, 1.0, 0.12)
+		shield_material.albedo_color = Color(0.15, 0.6, 1.0, 0.14)
 	face.material_override = shield_material
 	root.add_child(face)
 	root.add_child(VectorArt.lines(rim, Color("#52bcff")))
-	return VectorArt.remember_model("gunship_directional_shield", root)
+	return VectorArt.remember_model(key, root)
+
+static func _create_curved_shield(bounds: AABB, quality: int, dome_mat: ShaderMaterial) -> Node3D:
+	# Ellipsoidal dome wrapping from the nose (u = +1.0, -Z) back along the flanks
+	# to u = -1/3 (+Z), enclosing 2/3 of the enemy ship's length and surface area.
+	var center := bounds.get_center()
+	var rx := maxf(4.8, bounds.size.x * 0.60 + 1.0)
+	var ry := maxf(3.0, bounds.size.y * 0.68 + 0.9)
+	var rz := maxf(6.2, bounds.size.z * 0.58 + 1.2)
+	var rings: int = 28 if quality >= 2 else 16
+	var sectors: int = 56 if quality >= 2 else 32
+	var theta_max: float = acos(-1.0 / 3.0) # Exact 2/3 axial & spherical zone wrap!
+
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var stride := sectors + 1
+
+	for r in range(rings + 1):
+		var v_frac := float(r) / float(rings)
+		var theta := theta_max * v_frac
+		var st := sin(theta)
+		var ct := cos(theta)
+		for s in range(stride):
+			var u_frac := float(s) / float(sectors)
+			var phi := TAU * u_frac
+			var unit_dir := Vector3(st * cos(phi), st * sin(phi), -ct)
+			vertices.append(center + Vector3(unit_dir.x * rx, unit_dir.y * ry, unit_dir.z * rz))
+			var grad := Vector3(unit_dir.x / (rx * rx), unit_dir.y / (ry * ry), unit_dir.z / (rz * rz)).normalized()
+			normals.append(grad)
+			uvs.append(Vector2(u_frac, v_frac))
+
+	for r in range(rings):
+		for s in range(sectors):
+			var a := r * stride + s
+			var b := a + 1
+			var c := a + stride
+			var d := c + 1
+			indices.append_array(PackedInt32Array([a, b, d, a, d, c]))
+
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var dome := MeshInstance3D.new()
+	dome.name = "CurvedShieldDome"
+	dome.mesh = mesh
+	dome.material_override = dome_mat
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# Curved meridian ribs + 2/3 aft emitter boundary ring
+	var wire := PackedVector3Array()
+	for s in range(sectors):
+		var a := rings * stride + s
+		wire.append_array(PackedVector3Array([vertices[a], vertices[a + 1]]))
+	var rib_count: int = 8 if quality >= 2 else 6
+	for k in range(rib_count):
+		var col := int(round(float(k) * sectors / rib_count))
+		for r in range(rings):
+			wire.append_array(PackedVector3Array([vertices[r * stride + col], vertices[(r + 1) * stride + col]]))
+	var mid_ring := int(rings * 0.5)
+	for s in range(sectors):
+		var m := mid_ring * stride + s
+		wire.append_array(PackedVector3Array([vertices[m], vertices[m + 1]]))
+
+	var root := Node3D.new()
+	root.add_child(dome)
+	root.add_child(VectorArt.lines(wire, Color("#6fe0ff") if quality >= 2 else Color("#52bcff")))
+	return root
+
+static func _create_shield() -> Node3D:
+	var default_bounds := AABB(Vector3(-4.2, -1.6, -8.0), Vector3(8.4, 4.4, 16.0))
+	if VectorArt.graphics_quality == 0:
+		return _create_flat_shield(default_bounds)
+	var mat := ShaderMaterial.new()
+	mat.shader = CURVED_SHIELD_SHADER
+	return _create_curved_shield(default_bounds, VectorArt.graphics_quality, mat)
 
 func create_model() -> Node3D:
 	if FrontierArt.is_frontier(sector):

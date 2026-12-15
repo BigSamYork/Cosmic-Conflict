@@ -1,4 +1,4 @@
-# Cosmic Conflict - Player Guide (v1.0.20)
+# Cosmic Conflict - Player Guide (v1.0.21)
 
 Six complete planetary loops are playable: Ignis Prime, Cryo-Vex, Vespera-9,
 Xylo-Mire, Thalassa Reach and Kharon Dunes. Completing a tour awards a campaign rank and original medal,
@@ -7,7 +7,11 @@ The 75-second training range is non-lethal. Practice freely for 55 seconds,
 then try to intercept a missile with live weapon heat. Use short bursts or
 press **V** on desktop to let the governor manage cooling.
 
-## Latest release highlights (v1.0.19 – v1.0.20)
+## Latest release highlights (v1.0.19 – v1.0.21)
+
+- **Three graphics detail levels (`Low`, `Medium`, `High`) & live controls:** Adjust graphics quality on the Title or Pause screen or at any time with **G** (cycle) and **[** / **]** (step down / up). **Low** reduces polygon counts, disables anti-aliasing/glow/weather particles, and trims dynamic lights for smooth play on integrated hardware; **Medium** preserves the standard baseline; **High** unlocks 4x MSAA (+ FXAA where supported), higher-polygon canyons/oceans/dunes/asteroids, 3D bump-mapped hull scars, aerospace clearcoat & sky reflections, 280 m storm-ocean reflections, and expanded combat/hangar point lighting for dedicated GPUs.
+- **Curved 2/3 enemy shields:** On **Medium** and **High**, shielded enemy gunships project curved 3D ellipsoidal shields surrounding the forward 2/3 of the hull (upgraded with an animated hexagonal plasma lattice on **High**), while **Low** uses lightweight flat shield plates.
+- **Single-screen Astra Market, Pilot Stats & Live Hangar Observation:** While docked at Astra Station, all 16 purchasable ships, weapons, defenses, utilities, and reloads appear together on a single non-scrolling screen beside a 3D ship preview and complete On-Board manifest. Use the docked **Astra Market**, **Stats**, and **Hangar** buttons to inspect your live rank projection, rating pillars, coaching assessment, and Tour vs. Career telemetry—or move the navigation bar to the upper right to watch overhead bridge cranes, repair robots & drones fixing damaged hulls, and other starships taking off and docking along the runway.
 
 - **Exterior-matched weathered cockpits & shrouded weapons:** All five ships feature canopies matched to their exterior 3D hulls (circular/elliptical arches on Rook Scout, Aegis Titan, and Nova Bastion; frameless clear bubble canopies on Vector Hawk and Rescue Skiff), weathered with GIMP 3.2.8 soot, hydraulic oil streaks, and scuffed bare-metal bevels while keeping all six live displays crisp. Primary weapons mount inside high-tech shrouded emitter cowlings with no exposed gun barrels in the cockpit view.
 - **Progressive canopy damage, cabin smoke & cabin fire:** As hull integrity drops, dual-ply laminated glass chips, bullseye craters, spiderweb fractures, and 3D frame dents spread across the outer canopy, followed by rising volumetric console smoke (< 80% hull), electrical sparks, and turbulent cabin flames (< 40% hull).
@@ -861,6 +865,8 @@ Developer assistance remains marked for the entire operation, including later to
 - 0: restore balanced reactor power.
 - Shift: emergency side-dash and temporary projectile deflection.
 - C: deploy an equipped chaff/flare charge against nearby incoming missiles.
+- G / [ / ]: cycle Graphics detail (**Low**, **Medium**, **High**) or step Graphics detail down/up (also selectable on the Title and Pause screens).
+- 1/2/3/4 (in docked **Hangar** view): switch observation cameras (**Overview**, **Cranes & Robots**, **Flight Traffic**, **My Ship**); drag the mouse or use **WASD** / Arrow keys to pan around the hangar.
 
 During station departure, hyperspace, descent, ascent, wreckage clearance, and docking, the flight computer controls
 the approach. Right mouse/Escape and focus-loss pause also freeze these

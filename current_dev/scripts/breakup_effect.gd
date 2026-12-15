@@ -17,7 +17,10 @@ func build(source: Node3D, destroyed: bool, _tint: Color, maximum_pieces: int = 
 	var triangle_count: int = 0
 	for surface in surfaces:
 		triangle_count += surface["indices"].size() / 3
-	var count: int = mini(maximum_pieces if destroyed else 1, triangle_count)
+	var scaled_max: int = maximum_pieces
+	if maximum_pieces == 96:
+		scaled_max = 36 if VectorArt.graphics_quality == 0 else (216 if VectorArt.graphics_quality >= 2 else 96)
+	var count: int = mini(scaled_max if destroyed else 1, triangle_count)
 	lifetime = duration if destroyed else 0.65
 	_prepare_meshes()
 	solid_instances = _instances(solid_mesh, solid_material, count)

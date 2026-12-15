@@ -14,6 +14,7 @@ static var line_material: ShaderMaterial
 static var flat_materials: Dictionary = {}
 static var vertex_materials: Dictionary = {}
 static var model_cache: Dictionary = {}
+static var graphics_quality: int = 1
 
 static func cached_model(key: String) -> Node3D:
 	if not model_cache.has(key):
@@ -43,11 +44,16 @@ static func remember_model(key: String, model: Node3D) -> Node3D:
 	model_cache[key] = surfaces
 	return model
 
-static func set_reduced_effects(reduced: bool) -> void:
+static func set_graphics_quality(level: int) -> void:
+	graphics_quality = clampi(level, 0, 2)
 	ensure_material()
-	FleetArt.set_pulse_strength(0.0 if reduced else 1.0)
-	line_material.set_shader_parameter("halo_strength", 0.0 if reduced else 0.65)
-	line_material.set_shader_parameter("stroke_width", 1.15 if reduced else 1.4)
+	FleetArt.set_pulse_strength(0.0 if graphics_quality == 0 else (1.25 if graphics_quality == 2 else 1.0))
+	line_material.set_shader_parameter("halo_strength", 0.0 if graphics_quality == 0 else (1.05 if graphics_quality == 2 else 0.65))
+	line_material.set_shader_parameter("stroke_width", 1.15 if graphics_quality == 0 else (1.62 if graphics_quality == 2 else 1.4))
+	RenderingServer.global_shader_parameter_set("graphics_tier", float(graphics_quality))
+
+static func set_reduced_effects(reduced: bool) -> void:
+	set_graphics_quality(0 if reduced else 1)
 
 static func ensure_material() -> void:
 	if line_material == null:
@@ -215,21 +221,29 @@ static func _canyon_chunk(start: float, branching: bool, icy: bool, scenery: Arr
 	var points := PackedVector3Array()
 	var triangles := PackedInt32Array()
 	var solid_faces := PackedVector3Array()
-	var columns := 38 if branching else 25
-	for row in 17:
-		var travel := start + row * 8.0
+	var q: int = graphics_quality
+	var rows: int = 9 if q == 0 else (33 if q == 2 else 17)
+	var row_step: float = 128.0 / float(rows - 1)
+	var base_cols: int = 13 if q == 0 else (49 if q == 2 else 25)
+	var branch_cols: int = 20 if q == 0 else (75 if q == 2 else 38)
+	var columns: int = branch_cols if branching else base_cols
+	var col_center: float = float(base_cols - 1) * 0.5
+	var col_step: float = 108.0 / col_center
+	var cover_limit: int = roundi(col_center + 153.0 / col_step)
+	for row in rows:
+		var travel := start + row * row_step
 		# The outer wall follows the branch until it reaches the same 108 m
 		# shoulder as the main canyon. Taper it back into the existing ridge.
 		var edge := maxf(153.0, GroundRoute.lateral_offset(travel) + 108.0) if branching else 108.0
 		for column in columns:
-			points.append(ground_point(minf((column - 12) * 9.0, edge), travel, branching))
-	for row in 16:
+			points.append(ground_point(minf((column - col_center) * col_step, edge), travel, branching))
+	for row in (rows - 1):
 		for column in range(columns - 1):
 			var a := row * columns + column
 			var b := a + 1
 			var c := a + columns
 			var d := c + 1
-			if column < 29:
+			if column < cover_limit:
 				# Match the two diagonals used by canyon_clearance.
 				var cell := PackedInt32Array([a, b, d, a, d, c] if icy else [a, c, b, b, c, d])
 				triangles.append_array(cell)
@@ -257,7 +271,8 @@ static func terrain_chunk(start: float, branching: bool = false, icy: bool = fal
 	if icy:
 		return _ice_chunk(start, branching)
 	branching = branching and start + CHUNK_LENGTH > GroundRoute.FORK and start < GroundRoute.REJOIN
-	var key: String = ("branch_terrain:%d" if branching else "terrain:%d") % int(start)
+	var q_suffix: String = "" if graphics_quality == 1 else (":q%d" % graphics_quality)
+	var key: String = (("branch_terrain:%d" if branching else "terrain:%d") % int(start)) + q_suffix
 	var cached: Node3D = cached_model(key)
 	if cached != null:
 		return cached
@@ -278,7 +293,8 @@ static func terrain_chunk(start: float, branching: bool = false, icy: bool = fal
 
 static func _ice_chunk(start: float, branching: bool) -> Node3D:
 	branching = branching and start + CHUNK_LENGTH > GroundRoute.FORK and start < GroundRoute.REJOIN
-	var key: String = ("cryo_branch:%d" if branching else "cryo_terrain:%d") % int(start)
+	var q_suffix: String = "" if graphics_quality == 1 else (":q%d" % graphics_quality)
+	var key: String = (("cryo_branch:%d" if branching else "cryo_terrain:%d") % int(start)) + q_suffix
 	var cached: Node3D = cached_model(key)
 	if cached != null:
 		return cached

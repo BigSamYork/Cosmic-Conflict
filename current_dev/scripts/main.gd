@@ -26,8 +26,11 @@ const HAZE := {
 	"thalassa": [Color("#24475c"), 0.00200],
 	"kharon": [Color("#895537"), 0.00128],
 }
+const GRAPHICS_NAMES: Array[String] = ["LOW", "MEDIUM", "HIGH"]
 var headlamp := SpotLight3D.new()
 var weapon_lamp := SpotLight3D.new()
+var high_sun_light := DirectionalLight3D.new()
+var high_rim_light := DirectionalLight3D.new()
 var credit_hoops := preload("res://scripts/credit_hoops.gd").new()
 const RescueConvoy := preload("res://scripts/rescue_convoy.gd")
 var rescue_convoy: RescueConvoy
@@ -168,6 +171,9 @@ var rock_debris: Array[RockBreakup] = []
 const MAX_ROCK_FRAGMENTS: int = 48
 const MAX_MINERAL_PICKUPS: int = 32
 var campaign: CampaignState
+var hangar_observation: bool = false
+var hangar_cam_preset: int = 0
+var hangar_look_offset := Vector2.ZERO
 var store := CampaignStore.new()
 var normal_save_path: String = "user://campaign.json"
 var is_campaign: bool = false
@@ -194,7 +200,9 @@ var plasma_bolts: Array[PlasmaBolt] = []
 var tachyon_beam: TachyonBeam
 var cursor := Vector2(960, 540)
 var fire_armed: bool = false
-var settings: Dictionary = {"reduced_effects": false, "mute": false, "shake": true, "target_ranges": false, "response": 1, "voice_volume": 70, "music_volume": AmbientMusic.DEFAULT_VOLUME}
+var settings: Dictionary = {"graphics_quality": 1, "reduced_effects": false, "mute": false, "shake": true, "target_ranges": false, "response": 1, "voice_volume": 70, "music_volume": AmbientMusic.DEFAULT_VOLUME}
+var _applied_graphics_quality: int = 1
+var _applied_reduced_effects: bool = false
 var telemetry: Array[float] = []
 var last_frame_usec: int = 0
 var profile_frames: bool = false
@@ -284,6 +292,8 @@ func _ready() -> void:
 	hud.hall_requested.connect(_show_hall_of_fame)
 	hud.purchase_requested.connect(_market_purchase)
 	hud.secondary_selected.connect(_select_secondary)
+	hud.hangar_view_toggled.connect(_on_hangar_view_toggled)
+	hud.hangar_camera_selected.connect(_select_hangar_camera)
 	hud.depart_requested.connect(func() -> void: _open_sector_map(false))
 	hud.sector_selected.connect(_choose_sector)
 	hud.sector_cancelled.connect(func() -> void:
@@ -328,7 +338,7 @@ func _define_inputs() -> void:
 	var flare_key := InputEventKey.new()
 	flare_key.physical_keycode = KEY_C
 	var bindings: Dictionary = {"primary": [primary], "pause": [pause_mouse, escape], "secondary": [secondary], "fullscreen": [fullscreen], "debug": [debug_key], "evade": [evade_key], "countermeasures": [flare_key]}
-	var pilot_keys := {"barrel_roll": KEY_B, "radar_range": KEY_R, "boss_intel": KEY_I, "precision_hold": KEY_F, "heat_governor": KEY_V, "shield_surge": KEY_X, "strafe_left": KEY_A, "strafe_right": KEY_D, "strafe_up": KEY_W, "strafe_down": KEY_S}
+	var pilot_keys := {"barrel_roll": KEY_B, "radar_range": KEY_R, "boss_intel": KEY_I, "precision_hold": KEY_F, "heat_governor": KEY_V, "shield_surge": KEY_X, "strafe_left": KEY_A, "strafe_right": KEY_D, "strafe_up": KEY_W, "strafe_down": KEY_S, "graphics_cycle": KEY_G, "graphics_down": KEY_BRACKETLEFT, "graphics_up": KEY_BRACKETRIGHT}
 	for action: String in pilot_keys:
 		var key := InputEventKey.new()
 		key.physical_keycode = pilot_keys[action]
@@ -369,6 +379,22 @@ func _build_environment() -> void:
 	var world_environment := WorldEnvironment.new()
 	world_environment.environment = environment
 	add_child(world_environment)
+	high_sun_light.name = "HighTierSunLight"
+	high_sun_light.rotation_degrees = Vector3(-48.0, 28.0, 0.0)
+	high_sun_light.light_color = Color("#fff1dc")
+	high_sun_light.light_energy = 0.58
+	high_sun_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	high_sun_light.shadow_enabled = false
+	high_sun_light.hide()
+	add_child(high_sun_light)
+	high_rim_light.name = "HighTierRimLight"
+	high_rim_light.rotation_degrees = Vector3(-24.0, -142.0, 0.0)
+	high_rim_light.light_color = Color("#74d4ff")
+	high_rim_light.light_energy = 0.36
+	high_rim_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	high_rim_light.shadow_enabled = false
+	high_rim_light.hide()
+	add_child(high_rim_light)
 	add_child(combat_lights)
 	add_child(credit_hoops)
 	camera = Camera3D.new()
@@ -455,6 +481,8 @@ func _advance_rotors(delta: float, firing: bool) -> void:
 		rotor.frame = floori(rotor_phase * rotor.hframes * rotor.vframes)
 
 func _set_cockpit(ship: String, primary_level: int = 0) -> void:
+	if ship_loss == null and not hangar_observation:
+		$CockpitArtworkLayer.show()
 	var skin: Dictionary = COCKPITS.get(ship, {})
 	if skin.is_empty() and not ship.is_empty():
 		push_error("No cockpit is defined for ship: " + ship)
@@ -815,6 +843,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("fullscreen"):
 		var fullscreen: bool = DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fullscreen else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif event.is_action_pressed("graphics_cycle") and mode != Mode.NAMED_GAMES:
+		_step_graphics_quality(1, true)
+	elif event.is_action_pressed("graphics_down") and mode != Mode.NAMED_GAMES:
+		_step_graphics_quality(-1, false)
+	elif event.is_action_pressed("graphics_up") and mode != Mode.NAMED_GAMES:
+		_step_graphics_quality(1, false)
+	elif mode == Mode.MARKET and hangar_observation and event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT)) != 0:
+		hangar_look_offset.x = clampf(hangar_look_offset.x - event.relative.x * 0.0045, -1.35, 1.35)
+		hangar_look_offset.y = clampf(hangar_look_offset.y - event.relative.y * 0.0038, -0.75, 0.75)
+		_apply_hangar_camera()
+	elif mode == Mode.MARKET and hangar_observation and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
+		var idx: int = int(event.keycode) - int(KEY_1)
+		_select_hangar_camera(idx)
+		hud.show_station_hangar(campaign, idx)
 	elif event.is_action_pressed("debug"):
 		_toggle_debug()
 	elif event.is_action_pressed("pause"):
@@ -1230,10 +1272,12 @@ func _apply_frost() -> void:
 			_voice_event("frost_hit")
 
 func fire_primary() -> void:
-	if is_campaign and campaign.sky_quarter == 3:
+	var high_gfx := int(settings.get("graphics_quality", 1)) >= 2
+	if (is_campaign and campaign.sky_quarter == 3) or high_gfx:
 		weapon_lamp.look_at(camera.global_position + camera.project_ray_normal(cursor), camera.global_basis.y)
 		weapon_lamp.light_color = Color("#8fdcff") if flight.primary_level < 2 else Color("#ffce82")
-		weapon_lamp.light_energy = 2.5 if settings["reduced_effects"] else 5.0
+		var night := is_campaign and campaign != null and campaign.sky_quarter == 3
+		weapon_lamp.light_energy = (7.2 if night else 4.0) if high_gfx else (2.5 if settings["reduced_effects"] else 5.0)
 	if flight.primary_level == 2:
 		_trace_tachyon(true)
 		sound.play_cue("gun_tachyon")
@@ -2512,6 +2556,13 @@ func _process(delta: float) -> void:
 		display_ship.rotate_object_local(Vector3.UP, delta * 0.13)
 	elif mode == Mode.MARKET and station is StationHangar:
 		station.advance(delta)
+		if hangar_observation:
+			var pan_x: float = Input.get_axis("strafe_left", "strafe_right") + Input.get_axis("ui_left", "ui_right")
+			var pan_y: float = Input.get_axis("strafe_down", "strafe_up") + Input.get_axis("ui_down", "ui_up")
+			if absf(pan_x) > 0.01 or absf(pan_y) > 0.01:
+				hangar_look_offset.x = clampf(hangar_look_offset.x - clampf(pan_x, -1.0, 1.0) * delta * 0.95, -1.35, 1.35)
+				hangar_look_offset.y = clampf(hangar_look_offset.y + clampf(pan_y, -1.0, 1.0) * delta * 0.75, -0.75, 0.75)
+			_apply_hangar_camera()
 	if is_campaign and campaign != null:
 		hud.campaign = campaign
 	if boss != null and mode == Mode.FLIGHT:
@@ -2540,25 +2591,61 @@ func _process(delta: float) -> void:
 
 func _load_settings() -> void:
 	var config := ConfigFile.new()
-	if FileAccess.file_exists("user://settings.cfg"):
+	var has_quality_key := false
+	if not automated_session and automation.is_empty() and DisplayServer.get_name() != "headless" and FileAccess.file_exists("user://settings.cfg"):
 		var error: Error = config.load("user://settings.cfg")
 		if error != OK:
 			push_error("Cannot read settings: " + error_string(error))
 			hud.show_message("SETTINGS COULD NOT BE READ. DEFAULTS ARE ACTIVE.")
 		else:
+			has_quality_key = config.has_section_key("flight_lab", "graphics_quality")
 			for key: String in settings:
 				var value: Variant = config.get_value("flight_lab", key, settings[key])
-				if typeof(value) != typeof(settings[key]) or (key == "response" and (value < 0 or value > 2)) or (key in ["voice_volume", "music_volume"] and (value < 0 or value > 100)):
+				if typeof(value) != typeof(settings[key]) or (key in ["response", "graphics_quality"] and (value < 0 or value > 2)) or (key in ["voice_volume", "music_volume"] and (value < 0 or value > 100)):
 					push_warning("Invalid setting ignored: " + key)
 					hud.show_message("INVALID SETTING: " + key.to_upper())
 				else:
 					settings[key] = value
+	if has_quality_key:
+		settings["reduced_effects"] = int(settings["graphics_quality"]) == 0
+	else:
+		settings["graphics_quality"] = 0 if bool(settings["reduced_effects"]) else 1
+	_applied_graphics_quality = int(settings["graphics_quality"])
+	_applied_reduced_effects = bool(settings["reduced_effects"])
 	_apply_settings()
+
+func _step_graphics_quality(delta_step: int, wrap: bool) -> void:
+	var current := int(settings.get("graphics_quality", 1))
+	var next := posmod(current + delta_step, 3) if wrap else clampi(current + delta_step, 0, 2)
+	if next == current and not wrap:
+		SynthAudio.play_ui(get_tree(), "ui_denied")
+		hud.show_message("GRAPHICS DETAIL ALREADY AT " + GRAPHICS_NAMES[current])
+		return
+	_change_setting("graphics_quality", next)
+	SynthAudio.play_ui(get_tree(), "ui_adjust")
+	var detail_note := "ULTRA / 4X MSAA + REFLECTIONS + HIGH POLY" if next == 2 else ("BALANCED DEFAULT" if next == 1 else "PERFORMANCE / LOW POLY")
+	hud.show_message("GRAPHICS DETAIL: %s  (%s)" % [GRAPHICS_NAMES[next], detail_note])
+	if mode == Mode.PAUSE and hud.mode == "pause":
+		hud.show_menu("pause", settings)
+	elif mode == Mode.TITLE and hud.mode == "title":
+		hud.show_menu("title", settings)
 
 func _change_setting(key: String, value: Variant) -> void:
 	settings[key] = value
+	if key == "graphics_quality":
+		var q := clampi(int(value), 0, 2)
+		settings["graphics_quality"] = q
+		settings["reduced_effects"] = (q == 0)
+		_applied_graphics_quality = q
+		_applied_reduced_effects = (q == 0)
+	elif key == "reduced_effects":
+		var r := bool(value)
+		settings["reduced_effects"] = r
+		settings["graphics_quality"] = 0 if r else 1
+		_applied_reduced_effects = r
+		_applied_graphics_quality = int(settings["graphics_quality"])
 	_apply_settings()
-	if not automation.is_empty():
+	if automated_session or not automation.is_empty() or DisplayServer.get_name() == "headless":
 		return
 	var config := ConfigFile.new()
 	for name: String in settings:
@@ -2569,12 +2656,45 @@ func _change_setting(key: String, value: Variant) -> void:
 		hud.show_message("SETTINGS COULD NOT BE SAVED.")
 
 func _apply_settings() -> void:
+	var raw_q: int = clampi(int(settings.get("graphics_quality", 1)), 0, 2)
+	var raw_r: bool = bool(settings.get("reduced_effects", false))
+	if raw_q != _applied_graphics_quality:
+		raw_r = (raw_q == 0)
+		settings["reduced_effects"] = raw_r
+	elif raw_r != _applied_reduced_effects:
+		raw_q = 0 if raw_r else 1
+		settings["graphics_quality"] = raw_q
+	_applied_graphics_quality = raw_q
+	_applied_reduced_effects = raw_r
+	var quality: int = raw_q
+	var quality_changed: bool = VectorArt.graphics_quality != quality
+
 	hud.show_target_ranges = settings["target_ranges"]
 	flight.response = FlightState.RESPONSE_RATES[int(settings["response"])]
 	if is_campaign and campaign != null and not campaign.ship.is_empty():
 		flight.response *= float(CampaignState.SHIPS[campaign.ship]["response"])
-	VectorArt.set_reduced_effects(bool(settings["reduced_effects"]))
-	combat_lights.reduced = settings["reduced_effects"]
+
+	var vp := get_viewport()
+	if vp != null:
+		vp.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else (Viewport.MSAA_4X if quality >= 2 else Viewport.MSAA_2X)
+		if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+
+	VectorArt.set_graphics_quality(quality)
+	if quality_changed and not ground_chunks.is_empty() and world != null and launch_approach == null:
+		var first_start: float = float(ground_chunks[0].get_meta("start"))
+		for chunk in ground_chunks:
+			chunk.queue_free()
+		ground_chunks.clear()
+		next_ground_chunk = first_start
+		_stream_ground(flight.distance)
+	combat_lights.set_quality(quality)
+	high_sun_light.visible = quality >= 2
+	high_rim_light.visible = quality >= 2
+	weapon_lamp.spot_range = 215.0 if quality >= 2 else 155.0
+	headlamp.spot_range = 220.0 if quality >= 2 else 155.0
+	headlamp.light_energy = 4.6 if quality >= 2 else 3.5
+
 	for hatchling in parasites:
 		hatchling.reduced_motion = combat_lights.reduced
 	if combat_lights.reduced:
@@ -2584,17 +2704,36 @@ func _apply_settings() -> void:
 	RenderingServer.global_shader_parameter_set("ground_motion", 0.0 if combat_lights.reduced else 1.0)
 	if ocean_material != null:
 		_configure_ocean_material()
-	if combat_lights.reduced:
-		combat_lights.clear()
-	if get_world_3d().environment != null:
-		get_world_3d().environment.glow_enabled = not combat_lights.reduced
+	var env := get_world_3d().environment
+	if env != null:
+		env.glow_enabled = quality > 0
+		if quality >= 2:
+			env.glow_intensity = 1.26
+			env.glow_bloom = 0.13
+			env.glow_hdr_threshold = 0.90
+		elif quality == 1:
+			env.glow_intensity = 0.85
+			env.glow_bloom = 0.0
+			env.glow_hdr_threshold = 1.05
 	surface_weather.configure(campaign.sector if is_campaign and campaign != null else "ignis", surface_flight, combat_lights.reduced)
-	PrimaryArt.set_reduced_effects(bool(settings["reduced_effects"]))
-	StationHangar.reduced_effects = bool(settings["reduced_effects"])
+	PrimaryArt.set_reduced_effects(combat_lights.reduced)
+	StationHangar.graphics_quality = quality
+	StationHangar.reduced_effects = combat_lights.reduced
+	if station is StationHangar:
+		station.apply_graphics_quality(quality)
+	if mission_world != null and mission_world.backdrop != null:
+		mission_world.backdrop.apply_quality(quality)
+	if approaching_belt != null and approaching_belt.backdrop != null:
+		approaching_belt.backdrop.apply_quality(quality)
 	if launch_approach == null:
 		for target in targets:
-			if target is EnemyFighter and not target.destroyed and target.cloak != null:
-				target.cloak.refresh()
+			if target is EnemyFighter and not target.destroyed:
+				if target.cloak != null:
+					target.cloak.refresh()
+				if target.has_directional_shield():
+					target.refresh_shield_visual()
+			elif target is Asteroid and not target.destroyed:
+				target.refresh_quality()
 		if boss != null and boss.death_time < 0 and boss.cloak != null:
 			boss.cloak.refresh()
 	AudioServer.set_bus_mute(0, bool(settings["mute"]) or not automation.is_empty())
@@ -2607,6 +2746,9 @@ func _apply_settings() -> void:
 			music.set_level(int(settings["music_volume"]), bool(settings["mute"]) or automated_session or not automation.is_empty())
 
 func _clear_stage(preserve_boss_radio := false) -> void:
+	if hangar_observation:
+		hangar_observation = false
+		$CockpitArtworkLayer.show()
 	interference.cancel()
 	if cabin_hazards != null:
 		cabin_hazards.reset()
@@ -3648,6 +3790,7 @@ func _complete_docking() -> void:
 	docked = true
 	flight.offset = Vector2.ZERO
 	flight.speed = 0.0
+	hud.station_tab = "market"
 	print("DOCKING_COMPLETE local_position=", station.to_local(camera.global_position))
 	_show_market()
 	sound.play_cue("docking_latch")
@@ -3701,9 +3844,50 @@ func _end_ship_loss() -> void:
 	$CockpitArtworkLayer.show()
 	hud.show()
 
+func _on_hangar_view_toggled(active: bool) -> void:
+	hangar_observation = active and mode == Mode.MARKET
+	if hangar_observation:
+		$CockpitArtworkLayer.hide()
+		camera.far = maxf(VectorArt.VIEW_DISTANCE, 750.0)
+		_apply_hangar_camera()
+	else:
+		$CockpitArtworkLayer.show()
+		if station != null and mode == Mode.MARKET:
+			camera.global_transform = station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -12))
+
+func _select_hangar_camera(preset: int) -> void:
+	hangar_cam_preset = clampi(preset, 0, 3)
+	hangar_look_offset = Vector2.ZERO
+	if hangar_observation:
+		_apply_hangar_camera()
+
+func _apply_hangar_camera() -> void:
+	if station == null:
+		return
+	var local_eye := Vector3(-23.0, 9.5, -24.0)
+	var local_target := Vector3(5.0, -1.0, 128.0)
+	match hangar_cam_preset:
+		1:
+			local_eye = Vector3(-11.0, 3.8, 30.0)
+			local_target = Vector3(29.5, -5.2, 66.0)
+		2:
+			local_eye = Vector3(0.0, 4.5, -10.0)
+			local_target = Vector3(0.0, -4.0, 185.0)
+		3:
+			local_eye = Vector3(14.5, -13.5, -15.0)
+			local_target = Vector3(0.0, -18.8, -32.0)
+	var world_eye: Vector3 = station.global_transform * local_eye
+	var world_target: Vector3 = station.global_transform * local_target
+	var base_xform := Transform3D(Basis.IDENTITY, world_eye).looking_at(world_target, station.global_basis.y)
+	base_xform.basis = Basis(station.global_basis.y, hangar_look_offset.x) * base_xform.basis
+	base_xform.basis = base_xform.basis * Basis(Vector3.RIGHT, hangar_look_offset.y)
+	camera.global_transform = base_xform
+
 func _show_market(error: String = "") -> void:
 	_clear_parasites()
 	computer_voice.pause_speech(false)
+	if not error.is_empty():
+		hangar_observation = false
 	_set_cockpit(campaign.ship, campaign.primary_level)
 	if station == null:
 		_clear_stage()
@@ -3715,6 +3899,9 @@ func _show_market(error: String = "") -> void:
 		camera.global_transform = station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -12))
 		director.frame = camera.global_transform
 		docked = true
+	if station is StationHangar:
+		station.set_docked_view(true, campaign.ship, campaign.primary_level)
+	camera.far = maxf(VectorArt.VIEW_DISTANCE, 750.0)
 	if phase_log.is_empty() or phase_log[-1] != "market":
 		phase_log.append("market")
 	if campaign.home_manifest.has("xylo") and not station.has_node("ClinicReeds"):
@@ -3735,8 +3922,16 @@ func _show_market(error: String = "") -> void:
 	_set_ground_environment(false)
 	sound.stop_all()
 	if not campaign.tour_result.is_empty():
+		_on_hangar_view_toggled(false)
 		_show_campaign_result()
+	elif hud.station_tab == "hangar" and error.is_empty():
+		hud.show_station_hangar(campaign, hangar_cam_preset)
+		_on_hangar_view_toggled(true)
+	elif hud.station_tab == "stats" and error.is_empty():
+		_on_hangar_view_toggled(false)
+		hud.show_station_stats(campaign)
 	else:
+		_on_hangar_view_toggled(false)
 		hud.show_market(campaign, error)
 		if not error.is_empty():
 			SynthAudio.play_ui(get_tree(), "ui_denied")
@@ -4059,7 +4254,9 @@ func _parse_automation() -> void:
 			return
 		if normal_save_path == "user://campaign.json":
 			normal_save_path = "user://validation_campaign.json"
+		settings["graphics_quality"] = 0 if reduced else 1
 		settings["reduced_effects"] = reduced
+		settings["shake"] = true
 		settings["response"] = 1
 		_apply_settings()
 		DisplayServer.window_set_size(Vector2i(1920, 1080))

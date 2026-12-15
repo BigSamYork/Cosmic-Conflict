@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-12-14
 
-**Current verified release:** v1.0.20 - Two Knocks Home, The Second Manifest, Weathered Cockpits, Progressive Battle Damage & Expanded Astra Hangar
+**Current verified release:** v1.0.21 - Three-Tier Graphics (`Low`/`Medium`/`High`), Curved 2/3 Enemy Shields, Single-Screen Astra Market, Pilot Stats & Live Hangar Observation
 
 **Scope:** Original, single-player, offline 3D space combat game (Windows x64 installer & portable ZIP, universal macOS app bundle, and Android touch build).
 
@@ -59,17 +59,17 @@ Title/trademark clearance remains a distribution task.
 
 ### 1.1 Current delivery boundary
 
-| Area | Verified status in v1.0.20 |
+| Area | Verified status in v1.0.21 |
 | --- | --- |
 | Playable planets | DELIVERED: six complete launch/ground/boss/orbit/boss/survival/docking loops with *Two Knocks Home* rescues and per-world daylight/fog atmospheres |
-| Pilot systems | DELIVERED: WASD + mouse steering, hold-line (`F`), heat & burst governor (`V`), shield surge (`X`), cooling, reactor routing, side-dash (`Shift`) & barrel roll (`B`), combat streaks |
+| Pilot systems | DELIVERED: WASD + mouse steering, hold-line (`F`), heat & burst governor (`V`), shield surge (`X`), cooling, reactor routing, side-dash (`Shift`) & barrel roll (`B`), combat streaks, live graphics hotkeys (`G`, `[`, `]`) & Pause/Title selector |
 | Tactical equipment | DELIVERED: Concussion, Swarm, EMP, tactical selection and separate chaff/flares |
-| Encounters | DELIVERED: route preview & 50 CR supply salvage, radars/webs, thermal/frost/acid/spore hazards, Glacier Mauler, Xylo burrow serpent & rebuilt canopy parasite with timed roll escape, 12 escalating voiced bosses, 3-hoop belt bonus, and 15-shield core/pod recovery |
-| Presentation | DELIVERED: exterior-matched weathered PBR cockpits, shrouded primary cowlings, progressive canopy chips/cracks/dents, cabin smoke & fire, GIMP 3.2.8 hull grime & blaster scars, expanded 404 m point-lit Astra Hangar with 10 damaged repair ships, Chatterbox-Turbo cast & 12 Kevin MacLeod tracks |
-| Progression | DELIVERED: six-world tours, free parked-hull hangar switching across five ships, green **$** credit hoops, 200 CR first-rescue floor, named saves, and debriefs |
+| Encounters | DELIVERED: route preview & 50 CR supply salvage, radars/webs, thermal/frost/acid/spore hazards, Glacier Mauler, Xylo burrow serpent & rebuilt canopy parasite with timed roll escape, curved 2/3-surrounding enemy shields (`Medium`/`High`), 12 escalating voiced bosses, 3-hoop belt bonus, and 15-shield core/pod recovery |
+| Presentation | DELIVERED: 3-tier graphics (`Low` low-poly performance, `Medium` baseline, `High` 4x MSAA + high-poly + bump/clearcoat/280 m ocean SSR + up to 44 hangar lights), exterior-matched weathered PBR cockpits, shrouded primary cowlings, progressive canopy chips/cracks/dents, cabin smoke & fire, GIMP 3.2.8 hull grime & blaster scars, expanded 404 m Astra Hangar with 10 damaged repair ships, moving bridge cranes, repair robots/drones & launching/docking traffic, Chatterbox-Turbo cast & 12 Kevin MacLeod tracks |
+| Progression | DELIVERED: single-screen 16-item `Astra Market`, docked `Stats` dossier & unobstructed `Hangar` observation view, six-world tours, free parked-hull hangar switching across five ships, green **$** credit hoops, 200 CR first-rescue floor, named saves, and debriefs |
 | Weapons | DELIVERED: shrouded Twin Pulse, cyclotron Quad Plasma, and harmonic-projector piercing Tachyon Beam |
 | Campaign/endgame | DELIVERED: tour/lifetime statistics, *Second Manifest* homecoming epilogue, ranks/medals, local Hall of Fame, resumable retirement and capped-health repeat tours |
-| Distribution | DELIVERED: GitHub Actions Windows x64 (`Setup.exe` + portable ZIP), universal macOS `.app` ZIP, and Android APK pipeline; 33 automated build checks |
+| Distribution | DELIVERED: GitHub Actions Windows x64 (`Setup.exe` + portable ZIP), universal macOS `.app` ZIP, and Android APK pipeline; 34 automated build checks |
 
 ## 2. Controls, cockpit and combat systems
 
@@ -881,6 +881,13 @@ surface. Native tests cover the intermediate alignment that the earlier
 opaque-globe/late-handoff checks missed, without changing ground gameplay.
 
 ## 10. Verified baseline and future acceptance
+
+### v1.0.21 three-tier graphics, curved 2/3 enemy shields, single-screen Astra Market, Stats & live Hangar
+
+- **All 34 automated build invocations** (33 headless suites including `test_graphics_shields_store.gd` + voice editor exit check) plus native OpenGL render suites (`test_graphics_shields_store.gd`, `test_secondary_render.gd`, `test_countermeasure_render.gd`, `test_primary_render.gd`, `test_detail_render.gd`) pass with zero failures.
+- **Three graphics detail levels (`Low`, `Medium`, `High`) & live controls:** Selectable on the Title and Pause screens (`GraphicsQualitySelector`) or toggled mid-flight with **`G`** (cycle) and **`[`** / **`]`** (step down / up). `Low` optimizes for integrated/older hardware (`MSAA_DISABLED`, glow off, 0 combat point lights, 7 hangar lights, 0 weather particles, single-tap shaders, and low-poly terrain/ocean/dune/asteroid meshes); `Medium` preserves exact baseline parity (including `benchmark-asteroid-art.gd` SHA-256 mesh hash); `High` targets dedicated GPUs with `4x` MSAA (+ FXAA where supported), boosted HDR bloom, `4×`–`16×` terrain/ocean/dune/asteroid tessellation, dual directional key/rim lights, up to 16 combat point lights, 44 hangar point lights, 3D bump-mapped hull craters, aerospace clearcoat & sky reflections, and `280 m` ocean SSR.
+- **Curved 2/3-surrounding enemy shields:** On `Medium` and `High`, shielded heavy gunships project a hull-fitted 3D ellipsoidal dome (`enemy_shield.gdshader`) surrounding exact `66.7%` (`2/3`) of the ship's axial envelope (`1,024` triangles on `Medium`, `3,136` triangles + animated hexagonal plasma lattice on `High`), while `Low` retains lightweight flat plates.
+- **Single-screen Astra Market, docked Stats dossier & live Hangar observation:** `Astra Market` displays all 16 purchasable ships, battleships, weapons, defenses, utilities, and reloads simultaneously on a single non-scrolling `1920×1080` screen alongside a lit 3D ship preview and complete On-Board manifest. Docked buttons switch cleanly between **`ASTRA MARKET`**, **`STATS`** (live projected rank/medal, 4 rating pillars, Lark coaching assessment, 6-sector evacuation log, and 20-row Tour vs. Career ledger), and **`HANGAR`** (which moves navigation to a compact upper-right bar, hides the cockpit frame, offers 4 camera viewpoints + mouse/keyboard panning, and reveals 3 traveling `82 m` overhead bridge cranes, 10 articulated repair robots, 10 hovering scan/weld drones, and 4 allied fighters actively taking off and docking along the runway).
 
 ### v1.0.20 weathered cockpits, progressive battle damage, and expanded Astra Hangar
 

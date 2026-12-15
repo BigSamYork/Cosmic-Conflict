@@ -17,6 +17,8 @@ signal sector_cancelled
 signal debug_action(action: String)
 signal hall_requested
 signal named_games_requested
+signal hangar_view_toggled(active: bool)
+signal hangar_camera_selected(preset: int)
 
 const WHITE := Color("#e5f2f2")
 const MUTED := Color("#82969f")
@@ -64,6 +66,8 @@ var settings: Dictionary = {}
 var font: Font
 var credits_text: String = ""
 var campaign: CampaignState
+var station_tab: String = "market"
+var hangar_cam_index: int = 0
 var can_resume: bool = false
 var phase_title: String = "01 // CANYON APPROACH"
 var objective: String = "DISABLE TURRETS / SHOOT OR EVADE MISSILES"
@@ -87,26 +91,29 @@ var displayed_combo: int = 1
 var displayed_secondary: String = ""
 var displayed_flares: int = -1
 
-func _menu_stack(width: float = 620.0, y: float = 180.0) -> VBoxContainer:
+func _menu_stack(width: float = 620.0, y: float = 180.0, x: float = 110.0, pad: int = 24, gap: int = 12) -> VBoxContainer:
 	queue_redraw()
 	menu.visible = true
 	for child in menu.get_children():
 		menu.remove_child(child)
 		child.queue_free()
-	menu.position = Vector2(110, y)
+	menu.position = Vector2(x, y)
 	menu.size = Vector2(width, 0)
 	var margin := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
+		margin.add_theme_constant_override("margin_" + side, pad)
 	menu.add_child(margin)
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 12)
+	stack.add_theme_constant_override("separation", gap)
 	margin.add_child(stack)
 	return stack
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	resized.connect(queue_redraw)
+	resized.connect(func() -> void:
+		if mode == "market" and station_tab == "hangar" and menu != null:
+			menu.position.x = maxf(44.0, size.x - menu.size.x - 24.0)
+		queue_redraw())
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	font = ThemeDB.fallback_font
 	theme = _make_theme()
@@ -228,7 +235,7 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 	menu.visible = mode != "flight"
 	if not menu.visible:
 		return
-	var stack: VBoxContainer = _menu_stack(620, 140 if mode == "pause" else 180)
+	var stack: VBoxContainer = _menu_stack(670, 140 if mode == "pause" else 180)
 	if mode == "credits":
 		_add_label(stack, "CREDITS & LICENSES", 30, AMBER)
 		var legal := TextEdit.new()
@@ -277,7 +284,7 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 	if OS.has_feature("android"):
 		_add_label(stack, "Drag the left stick or touch the canopy to aim and steer.\nHold FIRE while aiming. ORD launches your secondary weapon.", 16, MUTED)
 	else:
-		_add_label(stack, "Mouse aim + steer / WASD thrusters / Hold F to hold line\nShift dash / B roll / LMB fire / V burst governor / Space secondary\nC flares / X shield surge / R scope range / I repeat boss recon\n0–3 reactor / RMB or Esc pause / F11 fullscreen / ` developer panel", 16, MUTED)
+		_add_label(stack, "Mouse aim + steer / WASD thrusters / Hold F to hold line\nShift dash / B roll / LMB fire / V burst governor / Space secondary\nC flares / X shield surge / R scope range / I repeat boss recon\n0–3 reactor / G or [ ] graphics / RMB or Esc pause / F11 fullscreen", 16, MUTED)
 	if mode == "title":
 		_add_button(stack, "CREDITS & LICENSES", func() -> void: show_menu("credits", settings))
 	else:
@@ -298,141 +305,631 @@ func show_notice(title: String, body: String, actions: Array[Dictionary]) -> voi
 	for action in actions:
 		_add_button(stack, action["label"], action["action"])
 
-func _show_equipped_ship(state: CampaignState) -> void:
-	# A separate render keeps the canopy rails from covering the fitted guns.
-	# The market refreshes on purchase, so a single frame per loadout suffices.
-	var mount := Node2D.new()
-	mount.position = Vector2(1160, 100)
-	menu.add_child(mount)
+func _card_panel(bg: Color, border: Color, left_accent: int = 3, pad_h: int = 10, pad_v: int = 7) -> PanelContainer:
+	var card := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(1)
+	style.border_width_left = left_accent
+	style.corner_radius_top_right = 8
+	style.corner_radius_bottom_right = 4
+	style.content_margin_left = pad_h
+	style.content_margin_right = pad_h
+	style.content_margin_top = pad_v
+	style.content_margin_bottom = pad_v
+	card.add_theme_stylebox_override("panel", style)
+	return card
+
+func _station_nav_button(parent: Node, label_text: String, active: bool, accent: Color, action: Callable) -> Button:
+	var btn := Button.new()
+	btn.text = label_text
+	btn.custom_minimum_size = Vector2(0, 38)
+	for state_name in ["normal", "hover", "pressed", "focus"]:
+		var st := StyleBoxFlat.new()
+		if active:
+			st.bg_color = Color(accent.r * 0.24, accent.g * 0.26, accent.b * 0.30, 0.98)
+			st.border_color = accent
+			st.set_border_width_all(2)
+		else:
+			st.bg_color = Color("#152530") if state_name == "normal" else Color("#233b48")
+			st.border_color = AMBER if state_name == "focus" else Color("#4a7782")
+			st.set_border_width_all(1)
+		st.corner_radius_top_right = 6
+		st.content_margin_left = 13
+		st.content_margin_right = 13
+		btn.add_theme_stylebox_override(state_name, st)
+	btn.add_theme_font_size_override("font_size", 15)
+	btn.add_theme_color_override("font_color", accent.lightened(0.28) if active else WHITE)
+	btn.add_theme_color_override("font_hover_color", CYAN)
+	btn.pressed.connect(func() -> void: SynthAudio.play_ui(get_tree(), "ui_click"))
+	btn.pressed.connect(action)
+	parent.add_child(btn)
+	return btn
+
+func _build_station_header(stack: VBoxContainer, state: CampaignState, active_tab: String, error: String = "") -> void:
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 12)
+	stack.add_child(top)
+
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 2)
+	top.add_child(title_box)
+
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 12)
+	title_box.add_child(title_row)
+	var screen_title := "ASTRA MARKET  //  OUTFITTING & FLEET" if active_tab == "market" else "PILOT STATS  //  MISSION & CAREER DOSSIER"
+	_add_label(title_row, screen_title, 23, CYAN)
+	var arrival_status: String = SectorCatalog.name_for(state.sector).to_upper() + " COMPLETE" if state.last_result == "completed" else ("PILOT RECOVERED" if state.last_result == "ejected" else "DOCKED AT ASTRA")
+	var rescue_credits: int = int(state.debrief.get("rescue", 0))
+	if rescue_credits > 0:
+		arrival_status += "   ·   FIRST RESCUE / +%d CR" % rescue_credits
+	if state.assisted:
+		arrival_status += "   ·   DEVELOPER-ASSISTED"
+	_add_label(title_row, arrival_status, 15, AMBER)
+
+	if not error.is_empty():
+		var err_lbl := _add_label(title_box, error, 15, VectorArt.HOSTILE)
+		err_lbl.clip_text = true
+	elif state.last_result == "completed":
+		var dispatch := _add_label(title_box, "LARK  /  " + SectorCatalog.home_report(state.sector, state.home_manifest, state.vespera_boarding, state.xylo_reeds), 13, Color("#9ce6ef"))
+		dispatch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		_add_label(title_box, "Full hull & shield repairs are free at Astra. Upgrades transfer across hull swaps; parked ships stay safe on ejection.", 13, MUTED)
+
+	var wallet := _card_panel(Color("#0c1c26"), AMBER, 3, 12, 4)
+	top.add_child(wallet)
+	var wallet_col := VBoxContainer.new()
+	wallet_col.add_theme_constant_override("separation", 0)
+	wallet.add_child(wallet_col)
+	_add_label(wallet_col, "%d CR" % state.credits, 21, AMBER)
+	_add_label(wallet_col, "TOUR %d · %d/%d WORLDS" % [state.tour, state.cleared_sectors.size(), state.required_sectors.size()], 11, CYAN)
+
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 6)
+	nav.alignment = BoxContainer.ALIGNMENT_END
+	top.add_child(nav)
+	_station_nav_button(nav, "ASTRA MARKET", active_tab == "market", CYAN, func() -> void:
+		hangar_view_toggled.emit(false)
+		show_market(state))
+	_station_nav_button(nav, "STATS", active_tab == "stats", AMBER, func() -> void:
+		hangar_view_toggled.emit(false)
+		show_station_stats(state))
+	_station_nav_button(nav, "HANGAR", active_tab == "hangar", Color("#6fe8be"), func() -> void:
+		show_station_hangar(state, hangar_cam_index)
+		hangar_view_toggled.emit(true))
+	_station_nav_button(nav, "SECTOR MAP / DEPART", false, CYAN, func() -> void:
+		hangar_view_toggled.emit(false)
+		depart_requested.emit())
+	_station_nav_button(nav, "SAVE / LOAD", false, CYAN, func() -> void:
+		hangar_view_toggled.emit(false)
+		named_games_requested.emit())
+	_station_nav_button(nav, "TITLE", false, CYAN, func() -> void:
+		hangar_view_toggled.emit(false)
+		title_requested.emit())
+
+	var rule := ColorRect.new()
+	rule.custom_minimum_size = Vector2(0, 1)
+	rule.color = Color("#2e4d58")
+	stack.add_child(rule)
+
+func _build_ship_preview_card(parent: Node, state: CampaignState) -> void:
+	var preview_card := _card_panel(Color("#08131b"), CYAN if not state.ship.is_empty() else AMBER, 3, 8, 6)
+	parent.add_child(preview_card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	preview_card.add_child(col)
+	var head := HBoxContainer.new()
+	col.add_child(head)
+	var ship_title: String = "NO HULL / EJECTION POD" if state.ship.is_empty() else str(CampaignState.SHIPS[state.ship]["name"]).to_upper()
+	var title_lbl := _add_label(head, ship_title, 15, WHITE if not state.ship.is_empty() else AMBER)
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_add_label(head, FlightState.PRIMARY_NAMES[state.primary_level].to_upper(), 12, CYAN)
+
+	if state.ship.is_empty():
+		var pod_box := CenterContainer.new()
+		pod_box.custom_minimum_size = Vector2(364, 134)
+		col.add_child(pod_box)
+		var pod_note := _add_label(pod_box, "NO ACTIVE STARSHIP\nPurchase a hull on the right or claim a free Rescue Skiff.", 14, AMBER)
+		pod_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		return
+
+	var holder := SubViewportContainer.new()
+	holder.custom_minimum_size = Vector2(364, 154)
+	holder.stretch = true
+	col.add_child(holder)
 	var viewport := SubViewport.new()
 	viewport.own_world_3d = true
-	viewport.size = Vector2i(480, 310)
-	viewport.msaa_3d = Viewport.MSAA_2X
+	viewport.transparent_bg = true
+	viewport.size = Vector2i(364, 154)
+	viewport.msaa_3d = Viewport.MSAA_4X
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	mount.add_child(viewport)
+	holder.add_child(viewport)
+	var key_light := DirectionalLight3D.new()
+	key_light.light_color = Color("#e8f6ff")
+	key_light.light_energy = 1.45
+	key_light.rotation_degrees = Vector3(-42.0, 36.0, 0.0)
+	viewport.add_child(key_light)
+	var rim_light := DirectionalLight3D.new()
+	rim_light.light_color = Color("#ffae66")
+	rim_light.light_energy = 0.72
+	rim_light.rotation_degrees = Vector3(22.0, -142.0, 0.0)
+	viewport.add_child(rim_light)
 	var ship := FrontierArt.player_ship(state.ship, state.primary_level)
 	viewport.add_child(ship)
 	ship.get_child(0).set_instance_shader_parameter("parked", true)
 	var bounds := FleetArt.mesh_for(state.ship).get_aabb()
 	var view := Camera3D.new()
 	view.projection = Camera3D.PROJECTION_ORTHOGONAL
-	view.size = maxf(bounds.size.x, bounds.size.z) * 0.91
+	view.size = maxf(bounds.size.x, bounds.size.z) * 0.90
 	viewport.add_child(view)
-	view.position = bounds.get_center() + Vector3(6, 8, -10)
+	view.position = bounds.get_center() + Vector3(6.4, 7.6, -10.0)
 	view.look_at(bounds.get_center())
-	var screen := Sprite2D.new()
-	screen.centered = false
-	screen.texture = viewport.get_texture()
-	mount.add_child(screen)
-	var caption := Label.new()
-	caption.position = Vector2(16, 10)
-	caption.text = FlightState.PRIMARY_NAMES[state.primary_level].to_upper()
-	caption.add_theme_color_override("font_color", CYAN)
-	mount.add_child(caption)
 
 func show_market(state: CampaignState, error: String = "") -> void:
 	campaign = state
+	station_tab = "market"
 	mode = "market"
-	var stack: VBoxContainer = _menu_stack(1140, 110)
-	if not state.ship.is_empty():
-		_show_equipped_ship(state)
-	_add_label(stack, "ASTRA MARKET / SAFE HARBOR", 28, CYAN)
-	var ship_name: String = "NO SHIP / EJECTION POD" if state.ship.is_empty() else CampaignState.SHIPS[state.ship]["name"]
-	_add_label(stack, "%s     |     %d CREDITS" % [ship_name, state.credits], 22, WHITE)
-	var result: String = SectorCatalog.name_for(state.sector).to_upper() + " COMPLETE" if state.last_result == "completed" else "PILOT RECOVERED" if state.last_result == "ejected" else "DOCKED"
-	_add_label(stack, "%s / Ships and shields are fully repaired here, free of charge.\nHull purchases transfer fitted upgrades. Ejection loses the ship and its equipment." % result, 18, MUTED)
-	if state.last_result == "completed":
-		var dispatch := _add_label(stack, "LARK   /   " + SectorCatalog.home_report(state.sector, state.home_manifest, state.vespera_boarding, state.xylo_reeds), 18, CYAN)
-		dispatch.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	if not error.is_empty():
-		_add_label(stack, error, 19, VectorArt.HOSTILE)
+	var stack: VBoxContainer = _menu_stack(1832.0, 128.0, 44.0, 12, 7)
+	_build_station_header(stack, state, "market", error)
+
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	stack.add_child(body)
+
+	# LEFT COLUMN: Current Ship 3D Preview + Complete On-Board Inventory
+	var left_col := VBoxContainer.new()
+	left_col.custom_minimum_size = Vector2(384, 0)
+	left_col.add_theme_constant_override("separation", 6)
+	body.add_child(left_col)
+
 	if state.ship.is_empty() and state.credits < state.price("rook"):
-		_add_button(stack, "CLAIM FREE RESCUE SKIFF / NO DEBT", func() -> void: purchase_requested.emit("emergency"))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", 10)
-	var manifest := PackedStringArray()
-	if not state.ship.is_empty():
-		manifest.append(["Pulse guns", "Quad Plasma", "Tachyon Beam"][state.primary_level])
-		for id: String in CampaignState.SECONDARIES:
-			if state.owns_secondary(id):
-				manifest.append(CampaignState.SECONDARIES[id].name + (" [ACTIVE]" if state.selected_secondary == id else ""))
-		if state.tractor: manifest.append("Tractor")
-		if state.headlight: manifest.append("Headlight")
-		if state.countermeasures: manifest.append("Flares %d/%d" % [state.flares, CampaignState.FLARE_CAPACITY])
-		for tier in [["Shield", state.shield_level], ["Cooling", state.heat_sink_level], ["Armor", state.hull_armor_level]]:
-			if tier[1] > 0: manifest.append("%s %d/2" % tier)
-		manifest.append("Ordnance %d/%d" % [state.ammo, CampaignState.SHIPS[state.ship].ammo])
-	var loadout := _add_label(stack, "ON BOARD: " + ("No ship or equipment" if manifest.is_empty() else "  /  ".join(manifest)), 17, CYAN)
-	loadout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_add_secondary_selector(stack, state)
-	var scroll := ScrollContainer.new()
-	scroll.name = "EquipmentScroll"
-	scroll.custom_minimum_size = Vector2(0, 270)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	stack.add_child(scroll)
-	scroll.add_child(grid)
+		var skiff_btn := _add_button(left_col, "CLAIM FREE RESCUE SKIFF / NO DEBT", func() -> void: purchase_requested.emit("emergency"))
+		skiff_btn.custom_minimum_size.y = 34
+		skiff_btn.add_theme_font_size_override("font_size", 15)
+
+	_build_ship_preview_card(left_col, state)
+
+	var vitals := _card_panel(Color("#091620"), Color("#365966"), 3, 10, 6)
+	left_col.add_child(vitals)
+	var vitals_col := VBoxContainer.new()
+	vitals_col.add_theme_constant_override("separation", 3)
+	vitals.add_child(vitals_col)
+	_add_label(vitals_col, "CURRENT SHIP VITALS & BAYS", 12, CYAN)
+	if state.ship.is_empty():
+		_add_label(vitals_col, "Hull 0 / 0   ·   Shield 0 / 0   ·   Ordnance 0 / 0", 13, MUTED)
+	else:
+		var ship_spec: Dictionary = CampaignState.SHIPS[state.ship]
+		var max_h := int(state.hull_capacity())
+		var max_s := int(state.shield_capacity())
+		var steer_pct := int(round(float(ship_spec["response"]) * 100.0))
+		_add_label(vitals_col, "Hull %d / %d    ·    Shield %d / %d    ·    Handling %d%%" % [int(state.hull), max_h, int(state.shields), max_s, steer_pct], 13, WHITE)
+		_add_label(vitals_col, "Ordnance Bay %d / %d    ·    Flare Pod %d / %d" % [state.ammo, int(ship_spec["ammo"]), state.flares, CampaignState.FLARE_CAPACITY if state.countermeasures else 0], 13, AMBER)
+
+	var sec_card := _card_panel(Color("#091620"), Color("#365966"), 3, 10, 6)
+	left_col.add_child(sec_card)
+	var sec_col := VBoxContainer.new()
+	sec_col.add_theme_constant_override("separation", 4)
+	sec_card.add_child(sec_col)
+	_add_secondary_selector(sec_col, state, true)
+
+	var inv_card := _card_panel(Color("#091620"), Color("#48c79e"), 3, 10, 7)
+	inv_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_col.add_child(inv_card)
+	var inv_col := VBoxContainer.new()
+	inv_col.add_theme_constant_override("separation", 4)
+	inv_card.add_child(inv_col)
+	_add_label(inv_col, "CURRENTLY ON BOARD & IN HANGAR", 13, Color("#6fe8be"))
+
+	var inv_grid := GridContainer.new()
+	inv_grid.columns = 2
+	inv_grid.add_theme_constant_override("h_separation", 10)
+	inv_grid.add_theme_constant_override("v_separation", 3)
+	inv_col.add_child(inv_grid)
+	var primary_label: String = ["Pulse Guns (Lv 0)", "Quad Plasma (Lv 1)", "Tachyon Beam (Lv 2)"][state.primary_level]
+	var launchers := PackedStringArray()
+	if state.secondary: launchers.append("Concussion")
+	if state.swarm_launcher: launchers.append("Swarm")
+	if state.emp_launcher: launchers.append("EMP")
+	var utilities := PackedStringArray()
+	if state.tractor: utilities.append("Tractor")
+	if state.headlight: utilities.append("Headlight")
+	if state.countermeasures: utilities.append("Flares")
+	var hangar_names := PackedStringArray()
+	for parked_id: String in state.parked_ships:
+		if CampaignState.SHIPS.has(parked_id):
+			hangar_names.append(str(CampaignState.SHIPS[parked_id]["name"]).split(" / ")[0])
+	var slot_rows: Array = [
+		["Primary", "None" if state.ship.is_empty() else primary_label],
+		["Deflector", "Lv %d / 2 (+%d)" % [state.shield_level, state.shield_level * 25]],
+		["Hull Armor", "Lv %d / 2 (+%d)" % [state.hull_armor_level, state.hull_armor_level * 25]],
+		["Cooling", "Lv %d / 2 (-%d%%)" % [state.heat_sink_level, state.heat_sink_level * 18]],
+		["Launchers", "None fitted" if launchers.is_empty() else ", ".join(launchers)],
+		["Systems", "Standard" if utilities.is_empty() else ", ".join(utilities)],
+		["Parked Fleet", "Empty" if hangar_names.is_empty() else ", ".join(hangar_names)]
+	]
+	for slot_entry in slot_rows:
+		_add_label(inv_grid, str(slot_entry[0]) + ":", 12, MUTED)
+		var val_lbl := _add_label(inv_grid, str(slot_entry[1]), 12, WHITE)
+		val_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		val_lbl.clip_text = true
+
+	var quick_note := _add_label(inv_col, "Score %d  ·  Streak %d  ·  Cores %d  ·  Sortie %.0f%% acc" % [
+		state.combat_score,
+		state.best_streak,
+		int(state.stats["minerals"]),
+		minf(100.0, 100.0 * float(state.debrief["hits"]) / float(state.debrief["shots"])) if int(state.debrief["shots"]) > 0 else 0.0
+	], 12, CYAN)
+	quick_note.clip_text = true
+
+	# RIGHT AREA: All 16 Store Items on a Single Non-Scrolling 4x4 Grid
+	var right_col := VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.add_theme_constant_override("separation", 6)
+	body.add_child(right_col)
+
+	var catalog_items: Array[String] = [
+		"rook", "hawk", "titan", "bastion",
+		"primary", "secondary", "swarm", "emp",
+		"shield", "armor", "cooling", "countermeasures",
+		"tractor", "headlight", "ammo", "flare_reload"
+	]
+	var categories: Dictionary = {
+		"rook": "STARSHIP", "hawk": "STARSHIP", "titan": "BATTLESHIP", "bastion": "BATTLESHIP",
+		"primary": "PRIMARY", "secondary": "ORDNANCE", "swarm": "ORDNANCE", "emp": "ORDNANCE",
+		"shield": "DEFENSE", "armor": "DEFENSE", "cooling": "REACTOR", "countermeasures": "DEFENSE",
+		"tractor": "UTILITY", "headlight": "UTILITY", "ammo": "RELOAD", "flare_reload": "RELOAD"
+	}
 	var descriptions: Dictionary = {
-		"rook": ["Rook Scout", "100 hull / 100 shield. Balanced response.\n6-round bay. Replaces the current hull."],
-		"hawk": ["Vector Hawk", "80 hull / 80 shield. 35% faster response.\nSmaller hitbox; 8-round bay."],
-		"titan": ["Aegis Titan / PLAYER BATTLESHIP", "240 hull / 160 shield / 12-round bay.\n70% steering; larger hull. Transfers upgrades."],
-		"bastion": ["Nova Bastion / PLAYER BATTLESHIP", "200 hull / 220 shield / 16-round bay.\n80% steering; larger hull. Transfers upgrades."],
-		"primary": ["Advanced primary", "Quad Plasma -> Tachyon Beam.\nTransfers with hull; lost on ejection."],
-		"shield": ["Deflector expansion", "+25 maximum shield. Two tiers.\nRecharged at stage boundaries."],
-		"secondary": ["Concussion launcher", "8 damage / 1 ordnance. Manual aiming.\nIncludes 3 shared ordnance units."],
-		"swarm": ["Swarm Rockets", "Three homing rockets / 2 ordnance per salvo.\nLocks up to 3 enemies. Includes 3 ordnance."],
-		"emp": ["EMP Nova", "Clear visible missiles; stun systems for 2s.\n220m range / 3 ordnance. Includes 3 units."],
-		"ammo": ["Shared ordnance reload", "Add up to 6 units, limited by the same bay.\nConcussion 1 / Swarm 2 / EMP 3 per use."],
-		"cooling": ["Cooling vents / Lv %d of 2" % state.heat_sink_level, "-18% base heat per volley per level.\nTransfers with hull swaps; lost on ejection."],
-		"headlight": ["Forward headlight", "Projects a wide beam ahead of the ship.\nActivates automatically in flight."],
-		"tractor": ["Tractor beam", "Pulls cores and nutrients within 32m of clear space.\nEach restores up to %d shields. Lost on ejection." % MineralPickup.SHIELD_CHARGE],
-		"armor": ["Hull plating / Lv %d of 2" % state.hull_armor_level, "+25 maximum hull per level. Two tiers.\nTransfers with hull swaps; lost on ejection."],
-		"countermeasures": ["Chaff / flare pod", "C diverts up to 4 nearby missiles; 8s cooldown.\nIncludes 3 separate charges; does not use ordnance."],
-		"flare_reload": ["Flare reload / %d of %d" % [state.flares, CampaignState.FLARE_CAPACITY], "Refill the dedicated pod to 3 flare charges.\nSeparate from secondary ammunition."]
+		"rook": ["Rook Scout", "100 hull / 100 shield. Balanced response. 6-round bay. Replaces active hull."],
+		"hawk": ["Vector Hawk", "80 hull / 80 shield. 35% faster steering, smaller profile, 8-round bay."],
+		"titan": ["Aegis Titan", "240 hull / 160 shield / 12-round bay. Heavy battleship; transfers upgrades."],
+		"bastion": ["Nova Bastion", "200 hull / 220 shield / 16-round bay. Fleet battleship; transfers upgrades."],
+		"primary": ["Primary Maxed", "Tachyon Beam Cannon installed (Lv 2/2). Transfers across hulls."],
+		"shield": ["Deflector Lv %d/2" % state.shield_level, "+25 max shield per tier (2 tiers). Recharges between stages."],
+		"secondary": ["Concussion Launcher", "8 damage / 1 ordnance. Direct-fire warhead; includes 3 ordnance."],
+		"swarm": ["Swarm Rockets", "3 homing rockets / 2 ordnance. Locks up to 3 targets; +3 ordnance."],
+		"emp": ["EMP Nova", "Clears visible missiles & stuns foes 2s (220m / 3 ord). +3 ordnance."],
+		"ammo": ["Ordnance Reload", "Adds up to 6 shared ordnance units (Bay %d/%d)." % [state.ammo, int(CampaignState.SHIPS[state.ship]["ammo"]) if not state.ship.is_empty() else 0]],
+		"cooling": ["Cooling Vents Lv %d/2" % state.heat_sink_level, "-18% weapon heat per volley per tier. Transfers across hulls."],
+		"headlight": ["Forward Headlight", "Projects a wide high-intensity beam ahead in dark sectors & space."],
+		"tractor": ["Tractor Beam", "Pulls salvage & cores within 32m (+%d shield each)." % MineralPickup.SHIELD_CHARGE],
+		"armor": ["Hull Plating Lv %d/2" % state.hull_armor_level, "+25 max hull per tier (2 tiers). Transfers across hulls."],
+		"countermeasures": ["Chaff / Flare Pod", "[C] diverts up to 4 missiles (8s cooldown). Includes 3 flares."],
+		"flare_reload": ["Flare Reload (%d/%d)" % [state.flares, CampaignState.FLARE_CAPACITY], "Refills dedicated countermeasure pod to 3 flare charges."]
 	}
 	if state.primary_level == 0:
-		descriptions["primary"] = ["Quad Plasma Repeaters", "4 converging bolts x1 damage; 4 volleys/s.\nWide, bright plasma. Heat, not ordnance."]
+		descriptions["primary"] = ["Quad Plasma (Lv 1)", "4 converging plasma bolts x1 dmg, 4 volleys/s. Uses heat, not ammo."]
 	elif state.primary_level == 1:
-		descriptions["primary"] = ["Tachyon Beam Cannon", "3 damage/tick; 8 ticks/s; pierces small ships.\nWide continuous beam; cover/shields stop it."]
-	for item: String in descriptions:
-		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(520, 115)
-		grid.add_child(card)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		card.add_child(row)
-		var icon := MarketIcon.new()
-		icon.kind = item
-		icon.custom_minimum_size = Vector2(78, 96)
-		row.add_child(icon)
-		var details := VBoxContainer.new()
-		row.add_child(details)
-		_add_label(details, descriptions[item][0], 22, WHITE)
-		_add_label(details, descriptions[item][1], 16, MUTED)
+		descriptions["primary"] = ["Tachyon Beam (Lv 2)", "3 dmg/tick, 8 ticks/s; pierces small fighters. Top primary tier."]
+
+	var grid := GridContainer.new()
+	grid.name = "MarketCatalogGrid"
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	right_col.add_child(grid)
+
+	for item: String in catalog_items:
 		var parked := state.parked_ships.has(item)
-		var item_id: String = "switch:" + item if parked else item
-		var button: Button = _add_button(details, "IN HANGAR / SWITCH FREE" if parked else "BUY / %d CR" % state.price(item), func() -> void: purchase_requested.emit(item_id))
 		var fitted: bool = item == state.ship or (item == "secondary" and state.secondary) or (item == "tractor" and state.tractor) or (item == "headlight" and state.headlight) or (item == "swarm" and state.swarm_launcher) or (item == "emp" and state.emp_launcher) or (item == "countermeasures" and state.countermeasures)
 		var maximum: bool = (item == "primary" and state.primary_level >= 2) or (item == "shield" and state.shield_level >= 2) or (item == "cooling" and state.heat_sink_level >= 2) or (item == "armor" and state.hull_armor_level >= 2)
+		var bay_full: bool = (item == "ammo" and (state.ship.is_empty() or state.ammo >= int(CampaignState.SHIPS[state.ship]["ammo"]))) or (item == "flare_reload" and (not state.countermeasures or state.flares >= CampaignState.FLARE_CAPACITY))
+		var cost: int = state.price(item)
+		var can_afford: bool = parked or state.credits >= cost
+
+		var card_bg := Color("#0a1922")
+		var card_border := Color("#3d6573")
+		if fitted or maximum:
+			card_bg = Color("#0b2123")
+			card_border = Color("#48c79e")
+		elif parked:
+			card_bg = Color("#0c1f30")
+			card_border = CYAN
+		elif not can_afford or bay_full:
+			card_bg = Color("#091118")
+			card_border = Color("#263640")
+
+		var card := _card_panel(card_bg, card_border, 3, 8, 6)
+		card.custom_minimum_size = Vector2(346, 174)
+		grid.add_child(card)
+
+		var card_col := VBoxContainer.new()
+		card_col.add_theme_constant_override("separation", 4)
+		card.add_child(card_col)
+
+		var top_row := HBoxContainer.new()
+		top_row.add_theme_constant_override("separation", 8)
+		top_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		card_col.add_child(top_row)
+
+		var icon_col := VBoxContainer.new()
+		icon_col.add_theme_constant_override("separation", 2)
+		top_row.add_child(icon_col)
+		var icon := MarketIcon.new()
+		icon.kind = item
+		icon.custom_minimum_size = Vector2(58, 70)
+		icon_col.add_child(icon)
+		var purchases: int = int(state.purchase_counts.get(item, 0))
+		var badge_text := "ON BOARD" if fitted else ("MAXED" if maximum else ("PARKED" if parked else ("x%d BOUGHT" % purchases if purchases > 0 else "")))
+		if not badge_text.is_empty():
+			var badge := _add_label(icon_col, badge_text, 10, Color("#6fe8be") if (fitted or maximum) else (CYAN if parked else AMBER))
+			badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+		var details := VBoxContainer.new()
+		details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		details.add_theme_constant_override("separation", 2)
+		top_row.add_child(details)
+		_add_label(details, str(categories[item]), 10, CYAN if can_afford else MUTED)
+		var name_lbl := _add_label(details, str(descriptions[item][0]), 15, WHITE)
+		name_lbl.clip_text = true
+		var desc_lbl := _add_label(details, str(descriptions[item][1]), 12, MUTED)
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+
+		var item_id: String = "switch:" + item if parked else item
+		var btn_label := "IN HANGAR / SWITCH FREE" if parked else "BUY / %d CR" % cost
+		var button: Button = _add_button(card_col, btn_label, func() -> void: purchase_requested.emit(item_id))
+		button.custom_minimum_size = Vector2(0, 30)
+		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		button.add_theme_font_size_override("font_size", 13)
 		if fitted or maximum:
 			button.text = "ON BOARD" if fitted else "ON BOARD / MAX LEVEL"
 			button.disabled = true
-		var purchases: int = state.purchase_counts.get(item, 0)
-		if purchases > 0:
-			_add_label(details, "PURCHASED x%d" % purchases, 15, AMBER)
-	_add_label(stack, "Enemies %d    Bosses %d    Asteroids %d    Ejections %d    Earned %d / Spent %d%s" % [state.stats["enemies"], state.stats["bosses"], state.stats["asteroids"], state.stats["ejections"], state.earned, state.spent, "    DEVELOPER-ASSISTED" if state.assisted else ""], 17, MUTED)
-	var rescue_credits: int = state.debrief.get("rescue", 0)
-	var credit_note := "FIRST RESCUE / +%d CR" % rescue_credits if rescue_credits > 0 else "FLY THROUGH GREEN CREDIT HOOPS TO CLAIM THEIR VALUE"
-	_add_label(stack, "SCORE %d / BEST STREAK %d / MINERAL CORES %d\n%s" % [state.combat_score, state.best_streak, state.stats["minerals"], credit_note], 17, AMBER)
-	var accuracy: float = minf(100.0, 100.0 * state.debrief["hits"] / state.debrief["shots"]) if state.debrief["shots"] > 0 else 0.0
-	_add_label(stack, "LAST SORTIE: %d SHOTS / %.1f%% ACCURACY\nRADARS %d / WEBS DISABLED %d / PIRATES %d" % [state.debrief["shots"], accuracy, state.stats["radars"], state.stats["webs"], state.stats["pirates"]], 16, MUTED)
-	_add_label(stack, "TOUR %d / SECTORS CLEARED %d / %d / ENEMY HEALTH %.0f%%" % [state.tour, state.cleared_sectors.size(), state.required_sectors.size(), state.health_multiplier() * 100], 17, CYAN)
-	var actions := HBoxContainer.new()
-	stack.add_child(actions)
-	_add_button(actions, "SECTOR MAP / CHOOSE DEPARTURE", func() -> void: depart_requested.emit())
-	_add_button(actions, "SAVE / LOAD GAME", func() -> void: named_games_requested.emit())
-	_add_button(stack, "RETURN TO TITLE / PROGRESS SAVED", func() -> void: title_requested.emit())
+		elif bay_full:
+			button.text = "NO SHIP FITTED" if (item == "ammo" and state.ship.is_empty()) else ("NEED FLARE POD" if (item == "flare_reload" and not state.countermeasures) else "BAY FULL")
+			button.disabled = true
+
+func _add_stat_bar(parent: Node, label_text: String, value: int, max_value: int, detail: String, fill_color: Color) -> void:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	parent.add_child(box)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var title := _add_label(row, label_text, 13, WHITE)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_add_label(row, "%d / %d PTS   (%s)" % [value, max_value, detail], 12, fill_color)
+	var bar_bg := ColorRect.new()
+	bar_bg.custom_minimum_size = Vector2(0, 8)
+	bar_bg.color = Color("#122430")
+	box.add_child(bar_bg)
+	var pct := clampf(float(value) / float(maxi(max_value, 1)), 0.0, 1.0)
+	var fill := ColorRect.new()
+	fill.anchor_right = pct
+	fill.anchor_bottom = 1.0
+	fill.color = fill_color
+	bar_bg.add_child(fill)
+
+func _pilot_coaching(tour_metrics: Dictionary, parts: Dictionary, damage_complete: bool) -> String:
+	if int(tour_metrics["shots"]) < 20:
+		return "Fire at least 20 tracked shots this tour to unlock Marksmanship scoring (up to +300 pts)."
+	var gaps: Array = [
+		[300 - int(parts["accuracy"]), "Tighten burst control (V governor & lead reticle) — +%d Accuracy pts available." % (300 - int(parts["accuracy"]))],
+		[300 - int(parts["combat"]), "Chain kills for 2X–4X score multipliers — +%d Combat pts available toward 100k." % (300 - int(parts["combat"]))],
+		[150 - int(parts["streak"]), "String 25 consecutive kills without hull hits — +%d Streak pts available." % (150 - int(parts["streak"]))]
+	]
+	if damage_complete:
+		gaps.append([250 - int(parts["survival"]), "Keep shields charged with X surge & salvage cores to protect Survival (%d/250)." % int(parts["survival"])])
+	gaps.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) > int(b[0]))
+	if int(gaps[0][0]) <= 15:
+		return "Outstanding flying, Captain — all rating pillars are near peak General Grandmaster standards!"
+	return str(gaps[0][1])
+
+func show_station_stats(state: CampaignState) -> void:
+	campaign = state
+	station_tab = "stats"
+	mode = "market"
+	var stack: VBoxContainer = _menu_stack(1832.0, 128.0, 44.0, 12, 8)
+	_build_station_header(stack, state, "stats")
+
+	var tour_metrics: Dictionary = state.tour_totals()
+	var life_metrics: Dictionary = state.totals()
+	var parts: Dictionary = CampaignHonors.score_parts(tour_metrics, state.tour_damage_complete)
+	var current_rating: int = CampaignHonors.rating(tour_metrics, state.tour_damage_complete)
+	var current_rank: int = CampaignHonors.rank_for(current_rating)
+	var next_rank: int = mini(current_rank + 1, CampaignHonors.RANKS.size() - 1)
+	var pts_to_next: int = maxi(0, CampaignHonors.THRESHOLDS[next_rank] - current_rating)
+
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 12)
+	stack.add_child(cols)
+
+	# COLUMN 1: Pilot Standing, Projected Medal, Rating Pillars & Coaching
+	var eval_card := _card_panel(Color("#091722"), AMBER, 3, 14, 12)
+	eval_card.custom_minimum_size = Vector2(588, 700)
+	cols.add_child(eval_card)
+	var eval_col := VBoxContainer.new()
+	eval_col.add_theme_constant_override("separation", 10)
+	eval_card.add_child(eval_col)
+	_add_label(eval_col, "HOW YOU ARE DOING  //  LIVE TOUR STANDING", 17, AMBER)
+
+	var medal_row := HBoxContainer.new()
+	medal_row.add_theme_constant_override("separation", 16)
+	eval_col.add_child(medal_row)
+	var medal := CampaignMedal.new()
+	medal.rank = current_rank
+	medal.custom_minimum_size = Vector2(124, 130)
+	medal_row.add_child(medal)
+	var rank_col := VBoxContainer.new()
+	rank_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rank_col.add_theme_constant_override("separation", 3)
+	medal_row.add_child(rank_col)
+	_add_label(rank_col, "PROJECTED TOUR RANK", 12, CYAN)
+	var r_lbl := _add_label(rank_col, CampaignHonors.RANKS[current_rank].to_upper(), 21, WHITE)
+	r_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_add_label(rank_col, "%s MEDAL  ·  %d / 1000 PTS" % [CampaignHonors.MEDALS[current_rank].to_upper(), current_rating], 16, AMBER)
+	if current_rank < CampaignHonors.RANKS.size() - 1:
+		_add_label(rank_col, "%d pts to %s (%d)" % [pts_to_next, CampaignHonors.RANKS[next_rank], CampaignHonors.THRESHOLDS[next_rank]], 13, Color("#7ee9aa"))
+	else:
+		_add_label(rank_col, "TOP RANK THRESHOLD ACHIEVED (950+)", 13, Color("#7ee9aa"))
+
+	var tour_acc: float = minf(100.0, 100.0 * float(tour_metrics["hits"]) / float(tour_metrics["shots"])) if int(tour_metrics["shots"]) > 0 else 0.0
+	var acc_detail := "%.1f%% (%d/%d)" % [tour_acc, int(tour_metrics["hits"]), int(tour_metrics["shots"])] if int(tour_metrics["shots"]) >= 20 else "%d/20 min shots" % int(tour_metrics["shots"])
+	_add_stat_bar(eval_col, "MARKSMANSHIP", int(parts["accuracy"]), 300, acc_detail, CYAN)
+	_add_stat_bar(eval_col, "COMBAT SCORE", int(parts["combat"]), 300, "%d / 100,000" % int(tour_metrics["combat_score"]), AMBER)
+	_add_stat_bar(eval_col, "SURVIVAL & HULL INTEGRITY", int(parts["survival"]), 250, "%.0f hull dmg · %d eject" % [float(tour_metrics["hull_damage"]), int(tour_metrics["ejections"])], Color("#6fe8be"))
+	_add_stat_bar(eval_col, "BEST COMBAT STREAK", int(parts["streak"]), 150, "%d / 25 streak" % int(tour_metrics["best_streak"]), Color("#d3b3ef"))
+
+	var coach_card := _card_panel(Color("#0d212d"), CYAN, 3, 10, 8)
+	eval_col.add_child(coach_card)
+	var coach_col := VBoxContainer.new()
+	coach_col.add_theme_constant_override("separation", 3)
+	coach_card.add_child(coach_col)
+	_add_label(coach_col, "FLIGHT COMPUTER LARK  //  PERFORMANCE ASSESSMENT", 12, CYAN)
+	var coach_lbl := _add_label(coach_col, _pilot_coaching(tour_metrics, parts, state.tour_damage_complete), 14, WHITE)
+	coach_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_add_label(coach_col, "Note: Spending credits in Astra Market never lowers your pilot rating or medal.", 12, MUTED)
+
+	# COLUMN 2: Last Sortie Debrief & Six-Sector Evacuation Progress
+	var sector_card := _card_panel(Color("#091722"), CYAN, 3, 14, 12)
+	sector_card.custom_minimum_size = Vector2(588, 700)
+	cols.add_child(sector_card)
+	var sector_col := VBoxContainer.new()
+	sector_col.add_theme_constant_override("separation", 8)
+	sector_card.add_child(sector_col)
+	_add_label(sector_col, "LAST SORTIE & SIX-SECTOR EVACUATION LOG", 17, CYAN)
+
+	var sortie_box := _card_panel(Color("#0c1e2a"), Color("#436d7c"), 3, 10, 8)
+	sector_col.add_child(sortie_box)
+	var sortie_col := VBoxContainer.new()
+	sortie_col.add_theme_constant_override("separation", 3)
+	sortie_box.add_child(sortie_col)
+	var s_shots := int(state.debrief.get("shots", 0))
+	var s_hits := int(state.debrief.get("hits", 0))
+	var s_acc := minf(100.0, 100.0 * float(s_hits) / float(s_shots)) if s_shots > 0 else 0.0
+	var s_outcome := "SECTOR CLEARED" if state.last_result == "completed" else ("EJECTED / RECOVERED" if state.last_result == "ejected" else "AWAITING FIRST LAUNCH")
+	_add_label(sortie_col, "LAST SORTIE: %s  (%s)" % [SectorCatalog.name_for(state.sector).to_upper(), s_outcome], 14, AMBER)
+	_add_label(sortie_col, "Shots Fired: %d   ·   Direct Hits: %d   ·   Sortie Accuracy: %.1f%%" % [s_shots, s_hits, s_acc], 13, WHITE)
+	_add_label(sortie_col, "Active Streak: %d (%dX Multiplier)   ·   Tour Enemy Hull Scale: %.0f%%" % [state.combo_kills, state.combo_multiplier(), state.health_multiplier() * 100.0], 13, CYAN)
+
+	_add_label(sector_col, "EVACUATION SECTORS (%d OF %d CLEARED THIS TOUR)" % [state.cleared_sectors.size(), state.required_sectors.size()], 13, WHITE)
+	for sec_id: String in SectorCatalog.AVAILABLE:
+		var cleared: bool = state.cleared_sectors.has(sec_id)
+		var arrival_key: String = str(state.home_manifest.get(sec_id, ""))
+		var row_card := _card_panel(Color("#0b2024") if cleared else Color("#0a131b"), Color("#48c79e") if cleared else Color("#2d434e"), 3, 8, 5)
+		sector_col.add_child(row_card)
+		var s_row := HBoxContainer.new()
+		s_row.add_theme_constant_override("separation", 10)
+		row_card.add_child(s_row)
+		var s_icon := SectorIcon.new()
+		s_icon.sector = sec_id
+		s_icon.custom_minimum_size = Vector2(36, 40)
+		s_row.add_child(s_icon)
+		var s_info := VBoxContainer.new()
+		s_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		s_info.add_theme_constant_override("separation", 1)
+		s_row.add_child(s_info)
+		var status_tag := "✓ EVACUATED" if cleared else "BLOCKADED / PENDING"
+		_add_label(s_info, "%s   —   %s" % [SectorCatalog.name_for(sec_id).to_upper(), status_tag], 14, Color("#7ee9aa") if cleared else SectorCatalog.ACCENTS[sec_id])
+		var manifest_note: String = "Convoy route: " + arrival_key.replace("_", " ").to_upper() if not arrival_key.is_empty() else str(SectorCatalog.DISTRESS[sec_id])
+		var m_lbl := _add_label(s_info, manifest_note, 12, MUTED)
+		m_lbl.clip_text = true
+
+	# COLUMN 3: Full Combat, Objective & Economy Ledger (Tour vs Career)
+	var ledger_card := _card_panel(Color("#091722"), Color("#4a7782"), 3, 14, 12)
+	ledger_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ledger_card.custom_minimum_size = Vector2(604, 700)
+	cols.add_child(ledger_card)
+	var ledger_col := VBoxContainer.new()
+	ledger_col.add_theme_constant_override("separation", 6)
+	ledger_card.add_child(ledger_col)
+	_add_label(ledger_col, "MISSION TELEMETRY LEDGER  //  TOUR vs. CAREER", 17, CYAN)
+
+	var table := GridContainer.new()
+	table.columns = 3
+	table.add_theme_constant_override("h_separation", 18)
+	table.add_theme_constant_override("v_separation", 4)
+	ledger_col.add_child(table)
+
+	var h0 := _add_label(table, "METRIC", 13, AMBER)
+	h0.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_add_label(table, "THIS TOUR", 13, AMBER)
+	_add_label(table, "CAREER", 13, AMBER)
+
+	var life_acc: String = "%.1f%%" % minf(100.0, 100.0 * float(life_metrics["hits"]) / float(life_metrics["shots"])) if int(life_metrics["shots"]) > 0 else "0.0%"
+	var tour_acc_str: String = "%.1f%%" % tour_acc if int(tour_metrics["shots"]) > 0 else "0.0%"
+	var stat_rows: Array = [
+		["Sorties Completed", str(tour_metrics["sorties"]), str(life_metrics["sorties"])],
+		["Enemy Ships & Turrets", str(tour_metrics["enemies"]), str(life_metrics["enemies"])],
+		["Sector Bosses Defeated", str(tour_metrics["bosses"]), str(life_metrics["bosses"])],
+		["Best Kill Streak", str(tour_metrics["best_streak"]), str(life_metrics["best_streak"])],
+		["Combat Score", str(tour_metrics["combat_score"]), str(life_metrics["combat_score"])],
+		["Shots Fired", str(tour_metrics["shots"]), str(life_metrics["shots"])],
+		["Direct Hits", str(tour_metrics["hits"]), str(life_metrics["hits"])],
+		["Hit Accuracy", tour_acc_str, life_acc],
+		["Hull Damage Sustained", "%.1f" % float(tour_metrics["hull_damage"]), "%.1f" % float(life_metrics["hull_damage"])],
+		["Ship Losses / Ejections", str(tour_metrics["ejections"]), str(life_metrics["ejections"])],
+		["Asteroids Shattered", str(tour_metrics["asteroids"]), str(life_metrics["asteroids"])],
+		["Volatile Chain Shatters", str(tour_metrics["chain_rocks"]), str(life_metrics["chain_rocks"])],
+		["Salvage & Mineral Cores", str(tour_metrics["minerals"]), str(life_metrics["minerals"])],
+		["Radar Dishes Disabled", str(tour_metrics["radars"]), str(life_metrics["radars"])],
+		["Laser Tripwires Cleared", str(tour_metrics["webs"]), str(life_metrics["webs"])],
+		["Raider Pirates Defeated", str(tour_metrics["pirates"]), str(life_metrics["pirates"])],
+		["Hive Guardians / Eggs", "%d / %d" % [int(tour_metrics["guardians"]), int(tour_metrics["eggs"])], "%d / %d" % [int(life_metrics["guardians"]), int(life_metrics["eggs"])]],
+		["Credits Earned", "%d CR" % int(tour_metrics["earned"]), "%d CR" % int(life_metrics["earned"])],
+		["Credits Invested", "%d CR" % int(tour_metrics["spent"]), "%d CR" % int(life_metrics["spent"])],
+		["Streak / Accuracy Bonus", "+%d / +%d CR" % [int(tour_metrics["combo_bonus_credits"]), int(tour_metrics["accuracy_bonus_credits"])], "+%d / +%d CR" % [int(life_metrics["combo_bonus_credits"]), int(life_metrics["accuracy_bonus_credits"])]]
+	]
+	for entry in stat_rows:
+		var k_lbl := _add_label(table, str(entry[0]), 13, MUTED)
+		k_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_add_label(table, str(entry[1]), 13, WHITE)
+		_add_label(table, str(entry[2]), 13, Color("#b9d4df"))
+
+func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
+	campaign = state
+	station_tab = "hangar"
+	hangar_cam_index = cam_index
+	mode = "market"
+	var hud_w: float = size.x if size.x > 0.0 else 1920.0
+	var bar_w: float = 964.0
+	var stack: VBoxContainer = _menu_stack(bar_w, 16.0, maxf(44.0, hud_w - bar_w - 24.0), 8, 5)
+	stack.name = "HangarUpperRightNav"
+
+	var nav := HBoxContainer.new()
+	nav.add_theme_constant_override("separation", 6)
+	nav.alignment = BoxContainer.ALIGNMENT_END
+	stack.add_child(nav)
+
+	var wallet := _card_panel(Color("#0c1c26"), AMBER, 3, 10, 3)
+	nav.add_child(wallet)
+	_add_label(wallet, "%d CR" % state.credits, 15, AMBER)
+
+	_station_nav_button(nav, "ASTRA MARKET", false, CYAN, func() -> void:
+		hangar_view_toggled.emit(false)
+		show_market(state))
+	_station_nav_button(nav, "STATS", false, AMBER, func() -> void:
+		hangar_view_toggled.emit(false)
+		show_station_stats(state))
+	_station_nav_button(nav, "HANGAR", true, Color("#6fe8be"), func() -> void:
+		show_station_hangar(state, hangar_cam_index)
+		hangar_view_toggled.emit(true))
+	_station_nav_button(nav, "SECTOR MAP / DEPART", false, CYAN, func() -> void:
+		hangar_view_toggled.emit(false)
+		depart_requested.emit())
+	_station_nav_button(nav, "SAVE / LOAD", false, CYAN, func() -> void:
+		hangar_view_toggled.emit(false)
+		named_games_requested.emit())
+	_station_nav_button(nav, "TITLE", false, CYAN, func() -> void:
+		hangar_view_toggled.emit(false)
+		title_requested.emit())
+
+	var cam_row := HBoxContainer.new()
+	cam_row.add_theme_constant_override("separation", 6)
+	cam_row.alignment = BoxContainer.ALIGNMENT_END
+	stack.add_child(cam_row)
+	_add_label(cam_row, "HANGAR DECK CAM:", 12, CYAN)
+	var cam_names: Array[String] = ["[1] OVERVIEW", "[2] CRANES & ROBOTS", "[3] FLIGHT TRAFFIC", "[4] MY SHIP"]
+	for i in range(cam_names.size()):
+		var preset_idx: int = i
+		var cam_btn := _station_nav_button(cam_row, cam_names[i], cam_index == i, CYAN, func() -> void:
+			show_station_hangar(state, preset_idx)
+			hangar_camera_selected.emit(preset_idx))
+		cam_btn.custom_minimum_size = Vector2(0, 26)
+		cam_btn.add_theme_font_size_override("font_size", 12)
+	_add_label(cam_row, " · Drag Mouse / WASD to Pan", 12, MUTED)
 
 func show_named_games(names: PackedStringArray, can_save: bool, status: String, save: Callable, load_slot: Callable, back: Callable) -> void:
 	mode = "named_games"
@@ -599,14 +1096,20 @@ func show_hall_of_fame(records: Array[Dictionary], assisted: bool, back: Callabl
 			show_campaign_result(entry, [{"label": "BACK TO RECORDS", "action": func() -> void: show_hall_of_fame(records, assisted, back, toggle)}]))
 	_add_button(stack, "BACK", back)
 
-func _add_secondary_selector(stack: VBoxContainer, state: CampaignState) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	stack.add_child(row)
-	_add_label(row, "SPACE / WEAPON STATION", 16, CYAN)
+func _add_secondary_selector(stack: VBoxContainer, state: CampaignState, compact: bool = false) -> void:
 	var selector := _option_button()
-	selector.custom_minimum_size.x = 280
-	row.add_child(selector)
+	if compact:
+		_add_label(stack, "SPACE  //  ACTIVE SECONDARY WEAPON", 12, CYAN)
+		selector.custom_minimum_size = Vector2(360, 32)
+		selector.add_theme_font_size_override("font_size", 14)
+		stack.add_child(selector)
+	else:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		stack.add_child(row)
+		_add_label(row, "SPACE / WEAPON STATION", 16, CYAN)
+		selector.custom_minimum_size.x = 280
+		row.add_child(selector)
 	if not (state.secondary or state.swarm_launcher or state.emp_launcher):
 		selector.add_item("NO SECONDARY FITTED")
 		selector.disabled = true
@@ -646,6 +1149,9 @@ func show_debug(god_mode: bool, zero_heat: bool = false, infinite_ammo: bool = f
 class SectorIcon extends Control:
 	var sector: String = "ignis"
 	func _draw() -> void:
+		if size.x > 0 and size.y > 0:
+			var sc := minf(size.x / 82.0, size.y / 92.0)
+			draw_set_transform(size * 0.5 - Vector2(41, 46) * sc, 0.0, Vector2.ONE * sc)
 		var tint: Color = SectorCatalog.ACCENTS[sector]
 		var center := Vector2(41, 46)
 		draw_circle(center, 32, tint.darkened(0.78))
@@ -665,6 +1171,9 @@ class SectorIcon extends Control:
 class MarketIcon extends Control:
 	var kind: String = "rook"
 	func _draw() -> void:
+		if size.x > 0 and size.y > 0:
+			var sc := minf(size.x / 78.0, size.y / 96.0)
+			draw_set_transform(size * 0.5 - Vector2(39, 48) * sc, 0.0, Vector2.ONE * sc)
 		var center := Vector2(39, 48)
 		var points: PackedVector2Array
 		if kind in ["titan", "bastion"]:
@@ -694,6 +1203,13 @@ class MarketIcon extends Control:
 				var x: float = center.x - 24 + i * 12
 				draw_rect(Rect2(x, center.y - 27, 5, 54), Color("#70e2e7"))
 			draw_line(center + Vector2(-30, 0), center + Vector2(30, 0), Color("#ffa65c"), 2)
+			return
+		elif kind == "headlight":
+			var cone := PackedVector2Array([center + Vector2(-24, -8), center + Vector2(28, -28), center + Vector2(28, 28), center + Vector2(-24, 8)])
+			draw_colored_polygon(cone, Color("#70e2e7", 0.25))
+			draw_line(center + Vector2(-24, -8), center + Vector2(28, -28), Color("#70e2e7"), 2, true)
+			draw_line(center + Vector2(-24, 8), center + Vector2(28, 28), Color("#70e2e7"), 2, true)
+			draw_circle(center + Vector2(-22, 0), 9, Color("#ffa65c"))
 			return
 		elif kind == "tractor":
 			for radius in [12.0, 21.0, 30.0]:
@@ -734,7 +1250,7 @@ func _add_settings(stack: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	stack.add_child(row)
-	for item in [["reduced_effects", "Reduced effects"], ["mute", "Mute audio"], ["shake", "Camera motion"], ["target_ranges", "Target brackets and distances"]]:
+	for item in [["mute", "Mute audio"], ["shake", "Camera motion"], ["target_ranges", "Target brackets & distances"]]:
 		var check := CheckBox.new()
 		check.text = item[1]
 		check.button_pressed = bool(settings.get(item[0], false))
@@ -743,15 +1259,25 @@ func _add_settings(stack: VBoxContainer) -> void:
 			setting_changed.emit(key, value)
 			SynthAudio.play_ui(get_tree(), "ui_adjust"))
 		row.add_child(check)
-	var response_row := HBoxContainer.new()
-	stack.add_child(response_row)
-	_add_label(response_row, "Flight response  ", 18, MUTED)
+	var selectors_row := HBoxContainer.new()
+	selectors_row.add_theme_constant_override("separation", 14)
+	stack.add_child(selectors_row)
+	_add_label(selectors_row, "Graphics [G]", 18, CYAN)
+	var gfx_options := _option_button()
+	gfx_options.name = "GraphicsQualitySelector"
+	for gfx_label in ["Low", "Medium", "High"]:
+		gfx_options.add_item(gfx_label)
+	var current_q: int = int(settings.get("graphics_quality", 0 if bool(settings.get("reduced_effects", false)) else 1))
+	gfx_options.selected = clampi(current_q, 0, 2)
+	gfx_options.item_selected.connect(func(index: int) -> void: setting_changed.emit("graphics_quality", index))
+	selectors_row.add_child(gfx_options)
+	_add_label(selectors_row, "  Flight response", 18, MUTED)
 	var options := _option_button()
 	for option in ["Soft", "Balanced", "Responsive"]:
 		options.add_item(option)
 	options.selected = int(settings.get("response", 1))
 	options.item_selected.connect(func(index: int) -> void: setting_changed.emit("response", index))
-	response_row.add_child(options)
+	selectors_row.add_child(options)
 	for entry in [["voice_volume", "Voices / Crew & bosses", 70], ["music_volume", "Ambient music (0 = off)    ", AmbientMusic.DEFAULT_VOLUME]]:
 		var volume_row := HBoxContainer.new()
 		stack.add_child(volume_row)
@@ -1054,14 +1580,22 @@ func _draw() -> void:
 	draw_line(Vector2(88, 48), Vector2(60, 78), CYAN, 2.0, true)
 	_text(Vector2(108, 72), "COSMIC CONFLICT", 30)
 	_text(Vector2(108, 99), "ASTRA RESCUE COMMAND    /    %s" % ProjectSettings.get_setting("application/config/version"), 14, MUTED)
-	_text(Vector2(width - 300, 58), SectorCatalog.name_for(campaign.sector).to_upper() if campaign != null and not flight.training else "IGNIS PRIME", 23, SectorCatalog.ACCENTS[campaign.sector] if campaign != null else AMBER)
-	_text(Vector2(width - 300, 85), "RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK", 14, MUTED)
-	draw_line(Vector2(44, 125), Vector2(width - 44, 125), Color("#33424c"), 1)
+	var in_hangar_obs: bool = mode == "market" and station_tab == "hangar"
+	if not in_hangar_obs:
+		_text(Vector2(width - 300, 58), SectorCatalog.name_for(campaign.sector).to_upper() if campaign != null and not flight.training else "IGNIS PRIME", 23, SectorCatalog.ACCENTS[campaign.sector] if campaign != null else AMBER)
+		_text(Vector2(width - 300, 85), "RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK", 14, MUTED)
+		draw_line(Vector2(44, 125), Vector2(width - 44, 125), Color("#33424c"), 1)
 	if mode != "flight":
-		if mode in ["title", "credits", "market"]:
-			_text(Vector2(width - 530, height - 168), "ASTRA / ORBITAL STATION" if mode == "market" else "ROOK / HANGAR 04", 28, CYAN)
-			_text(Vector2(width - 530, height - 130), "VERIFY ARRIVALS BY SIGHT" if mode == "market" else "EVACUATION WINDOW    /    0600", 16, MUTED)
-		_text(Vector2(110, height - 34), "SIX SECTORS / PLAYER BATTLESHIPS / LOCAL HALL OF FAME", 15, MUTED)
+		if in_hangar_obs:
+			_text(Vector2(44, height - 30), "ASTRA ORBITAL HANGAR  //  LIVE OBSERVATION  ·  MOVING CRANES, REPAIR ROBOTS & DOCKING TRAFFIC", 15, CYAN)
+			if Time.get_ticks_msec() / 1000.0 < message_until and not message.is_empty():
+				_text(Vector2(44, height - 58), message, 17, AMBER)
+			return
+		if mode in ["title", "credits"]:
+			_text(Vector2(width - 530, height - 168), "ROOK / HANGAR 04", 28, CYAN)
+			_text(Vector2(width - 530, height - 130), "EVACUATION WINDOW    /    0600", 16, MUTED)
+		if mode != "market":
+			_text(Vector2(110, height - 34), "SIX SECTORS / PLAYER BATTLESHIPS / LOCAL HALL OF FAME", 15, MUTED)
 		return
 	_draw_console()
 	if story_seconds > 0:

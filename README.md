@@ -21,7 +21,8 @@ For a first flight, choose **Launch Training Flight**—the 75-second proving ra
 - **Twelve Escalating Voiced Bosses:** Every sector features a distinct ground pursuit boss and orbital blockade capital ship with recorded radio arrivals, timed captions, injury reactions, destructible radar dishes/power feeds/launchers, and **Retaliating** / **Enraged** phases.
 - **Five Flyable Hulls & Exterior-Matched Cockpits:** Fly the **Rook Scout**, **Vector Hawk**, **Aegis Titan**, **Nova Bastion**, and emergency **Rescue Skiff**. Each cockpit matches its exterior canopy (3D circular/elliptical arches or frameless clear bubble canopies), weathered with GIMP 3.2.8 soot, oil streaks, and scuffed metal while keeping all six live MFD/combiner instruments crisp. Primary upgrades (**Twin Pulse**, **Quad Plasma**, **Tachyon Beam**) sit in shrouded high-tech emitter cowlings with no exposed gun barrels blocking your view.
 - **Progressive Battle Damage & Lived-In Fleet:** All player and enemy ship exteriors carry dirt, grease streaks, and scorched blaster craters. As your hull takes hits, dual-ply spiderweb glass cracks, chips, and frame dents spread across the canopy, followed by rising console smoke, short-circuit sparks, and active cabin fire.
-- **Expanded Astra Hangar & Economy:** Collect green **$** hoops (plus three optional 100 CR belt hoops for a 600-point bonus), salvage unused route supplies for 50 CR, and restore up to 15 shield points per mineral core or nutrient pod. Your first successful rescue guarantees at least 200 CR. Glide back through Astra's 384 m docking ring and 404 m point-lit hangar concourse past battle-damaged ships undergoing active arc-welded repair; bought hulls stay parked in your hangar so you can switch back for free.
+- **Three Graphics Detail Levels & Curved 2/3 Enemy Shields:** Switch live between **Low** (optimized low-polygon performance mode for integrated/older hardware), **Medium** (balanced baseline), and **High** (designed for dedicated GPUs with 4x MSAA, higher-polygon terrain/oceans/asteroids/shields, 3D bump-mapped hull craters, aerospace clearcoat & sky reflections, 280 m ocean screen-space reflections, and up to 44 dynamic hangar lights). On **Medium** and **High**, shielded enemy gunships project curved 3D plasma domes wrapping 2/3 of the hull (with an animated hexagonal plasma lattice on **High**).
+- **Overhauled Single-Screen Astra Market, Pilot Stats & Live Hangar View:** Dock at Astra Station to view all 16 ships, weapons, defenses, utilities, and reloads simultaneously on a single non-scrolling screen alongside a live 3D ship preview and full On-Board manifest. Switch directly between **Astra Market**, **Stats** (live projected rank/medal, 4 rating pillars, Lark's tactical coaching, 6-sector evacuation log, and Tour vs. Career ledger), and **Hangar** (which moves navigation to the upper right for an unobstructed panoramic view of overhead bridge cranes, repair robots & drones fixing damaged ships, and allied fighters taking off and docking).
 
 ## Controls
 
@@ -35,7 +36,8 @@ For a first flight, choose **Launch Training Flight**—the 75-second proving ra
 | C / X | Deploy chaff/flare countermeasure / trigger shield surge (+34 heat) |
 | 1 / 2 / 3 / 0 | Route reactor power to Weapons / Shields / Engines / Balanced |
 | R / I | Cycle radar scope range (180 / 360 / 720 m) / repeat boss recon |
-| Right mouse or Esc | Pause, switch secondary weapon, adjust comfort/audio settings, or Save / Load |
+| G / [ / ] | Cycle graphics detail (**Low** / **Medium** / **High**) / step quality down or up |
+| Right mouse or Esc | Pause, switch secondary weapon, adjust Graphics (`Low`/`Medium`/`High`) & audio settings, or Save / Load |
 | F11 / `` ` `` | Toggle fullscreen / open developer testing panel |
 
 See the [Player Guide](Docs/FLIGHT_LAB.md#controls) for full tactical details, sector rescue objectives, and custom computer-voice authoring.
@@ -58,7 +60,7 @@ See the [Player Guide](Docs/FLIGHT_LAB.md#controls) for full tactical details, s
 2. Run the automated headless test suite or compile a full Windows release installer (requires Inno Setup 6):
    ```powershell
    .\tools\build.ps1 -TestOnly
-   .\tools\build.ps1 -Version 1.0.20
+   .\tools\build.ps1 -Version 1.0.21
    ```
 
 The [game scripts](current_dev/scripts), [shaders](current_dev/shaders), and [automated test suites](current_dev/tests) live under [`current_dev/`](current_dev).

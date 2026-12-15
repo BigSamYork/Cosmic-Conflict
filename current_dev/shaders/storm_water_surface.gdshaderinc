@@ -5,14 +5,19 @@ uniform sampler2D sea_detail : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float sun_height = 0.25;
 uniform vec3 storm_direction = vec3(0.0, 1.0, 0.0);
 uniform float storm_glow = 0.0;
+global uniform float graphics_tier;
 #ifdef RIG_REFLECTION
 uniform sampler2D scene_color : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 
 vec4 reflected_structure(vec3 surface, vec3 ray, mat4 projection, mat4 inverse_projection) {
-	float travel = 0.7;
-	for (int i = 0; i < 12; i++) {
-		travel = travel * 1.34 + 0.7;
+	float travel = 0.55;
+	int max_steps = graphics_tier > 1.5 ? 24 : 12;
+	float step_mul = graphics_tier > 1.5 ? 1.21 : 1.34;
+	float max_dist = graphics_tier > 1.5 ? 280.0 : 128.0;
+	for (int i = 0; i < 24; i++) {
+		if (i >= max_steps) { break; }
+		travel = travel * step_mul + 0.65;
 		vec3 point = surface + ray * travel;
 		vec4 clip = projection * vec4(point, 1.0);
 		if (clip.w <= 0.0) { break; }
@@ -27,7 +32,7 @@ vec4 reflected_structure(vec3 surface, vec3 ray, mat4 projection, mat4 inverse_p
 		float separation = hit.z / hit.w - point.z;
 		if (separation >= 0.0 && separation < 0.5 + travel * 0.24) {
 			float edge = smoothstep(0.002, 0.065, min(border.x, border.y));
-			return vec4(textureLod(scene_color, uv, 0.0).rgb, edge * (1.0 - smoothstep(70.0, 128.0, travel)));
+			return vec4(textureLod(scene_color, uv, 0.0).rgb, edge * (1.0 - smoothstep(max_dist * 0.55, max_dist, travel)));
 		}
 	}
 	return vec4(0.0);
@@ -56,11 +61,15 @@ void fragment() {
 	vec2 p = water_position;
 	vec2 drift = vec2(0.48, 0.23) * wave_time;
 	vec4 broad = texture(sea_detail, (p - drift) / 53.0);
-	vec4 fine = texture(sea_detail, vec2(-p.y, p.x) / 17.0 - drift.yx * 0.048);
+	vec4 fine = graphics_tier > 0.5 ? texture(sea_detail, vec2(-p.y, p.x) / 17.0 - drift.yx * 0.048) : vec4(0.5);
 	float footprint = length(fwidth(p));
-	float detail = 1.0 - smoothstep(0.7, 4.0, footprint);
+	float detail = graphics_tier > 0.5 ? (1.0 - smoothstep(0.7, 4.0, footprint)) : 0.0;
 	float film = smoothstep(0.09, 0.32, UV.x + (broad.a - 0.5) * 0.20);
 	vec2 ripple = (broad.rg - 0.5) * 0.41 + vec2(fine.g - 0.5, 0.5 - fine.r) * 0.20;
+	if (graphics_tier > 1.5 && detail > 0.05) {
+		vec4 micro_cap = texture(sea_detail, (p + drift * 0.35) / 6.2);
+		ripple += (micro_cap.rg - 0.5) * 0.16 * detail;
+	}
 	vec2 gradient = swell.xy / max(0.68, 1.0 - 0.47 * swell.z);
 	gradient += ripple * detail * (1.0 - 0.83 * film);
 	vec3 normal = normalize(MODEL_NORMAL_MATRIX * vec3(-gradient.x, 1.0, -gradient.y));
@@ -95,18 +104,26 @@ void fragment() {
 		float strike = exp(-separation * mix(72.0, 154.0, film)) * (0.56 + 0.44 * fresnel);
 		flash = mix(sheet + strike, 0.15 + 0.24 * sheet, foam) * storm_glow;
 	}
+	if (graphics_tier > 1.5) {
+		float chop_turb = smoothstep(0.35, 0.85, broad.b * 0.55 + fine.g * 0.65);
+		float sss = smoothstep(0.10, 0.28, swell.z) * chop_turb * pow(1.0 - facing, 2.6) * (1.0 - film * 0.7);
+		float horizon_sheen = pow(1.0 - clamp(abs(sky_ray.y), 0.0, 1.0), 4.5) * fresnel;
+		float glitter = pow(sun, 420.0) * smoothstep(0.48, 0.84, fine.r) * detail * break_in_cloud * 2.6;
+		water += vec3(0.03, 0.16, 0.19) * sss + vec3(0.16, 0.28, 0.36) * horizon_sheen + vec3(1.0, 0.92, 0.78) * glitter;
+	}
 	EMISSION = palette_to_output(water * sector_ambient + vec3(0.38, 0.57, 0.78) * flash);
 #ifdef RIG_REFLECTION
-	// Restrict ray marches to nearby water. The sky provides the offscreen reflection.
-	if (length(VERTEX) < 160.0 && foam < 0.8) {
+	float ssr_range = graphics_tier > 1.5 ? 280.0 : 160.0;
+	if (length(VERTEX) < ssr_range && foam < 0.85) {
 		vec4 reflected = reflected_structure(VERTEX, reflect(-VIEW, NORMAL), PROJECTION_MATRIX, INV_PROJECTION_MATRIX);
-		float visibility = (1.0 - smoothstep(105.0, 160.0, length(VERTEX))) * (1.0 - foam);
-		EMISSION = mix(EMISSION, reflected.rgb, reflected.a * visibility * (0.17 + 0.70 * fresnel));
+		float visibility = (1.0 - smoothstep(ssr_range * 0.65, ssr_range, length(VERTEX))) * (1.0 - foam);
+		float ssr_mix = graphics_tier > 1.5 ? (0.28 + 0.72 * fresnel) : (0.17 + 0.70 * fresnel);
+		EMISSION = mix(EMISSION, reflected.rgb, reflected.a * visibility * ssr_mix);
 	}
 #endif
-	ALBEDO = palette_to_output(mix(vec3(0.075, 0.19, 0.21), vec3(0.70), foam));
-	ROUGHNESS = mix(0.26, 0.12, film) + 0.42 * foam;
-	SPECULAR = 0.5;
+	ALBEDO = palette_to_output(mix(graphics_tier > 1.5 ? vec3(0.025, 0.075, 0.095) : vec3(0.075, 0.19, 0.21), vec3(0.70), foam));
+	ROUGHNESS = mix(graphics_tier > 1.5 ? 0.16 : 0.26, 0.09, film) + 0.42 * foam;
+	SPECULAR = graphics_tier > 1.5 ? 0.32 : 0.5;
 #ifdef ARRIVAL_FADE
 	ALPHA = effect_opacity;
 #endif
