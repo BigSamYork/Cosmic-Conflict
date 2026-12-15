@@ -1,6 +1,6 @@
 # Cockpits and displays
 
-[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 51 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 73 / 94 completed
 
 Pilot views, equipment overlays, glass, displays, menus, controls and identity artwork.
 
@@ -10,7 +10,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 
 **Revised frames**
 
-[C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg)
+[C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C021](views/after-bridge-C021.jpg) · [C022 C023](views/after-bridge-C022-C023.jpg) · [C024](views/after-bridge-C024.jpg) · [C025 C026](views/after-bridge-C025-C026.jpg) · [C027 C028](views/after-bridge-C027-C028.jpg) · [C029 C031](views/after-bridge-C029-C031.jpg) · [C032](views/after-bridge-C032.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg) · [Flight](views/after-bridge-flight.jpg) · [Guidance](views/after-bridge-guidance.jpg)
 
 ## Implementation and checks
 
@@ -19,6 +19,8 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 - The [catalogue](../../current_dev/assets/catalogue) uses two mipmapped sheets with transparent margins. The 22 portraits were checked at 36, 58 and 82 pixels across eight menu states on both renderers. [Store tests](../../current_dev/tests/test_graphics_shields_store.gd) check order, separation and margin clearance. Repeated Vulkan generation produced byte-identical PNGs.
 - [Canopy tests](../../current_dev/tests/test_cockpit_composite.gd) check pressure bows, fracture coverage, smoke and vent roots on five hulls. The comparison isolates the effects by using the same revised cockpit on both sides. Both renderers also passed the pause, sway, reduced effects and panel clearance checks.
 - The application emblem and flight insignia use the same Hawk silhouette. Seven sizes from 16 through 256 pixels were inspected against both light and dark backgrounds. Touch faces leave the instrument text visible while preserving the original hit areas.
+- [Avionics checks](../../current_dev/tests/test_pilot_avionics_render.gd) cover projected readouts, long objectives, ten gauge channels, 28 contacts, power loss and recovery. All five trim masks passed the source transparency check. The revised stripes leave the instrument headers clear.
+- [Flight display checks](../../current_dev/tests/test_flight_hud_render.gd) exercised 420 extra layouts including simulated touch and inset screens on desktop. The capture sets show guidance against bright ground, low light and live impact flashes on both renderers.
 
 ## Five rounds
 
@@ -230,7 +232,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align the broad reflected source with each pane and inset its perimeter behind the bezel.
 3. **Surface and light**  Dim reflection over lit glyphs and darken the corners beneath the frame.
 4. **In context**  Maintain the six perspective projections and prevent neighbouring atlas cells bleeding into the glass.
-5. **Change**  Recess the display edges and vary directional reflections while preserving all six projections.
+5. **Change**  ~~Recess the display edges and vary directional reflections while preserving all six projections.~~
 
 ### C022
 
@@ -240,7 +242,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Fit short marking bands to the curved frame and stop them at hardware joints.
 3. **Surface and light**  Keep paint satin, isolate edge wear and protect the dark rubber seal.
 4. **In context**  Maintain recognition colours at low settings and through damage flashes on all five cabins.
-5. **Change**  Fit enamel bands to each arch, protecting dark seals, glass and display edges.
+5. **Change**  ~~Fit enamel bands to each arch, protecting dark seals, glass and display edges.~~
 
 ### C023
 
@@ -250,7 +252,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Inset the plate into a fitted recess following the port display angle.
 3. **Surface and light**  Use dark engraved stock and a restrained illuminated inscription with adequate contrast.
 4. **In context**  Fit every hull name and clear the plate after ejection or recovery.
-5. **Change**  Recess the illuminated hull inscription in the angled port plate and check every ship name.
+5. **Change**  ~~Recess the illuminated hull inscription in the angled port plate and check every ship name.~~
 
 ### C024
 
@@ -260,7 +262,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Reserve separate rows for phase, objective, time, warning and travel progress.
 3. **Surface and light**  Give the numerals and alert line a strong value contrast over smoked glass.
 4. **In context**  Fit two-line objectives and preserve urgent alerts, countdowns and boss progress during transitions.
-5. **Change**  Space the combiner readouts into fixed rows and test long objectives with urgent warnings.
+5. **Change**  ~~Space the combiner readouts into fixed rows and test long objectives with urgent warnings.~~
 
 ### C025
 
@@ -270,7 +272,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Group reserve timing beneath a prominent numeric pair within the display margins.
 3. **Surface and light**  Use high luminance for current capacity and subdued blue-grey for secondary labels.
 4. **In context**  Verify charging, surge, flare counts and training states within the projected quadrilateral.
-5. **Change**  Group shield and hull values over fitted reserve lines without clipping long status labels.
+5. **Change**  ~~Group shield and hull values over fitted reserve lines without clipping long status labels.~~
 
 ### C026
 
@@ -280,7 +282,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Group primary status, heat and ammunition above quieter power and travel details.
 3. **Surface and light**  Use pale digits, amber thermal warnings and restrained separators below active equipment.
 4. **In context**  Check longest equipment names, vent timers, changing ammo and frame rate at screen edges.
-5. **Change**  Separate active system values from telemetry and fit changing numbers inside the angled glass.
+5. **Change**  ~~Separate active system values from telemetry and fit changing numbers inside the angled glass.~~
 
 ### C027
 
@@ -290,7 +292,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Strengthen range ticks and selected returns while separating the heading and count from the plot.
 3. **Surface and light**  Keep the sweep faint behind bright contact shapes on a dark face.
 4. **In context**  Retain range, altitude stems and selected return contrast with many contacts in the scope.
-5. **Change**  Add calibrated range marks and a soft sweep beneath distinct contact and altitude symbols.
+5. **Change**  ~~Add calibrated range marks and a soft sweep beneath distinct contact and altitude symbols.~~
 
 ### C028
 
@@ -300,7 +302,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Group dropout into uneven narrow bands within the scope face.
 3. **Surface and light**  Use subdued green noise underneath a high-contrast interference timer.
 4. **In context**  Preserve the contact blackout and restore the selected return immediately after interference.
-5. **Change**  Confine broken interference bands to the scope and leave the countdown fully legible.
+5. **Change**  ~~Confine broken interference bands to the scope and leave the countdown fully legible.~~
 
 ### C029
 
@@ -310,7 +312,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Set each indicator into a narrow calibrated channel with a dark unlit track.
 3. **Surface and light**  Use a pale luminous leading edge over subdued cyan fill.
 4. **In context**  Check partial and empty shields at the existing five slot centres.
-5. **Change**  Add recessed scales and distinct fill tips to all five deflector indicators.
+5. **Change**  ~~Add recessed scales and distinct fill tips to all five deflector indicators.~~
 
 ### C030
 
@@ -320,7 +322,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Give the temperature slots a marked upper zone and calibrated side ticks.
 3. **Surface and light**  Graduate the fill into amber with a clear hot red threshold.
 4. **In context**  Verify cold, near-limit, overheat and cooldown states without confusing heat with ammunition.
-5. **Change**  Calibrate the five thermal channels and distinguish the overheat zone during venting.
+5. **Change**  ~~Calibrate the five thermal channels and distinguish the overheat zone during venting.~~
 
 ### C031
 
@@ -330,7 +332,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Fit each plate to the sill and recess its eight lamp windows.
 3. **Surface and light**  Shade each well, retaining bright centres only on active warning lenses.
 4. **In context**  Check partial levels and caution overrides during hazards and power routing changes.
-5. **Change**  Seat both annunciators beneath the gauges and split lit and unlit lamp wells.
+5. **Change**  ~~Seat both annunciators beneath the gauges and split lit and unlit lamp wells.~~
 
 ### C032
 
@@ -340,7 +342,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align reflected strokes to each bevel and stop them at seals and gaps.
 3. **Surface and light**  Taper spill away from the nearest lit vent, impact or power indicator.
 4. **In context**  Avoid invented pillars on frameless cabins and suppress harsh flashes on low settings.
-5. **Change**  Fit short reflected highlights to curved rails and attenuate them near seams and corners.
+5. **Change**  ~~Fit short reflected highlights to curved rails and attenuate them near seams and corners.~~
 
 ### C033
 
@@ -350,7 +352,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Separate the velocity symbol, steering centre, intercept ring and escape chevron by shape.
 3. **Surface and light**  Give fine projected marks a narrow dark keyline against bright terrain.
 4. **In context**  Keep the horizon coupled to roll and the velocity pip independent of cursor motion.
-5. **Change**  Strengthen moving horizon, lead and escape symbols against both bright ice and dark space.
+5. **Change**  ~~Strengthen moving horizon, lead and escape symbols against both bright ice and dark space.~~
 
 ### C034
 
@@ -360,7 +362,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Keep a clear central aperture and separate hit marks from the outer heat arc.
 3. **Surface and light**  Use a dark under-stroke and stable reticle luminance under combat flashes.
 4. **In context**  Preserve cursor alignment and independent heat, impact and hit states through rapid motion.
-5. **Change**  Give the sight a contrasting edge and keep hit ticks distinct from the thermal arc.
+5. **Change**  ~~Give the sight a contrasting edge and keep hit ticks distinct from the thermal arc.~~
 
 ### C035
 
@@ -370,7 +372,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Reserve the centre of each target and place ranges outside tracking brackets.
 3. **Surface and light**  Back thin glyphs with a restrained dark stroke and distinguish locked modules by value.
 4. **In context**  Check dense boss contacts, clamped peripheral warnings and the disabled range option.
-5. **Change**  Improve range and incoming symbol contrast while keeping target centres and critical prompts clear.
+5. **Change**  ~~Improve range and incoming symbol contrast while keeping target centres and critical prompts clear.~~
 
 ### C036
 
@@ -380,7 +382,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Keep urgent labels closest and route ordinary labels around other marked regions.
 3. **Surface and light**  Use a subdued field with a narrow coloured leader and clear lettering.
 4. **In context**  Keep text clear of the cursor, subtitles, transfer guides and active module prompt.
-5. **Change**  Reserve measured warning and subtitle bounds before placing contact labels and salvage leaders.
+5. **Change**  ~~Reserve measured warning and subtitle bounds before placing contact labels and salvage leaders.~~
 
 ### C037
 
@@ -390,7 +392,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align thin calibrated ticks around the projected boundary and offset the progress caption.
 3. **Surface and light**  Keep bright progress over a muted track with dual contrast on the edge marks.
 4. **In context**  Hold the centre on the actual transfer point and avoid cursor and subtitle collisions.
-5. **Change**  Separate alignment ticks and hold progress and keep the label clear of nearby warnings.
+5. **Change**  ~~Separate alignment ticks and hold progress and keep the label clear of nearby warnings.~~
 
 ### C038
 
@@ -400,7 +402,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Measure each caption and reserve a padded band around the complete subtitle block.
 3. **Surface and light**  Maintain a high-contrast backing and distinct warm or cool channel names.
 4. **In context**  Check long calls, rapid speaker changes, upper intercepts and lower rescue captions with active guidance.
-5. **Change**  Reserve measured caption bounds and verify concurrent release prompts and both radio channels.
+5. **Change**  ~~Reserve measured caption bounds and verify concurrent release prompts and both radio channels.~~
 
 ### C039
 
@@ -410,7 +412,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Anchor the prompt beside the cursor with a second location when occupied.
 3. **Surface and light**  Keep a single bright instruction over an opaque dark field and recessed health track.
 4. **In context**  Check all screen corners during simultaneous captions, hit flashes and incoming warnings.
-5. **Change**  Choose a clear side of the cursor for release and module status under mixed alerts.
+5. **Change**  ~~Choose a clear side of the cursor for release and module status under mixed alerts.~~
 
 ### C040
 
@@ -420,7 +422,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Concentrate impact response at the peripheral frame and leave the sight open.
 3. **Surface and light**  Use a short soft falloff around the outer glass with a legible cause label.
 4. **In context**  Keep flashes restrained on reduced effects and clear of active transfer instructions.
-5. **Change**  Replace the rectangular flash with a tapered edge response and a readable impact label.
+5. **Change**  ~~Replace the rectangular flash with a tapered edge response and a readable impact label.~~
 
 ### C041
 
@@ -430,7 +432,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Fit course notices and the expandable score strip inside separate corner margins.
 3. **Surface and light**  Give each strip a dark glass backing with readable numerals and clear result marks.
 4. **In context**  Check training, assisted scores, active forks, full hoop histories and changing streak values.
-5. **Change**  Keep course and score strips inside clear corners and distinguish each hoop outcome.
+5. **Change**  ~~Keep course and score strips inside clear corners and distinguish each hoop outcome.~~
 
 ### C042
 
@@ -440,7 +442,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Fit status to a measured band above the console with a separate help baseline.
 3. **Surface and light**  Use low-reflectance backing behind text and reserve amber for live events.
 4. **In context**  Keep messages clear of subtitle and gauge regions and omit keyboard help on Android.
-5. **Change**  Place measured flight messages and desktop hints on readable backing away from instrument glass.
+5. **Change**  ~~Place measured flight messages and desktop hints on readable backing away from instrument glass.~~
 
 ### C043
 
