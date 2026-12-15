@@ -26,6 +26,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 - [Console layout checks](../../current_dev/tests/test_console_layout.gd) reproduced six clipped distress messages before the log was changed. They now check the full text, repeated menu bounds, camera controls, the 40-character name and all 15 hull and upgrade combinations. Each rendered preview is measured against a transparent margin before it is placed on the studio background.
 - The market keeps 16 items in the same fixed grid. The inventory includes the full launcher and parked ship names. Both the market and pause show shared capacity beside the active choice. The log and historical records use a common order for 23 measurements.
 - The results table fits eight whole rows at each end of the scroll area, with its column headers and actions fixed in place. Tests exercised the final debrief, a historical record, an older save with partial damage history, and empty, one-record and 22-record categories. Both renderers passed the [campaign transition checks](../../current_dev/tests/test_campaign_completion.gd).
+- C069–C070 exposed a rounding problem at the end of a tour. Some fractional damage totals could prevent the debrief from reopening or a duplicate Hall of Fame entry from being recognized. Completed tours now record damage to six decimal places. The regression checks cover two successive tours, existing records with extra digits, retries and a changed total. Live hull and shield damage are unchanged.
 
 ## Five rounds
 

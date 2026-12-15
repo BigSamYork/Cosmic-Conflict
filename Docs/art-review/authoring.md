@@ -9,8 +9,10 @@ Run these PowerShell examples from the repository root. The review used Blender 
 ```powershell
 $blender = '.\.tools\fleet\blender-4.5.3-windows-x64\blender.exe'
 $godot = '.\.tools\godot\Godot_v4.7.2-stable_win64_console.exe'
-$background = '--background', '--factory-startup', '--python-exit-code', '1'
+$background = '--background', '--factory-startup', '--threads', '4', '--python-exit-code', '1'
 ```
+
+Keep the thread count fixed when rebuilding the ice ridge. Blender’s voxel remesher can sample the surface in a different order when the worker count changes. The exported ridge uses four workers.
 
 ## Geometry
 
@@ -22,6 +24,7 @@ The fleet, attachment and scenery exports share a vertex color and finish conven
 | Removable modules | `& $blender @background -P tools/fleet/build_boss_parts.py` |
 | Small flight models and hive parts | `& $blender @background -P tools/fleet/build_field_models.py` |
 | Three interchangeable pilot assemblies | `& $blender @background -P tools/fleet/build_player_guns.py` |
+| Orbital tow craft, trailer and relay fittings | `& $blender @background -P tools/fleet/build_service_fittings.py` |
 | Ground textures and installation gallery | `& $blender @background -P tools/fleet/build_ground.py -- --gallery` |
 | All 125 ground GLBs, including moving rigs | `& $blender @background -P tools/fleet/build_ground_catalog.py` |
 
@@ -30,6 +33,8 @@ For a small change, pass just the required GLB stems. This example updates the b
 ```powershell
 & $blender @background -P tools/fleet/build_ground_catalog.py -- hangar_bridge_girder hangar_crane_payload hangar_crane_trolley
 ```
+
+After changing a player ship, check the parked cockpit alignment in `StationHangar.CABIN_FIT` and its gear through compression and lift-off. The saddles are fitted to the underside of each ship. Check the stowed pose and the deck contact at full weight on both the hangar and return stages.
 
 The other editable galleries use `build_astra_station.py`, `build_astra_equipment.py`, `build_siege.py`, `build_world_gardens.py`, `build_surface_life.py -- --gallery` and `build_walkers.py -- --gallery` in the same folder. The [FreeCAD layout studies](../../tools/fleet/build_freecad_assets.py) export to `Art/freecad-previews`. The standalone [terminal study](../../tools/fleet/build_astra_hangar_glb.py) writes a preview. Use the ground catalog for the game meshes.
 
@@ -64,12 +69,13 @@ The pilot library uses a calibrated perspective camera. Keep that camera fixed w
 
 ## Godot import and verification
 
-Reimport changed files before rendering dependent assets. The foredecks and catalog require a renderer. The icon and coat mesh library can be built headlessly.
+Reimport changed files before rendering dependent assets. The foredecks, catalog and terrain silhouettes require a renderer. The silhouette sheet holds eight views per caster. Rebuild it when a model or the order in `TerrainContact.shadow_casters()` changes. Keep its mipmaps enabled. The icon and coat mesh library can be built headlessly.
 
 ```powershell
 & $godot --headless --path current_dev --editor --import --quit
 & $godot --headless --path current_dev --script "$PWD/tools/fleet/build_glacier_mauler.gd"
 & $godot --headless --path current_dev --script "$PWD/tools/fleet/build_application_icon.gd"
+& $godot --path current_dev --rendering-method mobile --script "$PWD/tools/fleet/render_terrain_profiles.gd"
 & $godot --path current_dev --rendering-method mobile --script "$PWD/tools/fleet/render_cockpit_foredecks.gd"
 & $godot --path current_dev --rendering-method mobile --script "$PWD/tools/fleet/render_catalogue.gd"
 & $godot --headless --path current_dev --editor --import --quit

@@ -4,9 +4,9 @@
 
 The original review covers every art file shipped in v1.0.24. Some of the improvements introduce new textures or split a shared shader into smaller files. This index includes those files alongside their source reviews. A range includes both endpoints.
 
-This build contains **361 files** in the categories below. A single atlas can hold many pieces of artwork. Procedural assemblies, animation, lighting and interface elements have their own entries on the checklist.
+This build contains **368 files** in the categories below. A single atlas can hold many pieces of artwork. Procedural assemblies, animation, lighting and interface elements have their own entries on the checklist.
 
-## Models (200)
+## Models (203)
 
 | Runtime file | Five rounds |
 | --- | --- |
@@ -210,8 +210,11 @@ This build contains **361 files** in the categories below. A single atlas can ho
 | [assets/guns/quad_plasma.glb](../../current_dev/assets/guns/quad_plasma.glb) | [F007](fleet.md#f007) |
 | [assets/guns/tachyon_beam.glb](../../current_dev/assets/guns/tachyon_beam.glb) | [F008](fleet.md#f008) |
 | [assets/guns/twin_pulse.glb](../../current_dev/assets/guns/twin_pulse.glb) | [F006](fleet.md#f006) |
+| [assets/service/relay.glb](../../current_dev/assets/service/relay.glb) | [N036](flight.md#n036) · [N052](flight.md#n052) |
+| [assets/service/tow.glb](../../current_dev/assets/service/tow.glb) | [N039](flight.md#n039) · [N056](flight.md#n056) |
+| [assets/service/trailer.glb](../../current_dev/assets/service/trailer.glb) | [N039](flight.md#n039) · [N056](flight.md#n056) |
 
-## Images and icons (48)
+## Images and icons (49)
 
 | Runtime file | Five rounds |
 | --- | --- |
@@ -243,6 +246,7 @@ This build contains **361 files** in the categories below. A single atlas can ho
 | [assets/ground/regolith.png](../../current_dev/assets/ground/regolith.png) | [N011](flight.md#n011) |
 | [assets/ground/sea_detail.png](../../current_dev/assets/ground/sea_detail.png) | [W058](world.md#w058) |
 | [assets/ground/sector_sky.png](../../current_dev/assets/ground/sector_sky.png) | [W004](world.md#w004) |
+| [assets/ground/terrain_profiles.png](../../current_dev/assets/ground/terrain_profiles.png) | [W038](world.md#w038) · [W051](world.md#w051) · [W054](world.md#w054) |
 | [assets/ground/thalassa_surface.png](../../current_dev/assets/ground/thalassa_surface.png) | [W059](world.md#w059) |
 | [assets/ground/vespera_surface.png](../../current_dev/assets/ground/vespera_surface.png) | [W047](world.md#w047) |
 | [assets/ground/xylo_surface.png](../../current_dev/assets/ground/xylo_surface.png) | [W052](world.md#w052) |
@@ -264,7 +268,7 @@ This build contains **361 files** in the categories below. A single atlas can ho
 | [cosmic-conflict.ico](../../current_dev/cosmic-conflict.ico) | [C049](bridge.md#c049) |
 | [icon.svg](../../current_dev/icon.svg) | [C048](bridge.md#c048) |
 
-## Shaders and shared functions (113)
+## Shaders and shared functions (116)
 
 | Runtime file | Five rounds |
 | --- | --- |
@@ -324,6 +328,8 @@ This build contains **361 files** in the categories below. A single atlas can ho
 | [shaders/ground_finish.gdshaderinc](../../current_dev/shaders/ground_finish.gdshaderinc) | [W036](world.md#w036) · [W037](world.md#w037) · [W041](world.md#w041) · [W045](world.md#w045) · [W048](world.md#w048) · [W053](world.md#w053) · [W056](world.md#w056) |
 | [shaders/ground_surface.gdshader](../../current_dev/shaders/ground_surface.gdshader) | [W036](world.md#w036) |
 | [shaders/ground_swatch.gdshaderinc](../../current_dev/shaders/ground_swatch.gdshaderinc) | [W037](world.md#w037) |
+| [shaders/hangar_lighting.gdshaderinc](../../current_dev/shaders/hangar_lighting.gdshaderinc) | [S002](stage.md#s002) · [S023](stage.md#s023) · [S024](stage.md#s024) · [R017](release.md#r017) |
+| [shaders/hangar_runway.gdshader](../../current_dev/shaders/hangar_runway.gdshader) | [S023](stage.md#s023) · [S024](stage.md#s024) · [R014](release.md#r014)–[R017](release.md#r017) |
 | [shaders/hull_finish.gdshaderinc](../../current_dev/shaders/hull_finish.gdshaderinc) | [S001](stage.md#s001) · [S002](stage.md#s002) · [S005](stage.md#s005) · [S006](stage.md#s006) · [S007](stage.md#s007) · [S008](stage.md#s008) · [R019](release.md#r019) · [R020](release.md#r020) |
 | [shaders/hull_plating.gdshaderinc](../../current_dev/shaders/hull_plating.gdshaderinc) | [R018](release.md#r018)–[R022](release.md#r022) · [R027](release.md#r027) |
 | [shaders/igneous_splinter.gdshader](../../current_dev/shaders/igneous_splinter.gdshader) | [W087](world.md#w087) · [W088](world.md#w088) · [W091](world.md#w091) |
@@ -342,6 +348,7 @@ This build contains **361 files** in the categories below. A single atlas can ho
 | [shaders/oil_slick.gdshader](../../current_dev/shaders/oil_slick.gdshader) | [S047](stage.md#s047) |
 | [shaders/opening_thermal.gdshader](../../current_dev/shaders/opening_thermal.gdshader) | [S020](stage.md#s020) |
 | [shaders/palette.gdshaderinc](../../current_dev/shaders/palette.gdshaderinc) | [S009](stage.md#s009) |
+| [shaders/parked_cabin.gdshaderinc](../../current_dev/shaders/parked_cabin.gdshaderinc) | [S002](stage.md#s002) · [F001](fleet.md#f001)–[F005](fleet.md#f005) |
 | [shaders/planet_surface.gdshader](../../current_dev/shaders/planet_surface.gdshader) | [W017](world.md#w017) · [W018](world.md#w018) · [W019](world.md#w019) · [W020](world.md#w020) · [W021](world.md#w021) · [W022](world.md#w022) · [W023](world.md#w023) |
 | [shaders/plume.gdshaderinc](../../current_dev/shaders/plume.gdshaderinc) | [E037](effects.md#e037)–[E045](effects.md#e045) · [W074](world.md#w074) |
 | [shaders/pressure_dust.gdshader](../../current_dev/shaders/pressure_dust.gdshader) | [E016](effects.md#e016) · [E050](effects.md#e050) |

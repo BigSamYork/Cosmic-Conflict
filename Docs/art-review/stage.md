@@ -10,7 +10,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 
 **Revised frames**
 
-[Berth](views/after-stage-berth.jpg) · [Feeds](views/after-stage-feeds.jpg) · [Lighting](views/after-stage-lighting.jpg) · [Orbit](views/after-stage-orbit.jpg) · [Repairs](views/after-stage-repairs.jpg) · [Reunion](views/after-stage-reunion.jpg) · [Service](views/after-stage-service.jpg) · [Terminal](views/after-stage-terminal.jpg) · [Touchdown](views/after-stage-touchdown.jpg) · [Window](views/after-stage-window.jpg)
+[Berth Light](views/after-stage-berth-light.jpg) · [Berth](views/after-stage-berth.jpg) · [Feeds](views/after-stage-feeds.jpg) · [Glazing](views/after-stage-glazing.jpg) · [Lighting](views/after-stage-lighting.jpg) · [Orbit](views/after-stage-orbit.jpg) · [Repairs](views/after-stage-repairs.jpg) · [Reunion](views/after-stage-reunion.jpg) · [Service](views/after-stage-service.jpg) · [Terminal](views/after-stage-terminal.jpg) · [Touchdown](views/after-stage-touchdown.jpg) · [Window](views/after-stage-window.jpg)
 
 ## Implementation and checks
 
@@ -25,6 +25,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 - All six transports, the flagship and the selected ship stay in frame for both arrival cues. The honor flight now passes outside the terminal. The [reunion checks](../../current_dev/tests/test_v1022_upgrades.gd) follow all five playable hulls through 67 landing samples apiece and verify that the soles come to rest within one millimetre of the deck.
 - All 96 window panes follow the dome ribs. The three ships fly along their forward axes beyond the wall. The interior shot uses the same sunlight direction for the sky and the cast shadows.
 - The opening and closing overlay fit 54 caption pages in one or two lines at each of six viewport sizes from 960 × 540 through 2560 × 1080. Skipping and normal completion both returned to the game on Vulkan Mobile and OpenGL Compatibility.
+- S002 and S023–S024 use the hangar’s actual light positions, shaded feet and a reflection that moves across the canopy as the camera turns. The five hulls have separate cockpit fits, with a seat and instrument hood visible through the glazing. Returning from the store removes the old ship before launch.
 
 ## Five rounds
 

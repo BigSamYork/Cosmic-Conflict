@@ -10,7 +10,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 
 **Revised frames**
 
-[Charge](views/after-effects-charge.jpg) · [Contact](views/after-effects-contact.jpg) · [Ejection](views/after-effects-ejection.jpg) · [Shields](views/after-effects-shields.jpg) · [Sightline](views/after-effects-sightline.jpg)
+[Charge](views/after-effects-charge.jpg) · [Contact](views/after-effects-contact.jpg) · [Ejection](views/after-effects-ejection.jpg) · [Serpent](views/after-effects-serpent.jpg) · [Shields](views/after-effects-shields.jpg) · [Sightline](views/after-effects-sightline.jpg)
 
 ## Implementation and checks
 
@@ -18,6 +18,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 - [Expansion](../../current_dev/tests/test_expansion.gd) checks the contact between engine, fire and light, the message changes and the recovery sequence. [Debris fade](../../current_dev/tests/test_debris_fade_render.gd) checks fragment depth, surface contact, source colors and fading.
 - Compatibility and Mobile also ran the combat effects and optics checks. The emitter settings now travel with their own materials to avoid exhausting the per-instance uniform buffer when several effects overlap.
 - A motion check caught a gap between the Coronal Pincer glow and its mount. [Three checks](../../current_dev/tests/test_boss_weapons.gd) reproduced the gap before the correction. The contact is now continuous from charge to release while the gameplay path remains unchanged.
+- E019 is visible against the bright Xylo sky on both renderers. The [cockpit check](../../current_dev/tests/test_burrow_serpent.gd) hides each channel separately. In the 640 × 360 comparison frames the weaker channel rose from 17 to 38 distinct red pixels on Compatibility and from 25 to 28 on Mobile. The endpoints and attack timing are unchanged.
 
 ## Five rounds
 
