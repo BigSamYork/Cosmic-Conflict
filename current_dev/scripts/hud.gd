@@ -460,6 +460,7 @@ func _build_ship_preview_card(parent: Node, state: CampaignState) -> void:
 	var ship := FrontierArt.player_ship(state.ship, state.primary_level)
 	viewport.add_child(ship)
 	ship.get_child(0).set_instance_shader_parameter("parked", true)
+	FleetArt.set_pristine(ship, true)
 	var bounds := FleetArt.mesh_for(state.ship).get_aabb()
 	var view := Camera3D.new()
 	view.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -921,7 +922,7 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	cam_row.alignment = BoxContainer.ALIGNMENT_END
 	stack.add_child(cam_row)
 	_add_label(cam_row, "HANGAR DECK CAM:", 12, CYAN)
-	var cam_names: Array[String] = ["[1] OVERVIEW", "[2] CRANES & ROBOTS", "[3] FLIGHT TRAFFIC", "[4] MY SHIP"]
+	var cam_names: Array[String] = ["[1] OVERVIEW", "[2] CRANE LOAD CAM", "[3] FLIGHT TRAFFIC", "[4] MY SHIP"]
 	for i in range(cam_names.size()):
 		var preset_idx: int = i
 		var cam_btn := _station_nav_button(cam_row, cam_names[i], cam_index == i, CYAN, func() -> void:
@@ -1025,7 +1026,7 @@ func show_campaign_result(record: Dictionary, actions: Array[Dictionary], final_
 	_add_label(stack, CampaignHonors.loadout_text(record["loadout"]), 19, WHITE)
 	var scroll := ScrollContainer.new()
 	scroll.name = "CampaignStatistics"
-	scroll.custom_minimum_size = Vector2(0, 280)
+	scroll.custom_minimum_size = Vector2(0, 216)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	stack.add_child(scroll)
 	var grid := GridContainer.new()
@@ -1176,16 +1177,32 @@ class MarketIcon extends Control:
 			draw_set_transform(size * 0.5 - Vector2(39, 48) * sc, 0.0, Vector2.ONE * sc)
 		var center := Vector2(39, 48)
 		var points: PackedVector2Array
-		if kind in ["titan", "bastion"]:
-			var tint := Color("#d3b3ef") if kind == "bastion" else Color("#70e2e7")
+		if kind == "titan":
+			# X-wing quad-outrigger Starfury silhouette
+			for side in [-1.0, 1.0]:
+				for tier_y in [-1.0, 1.0]:
+					var p0 := center + Vector2(side * 7.0, tier_y * 6.0)
+					var p1 := center + Vector2(side * 26.0, tier_y * 22.0)
+					draw_line(p0, p1, Color("#ffa65c"), 3.5, true)
+					draw_rect(Rect2(p1 + Vector2(-4.5, -9.0), Vector2(9.0, 18.0)), Color("#263c48"))
+					draw_rect(Rect2(p1 + Vector2(-4.5, -9.0), Vector2(9.0, 18.0)), Color("#70e2e7"), false, 2.0)
+			var pod := PackedVector2Array([
+				center + Vector2(0, -28), center + Vector2(8, -16), center + Vector2(9, 18),
+				center + Vector2(0, 25), center + Vector2(-9, 18), center + Vector2(-8, -16)
+			])
+			draw_colored_polygon(pod, Color("#1c323e"))
+			pod.append(pod[0])
+			draw_polyline(pod, Color("#70e2e7"), 2.0, true)
+			return
+		elif kind == "bastion":
+			var tint := Color("#d3b3ef")
 			draw_rect(Rect2(center + Vector2(-14, -34), Vector2(28, 68)), Color("#263c48"))
 			draw_rect(Rect2(center + Vector2(-14, -34), Vector2(28, 68)), tint, false, 2)
 			for side in [-1, 1]:
 				draw_rect(Rect2(center + Vector2(side * 25 - 6, -17), Vector2(12, 47)), tint, false, 2)
 				for i in range(3):
 					draw_line(center + Vector2(side * 13, -20 + i * 18), center + Vector2(side * 29, -20 + i * 18), Color("#ffa65c"), 3)
-			if kind == "bastion":
-				draw_arc(center, 30, 0, TAU, 24, tint, 1.5, true)
+			draw_arc(center, 30, 0, TAU, 24, tint, 1.5, true)
 			return
 		elif kind == "armor":
 			for i in range(3):

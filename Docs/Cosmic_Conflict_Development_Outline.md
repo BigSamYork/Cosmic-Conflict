@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-12-14
 
-**Current verified release:** v1.0.21 - Three-Tier Graphics (`Low`/`Medium`/`High`), Curved 2/3 Enemy Shields, Single-Screen Astra Market, Pilot Stats & Live Hangar Observation
+**Current verified release:** v1.0.22 - FreeCAD X-Wing Aegis Titan & Intro Cruiser, High-Detail Hangar Motion Study, 1/3 Wide Shields, Varied Asteroids & Photorealistic Completion Sequence
 
 **Scope:** Original, single-player, offline 3D space combat game (Windows x64 installer & portable ZIP, universal macOS app bundle, and Android touch build).
 

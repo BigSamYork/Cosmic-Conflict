@@ -8,6 +8,7 @@ const LASER_RANGE := 150.0
 var laser_cooldown := 1.5
 var web_layer: bool = false
 var heavy: bool = false
+var shielded_escort: bool = false
 var cooldown: float = 2.0
 var dogfight: bool = false
 var sector_tactic := false
@@ -70,6 +71,8 @@ func _ready() -> void:
 	if heavy and sector != "xylo":
 		var plating := FleetArt.model("heavy_armor")
 		add_child(plating)
+	elif not heavy and sector != "xylo" and int(roundf(absf(phase) * 10.0)) % 2 == 1:
+		FleetArt.set_pristine(get_child(0), true)
 	if has_directional_shield():
 		refresh_shield_visual()
 	reset()
@@ -193,10 +196,12 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 			cooldown += (5.0 if heavy else 6.5) if dogfight else (3.2 if heavy else 4.5)
 
 func has_directional_shield() -> bool:
-	return dogfight and heavy
+	return dogfight and (heavy or shielded_escort)
 
 func shield_active() -> bool:
 	if not has_directional_shield() or destroyed or expired or stun_remaining > 0.0:
+		return false
+	if cloak != null and cloak.active():
 		return false
 	var cycle: float = fposmod(age + phase, SHIELD_CYCLE)
 	return cycle < SHIELD_OPEN_START or cycle >= SHIELD_OPEN_END
@@ -278,16 +283,16 @@ func _update_shield() -> void:
 		shield_dome_material.set_shader_parameter(&"hit_flash", flash_ratio)
 
 static func _create_flat_shield(bounds: AABB) -> Node3D:
-	var key := "gunship_flat_shield:%.1f:%.1f:%.1f" % [bounds.size.x, bounds.size.y, bounds.position.z]
+	var key := "gunship_flat_shield_w:%.1f:%.1f:%.1f" % [bounds.size.x, bounds.size.y, bounds.position.z]
 	var cached: Node3D = VectorArt.cached_model(key)
 	if cached != null:
 		return cached
 	var root := Node3D.new()
 	var center := bounds.get_center()
-	var rx := maxf(4.6, bounds.size.x * 0.58)
-	var ry := maxf(2.9, bounds.size.y * 0.65)
-	var front_z := bounds.position.z - 0.85
-	var vertices := PackedVector3Array([Vector3(center.x, center.y, front_z - 0.55)])
+	var rx := maxf(6.8, bounds.size.x * 0.88 + 1.8)
+	var ry := maxf(4.6, bounds.size.y * 0.98 + 1.6)
+	var front_z := bounds.position.z - 2.6
+	var vertices := PackedVector3Array([Vector3(center.x, center.y, front_z - 0.85)])
 	var triangles := PackedInt32Array()
 	var rim := PackedVector3Array()
 	const SEGMENTS: int = 16
@@ -312,15 +317,15 @@ static func _create_flat_shield(bounds: AABB) -> Node3D:
 	return VectorArt.remember_model(key, root)
 
 static func _create_curved_shield(bounds: AABB, quality: int, dome_mat: ShaderMaterial) -> Node3D:
-	# Ellipsoidal dome wrapping from the nose (u = +1.0, -Z) back along the flanks
-	# to u = -1/3 (+Z), enclosing 2/3 of the enemy ship's length and surface area.
+	# Wide-standoff ellipsoidal dome wrapping well clear of the hull from the bow apex
+	# (u = +1.0, -Z) to u = +1/3 (-Z/3), covering exact 1/3 of the front of the ship.
 	var center := bounds.get_center()
-	var rx := maxf(4.8, bounds.size.x * 0.60 + 1.0)
-	var ry := maxf(3.0, bounds.size.y * 0.68 + 0.9)
-	var rz := maxf(6.2, bounds.size.z * 0.58 + 1.2)
-	var rings: int = 28 if quality >= 2 else 16
+	var rx := maxf(7.2, bounds.size.x * 0.92 + 2.4)
+	var ry := maxf(5.0, bounds.size.y * 1.05 + 2.2)
+	var rz := maxf(9.6, bounds.size.z * 0.86 + 2.8)
+	var rings: int = 24 if quality >= 2 else 14
 	var sectors: int = 56 if quality >= 2 else 32
-	var theta_max: float = acos(-1.0 / 3.0) # Exact 2/3 axial & spherical zone wrap!
+	var theta_max: float = acos(1.0 / 3.0) # Exact 1/3 front-of-ship axial & spherical zone wrap!
 
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()

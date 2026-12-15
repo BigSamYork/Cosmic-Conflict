@@ -207,8 +207,8 @@ func _run() -> void:
 	var coverage_ratio: float = med_aabb.size.z / (2.0 * semi_z)
 	check(med_mesh != null and med_mesh.material_override is ShaderMaterial and (med_mesh.material_override as ShaderMaterial).shader == EnemyFighter.CURVED_SHIELD_SHADER,
 		"Medium graphics uses the curved 3D enemy shield shader")
-	check(semi_z > 5.0 and absf(coverage_ratio - (2.0 / 3.0)) < 0.01,
-		"Medium curved shield surrounds exact 2/3 of the enemy ship envelope (%.1f%%, z %.2f to %.2f)" % [coverage_ratio * 100.0, med_aabb.position.z, med_aabb.end.z])
+	check(semi_z > 8.0 and absf(coverage_ratio - (1.0 / 3.0)) < 0.015,
+		"Medium curved shield wraps wide and extends exact 1/3 around the front of the enemy ship (%.1f%%, z %.2f to %.2f)" % [coverage_ratio * 100.0, med_aabb.position.z, med_aabb.end.z])
 	await _save_shot(game.get_viewport(), "02_thalassa_medium_curved_shield.png")
 
 	game._change_setting("graphics_quality", 2)
@@ -219,7 +219,7 @@ func _run() -> void:
 	var high_mesh := shielded_foe.shield_visual.get_child(0) as MeshInstance3D
 	var high_faces := high_mesh.mesh.get_faces().size() / 3
 	check(high_mesh != null and high_faces > med_faces,
-		"High graphics increases curved 2/3 enemy shield tessellation (%d faces > %d faces)" % [high_faces, med_faces])
+		"High graphics increases curved 1/3 enemy shield tessellation (%d faces > %d faces)" % [high_faces, med_faces])
 	await _save_shot(game.get_viewport(), "03_thalassa_high_ultra_curved_shield.png")
 	game.set_process(true)
 	game.set_physics_process(true)
@@ -346,17 +346,23 @@ func _run() -> void:
 	st.advance(2.4)
 	check(not is_equal_approx((st.bridge_cranes[0]["bridge"] as Node3D).position.z, crane_z0) and not is_equal_approx((st.bridge_cranes[0]["trolley"] as Node3D).position.x, trolley_x0),
 		"Overhead hangar bridge cranes and trolleys actively travel along the concourse")
-	check(st.repair_robots.size() == 10 and st.repair_drones.size() == 10 and not is_equal_approx((st.repair_robots[0]["root"] as Node3D).position.z, bot_z0) and not is_equal_approx((st.repair_robots[0]["turret"] as Node3D).rotation.y, bot_yaw0) and not (st.repair_drones[0]["node"] as Node3D).position.is_equal_approx(drone_pos0),
-		"Ten repair robots and ten hovering maintenance drones actively move and weld damaged ships")
+	check(st.repair_robots.size() == 8 and st.repair_drones.size() == 8 and st.humanoid_robot != null and not is_equal_approx((st.repair_robots[0]["root"] as Node3D).position.z, bot_z0) and not is_equal_approx((st.repair_robots[0]["turret"] as Node3D).rotation.y, bot_yaw0) and not (st.repair_drones[0]["node"] as Node3D).position.is_equal_approx(drone_pos0),
+		"Eight tracked repair robots, eight hovering drones, and one humanoid robot actively fix damaged ships")
 	check(st.traffic_ships.size() == 4 and (st.traffic_ships[0]["node"] as Node3D).visible and not (st.traffic_ships[0]["node"] as Node3D).position.is_equal_approx(launch_pos0) and not (st.traffic_ships[1]["node"] as Node3D).position.is_equal_approx(dock_pos0),
 		"Other starships actively take off and dock along the hangar flight lanes")
 	await _save_shot(game.get_viewport(), "07_hangar_overview_upper_right_nav.png")
 
-	var cam2_btn := _find_button_by_text(game.hud.menu, "[2] CRANES & ROBOTS")
+	var cam2_btn := _find_button_by_text(game.hud.menu, "[2] CRANE LOAD CAM")
+	check(cam2_btn != null, "Hangar exposes [2] CRANE LOAD CAM button")
 	if cam2_btn != null:
 		cam2_btn.pressed.emit()
 	await process_frame
-	await _save_shot(game.get_viewport(), "08_hangar_cranes_and_robots.png")
+	var crane_cam_pos0: Vector3 = game.camera.global_position
+	st.advance(1.5)
+	game._apply_hangar_camera()
+	check(game.camera.global_position.distance_to(crane_cam_pos0) > 0.5,
+		"Crane view camera rides directly on the moving crane load")
+	await _save_shot(game.get_viewport(), "08_hangar_crane_load_cam.png")
 
 	var cam3_btn := _find_button_by_text(game.hud.menu, "[3] FLIGHT TRAFFIC")
 	if cam3_btn != null:

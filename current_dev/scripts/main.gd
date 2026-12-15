@@ -318,6 +318,14 @@ func _ready() -> void:
 	add_child(computer_voice)
 	_load_settings()
 	_parse_automation()
+	if CompletionSequence.returning_from_cutscene:
+		CompletionSequence.returning_from_cutscene = false
+		if CompletionSequence.return_to_debrief:
+			store = CampaignStore.new(normal_save_path)
+			if FileAccess.file_exists(store.path) and store.load_game() == OK:
+				campaign = store.state
+				_show_market()
+				return
 	show_title()
 
 func _define_inputs() -> void:
@@ -516,6 +524,7 @@ func _set_cockpit(ship: String, primary_level: int = 0) -> void:
 		var shown: bool = display_ship.visible
 		display_ship.queue_free()
 		display_ship = FrontierArt.player_ship(ship, equipped)
+		FleetArt.set_pristine(display_ship, true)
 		add_child(display_ship)
 		display_ship.global_transform = pose
 		display_ship.visible = shown
@@ -671,6 +680,7 @@ func _build_world(training: bool = true) -> void:
 			targets.append(tower)
 	if display_ship == null:
 		display_ship = FrontierArt.player_ship(cockpit_skin, gun_level_displayed)
+		FleetArt.set_pristine(display_ship, true)
 		add_child(display_ship)
 
 func start_flight() -> void:
@@ -3864,18 +3874,19 @@ func _select_hangar_camera(preset: int) -> void:
 func _apply_hangar_camera() -> void:
 	if station == null:
 		return
+	if hangar_cam_preset == 1 and station is StationHangar:
+		camera.global_transform = (station as StationHangar).get_crane_load_camera_transform(hangar_look_offset)
+		return
 	var local_eye := Vector3(-23.0, 9.5, -24.0)
-	var local_target := Vector3(5.0, -1.0, 128.0)
+	var local_target := Vector3(5.0, -4.0, 118.0)
 	match hangar_cam_preset:
-		1:
-			local_eye = Vector3(-11.0, 3.8, 30.0)
-			local_target = Vector3(29.5, -5.2, 66.0)
 		2:
-			local_eye = Vector3(0.0, 4.5, -10.0)
-			local_target = Vector3(0.0, -4.0, 185.0)
+			local_eye = Vector3(0.0, 4.5, 22.0)
+			local_target = Vector3(0.0, -5.0, 195.0)
 		3:
-			local_eye = Vector3(14.5, -13.5, -15.0)
-			local_target = Vector3(0.0, -18.8, -32.0)
+			var is_big := campaign != null and campaign.ship in ["titan", "bastion"]
+			local_eye = Vector3(21.5, -4.5, 28.0) if is_big else Vector3(14.5, -13.5, -4.0)
+			local_target = Vector3(0.0, -13.5, 4.0) if is_big else Vector3(0.0, -18.8, -18.0)
 	var world_eye: Vector3 = station.global_transform * local_eye
 	var world_target: Vector3 = station.global_transform * local_target
 	var base_xform := Transform3D(Basis.IDENTITY, world_eye).looking_at(world_target, station.global_basis.y)
@@ -3950,12 +3961,23 @@ func _show_campaign_result() -> void:
 		hud.show_notice("ASTRA / ARRIVALS", "LARK\n" + roll, [])
 		if not automated_session and automation.is_empty(): computer_voice.say_boarding("home_roll")
 		return
+	var tour_key := "%s:%d" % [campaign.operation_id, campaign.tour]
+	if not automated_session and automation.is_empty() and DisplayServer.get_name() != "headless" and not CompletionSequence.completed_tours_shown.has(tour_key):
+		CompletionSequence.completed_tours_shown[tour_key] = true
+		CompletionSequence.launch_for_campaign(campaign.ship, campaign.primary_level, campaign.tour, true)
+		get_tree().change_scene_to_file("res://completion.tscn")
+		return
 	hud.show_campaign_result(campaign.tour_result, [
 		{"label": "CONTINUE / BEGIN TOUR %d" % (campaign.tour + 1), "action": _confirm_next_tour},
 		{"label": "RETIRE / RECORD AND RETURN TO TITLE", "action": _retire_campaign},
 		{"label": "HALL OF FAME", "action": _show_hall_of_fame},
-		{"label": "HOW RANKS ARE CALCULATED", "action": _show_rank_rules}
+		{"label": "HOW RANKS ARE CALCULATED", "action": _show_rank_rules},
+		{"label": "REPLAY COMPLETION SEQUENCE", "action": _play_completion_sequence}
 	], campaign.sector)
+
+func _play_completion_sequence() -> void:
+	CompletionSequence.launch_for_campaign(campaign.ship, campaign.primary_level, campaign.tour, true)
+	get_tree().change_scene_to_file("res://completion.tscn")
 
 func _advance_homecoming(delta: float) -> void:
 	homecoming_clock += delta

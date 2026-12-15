@@ -549,15 +549,102 @@ def build_canopy_structure(
             metal_rgb=(0.38, 0.41, 0.44), outer_collar=True,
         )
     elif ship == "titan":
-        # AEGIS TITAN: Heavy armored command blister dome — broad circular armored arch rib!
-        add_elliptical_arch(
-            cx=688.0, cy=566.0, rx=556.0, ry=642.0, half_w=17.0,
-            metal_rgb=(0.34, 0.40, 0.46), fluted=True, bolted=True,
-        )
-        add_elliptical_arch(
-            cx=688.0, cy=498.0, rx=742.0, ry=552.0, half_w=14.5,
-            metal_rgb=(0.30, 0.36, 0.42), outer_collar=True,
-        )
+        # AEGIS TITAN: Faceted multi-pane octagonal forward canopy matching the new FreeCAD X-wing Starfury hull!
+        def add_faceted_strut(
+            x1: float,
+            y1: float,
+            x2: float,
+            y2: float,
+            half_w: float,
+            metal_rgb: tuple[float, float, float],
+            bolted: bool = True,
+        ) -> None:
+            nonlocal canopy_alpha, canopy_h, canopy_albedo, canopy_rough, canopy_metal
+            nonlocal custom_nx, custom_ny, custom_blend, glass_tint
+            vx = x2 - x1
+            vy = y2 - y1
+            seg_len2 = max(vx * vx + vy * vy, 1e-6)
+            seg_len = math.sqrt(seg_len2)
+            t_seg = np.clip(((xx - x1) * vx + (yy - y1) * vy) / seg_len2, 0.0, 1.0)
+            px = x1 + t_seg * vx
+            py = y1 + t_seg * vy
+            # Perpendicular normal pointing rightward from segment vector
+            nx_perp = -vy / seg_len
+            ny_perp = vx / seg_len
+            signed_d = (xx - px) * nx_perp + (yy - py) * ny_perp
+            dist = np.sqrt((xx - px) ** 2 + (yy - py) ** 2)
+
+            in_bounds = above_console & (dist < half_w + 8.0)
+            if not np.any(in_bounds):
+                return
+            s_mask = (1.0 - smoothstep(half_w - 0.9, half_w + 0.9, dist)) * above_console.astype(np.float32)
+            gasket = smoothstep(half_w - 3.6, half_w - 1.2, dist) * s_mask
+            g_edge = (1.0 - smoothstep(half_w + 0.4, half_w + 6.5, dist)) * smoothstep(half_w - 0.6, half_w + 1.0, dist) * above_console.astype(np.float32)
+
+            # Trapezoidal machined octagonal-armor bevel profile (flat center crown + 45-deg side chamfers)
+            u_lat = np.clip(signed_d / max(half_w, 1.0), -1.0, 1.0)
+            chamfer = np.clip((1.0 - np.abs(u_lat)) / 0.42, 0.0, 1.0)
+            prof_z = 16.5 * chamfer * (1.0 - 0.55 * gasket)
+            slope = np.where(np.abs(u_lat) > 0.58, np.sign(u_lat) * 0.66, u_lat * 0.15)
+            n_x = nx_perp * slope
+            n_y = ny_perp * slope
+
+            # Center structural recess groove along each faceted mullion
+            groove = (1.0 - smoothstep(1.2, 2.4, np.abs(signed_d))) * (t_seg > 0.08) * (t_seg < 0.92) * s_mask
+            prof_z -= 2.2 * groove
+            col = np.zeros((H, W, 3), dtype=np.float32)
+            for c_i in range(3):
+                col[:, :, c_i] = metal_rgb[c_i] * (1.0 + 0.07 * tex["brushed"] + 0.04 * tex["patina"])
+            col *= 1.0 - 0.30 * groove[..., None]
+            gasket_col = np.array([0.055, 0.062, 0.070], dtype=np.float32) * (1.0 + 0.05 * tex["pebble"][..., None])
+            col = col * (1.0 - gasket[..., None]) + gasket_col * gasket[..., None]
+
+            if bolted and seg_len > 90.0:
+                n_bolts = max(2, int(seg_len // 85.0))
+                for b_i in range(1, n_bolts):
+                    bt = b_i / float(n_bolts)
+                    bx = x1 + bt * vx
+                    by = y1 + bt * vy
+                    if by < brow_y[0, int(np.clip(bx, 0, W - 1))] - 10:
+                        rb = np.sqrt((xx - bx) ** 2 + (yy - by) ** 2)
+                        well = (1.0 - smoothstep(3.2, 4.2, rb)) * s_mask
+                        head = (1.0 - smoothstep(1.8, 2.5, rb)) * s_mask
+                        prof_z += -1.8 * well + 2.2 * head
+                        col *= 1.0 - 0.40 * (well - head)[..., None]
+
+            upd = s_mask > canopy_alpha
+            canopy_alpha = np.maximum(canopy_alpha, s_mask)
+            canopy_h = np.where(upd, prof_z + tex["brushed"] * 0.35 * (1.0 - gasket), canopy_h)
+            canopy_albedo = np.where(upd[..., None], np.clip(col, 0.03, 0.95), canopy_albedo)
+            canopy_rough = np.where(upd, 0.25 * (1.0 - gasket) + 0.78 * gasket, canopy_rough)
+            canopy_metal = np.where(upd, 0.86 * (1.0 - gasket) + 0.05 * gasket, canopy_metal)
+            custom_nx = np.where(upd, n_x, custom_nx)
+            custom_ny = np.where(upd, n_y, custom_ny)
+            custom_blend = np.where(upd, 0.74 * (1.0 - gasket), custom_blend)
+
+            g_a = np.clip(g_edge * 0.16, 0.0, 0.20)
+            keep_g = (canopy_alpha < 0.05) & (g_a > glass_tint[:, :, 3])
+            glass_tint[:, :, 0] = np.where(keep_g, 0.52, glass_tint[:, :, 0])
+            glass_tint[:, :, 1] = np.where(keep_g, 0.80, glass_tint[:, :, 1])
+            glass_tint[:, :, 2] = np.where(keep_g, 0.92, glass_tint[:, :, 2])
+            glass_tint[:, :, 3] = np.where(keep_g, g_a, glass_tint[:, :, 3])
+
+        titan_metal = (0.33, 0.39, 0.46)
+        titan_outer = (0.28, 0.34, 0.40)
+        # Central octagonal forward windshield mullions (clear of (688,350) AND clear of outer gun shrouds at x=324 / 1052!)
+        add_faceted_strut(416.0, 576.0, 366.0, 154.0, 13.5, titan_metal, bolted=True)
+        add_faceted_strut(960.0, 576.0, 1010.0, 154.0, 13.5, titan_metal, bolted=True)
+        # Upper octagonal angled brow mullions & top crown header above HUD combiner
+        add_faceted_strut(366.0, 154.0, 506.0, 34.0, 13.0, titan_metal, bolted=True)
+        add_faceted_strut(1010.0, 154.0, 870.0, 34.0, 13.0, titan_metal, bolted=True)
+        add_faceted_strut(506.0, 34.0, 870.0, 34.0, 12.5, titan_outer, bolted=False)
+        # Lateral Starfury side-window cross-bars & outer corner mullions
+        add_faceted_strut(366.0, 154.0, 26.0, 214.0, 11.5, titan_outer, bolted=True)
+        add_faceted_strut(1010.0, 154.0, 1350.0, 214.0, 11.5, titan_outer, bolted=True)
+        add_faceted_strut(48.0, 548.0, 26.0, 214.0, 13.0, titan_outer, bolted=True)
+        add_faceted_strut(1328.0, 548.0, 1350.0, 214.0, 13.0, titan_outer, bolted=True)
+        add_faceted_strut(26.0, 214.0, 118.0, -8.0, 12.0, titan_outer, bolted=False)
+        add_faceted_strut(1350.0, 214.0, 1258.0, -8.0, 12.0, titan_outer, bolted=False)
     elif ship == "bastion":
         # NOVA BASTION: Wide low-slung twin-hull catamaran dome — sweeping elliptical twin-rib arch!
         add_elliptical_arch(
