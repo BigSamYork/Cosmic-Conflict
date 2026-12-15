@@ -43,6 +43,34 @@ func verify_visible_pair(snake: BurrowSerpent) -> void:
 					red_pixels += 1
 		check(red_pixels > 22, "Eye %d contributes its own visible red beam in the cockpit (%d pixels)" % [i, red_pixels])
 
+func verify_hide(snake: BurrowSerpent) -> void:
+	var skin := snake.model.get_node("Body") as MeshInstance3D
+	var arrays := skin.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var edges := {}
+	var welded := {}
+	for point in points:
+		if not welded.has(point):
+			welded[point] = welded.size()
+	for i in range(0, indices.size(), 3):
+		for j in 3:
+			var a: int = welded[points[indices[i + j]]]
+			var b: int = welded[points[indices[i + (j + 1) % 3]]]
+			var edge := Vector2i(mini(a, b), maxi(a, b))
+			edges[edge] = edges.get(edge, 0) + 1
+	var closed := edges.values().all(func(count: int) -> bool: return count == 2)
+	check(closed and welded.size() - edges.size() + indices.size() / 3 == 2, "The neck is one closed skin from base to head")
+	var material := skin.material_override as ShaderMaterial
+	var spine: PackedVector3Array = material.get_shader_parameter(&"spine")
+	var right: PackedVector3Array = material.get_shader_parameter(&"across")
+	var up: PackedVector3Array = material.get_shader_parameter(&"upward")
+	var continuous := spine == snake.centers and spine.size() == BurrowSerpent.JOINTS
+	for i in spine.size():
+		continuous = continuous and is_equal_approx(right[i].cross(up[i]).length(), 1.0)
+		continuous = continuous and skin.custom_aabb.has_point(spine[i])
+	check(continuous, "Transported neck frames follow every collision joint through the arch")
+
 func run() -> void:
 	root.unfocusable = true
 	root.mouse_passthrough = true
@@ -94,6 +122,7 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(snake.state == BurrowSerpent.State.HUNTING and snake.eyes.all(func(e: BurrowEye) -> bool: return e.collision_layer == 2), "Both eyes become independent weapon targets on emergence")
+	verify_hide(snake)
 	game.flight.impact_cooldown = 0
 	shields = game.flight.shields
 	var simultaneous := 0
@@ -136,6 +165,13 @@ func run() -> void:
 			snake.advance(game, 1.0/60.0, pilot, pilot)
 		check(tower.destroyed, "The falling body destroys the pylon beside the track")
 		check(snake.state == BurrowSerpent.State.DOWN and snake.centers[-1].x < -30.0, "The serpent comes to rest across the flight path")
+		var jaw := snake.model.get_node("Head/LowerJaw") as MeshInstance3D
+		var jaw_transform := snake.global_transform.affine_inverse() * jaw.global_transform
+		var lowest := INF
+		for p in jaw.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			var placed: Vector3 = jaw_transform * p
+			lowest = minf(lowest, placed.y)
+		check(lowest > -0.09, "The lower jaw closes against the bank instead of passing through it")
 		game.flight.impact_cooldown = 0
 		shields = game.flight.shields + game.flight.hull
 		var across := snake.to_global(snake.centers[6])

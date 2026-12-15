@@ -202,8 +202,9 @@ static func _mantle(st: SurfaceTool) -> void:
 		var outward := Vector3(0.392,0.913,0.0).lerp(Vector3(0.68,0.721,0.0),smoothstep(-28.8,31.0,station))
 		base += radius*(outward*0.47 + Vector3.FORWARD*0.21)
 		var reach := 30.6+42.6*sin(t*1.59) if upper else 30.6*pow(1.0-t,0.73)+0.21*t
-		var sag := sin(b*PI)*(0.90+0.10*sin(bay*2.327))
-		var length := reach*(1.0-0.129*sag)
+		var sag := sin(b*PI)*(0.83+0.17*sin(bay*2.327))
+		var wear := 0.026*sin(6.76*b+1.44*bay)+0.017*sin(18.3*b+2.735*bay)
+		var length := reach*(1.0-sag*(0.126+wear))
 		weights.append(weight)
 		var rib := PackedVector3Array()
 		var widths := PackedVector2Array()
@@ -211,6 +212,7 @@ static func _mantle(st: SurfaceTool) -> void:
 			var s := float(col)/cols
 			var tension := sin(s*PI)*sag
 			var back := (0.31+0.33*s)*s - 0.12*tension + 0.037*sin(4.91*s+station*0.036)*s
+			back += 0.67*wear*pow(s,5)*sag
 			var p := base + length*(outward*s + Vector3.FORWARD*back)
 			points.append(p)
 			coordinates.append(Vector2(float(i)/7,s))
@@ -288,7 +290,8 @@ static func _digit(st: SurfaceTool, kind: String, digit: int) -> void:
 		var t := float(i)/34
 		var u := clampf(t*1.32-0.18,0.0,1.0)
 		var r := width*(1.09-0.28*u-0.193*sin(PI*u)+0.067*cos(u*7.09))
-		r *= 0.14+0.86*smoothstep(0,0.139,t)*(1.0-smoothstep(0.86,1.0,t))
+		var crease := 0.046*cos(u*76.19)*pow(absf(2*u-1),5)
+		r *= 0.14+(0.86+crease)*smoothstep(0,0.194,t)*(1.0-smoothstep(0.801,1.0,t))
 		path.append(Vector3(bend*sin(u*PI),-length*(t*1.32-0.18),0.182*sin(u*PI)))
 		widths.append(Vector2(r,r*(1.03-0.056*u)))
 	_loft(st,path,widths,SKIN,25,Vector3.RIGHT,0.0,4 if kind=="root" else 3)

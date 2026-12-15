@@ -439,6 +439,7 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3, pilot_radius: floa
 			parts[i].transform = model.transform * mounted_at_failure[i]
 		if death_time >= 1.5:
 			model.hide()
+			BossFooting.clear_contact(get_instance_id())
 			for part in parts:
 				part.hide()
 		return
@@ -781,6 +782,8 @@ func objective() -> String:
 			return "RIGHT RELAY EXPOSED / BREAK IT" if parts[0].destroyed else "BREAK THE LEFT RELAY FIRST"
 
 func configure_pursuit(entry: Transform3D, canyon_distance: float = 0.0, ground_origin: Transform3D = Transform3D.IDENTITY) -> void:
+	if orbital:
+		BossFooting.clear_contact(BossFooting.shadow_owner)
 	pursuing = true
 	course = entry
 	canyon_start = canyon_distance
@@ -789,6 +792,9 @@ func configure_pursuit(entry: Transform3D, canyon_distance: float = 0.0, ground_
 	for part in parts:
 		part.unlocked = false
 	_update_pursuit()
+
+func _exit_tree() -> void:
+	BossFooting.clear_contact(get_instance_id())
 
 func _pursuit_minimum() -> float:
 	return 112.5 if orbital else 82.5
@@ -828,10 +834,15 @@ func _update_pursuit() -> void:
 		var flooded_side := int(parts[1].destroyed) - int(parts[0].destroyed)
 		rotate_object_local(Vector3.FORWARD, flooded_side * 0.095)
 	rotate_object_local(Vector3.RIGHT, attack_brace * (0.12 if sector == "xylo" else 0.045))
-	if not orbital and death_time < 0.0 and sector in BossFooting.RUNNING_GEAR:
-		BossFooting.suspension(model, body, sector, ground_course.affine_inverse() * global_transform)
+	if orbital:
+		return
+	var pose := ground_course.affine_inverse() * global_transform
+	if death_time < 0.0 and sector in BossFooting.RUNNING_GEAR:
+		BossFooting.suspension(model, body, sector, pose)
 	elif death_time < 0.0 and not (bio_legs.is_empty() and tempest_legs.is_empty()):
-		_step_legs(ground_course.affine_inverse() * global_transform, distance)
+		_step_legs(pose, distance)
+	var opacity := 1.0 - smoothstep(0.82, 1.47, death_time) if model.is_visible_in_tree() else 0.0
+	BossFooting.project_contact(get_instance_id(), sector, pose, ocean_age, opacity)
 
 func _step_legs(pose: Transform3D, distance: float) -> void:
 	var marine := not tempest_legs.is_empty()

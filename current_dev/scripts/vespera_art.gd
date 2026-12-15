@@ -112,6 +112,7 @@ static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 			var scale_y := district.randf_range(0.95, 2.6)
 			scenery.append(GroundArt.placement(at, Vector3(1.05, scale_y, 1)))
 	var chunk := GroundArt.finish_chunk(batch.build(), terrain, scenery, "vespera", start, branching)
+	GroundArt.TerrainContact.new().build(chunk, "vespera", branching)
 	return VectorArt.remember_model(key, chunk) if start < VectorArt.TERRAIN_CACHE_CHUNKS * VectorArt.CHUNK_LENGTH else chunk
 
 static func floor_point(x: float, travel: float) -> Vector3:

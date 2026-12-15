@@ -12,6 +12,18 @@ func check(condition: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+func check_paw_contacts(beast) -> void:
+	# Test the pad geometry on the ice, independently of the wrist markers.
+	for paw: Node3D in [beast.wrists[0], beast.wrists[1], beast.heels[0], beast.heels[1]]:
+		var bottom := INF
+		for part: MeshInstance3D in paw.get_children():
+			if part.material_override == beast.fur:
+				continue
+			var points: PackedVector3Array = part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for vertex in points:
+				bottom = minf(bottom, (part.global_transform * vertex).y)
+		check(absf(bottom) < 0.028, "Each weight-bearing paw touches the ice at impact")
+
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture-dir="):
@@ -57,6 +69,7 @@ func run() -> void:
 					check(left.y > 16, "Mauler raises its paws above the flight lane before impact")
 				elif age == 2.5:
 					check(not beast.powder.visible, "The opening cloud clears before the strike")
+					check_paw_contacts(beast)
 					var right: Vector3 = beast.wrists[1].global_position
 					var strike := left.lerp(right, 0.5)
 					check(Vector2(strike.x, strike.z).length() < 0.1 and strike.y < 1.1 and left.distance_to(right) > 4, "Both giant paws bracket the marked strike on the ice")

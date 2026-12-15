@@ -48,6 +48,7 @@ func _ready() -> void:
 		add_child(stride)
 		creature = MAULER.new()
 		creature.approach_side = signf(yaw)
+		creature.ground_height = _floor_at
 		stride.add_child(creature)
 	elif sector == "cryo":
 		ice = _instances(Art.glacier_block(), material, BLOCKS)

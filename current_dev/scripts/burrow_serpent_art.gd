@@ -1,34 +1,29 @@
 class_name BurrowSerpentArt
 extends RefCounted
-## Local +Z is the face. Place the burrow independently at the rupture site.
+## Local +Z is the face. The rupture in the floor stays at the buried base.
 
 const SKIN_SHADER := preload("res://shaders/burrow_serpent.gdshader")
 const SCALES := preload("res://assets/ground/burrow_serpent_scales.png")
-const HIDE := Color("#536945")
-const RIDGE := Color("#81916a")
-const SEAM := Color("#34413a")
-const THROAT := Color("#352332")
-const GUM := Color("#844b55")
-const IVORY := Color("#e1d3a5")
+const HIDE := Color("#596352")
+const RIDGE := Color("#858467")
+const SEAM := Color("#333d33")
+const THROAT := Color("#31191e")
+const GUM := Color("#8d514a")
+const IVORY := Color("#d8cbb0")
 const EYE_OFFSET := Vector3(3.25, 1.24, 2.72)
 const RECOMMENDED_CENTERS := 15
+const STATION_LENGTH := 2.5
 static var meshes: Dictionary[String, ArrayMesh] = {}
 
-## The body is a single instanced draw. Each animal has its own charge material.
+## One watertight sweep from the shaft to the nape. The shader transports
+## all of its cross sections with the fifteen gameplay centres in one draw.
 static func build() -> Node3D:
 	_bake()
 	var model := Node3D.new()
 	var material := ShaderMaterial.new()
 	material.shader = SKIN_SHADER
 	material.set_shader_parameter("scales", SCALES)
-	var links := MultiMeshInstance3D.new()
-	links.name = "Body"
-	links.multimesh = MultiMesh.new()
-	links.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	links.multimesh.mesh = meshes["Body"]
-	links.material_override = material
-	links.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	model.add_child(links)
+	_attach(model, "Body", "Body", material)
 	var head := _attach(model, "Head", "Head", material)
 	_attach(head, "UpperJaw", "UpperJaw", material)
 	_attach(head, "LowerJaw", "LowerJaw", material)
@@ -41,54 +36,67 @@ static func build() -> Node3D:
 		_attach(eye, "Injured", "InjuredEye", material).hide()
 	return model
 
-## Centers run from buried base to head and are model-local. Fifteen points
-## spaced about 2.7 m apart yield a ~38 m animal. Jaw and charge are 0..1;
-## eye_alive[0] belongs to EyeLeft and eye_alive[1] to EyeRight.
+## Eye anchors and the collision chain remain at their authored positions.
 static func pose(model: Node3D, centers: PackedVector3Array, facing: Vector3, jaw_open: float, eye_alive: Array, charge: float) -> void:
 	if centers.size() < 2:
 		model.hide()
 		return
 	model.show()
-	var links := model.get_node("Body") as MultiMeshInstance3D
-	var count := centers.size() - 1
-	if links.multimesh.instance_count != count:
-		links.multimesh.instance_count = count
+	var body := model.get_node("Body") as MeshInstance3D
+	var head := model.get_node("Head") as MeshInstance3D
 	var forward := facing.normalized() if facing.length_squared() > 0.00001 else Vector3.BACK
 	var up := Vector3.FORWARD if absf(forward.y) > 0.985 else Vector3.UP
-	var head_basis := Basis.looking_at(forward, up, true)
-	var right := head_basis.x
-	# Parallel-transport the head's right axis backwards around the arch.
-	# An upright neck can pass vertical without its dorsal ridges flipping.
-	for i in range(count - 1, -1, -1):
-		var delta := centers[i + 1] - centers[i]
-		var span := delta.length()
-		var tangent := delta / span if span > 0.0001 else forward
-		up = tangent.cross(right)
-		if up.length_squared() < 0.0001:
-			up = Vector3.FORWARD if absf(tangent.y) > 0.98 else Vector3.UP
-		right = up.cross(tangent).normalized()
-		up = tangent.cross(right).normalized()
-		var along := (float(i) + 0.5) / count
-		var width := 2.6 + 1.22 * sin(along * PI) + 0.22 * along - 0.71 * smoothstep(0.80,1.0,along)
-		var basis := Basis(right * width, up * width * 0.89, tangent * maxf(span, 0.001))
-		links.multimesh.set_instance_transform(i, Transform3D(basis, centers[i].lerp(centers[i+1], 0.5)))
-	var head := model.get_node("Head") as MeshInstance3D
-	head.transform = Transform3D(head_basis, centers[count])
-	var gape := clampf(jaw_open, 0.0, 1.0)
-	head.get_node("UpperJaw").rotation.x = -0.13 * gape
-	head.get_node("LowerJaw").rotation.x = 0.035 + 0.45 * gape
+	var basis := Basis.looking_at(forward, up, true)
+	head.transform = Transform3D(basis, centers[-1])
+	var gape := smoothstep(0.23, 1.0, clampf(jaw_open, 0.0, 1.0))
+	head.get_node("UpperJaw").rotation.x = -0.084 * gape
+	head.get_node("LowerJaw").rotation.x = 0.028 + 0.535 * gape
 	for side in 2:
 		var sign_x := -1.0 if side == 0 else 1.0
 		var eye := model.get_node("EyeLeft" if side == 0 else "EyeRight") as Node3D
-		eye.transform = head.transform * Transform3D(Basis(Vector3.UP, sign_x * 0.32), EYE_OFFSET * Vector3(sign_x, 1, 1))
+		eye.transform = head.transform * Transform3D(Basis(Vector3.UP, sign_x * 0.28), EYE_OFFSET * Vector3(sign_x, 1, 1))
 		var alive: bool = eye_alive[side] if side < eye_alive.size() else true
 		eye.get_node("Globe").visible = alive
 		eye.get_node("Injured").visible = not alive
-	var material := links.material_override as ShaderMaterial
+	var material := body.material_override as ShaderMaterial
 	material.set_shader_parameter("charge", clampf(charge, 0.0, 1.0))
+	material.set_shader_parameter("gape", gape)
+	_bend(body, material, centers, basis)
 
-## The lip and recessed cavity are one cached mesh. Reveal it when the turf
-## opens. The chamber narrows to a throat five meters below the soil.
+static func _bend(body: MeshInstance3D, material: ShaderMaterial, centers: PackedVector3Array, head: Basis) -> void:
+	var spine := centers
+	if centers.size() != RECOMMENDED_CENTERS:
+		spine = PackedVector3Array()
+		for i in RECOMMENDED_CENTERS:
+			var d := float(centers.size() - 1) * i / (RECOMMENDED_CENTERS - 1)
+			var start := mini(floori(d), centers.size() - 2)
+			spine.append(centers[start].lerp(centers[start + 1], d - start))
+	var widths := PackedVector3Array()
+	var heights := PackedVector3Array()
+	widths.resize(spine.size())
+	heights.resize(spine.size())
+	var right := head.x
+	var bounds := AABB(spine[-1], Vector3.ZERO)
+	# Parallel transport from the eyes toward the tail. The back can
+	# pass through vertical without the dorsal plates rolling over.
+	for i in range(spine.size() - 1, -1, -1):
+		var tangent := spine[maxi(0, i - 1)].direction_to(spine[mini(i + 1, spine.size() - 1)])
+		if i == spine.size() - 1 or tangent.is_zero_approx():
+			tangent = head.z
+		elif i == spine.size() - 2:
+			tangent = tangent.lerp(head.z, 0.23).normalized()
+		var up := tangent.cross(right)
+		if up.length_squared() < 0.0001:
+			up = Vector3.FORWARD if absf(tangent.y) > 0.98 else Vector3.UP
+		right = up.cross(tangent).normalized()
+		widths[i] = right
+		heights[i] = tangent.cross(right).normalized()
+		bounds = bounds.expand(spine[i])
+	body.custom_aabb = bounds.grow(4.75)
+	material.set_shader_parameter("spine", spine)
+	material.set_shader_parameter("across", widths)
+	material.set_shader_parameter("upward", heights)
+
 static func burrow() -> Node3D:
 	_bake()
 	var root := Node3D.new()
@@ -126,262 +134,435 @@ static func _bake() -> void:
 		meshes[label] = st.commit()
 
 static func _body(st: SurfaceTool) -> void:
-	# A narrow crease of soft hide runs between overlapping chitin plates.
 	var rings: Array[PackedVector3Array] = []
-	var shades := PackedColorArray([SEAM, Color("#586944"), HIDE, Color("#6a8053"), RIDGE, Color("#849168"), SEAM, SEAM])
-	var sections := [Vector2(-0.68,0.78), Vector2(-0.54,0.89), Vector2(-0.35,0.96), Vector2(-0.05,1.03), Vector2(0.16,1.05), Vector2(0.26,1.06), Vector2(0.36,0.94), Vector2(0.66,0.82)]
-	for section: Vector2 in sections:
-		var ring := PackedVector3Array()
-		for i in 32:
-			var angle := TAU * i / 32.0
-			var corrugation := 1.0 + 0.027*cos(angle * 7.0) + 0.016*sin(angle * 9.0)
-			var radius := section.y * corrugation
-			ring.append(Vector3(cos(angle)*radius, sin(angle)*radius, section.x + 0.105*sin(angle) + 0.04*cos(4.0*angle)))
-		rings.append(ring)
-	_loft(st, rings, shades, 0.49, 0.0, true, true, true)
-	# Two lateral bristles and a low dorsal keel make the silhouette read in profile.
-	for angle: float in [0.18, PI - 0.18, PI * 0.5]:
-		var n := Vector3(cos(angle), sin(angle), 0)
-		_tube(st, PackedVector3Array([n*0.94 + Vector3.BACK*0.16, n*1.09, n*1.13 + Vector3.FORWARD*0.38]), [0.135, 0.12, 0.008], [HIDE, RIDGE, Color("#aeab78")], 8, 0.34)
-	for side: float in [-1.0, 1.0]:
-		_oval(st, Vector3(side*1.015, -0.06, -0.02), Vector3(0.045, 0.045, 0.132), Color("#a6be64"), 0.5, 0.16)
-		# Lapped, keeled scutes shield the flank; the pale belly stays flexible.
-		for j in 5:
-			var a := -0.66 + j * 0.42
-			var n := Vector3(side*cos(a),sin(a),0)
-			var crosswise := Vector3(-side*sin(a),cos(a),0)
-			var plate := PackedVector3Array()
-			var center := n*1.035 + Vector3.BACK*(0.01+0.07*sin(a))
-			for edge: Vector2 in [Vector2(-0.19,0.13),Vector2(-0.14,0.29),Vector2(0.05,0.32),Vector2(0.21,0.12),Vector2(0.13,-0.20),Vector2(-0.08,-0.39)]:
-				plate.append(center+crosswise*edge.x+Vector3.BACK*edge.y)
-			_shell_plate(st, plate, center+n*0.105, Color("#65744c").lerp(Color("#85825a"),0.5+0.5*cos(j*1.8)), true)
+	var shades := PackedColorArray()
+	var bands := 22
+	var span := STATION_LENGTH * (RECOMMENDED_CENTERS - 1)
+	# The ridged shield curls over a shorter strip of flexible hide.
+	# The lip recedes along the sides and disappears across the belly.
+	var profile := [Vector2(0.00, 0.992), Vector2(0.16, 1.000), Vector2(0.48, 1.012),
+		Vector2(0.76, 1.037), Vector2(0.88, 1.052), Vector2(0.92, 1.040),
+		Vector2(0.86, 1.007), Vector2(0.90, 0.988)]
+	for band in range(bands + 1):
+		var olive := HIDE.lerp(Color("#767558"), 0.41 + 0.38 * sin(1.65 * band))
+		var pigment := PackedColorArray([olive.darkened(0.13), olive, olive, olive.lightened(0.044),
+			olive.lerp(RIDGE, 0.53), olive.lerp(RIDGE, 0.22), SEAM, SEAM])
+		for j in (1 if band == bands else profile.size()):
+			var section: Vector2 = profile[j]
+			var t := (band + section.x) / bands
+			var u := t + 0.036 * sin(t * 11.4) * sin(t * PI)
+			var radius := 2.42 + 1.07 * sin(PI * u) + 0.31 * u - 0.68 * smoothstep(0.74, 1.0, u)
+			var ring := PackedVector3Array()
+			for k in 64:
+				var a := TAU * k / 64.0
+				var back := smoothstep(-0.90, 0.16, sin(a))
+				var shield := pow(0.5 + 0.5 * cos(14.0 * a - 0.59 * sin(8.0 * u + a * 3.0)), 0.55)
+				var spine := pow(maxf(0.0, sin(a)), 23.0)
+				var peak := smoothstep(0.05, 0.82, section.x) * (1.0 if j < 6 else 0.03)
+				var lip := back * peak * (0.059 * shield + spine * (0.081 + 0.057 * sin(20.0 * t)))
+				var contour := 0.021 * sin(5.0 * a - u * 7.3) + 0.010 * sin(9.0 * a + u * 23.0)
+				var r := radius * (lerpf(1.0, section.y, 0.12 + 0.74 * back * shield) + lip + contour)
+				var shift := 0.58 * sin(a) - 0.37 * shield - 0.40 * sin(3.0 * a + u * 7.5)
+				var z := u * span - shift * (0.66 + 0.34 * back) * sin(PI * t)
+				# The soft underside has no overlapping lip.
+				var seam := 0.0
+				if j == 4:
+					seam = -0.079
+				elif j == 5:
+					seam = -0.097
+				elif j == 6:
+					seam = 0.023
+				elif j == 7:
+					seam = 0.069
+				z += seam * (1.0 - back * shield) * (span / bands)
+				ring.append(Vector3(r * cos(a), 0.89 * r * sin(a), z))
+			shades.append(pigment[j])
+			rings.append(ring)
+	_loft(st, rings, shades, 0.42, 1.0, 1.0)
+	for endpoint in [0, -1]:
+		var ring := rings[endpoint]
+		var normal := Vector3.FORWARD if endpoint == 0 else Vector3.BACK
+		var centre := Vector3(0, 0, 0 if endpoint == 0 else span)
+		for i in ring.size():
+			for point: Vector3 in [ring[i], centre, ring[(i + 1) % ring.size()]]:
+				st.set_normal(normal)
+				st.set_uv(Vector2(0.32, 0.0))
+				st.set_uv2(Vector2(0.0, 1.0))
+				st.set_color(SEAM)
+				st.add_vertex(point)
 
 static func _head(st: SurfaceTool) -> void:
 	var rings: Array[PackedVector3Array] = []
-	var sections := [Vector3(2.25,1.85,-3.0),Vector3(3.23,2.50,-2.1),Vector3(3.9,2.76,-0.88),Vector3(4.0,2.53,0.52),Vector3(3.73,2.12,1.75)]
-	for station: Vector3 in sections:
+	# A broad temporal mass encloses the nape, narrowing into the palate
+	# behind the orbits. The outer and inner mucosa share the last loop.
+	var sections := [Vector3(1.59, 1.36, -3.3), Vector3(2.48, 2.01, -2.58),
+		Vector3(3.39, 2.38, -1.62), Vector3(3.87, 2.52, -0.52),
+		Vector3(4.03, 2.47, 0.41), Vector3(3.96, 2.20, 1.19),
+		Vector3(3.56, 1.87, 1.77), Vector3(3.09, 1.68, 2.16),
+		Vector3(2.64, 1.52, 2.34)]
+	for s: Vector3 in sections:
 		var ring := PackedVector3Array()
-		for i in 40:
-			var a := TAU * i / 40.0
-			ring.append(Vector3(station.x*cos(a), station.y*sin(a), station.z + 0.31*cos(a*2.0)))
+		for i in 56:
+			var a := TAU * i / 56.0
+			var crest := maxf(sin(a), 0.0)
+			var lobe := 1.0 + 0.075 * crest * sin(a * 5.0) + 0.025 * sin(7.0 * a)
+			ring.append(Vector3(s.x * cos(a), s.y * lobe * sin(a), s.z + 0.17 * cos(2.0 * a)))
 		rings.append(ring)
-	_loft(st,rings,[SEAM,HIDE,Color("#72845c"),RIDGE,Color("#534c44")],0.54,0.0,true,false,true)
-	# The throat narrows behind the jaws into a recessed, dark gullet.
-	rings.clear()
-	for station: Vector3 in [Vector3(3.75,2.28,2.45),Vector3(3.20,2.03,2.72),Vector3(2.90,1.66,2.50),Vector3(2.48,1.28,2.58),Vector3(1.57,0.88,2.28),Vector3(0.01,0.008,2.18)]:
+	_loft(st, rings, [SEAM, HIDE, Color("#5c624a"), RIDGE, Color("#666447"), HIDE,
+		Color("#4f543e"), Color("#433a2e"), Color("#392626")], 0.47, 1.0)
+	var palate := rings[-1]
+	rings = [palate]
+	var blood := PackedColorArray([Color("#392626")])
+	for i in 16:
+		var t := (i + 1) / 16.0
 		var ring := PackedVector3Array()
-		for i in 40:
-			var a := TAU * i / 40.0
-			ring.append(Vector3(station.x*cos(a),station.y*sin(a),station.z+0.035*station.x*cos(8*a)))
+		var fold := sin(t * 8.0 * PI + 0.65)
+		var radius := maxf(0.001, 1.0 - t + 0.043 * fold * sin(PI * t))
+		for j in 56:
+			var a := TAU * j / 56.0
+			var r := radius * (1.0 + 0.032 * sin(9.0 * a + 3.6 * t) + 0.018 * cos(13.0 * a))
+			ring.append(Vector3(2.64 * cos(a) * r, 1.48 * sin(a) * r - 0.21 * t,
+					2.31 - 2.12 * t + 0.09 * r * cos(a * 2.0)))
 		rings.append(ring)
-	_loft(st,rings,[THROAT,Color("#723d4d"),Color("#472d3e"),Color("#643347"),Color("#221a25"),Color("#100d13")],0.83)
-	_oval(st,Vector3(0,0.06,2.24),Vector3(0.90,0.49,0.12),Color("#130e16"),0.22)
-	# A muscular pharynx closes the back of the mouth even as the neck
-	# bends through a right angle; the last body segment stays behind it.
-	_oval(st,Vector3(0,-0.30,1.23),Vector3(3.40,2.36,0.83),Color("#362632"),0.30)
-	for side: float in [-1.0,1.0]:
-		_oval(st, Vector3(side*3.08,1.15,2.0), Vector3(1.34,1.12,1.12), SEAM,0.51)
-		# A hooded orbital ridge sweeps backwards into a crown horn.
-		_tube(st, PackedVector3Array([Vector3(side*2.2,2.0,2.40),Vector3(side*3.05,2.38,2.48),Vector3(side*3.98,1.95,1.50),Vector3(side*4.16,1.93,-0.25),Vector3(side*4.50,2.30,-1.75)]), [0.28,0.46,0.55,0.45,0.012], [RIDGE,Color("#a1a16d"),HIDE,RIDGE,Color("#cac08a")],12,0.39)
-		_tube(st, PackedVector3Array([Vector3(side*3.35,-0.12,1.87),Vector3(side*4.1,-0.37,1.3),Vector3(side*4.55,-0.57,-0.05),Vector3(side*4.83,-0.30,-1.02)]), [0.59,0.52,0.31,0.009], [SEAM,HIDE,RIDGE,IVORY],10,0.41)
-		for i in 3:
-			_oval(st, Vector3(side*(3.99-i*0.13),0.32,0.92-i*0.63),Vector3(0.109,0.155,0.27),Color("#a4b36d"),0.62,0.22)
+		blood.append(GUM.lerp(Color("#140c0e"), smoothstep(0.0, 0.82, t)).darkened(0.33 - 0.10 * fold))
+	_loft(st, rings, blood, 0.69)
+	for sx: float in [-1.0, 1.0]:
+		# Swept cheek muscle and paired brow crests, buried at both ends.
+		_oval(st, Vector3(sx * 3.11, 1.04, 1.71), Vector3(1.26, 1.18, 1.27), HIDE, 0.43, 1.0)
+		_tube(st, [Vector3(sx * 0.91, 1.74, 2.11), Vector3(sx * 1.57, 1.90, 2.22),
+			Vector3(sx * 2.14, 1.98, 2.34), Vector3(sx * 2.59, 2.00, 2.22),
+			Vector3(sx * 3.01, 1.95, 1.97), Vector3(sx * 3.33, 1.68, 1.44),
+			Vector3(sx * 3.46, 1.47, 0.82), Vector3(sx * 3.19, 1.32, 0.1),
+			Vector3(sx * 2.67, 1.06, -1.24)], [0.25, 0.38, 0.47, 0.51, 0.55, 0.55, 0.58, 0.47, 0.20],
+			[SEAM, HIDE, HIDE, RIDGE, RIDGE, HIDE, HIDE, HIDE, SEAM], 16, 0.47, 1.0)
+		_tube(st, [Vector3(sx * 2.93, 0.16, 2.47), Vector3(sx * 3.51, 0.14, 1.94),
+			Vector3(sx * 3.79, -0.12, 1.03), Vector3(sx * 3.64, -0.36, -0.20),
+			Vector3(sx * 3.15, -0.41, -1.49)], [0.30, 0.57, 0.49, 0.39, 0.11],
+			[SEAM, HIDE, RIDGE, HIDE, SEAM], 15, 0.38, 1.0)
+		_cheek(st, sx)
+	_mouth_floor(st, palate)
 
-static func _jaw(st: SurfaceTool, side: float) -> void:
-	# The gum is a curved arch with a broad chitin outer lip and a fleshy inside.
+# Hinge to snout. Width, dorsal depth and forward position in metres.
+const PROFILE := [
+	Vector3(3.21, 1.90, 0.08), Vector3(3.64, 2.11, 0.56), Vector3(3.68, 2.19, 1.12),
+	Vector3(3.54, 2.34, 1.72), Vector3(3.10, 2.26, 2.23), Vector3(2.78, 2.05, 2.73),
+	Vector3(2.57, 1.83, 3.21), Vector3(2.42, 1.68, 3.72), Vector3(2.31, 1.58, 4.23),
+	Vector3(2.18, 1.53, 4.78), Vector3(2.02, 1.51, 5.23), Vector3(1.88, 1.46, 5.64),
+	Vector3(1.63, 1.28, 5.98), Vector3(1.29, 1.05, 6.23), Vector3(0.90, 0.73, 6.38),
+	Vector3(0.46, 0.41, 6.47), Vector3(0.01, 0.01, 6.51),
+]
+
+static func _station(z: float, side: float) -> Vector3:
+	var k := 0
+	while k < PROFILE.size() - 2 and PROFILE[k + 1].z < z:
+		k += 1
+	var p: Vector3 = PROFILE[k].lerp(PROFILE[k + 1], inverse_lerp(PROFILE[k].z, PROFILE[k + 1].z, z))
+	if side < 0.0:
+		p.x *= lerpf(0.94, 0.746, smoothstep(1.3, 5.5, z))
+		p.y *= 0.81
+		p.z *= 0.912
+	return p
+
+static func _lip(p: Vector3, side: float) -> float:
+	return -0.06 + side * 0.047 - 0.088 * sin(p.z * 1.73) + 0.15 * smoothstep(5.56, 6.45, p.z)
+
+static func _cheek(st: SurfaceTool, side: float) -> void:
+	# The commissure opens with both lips. Interpolating each edge in the
+	# same hinge frame avoids a hole at the corners during the strike.
+	var rings: Array[PackedVector3Array] = []
+	for i in 12:
+		var z := 0.71 + i * 0.25
+		var upper := _station(z, 1.0)
+		var lower := _station(z, -1.0)
+		var ring := PackedVector3Array()
+		var a := Vector3(upper.x * side * 0.926, _lip(upper, 1.0) + 0.37, upper.z)
+		var b := Vector3(lower.x * side * 0.93, _lip(lower, -1.0) - 0.31, lower.z)
+		for j in 9:
+			var t := j / 8.0
+			var p := a.lerp(b, t)
+			p.x -= side * sin(PI * t) * (0.16 + 0.071 * cos(i * 2.6))
+			p.z -= 0.22 * sin(PI * t)
+			ring.append(p)
+		rings.append(ring)
+	var shades := PackedColorArray()
+	for i in 12:
+		shades.append(THROAT.lerp(GUM, smoothstep(0.0, 11.0, i)))
+	_loft(st, rings, shades, 0.72, 0.0, 2.0, false)
+
+static func _mouth_floor(st: SurfaceTool, palate: PackedVector3Array) -> void:
 	var rings: Array[PackedVector3Array] = []
 	var shades := PackedColorArray()
-	for i in 27:
-		var a := PI * i / 26.0
-		var radial := Vector3(cos(a),side*sin(a),0).normalized()
-		var center := Vector3(3.36*cos(a),side*(0.05+1.38*sin(a)),2.11+2.0*sin(a))
+	# Start on the lower half of the gullet itself. Guide the free edge
+	# below the tongue, keeping both sides sealed even at maximum gape.
+	for i in 29:
+		var u := -cos(PI * i / 28.0)
+		var p := _station(4.02 - 0.82 * absf(u), -1.0)
+		var tip := _jaw_surface(p, -1.0, u * 0.93, true) - Vector3.UP * 0.025
+		var bridge := palate[(i + 28) % 56]
 		var ring := PackedVector3Array()
-		for j in 12:
-			var b := TAU*j/12.0
-			ring.append(center + radial*cos(b)*(0.61+0.12*sin(a)) + Vector3.BACK * sin(b)*(0.78+0.15*sin(a)))
+		for k in 9:
+			var t := k / 8.0
+			var point := bridge.lerp(tip, t)
+			point.y += (0.14 + 0.032 * cos(8.2 * u + 4.9 * t)) * sin(t * PI)
+			point.z += 0.21 * sin(t * PI)
+			ring.append(point)
 		rings.append(ring)
-		shades.append(HIDE.lerp(Color("#a79b70"), 0.32+0.26*sin(a)))
-	_loft(st,rings,shades,0.59,0.0,true,false,true)
-	# The roof and floor continue into the hinge at the back. Their inner
-	# surfaces carry soft palate folds, while the outer snout shields the gums.
-	rings.clear()
-	var profiles := [Vector3(1.04,0.94,-0.72),Vector3(1.10,0.96,0.86),Vector3(1.12,0.60,2.36),Vector3(1.03,0.31,3.42),Vector3(0.98,-0.14,3.61),Vector3(0.89,-0.28,3.36),Vector3(0.85,-0.16,2.85),Vector3(0.79,-0.27,2.65),Vector3(0.73,-0.15,2.48),Vector3(0.56,-0.28,1.86),Vector3(0.31,-0.24,1.37)]
-	for p: Vector3 in profiles:
-		var arch := PackedVector3Array()
-		for j in 31:
-			var a := PI*j/30.0
-			var elevation := sin(a)
-			arch.append(Vector3(3.37*p.x*cos(a),side*(0.11+(1.38*p.x+p.y)*elevation),lerpf(1.64,p.z,pow(elevation,0.68))))
-		rings.append(arch)
-	_loft(st,rings,[HIDE,Color("#607248"),RIDGE,Color("#7e8057"),Color("#72594d"),GUM,Color("#503441"),Color("#784552"),Color("#553342"),THROAT,Color("#31242d")],0.69,0.0,false,false,true)
-	if side > 0.0:
-		for sx:float in [-1.0,1.0]:
-			_oval(st,Vector3(sx*1.18,1.93,3.37),Vector3(0.50,0.24,0.37),Color("#717e56"),0.53)
-			_oval(st,Vector3(sx*1.18,2.03,3.59),Vector3(0.25,0.11,0.16),Color("#383e37"),0.52)
-			for i in 3:
-				var at := Vector3(sx*(1.12+i*0.59),1.93-i*0.17,3.04-i*0.21)
-				var rim := PackedVector3Array([at+Vector3(-sx*0.50,0,0.46),at+Vector3(sx*0.40,-0.11,0.39),at+Vector3(sx*0.58,0.10,-0.29),at+Vector3(sx*0.16,0.38,-0.78),at+Vector3(-sx*0.48,0.21,-0.36)])
-				_shell_plate(st,rim,at+Vector3(0,0.33,-0.03),RIDGE.darkened(0.05*i),true)
-	# Teeth lean back towards the pharynx, interleaved when the mouth closes.
+		shades.append(THROAT.lerp(Color("#8b5047"), 0.44 + 0.17 * cos(u * 3.1)))
+	_loft(st, rings, shades, 0.69, 0.0, 3.0, false)
+
+static func _nostril(st: SurfaceTool, sx: float) -> void:
+	# Wrap the skin and the dark inner valve over the actual muzzle arc.
+	var rings: Array[PackedVector3Array] = []
+	for layer: Vector2 in [Vector2(1.0, -0.091), Vector2(0.81, 0.047), Vector2(0.62, 0.118),
+			Vector2(0.48, 0.132), Vector2(0.38, 0.089), Vector2(0.21, 0.052), Vector2(0.001, 0.046)]:
+		var loop := PackedVector3Array()
+		for j in 21:
+			var a := TAU * j / 21.0
+			var q := _station(5.46 + 0.57 * sin(a) * layer.x, 1.0)
+			var u := sx * (0.56 + (0.22 * cos(a) + 0.11 * sin(a)) * layer.x)
+			var v := _jaw_surface(q, 1.0, u, false)
+			v.y += layer.y * (0.91 - 0.30 * sin(a))
+			loop.append(v)
+		rings.append(loop)
+	_loft(st, rings, [HIDE, Color("#7c7358"), Color("#777154"), Color("#544a36"), Color("#282020"),
+			Color("#141213"), Color("#131212")], 0.51, 0.61)
+
+static func _jaw_surface(p: Vector3, side: float, u: float, inner: bool) -> Vector3:
+	var arc := sqrt(maxf(0.0, 1.0 - u * u))
+	var y := p.y * pow(arc, 0.78)
+	if inner:
+		# Stretch folds laterally across the wet palate, stopping at the
+		# soft sockets. The thinner front closes the underside of the nose.
+		var folds := 0.086 * cos(10.7 * p.z + 3.47 * u * u)
+		var dentition := smoothstep(0.67, 0.91, absf(u))
+		var front := 1.0 - smoothstep(4.21, 6.32, p.z)
+		y *= (0.17 + 0.41 * front + folds) * (1.0 - 0.61 * dentition)
+	else:
+		y *= 1.0 - 0.045 * sin(u * u * 15.0 + p.z * 1.2)
+	return Vector3(p.x * u, _lip(p, side) + side * y, p.z)
+
+static func _jaw(st: SurfaceTool, side: float) -> void:
 	var upper := side > 0
-	var count := 15 if upper else 14
-	for i in count:
-		var a := 0.13 + (PI-0.26)*(float(i)+0.5)/count
-		var radial := Vector3(cos(a),side*sin(a),0).normalized()
-		var center := Vector3(3.35*cos(a),side*(0.05+1.38*sin(a)),2.11+2.0*sin(a)) - radial*0.48 + Vector3.BACK*0.38
-		var long_fang := i == 3 or i == count-4
-		var wear := 0.5 + 0.5*sin(i*4.31+side*1.24)
-		var length := (1.66 if long_fang else 0.71) * (0.73 + 0.47*wear)
-		var inward := (radial*0.64 + Vector3.UP*side*0.60).normalized()
-		var tooth_base := Color("#795c44").lerp(Color("#b09c71"),wear)
-		var enamel := Color("#b69c70").lerp(IVORY,wear)
-		var hook := Vector3(sin(i*4.6)*0.10,0,-0.12-wear*0.19)
-		_tube(st, PackedVector3Array([center,center-inward*0.22+Vector3.BACK*0.10,center-inward*length*0.71+Vector3.BACK*0.18,center-inward*length+hook]), [0.37 if long_fang else 0.19,0.32 if long_fang else 0.15,0.10,0.008+0.019*(1.0-wear)], [GUM,tooth_base,enamel,enamel.lightened(0.09)],8,0.54)
-	if not upper:
-		rings.clear()
-		for section: Vector3 in [Vector3(0.44,0.27,1.1),Vector3(0.86,0.35,1.78),Vector3(1.02,0.37,2.40),Vector3(1.01,0.31,3.00),Vector3(0.78,0.24,3.65),Vector3(0.41,0.14,3.98),Vector3(0.02,0.015,4.24)]:
+	for inner: bool in [false, true]:
+		var rings: Array[PackedVector3Array] = []
+		var shades := PackedColorArray()
+		for i in PROFILE.size():
+			var p := _station(PROFILE[i].z, side)
 			var ring := PackedVector3Array()
-			for i in 24:
-				var a := TAU*i/24.0
-				var groove := exp(-21.0*pow(cos(a),2.0))*maxf(0.0,sin(a))
-				ring.append(Vector3(section.x*cos(a),-0.84 + 0.19*smoothstep(2.8,4.24,section.z) + section.y*(sin(a)-0.42*groove),section.z))
+			for j in 37:
+				var u := sin(PI * (j / 36.0 - 0.5))
+				ring.append(_jaw_surface(p, side, u, inner))
 			rings.append(ring)
-		_loft(st,rings,[THROAT,Color("#452c3c"),Color("#623448"),Color("#713d50"),Color("#6d3b4d"),Color("#573443"),THROAT],0.94)
+			var top := HIDE.lerp(Color("#85795d"), 0.12 + 0.64 * smoothstep(2.1, 6.2, p.z))
+			var chin := Color("#766955").lerp(Color("#a69573"), 0.24 + 0.12 * cos(4.1 * p.z))
+			var flesh := THROAT.lerp(Color("#945454"), smoothstep(1.2, 5.7, p.z))
+			shades.append(flesh if inner else (top if upper else chin))
+		_loft(st, rings, shades, 0.78 if inner else 0.49, 0.0 if inner else 1.0, 0.0, false)
+	for sx: float in [-1.0, 1.0]:
+		if upper:
+			_nostril(st, sx)
+		var gums := PackedVector3Array()
+		var widths := []
+		var tint := []
+		for i in range(3, PROFILE.size()):
+			var p := _station(PROFILE[i].z, side)
+			var gum := _jaw_surface(p, side, sx * 0.86, true)
+			gums.append(gum + Vector3.UP * side * 0.038)
+			widths.append(minf(0.153 - 0.072 * smoothstep(5.27, 6.34, p.z), p.x * 0.17))
+			tint.append(THROAT.lerp(GUM, smoothstep(1.2, 4.0, p.z) * 0.67))
+		_tube(st, gums, widths, tint, 11, 0.77)
+		# Two recurved front fangs sit outside the narrower lower jaw.
+		# Alternating small teeth lean back toward the gullet.
+		var roots := [2.39, 2.77, 3.24, 3.59, 3.99, 4.43, 4.78, 5.25, 5.77, 6.05, 6.25, 6.39, 6.465]
+		for i in roots.size():
+			var z: float = roots[i] + (0.015 * sx if i < 10 else 0.0)
+			var p := _station(z, side)
+			var fang := upper and i == 7
+			var root := _jaw_surface(p, side, sx * (0.895 if fang else 0.85), true)
+			var axis := Vector3.UP * side
+			var age := 0.5 + 0.5 * sin(i * 4.55 + side * 1.51 + sx)
+			var length := 1.59 if fang else (0.36 + 0.19 * age) * (1.0 if upper else 0.76)
+			length *= 0.94 + 0.12 * cos(i * 1.72 + sx)
+			var radius := 0.194 if fang else 0.078 + age * 0.034
+			var hook := Vector3(-sx * (0.058 if fang else 0.028), 0.0, -length * 0.23)
+			var enamel := Color("#bfaa88").lerp(IVORY, age)
+			_tube(st, [root + axis * 0.13, root - axis * 0.032, root - axis * length * 0.24,
+				root - axis * length * 0.62 + hook * 0.22, root - axis * length * 0.85 + hook * 0.60,
+				root - axis * length + hook], [radius, radius * 1.1, radius, radius * 0.60, radius * 0.29, 0.009],
+				[GUM, Color("#ae795a"), Color("#bd9d7c"), enamel, IVORY, IVORY], 11, 0.56)
+	if not upper:
+		_tongue(st)
+
+static func _tongue(st: SurfaceTool) -> void:
+	var rings: Array[PackedVector3Array] = []
+	var shades := PackedColorArray()
+	for i in 22:
+		var t := i / 21.0
+		var p := _station(1.4 + 4.51 * t, -1.0)
+		var base := _jaw_surface(p, -1.0, 0.0, true)
+		var ring := PackedVector3Array()
+		var width := 0.96 * (0.57 + 0.48 * sin(PI * t)) * (1.0 - 0.98 * smoothstep(0.81, 1.0, t))
+		for j in 24:
+			var a := TAU * j / 24.0
+			var groove := exp(-31.0 * cos(a) * cos(a)) * maxf(0.0, sin(a))
+			var depth := 0.30 * (sin(a) - 0.27 * groove)
+			ring.append(base + Vector3(width * cos(a), width * (0.07 + depth), 0))
+		rings.append(ring)
+		shades.append(THROAT.lerp(Color("#944f52"), 0.81 * sin(t * 2.5)))
+	_loft(st, rings, shades, 0.89)
 
 static func _socket(st: SurfaceTool) -> void:
 	var rings: Array[PackedVector3Array] = []
-	# Raised osteoderms sit above a deep dark annulus. The inner horn of
-	# the brow descends towards the nose, giving the two eyes a clear slant.
-	for s: Vector3 in [Vector3(1.42,1.20,-0.36),Vector3(1.48,1.08,0.15),Vector3(1.25,0.90,0.54),Vector3(1.12,0.77,0.48),Vector3(0.94,0.65,0.33)]:
+	# A thickened temporal shield recedes into a narrow, shaded lid.
+	for s: Vector3 in [Vector3(1.26, 1.10, -1.18), Vector3(1.23, 1.07, -0.49),
+			Vector3(1.17, 0.93, -0.07), Vector3(1.07, 0.74, 0.23), Vector3(0.96, 0.58, 0.38),
+			Vector3(0.84, 0.46, 0.49), Vector3(0.76, 0.369, 0.51), Vector3(0.71, 0.33, 0.34)]:
 		var ring := PackedVector3Array()
-		for i in 32:
-			var a := TAU*i/32.0
-			var lift := maxf(0.0,sin(a))
-			ring.append(Vector3(s.x*cos(a),s.y*sin(a)+cos(a)*0.20,s.z+lift*0.22))
+		for i in 44:
+			var a := TAU * i / 44.0
+			var upper := maxf(0.0, sin(a))
+			var lid := signf(sin(a)) * pow(absf(sin(a)), 1.31)
+			ring.append(Vector3(s.x * cos(a), s.y * lid + 0.137 * cos(a) - 0.04,
+					s.z + 0.053 * upper - 0.16 * cos(a) * cos(a)))
 		rings.append(ring)
-	_loft(st,rings,[SEAM,HIDE,Color("#66734d"),Color("#27332d"),Color("#211d1c")],0.39,0.0,true,false,true)
-	_tube(st,PackedVector3Array([Vector3(-1.05,0.11,0.28),Vector3(-0.63,0.45,0.67),Vector3(0.10,0.70,0.75),Vector3(0.82,0.85,0.52),Vector3(1.46,0.72,-0.05)]),[0.04,0.18,0.22,0.28,0.025],[SEAM,Color("#3b4835"),Color("#546445"),HIDE,SEAM],10,0.44)
+	_loft(st, rings, [SEAM, HIDE, Color("#646445"), Color("#756d48"),
+			Color("#473d2e"), Color("#302721"), Color("#211c1a"), SEAM], 0.50, 0.93)
+	_tube(st, [Vector3(-0.91, 0.17, 0.04), Vector3(-0.65, 0.45, 0.41),
+			Vector3(-0.16, 0.64, 0.46), Vector3(0.47, 0.59, 0.41), Vector3(0.84, 0.42, 0.21),
+			Vector3(1.05, 0.12, -0.38)], [0.17, 0.15, 0.166, 0.22, 0.23, 0.16],
+			[HIDE, SEAM, HIDE, RIDGE, HIDE, SEAM], 13, 0.46, 1.0)
 
 static func _eye(st: SurfaceTool, alive: bool) -> void:
-	_oval(st, Vector3.ZERO, Vector3(1.10,0.92,0.68),Color("#7a693d") if alive else Color("#53393c"),0.85)
-	if alive:
-		_oval(st,Vector3(0,0,0.38),Vector3(0.91,0.76,0.41),Color("#c68837"),0.81,0.51)
-		_oval(st,Vector3(0,0,0.61),Vector3(0.60,0.55,0.235),Color("#ebb356"),0.84,0.63)
-		# A negative glow tags the pupil so it can contract independently
-		# of the bright iris and the fixed spherical hit volume.
-		_oval(st,Vector3(0,0,0.765),Vector3(0.145,0.54,0.15),Color("#171316"),0.48,-1.0)
-		_oval(st,Vector3(-0.22,0.25,0.80),Vector3(0.13,0.11,0.074),Color("#fcf1b9"),0.95,0.85)
-	else:
-		_tube(st,PackedVector3Array([Vector3(-0.65,0.29,0.49),Vector3(-0.25,0.08,0.73),Vector3(0.14,0.05,0.73),Vector3(0.61,-0.27,0.49)]),[0.035,0.12,0.12,0.024],[THROAT,Color("#813e48"),THROAT,THROAT],8,0.76)
-	for sign_y: float in [-1.0,1.0]:
-		var lid := PackedVector3Array()
-		for j in 11:
-			var a := PI*j/10.0
-			lid.append(Vector3(cos(a)*1.02,sign_y*(0.10+sin(a)*0.61),0.25+sin(a)*0.28))
-		_tube(st,lid,[0.045,0.14,0.16,0.19,0.21,0.23,0.21,0.19,0.16,0.14,0.045],[SEAM,SEAM,HIDE,HIDE,RIDGE,RIDGE,RIDGE,HIDE,HIDE,SEAM,SEAM],8,0.54)
+	# Iris, pupils, radial fibres and highlights are one continuous cornea.
+	_oval(st, Vector3(0, 0, -0.144), Vector3(0.943, 0.713, 0.699),
+			Color("#8a663f") if alive else Color("#503733"), 0.91, 0.0, 1.0 if alive else -1.0)
 
 static func _burrow(st: SurfaceTool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 117811
-	var radii := PackedFloat32Array()
-	var lift := PackedFloat32Array()
-	for i in 62:
-		var a := TAU*i/62.0
-		radii.append(1.0+0.075*sin(a*3.0+0.27)+0.045*cos(a*5.0)+rng.randf_range(-0.045,0.045))
-		lift.append(rng.randf_range(0.0,1.0))
 	var rings: Array[PackedVector3Array] = []
-	for station: Vector3 in [Vector3(0.001,-5.70,0),Vector3(2.47,-4.65,0.31),Vector3(3.53,-2.09,0.49),Vector3(4.13,-0.34,0.39),Vector3(4.48,0.90,0.51),Vector3(4.95,1.02,0.68),Vector3(5.59,0.71,0.40),Vector3(6.76,0.19,0.21),Vector3(7.50,0.045,0)]:
-		var ring := PackedVector3Array()
-		for i in 62:
-			var a := TAU*i/62.0
-			var radius := radii[i]*station.x
-			ring.append(Vector3(cos(a)*radius*1.08,station.y+lift[i]*station.z,sin(a)*radius*0.94))
-		rings.append(ring)
-	_loft(st,rings,[Color("#0c1011"),Color("#161917"),Color("#242722"),Color("#37362b"),Color("#3d3831"),Color("#635344"),Color("#605743"),Color("#4e5638"),Color("#3e4d33")],0.26)
-	# Clods are thicker towards the break. Fine severed roots droop into the cavity.
-	for i in 36:
-		var a := i*2.39996+rng.randf_range(-0.09,0.09)
-		var r := rng.randf_range(5.2,7.75)
-		var size := rng.randf_range(0.30,1.08)
-		var at := Vector3(cos(a)*r,0.18,sin(a)*r*0.94)
-		var base := PackedVector3Array()
-		var rim := PackedVector3Array()
-		for k in 7:
-			var v := a + TAU*k/7.0 + rng.randf_range(-0.19,0.19)
-			var p := Vector3(cos(v)*1.20,0,sin(v)*0.81)*rng.randf_range(0.66,1.08)*size
-			base.append(at+p*0.80+Vector3.DOWN*0.23)
-			rim.append(at+p+Vector3.UP*(size*(0.37+0.25*cos(v-a))+rng.randf_range(-0.08,0.08)))
-		_loft(st,[base,rim],[Color("#332f2e"),Color("#605144")],0.24)
-		_shell_plate(st,rim,at+Vector3.UP*size*0.65,Color("#52523a").lerp(Color("#74714c"),rng.randf()))
-	for i in 17:
-		var a := i*2.39996+rng.randf_range(-0.10,0.10)
-		var radial := Vector3(cos(a)*1.08,0,sin(a)*0.94)
-		var at := radial*radii[roundi(fposmod(a,TAU)*62.0/TAU)%62]*4.64 + Vector3.UP*rng.randf_range(0.80,1.21)
-		var offset := Vector3(-sin(a),0,cos(a))*rng.randf_range(-0.31,0.31)
-		_tube(st,PackedVector3Array([at,at-radial*0.32+Vector3.UP*0.11,at-radial*0.65+offset+Vector3.DOWN*0.32,at-radial*0.88+offset+Vector3.DOWN*0.77]),[0.11,0.09,0.048,0.009],[Color("#70603f"),Color("#847347"),Color("#745d43"),Color("#594730")],6,0.24)
+	# Lift whole wedges of sod with different fractures on each side.
+	# Below them a wider chamber cuts back under the exposed root mat.
+	for row in 13:
+		rings.append(PackedVector3Array())
+	for i in 112:
+		var a := TAU * i / 112.0
+		var bank := Vector3(cos(a), 0, sin(a))
+		var rim := 4.45 + 0.24 * sin(a * 3.0) + 0.15 * cos(a * 7.0)
+		var crack := 0.18 * sin(13.0 * a + 1.7 * cos(a * 4.0)) + rng.randf_range(-0.084, 0.084)
+		var block := floorf(2.5 * a + 0.36 * sin(a * 6.0))
+		var lip := clampf(rim - 0.075 + crack, 4.24, 4.67)
+		var fold := 0.5 + 0.5 * sin(block * 4.11 + 1.23)
+		var crest := 0.23 + fold * (0.77 + 0.53 * sin(a * 3.0)) + 0.33 * sin(a * 7.0) + crack
+		crest = maxf(0.18, crest)
+		var throw_length := 1.5 + 1.7 * fold + 0.42 * cos(a * 9.0) + 0.85 * crack
+		var shelf := [Vector2(0.001, -6.7), Vector2(2.94 + crack, -5.74),
+			Vector2(3.69 + crack, -3.59), Vector2(lip + 0.4, -1.41 + crack),
+			Vector2(lip + 0.73, -0.71 + crack), Vector2(lip + 0.58, -0.28 + crack),
+			Vector2(lip, 0.09), Vector2(lip + 0.17, crest * 0.49),
+			Vector2(lip + 0.08, crest * 0.79), Vector2(lip + 0.26, crest),
+			Vector2(lip + 0.34 + throw_length * 0.34, crest * 0.74),
+			Vector2(lip + throw_length * 0.91, 0.071 + crack * 0.42),
+			Vector2(lip + throw_length + 0.79, -0.14)]
+		for row in rings.size():
+			var layer: Vector2 = shelf[row]
+			var ring := rings[row]
+			ring.append(bank * layer.x + Vector3.UP * layer.y)
+			rings[row] = ring
+	_loft(st, rings, [Color("#0f1010"), Color("#171417"), Color("#231d1c"), Color("#2f2622"),
+		Color("#302723"), Color("#433630"), Color("#5a4738"), Color("#654d3d"), Color("#493e30"),
+		Color("#6a5b3f"), Color("#514a30"), Color("#3c442f"), Color("#26372f")], 0.48, 0, -1)
+	# Fresh breaks reveal pale, irregular secondary rootlets. Group them
+	# along the broken faces and keep their tips clear of the passage.
+	for cluster in 19:
+		var cursor := rng.randi_range(0, 111)
+		var count := rng.randi_range(2, 5)
+		for strand in count:
+			var i := (cursor + strand) % 112
+			var bank := Vector3(rings[8][i].x, 0, rings[8][i].z).normalized()
+			if bank.x < -0.38 and bank.z > -0.78:
+				continue
+			var across := bank.cross(Vector3.UP) * rng.randf_range(-0.85, 0.85)
+			var origin := rings[8][i] + Vector3.UP * 0.038
+			var root := origin - bank * 0.09 + Vector3.UP * 0.025
+			var elbow := root - bank * 0.14 + across * 0.32 - Vector3.UP * 0.097
+			var end := elbow + across - Vector3.UP * rng.randf_range(0.29, 1.12)
+			var r := rng.randf_range(0.038, 0.082)
+			var hue := Color("#594734").lerp(Color("#927151"), rng.randf())
+			var tip := Color("#bb966b").lerp(Color("#836146"), rng.randf())
+			_tube(st, [origin + bank * 0.23 - Vector3.UP * 0.041, origin, root, elbow,
+					elbow.lerp(end, 0.57) + across * 0.13, end],
+					[r, r, r * 0.92, r * 0.76, r * 0.44, 0.012],
+					[SEAM, hue.darkened(0.3), hue, hue, hue, tip], 7, 0.34)
+			for twig in 2:
+				var at := elbow.lerp(elbow.lerp(end, 0.57) + across * 0.13, twig * 0.42)
+				var delta := -across * (0.28 + 0.22 * twig) + Vector3.DOWN * rng.randf_range(0.22, 0.48)
+				_tube(st, [at, at + delta * 0.33, at + delta + bank * 0.05],
+						[r * 0.52, r * 0.31, 0.009], [hue, hue, tip], 5, 0.31)
 
-static func _oval(st: SurfaceTool, at: Vector3, size: Vector3, color: Color, wet: float, glow: float = 0.0) -> void:
+static func _oval(st: SurfaceTool, at: Vector3, size: Vector3, color: Color, wet: float, scaled := 0.0, eye := 0.0) -> void:
 	var rings: Array[PackedVector3Array] = []
 	var colors := PackedColorArray()
-	for row in 11:
-		var phi := lerpf(0.001,PI-0.001,float(row)/10.0)
+	var rows := 24 if eye != 0.0 else 12
+	var count := 44 if eye != 0.0 else 20
+	for row in rows + 1:
+		var phi := lerpf(0.001, PI - 0.001, float(row) / rows)
 		var ring := PackedVector3Array()
-		for i in 18:
-			var a := TAU*i/18.0
-			ring.append(at + Vector3(cos(a)*sin(phi),sin(a)*sin(phi),-cos(phi))*size)
+		for i in count:
+			var a := TAU * i / count
+			ring.append(at + Vector3(cos(a) * sin(phi), sin(a) * sin(phi), -cos(phi)) * size)
 		rings.append(ring)
 		colors.append(color)
-	_loft(st,rings,colors,wet,glow)
+	_loft(st, rings, colors, wet, scaled, 0, true, eye)
 
-static func _tube(st: SurfaceTool, path: PackedVector3Array, widths: Array, colors: Array, steps: int, wet: float) -> void:
+static func _tube(st: SurfaceTool, path: PackedVector3Array, widths: Array, colors: Array, steps: int,
+		wet: float, scaled := 0.0) -> void:
 	var rings: Array[PackedVector3Array] = []
 	var side := Vector3.RIGHT
 	for i in path.size():
-		var tangent := (path[mini(path.size()-1,i+1)] - path[maxi(0,i-1)]).normalized()
+		var tangent := (path[mini(path.size() - 1, i + 1)] - path[maxi(0, i - 1)]).normalized()
 		if absf(tangent.dot(side)) > 0.94:
 			side = Vector3.UP if absf(tangent.y) < 0.9 else Vector3.BACK
 		var up := tangent.cross(side).normalized()
 		side = up.cross(tangent).normalized()
 		var ring := PackedVector3Array()
 		for j in steps:
-			var a := TAU*j/steps
-			ring.append(path[i]+(side*cos(a)+up*sin(a))*float(widths[i]))
+			var a := TAU * j / steps
+			ring.append(path[i] + (side * cos(a) + up * sin(a)) * float(widths[i]))
 		rings.append(ring)
-	_loft(st,rings,colors,wet)
+	_loft(st, rings, colors, wet, scaled)
 
-static func _shell_plate(st: SurfaceTool, rim: PackedVector3Array, peak: Vector3, color: Color, scaled_skin: bool = false) -> void:
-	for j in rim.size():
-		var b := rim[(j+1)%rim.size()]
-		var n := (peak-rim[j]).cross(b-rim[j]).normalized()
-		for point: Vector3 in [rim[j],peak,b]:
-			st.set_normal(n)
-			st.set_uv(Vector2(0.37,0.0))
-			st.set_uv2(Vector2(float(scaled_skin),0.0))
-			st.set_color(color.lightened(0.06) if point == peak else color)
-			st.add_vertex(point)
-
-static func _loft(st: SurfaceTool, rings: Array[PackedVector3Array], colors: PackedColorArray, wet: float, glow: float = 0, closed: bool = true, belly: bool = false, scaled_skin: bool = false) -> void:
+# UV stores dampness and eye state. UV2 selects local scale coverage and
+# the region that follows the spine, the jaw hinge or the fixed peat bank.
+static func _loft(st: SurfaceTool, rings: Array[PackedVector3Array], colors: PackedColorArray,
+		wet: float, scaled := 0.0, region := 0.0, closed := true, eye := 0.0) -> void:
 	var sides := rings[0].size()
 	var normals := PackedVector3Array()
 	for row in rings.size():
 		var ring := rings[row]
-		var prev := rings[maxi(row-1,0)]
-		var next := rings[mini(row+1,rings.size()-1)]
+		var prev := rings[maxi(row - 1, 0)]
+		var next := rings[mini(row + 1, rings.size() - 1)]
 		for j in sides:
-			var around := ring[(j+1)%sides]-ring[posmod(j-1,sides)] if closed else ring[mini(j+1,sides-1)]-ring[maxi(j-1,0)]
-			normals.append(around.cross(next[j]-prev[j]).normalized())
-	for row in range(rings.size()-1):
-		for j in range(sides if closed else sides-1):
-			var a := row*sides+j
-			var b := row*sides+(j+1)%sides
-			for idx: int in [a,a+sides,b,a+sides,b+sides,b]:
-				var k := floori(float(idx)/sides)
+			var right := (j + 1) % sides if closed else mini(j + 1, sides - 1)
+			var left := posmod(j - 1, sides) if closed else maxi(j - 1, 0)
+			normals.append((ring[right] - ring[left]).cross(next[j] - prev[j]).normalized())
+	for row in range(rings.size() - 1):
+		for j in range(sides if closed else sides - 1):
+			var a := row * sides + j
+			var b := row * sides + (j + 1) % sides
+			for idx: int in [a, a + sides, b, a + sides, b + sides, b]:
+				var k := floori(float(idx) / sides)
+				var point := rings[k][idx % sides]
 				var tint := colors[k]
-				if belly:
-					var ventral := smoothstep(0.18,0.94,-rings[k][idx%sides].y)
-					tint = tint.lerp(Color("#aa9570"),0.66*ventral)
+				var weight := scaled
+				if region == 1.0:
+					var ventral := smoothstep(0.14, 0.92, -Vector2(point.x, point.y).normalized().y)
+					tint = tint.lerp(Color("#968360"), 0.75 * ventral)
+					weight *= 1.0 - 0.68 * ventral
+				elif region >= 2.0:
+					weight = float(idx % sides) / (sides - 1)
 				st.set_color(tint)
-				st.set_uv(Vector2(wet,glow))
-				st.set_uv2(Vector2(float(scaled_skin and colors[k].g > colors[k].r*0.95),0.0))
+				st.set_uv(Vector2(wet, eye))
+				st.set_uv2(Vector2(weight, region))
 				st.set_normal(normals[idx])
-				st.add_vertex(rings[k][idx%sides])
+				st.add_vertex(point)

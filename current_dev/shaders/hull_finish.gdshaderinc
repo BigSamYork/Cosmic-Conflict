@@ -314,6 +314,9 @@ void fragment() {
     color = highlight_rolloff(max(color, vec3(0.0)));
     EMISSION = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;
     ALBEDO = paint * mix(0.72, 0.38, metal);
+    // Imported pigment is linear. Compatibility evaluates real lights in
+    // sRGB, so dark metal needs the same conversion as the baked key above.
+    if (OUTPUT_IS_SRGB) { ALBEDO = pow(max(vec3(0.0), ALBEDO), vec3(1.0 / 2.2)); }
     ROUGHNESS = mix(0.9 - 0.61 * polish, 0.14, glass);
     SPECULAR = finish < 0.69 ? 0.11 + 0.24 * polish : 0.0;
 #ifdef SCENERY_FINISH

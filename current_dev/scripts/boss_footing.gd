@@ -7,6 +7,47 @@ const RUNNING_GEAR := {
 }
 const SOLE_HEIGHT := -10.62
 
+# Half-width, half-length, centre along the course and depth below the
+# pivot of the underside, all in metres. Ignore high, overhanging wings.
+const UNDERSIDE := {
+	"ignis": Vector4(25.0, 22.8, -1.25, 6.16),
+	"cryo": Vector4(15.6, 23.2, -2.71, 10.62),
+	"vespera": Vector4(21.6, 22.8, -3.94, 5.23),
+	"xylo": Vector4(17.6, 18.6, -1.6, 7.28),
+	"thalassa": Vector4(34.8, 27.2, -3.8, 7.74),
+	"kharon": Vector4(20.1, 23.5, -1.51, 10.62),
+}
+static var shadow_owner := 0
+static var shadow_pose := Vector4.ZERO
+static var shadow_shape := Vector4.ZERO
+
+static func clear_contact(owner: int) -> void:
+	# A replacement boss can be ready before the preceding tile is freed.
+	if owner == 0 or owner != shadow_owner:
+		return
+	shadow_owner = 0
+	shadow_pose = Vector4.ZERO
+	shadow_shape = Vector4.ZERO
+	RenderingServer.global_shader_parameter_set(&"pursuit_shape", shadow_shape)
+	RenderingServer.global_shader_parameter_set(&"pursuit_shadow", shadow_pose)
+
+static func project_contact(owner: int, sector: String, pose: Transform3D, age: float, opacity: float) -> void:
+	if opacity <= 0.0:
+		clear_contact(owner)
+		return
+	var bounds: Vector4 = UNDERSIDE[sector]
+	var centre := pose * Vector3(0, -bounds.w, bounds.z)
+	var axis := Vector2(pose.basis.z.x, pose.basis.z.z).normalized()
+	var height := FrontierArt.sea_frame(centre, age).origin.y if sector == "thalassa" else GroundArt.surface_height(
+			centre, GroundArt.surface_plane(centre, sector, false))
+	var width := smoothstep(0.0, 7.0, centre.y - height)
+	var spread := 1.0 + 0.22 * width
+	shadow_owner = owner
+	shadow_pose = Vector4(centre.x, centre.z, axis.x, axis.y)
+	shadow_shape = Vector4(1.0 / (spread * bounds.x), 1.0 / (spread * bounds.y), opacity * (0.80 - 0.38 * width), width)
+	RenderingServer.global_shader_parameter_set(&"pursuit_shadow", shadow_pose)
+	RenderingServer.global_shader_parameter_set(&"pursuit_shape", shadow_shape)
+
 # Each GLB is shaded as a single assembly. UV.y names the three rigid
 # links as 0.5, 0.625, 0.75 in pursuit_hulls.finish_link. Split them once
 # per asset, before building pilot collision, so its contact moves with

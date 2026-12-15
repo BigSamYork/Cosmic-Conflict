@@ -24,6 +24,22 @@ def periodic_sample(source, u, v):
     ) * b
 
 
+def cumulus(u, v, cells, rng):
+    """Top envelope of rounded lobes with periodic neighbours."""
+    px, py = u * 2 * cells, v * cells
+    ix, iy = np.floor(px).astype(np.int32), np.floor(py).astype(np.int32)
+    px, py = px - ix, py - iy
+    centers = rng.uniform(0.12, 0.88, (cells, 2 * cells, 3)).astype(np.float32)
+    peaks = np.zeros_like(u) - 1.0
+    for dx in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            p = centers[(iy + dy) % cells, (ix + dx) % (2 * cells)]
+            distance = (px - dx - p[:, :, 0]) ** 2 + (py - dy - p[:, :, 1]) ** 2
+            dome = 0.42 * p[:, :, 2] - np.sqrt(0.046 + distance)
+            np.maximum(peaks, dome, out=peaks)
+    return normalized(peaks)
+
+
 def build():
     w, h = 2048, 1024
     y, x = np.mgrid[:h, :w].astype(np.float32)
@@ -56,7 +72,15 @@ def build():
     # along the field. This channel also supplies high frequency cloud detail.
     folds = periodic_sample(field(25, 1.48, 5), x + 0.012 * banks, y)
     curtains = 0.5 + 0.155 * normalized(folds + 0.38 * fine)
-    pixels = np.stack((density, filaments, curtains), axis=-1)
+    # Rounded lobes are independent of the curled orbital gas. Project their
+    # height field at two different altitudes in the ground sky shader.
+    u = x + 0.010 * field(3.48, 2.27) + 0.0012 * field(42, 1.67)
+    v = y + 0.020 * field(3.48, 2.27) + 0.0024 * field(42, 1.67)
+    vapour = field(4, 1.75) + 0.37 * field(32, 1.46) + 0.089 * fine
+    for cells, weight in [(12, 0.39), (29, 0.24), (81, 0.11)]:
+        vapour += cumulus(u, v, cells, rng) * weight
+    cumuli = np.clip(0.5 + 0.159 * normalized(vapour), 0.008, 1.0)
+    pixels = np.stack((density, filaments, curtains, cumuli), axis=-1)
     out = Path(__file__).resolve().parents[1] / "current_dev/assets/ground/sector_sky.png"
     Image.fromarray(np.uint8(np.clip(pixels, 0, 1) * 255)).save(out)
 

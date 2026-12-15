@@ -2,6 +2,8 @@ class_name GroundArt
 extends RefCounted
 
 const SURFACE := preload("res://shaders/ground_surface.gdshader")
+const TerrainRange := preload("res://scripts/terrain_range.gd")
+const TerrainContact := preload("res://scripts/terrain_contact.gd")
 static var materials: Dictionary[String, ShaderMaterial] = {}
 const BUILDINGS := {
 	"ignis": ["crucible", "kiln_battery", "exchange"],
@@ -172,6 +174,7 @@ static func finish_chunk(model: Node3D, floor_mesh: GeometryBatch, props: Array[
 	if not floor_mesh.vertices.is_empty():
 		var normals := _ground_normals(floor_mesh.vertices, sector, branching)
 		var floor_surface := VectorArt.solid(floor_mesh.vertices, floor_mesh.indices, Color.WHITE, floor_mesh.face_colors, normals)
+		TerrainRange.new().extend(floor_surface.mesh, start, sector, branching)
 		floor_surface.material_override = materials[sector]
 		model.add_child(floor_surface)
 	var familiar: Array[Transform3D] = []
@@ -196,7 +199,8 @@ static func finish_chunk(model: Node3D, floor_mesh: GeometryBatch, props: Array[
 		if i == slot:
 			var variant := posmod(block + hash(Vector2i(floori(block / 3.0), sector.hash())), 3)
 			pose.basis = pose.basis.orthonormalized().scaled_local(Vector3.ONE * rng.randf_range(0.89, 1.13))
-			add_landmarks(model, sector + "_" + BUILDINGS[sector][variant], [pose])
+			var building: String = sector + "_" + BUILDINGS[sector][variant]
+			add_landmarks(model, building, [TerrainContact.seat(building, pose, sector, branching, true)])
 			continue
 		# Broad districts change the mix, with irregular transitions inside each district.
 		var at := pose.origin
@@ -208,9 +212,9 @@ static func finish_chunk(model: Node3D, floor_mesh: GeometryBatch, props: Array[
 			pose.basis = pose.basis.rotated(Vector3.UP, (fraction - 0.31) * 0.92).scaled_local(Vector3(size, 0.79 + 0.43 * (1.0 - fraction), size))
 			if sector == "cryo":
 				pose = seat_piers(pose, 4.73, sector, branching)
-			landmarks.append(pose)
+			landmarks.append(TerrainContact.seat("vista_" + sector, pose, sector, branching))
 		else:
-			familiar.append(pose)
+			familiar.append(TerrainContact.seat("landmark_" + sector, pose, sector, branching))
 	add_landmarks(model, "landmark_" + sector, familiar)
 	add_landmarks(model, "vista_" + sector, landmarks)
 	_plant_banks(model, sector, start, branching, props, rng)
@@ -266,6 +270,7 @@ static func add_landmarks(model: Node3D, id: String, props: Array[Transform3D], 
 	instances.mesh = FleetArt.mesh_for(id, "ground")
 	instances.instance_count = props.size()
 	instances.set_meta("placements", props)
+	instances.set_meta(&"ground_model", id)
 	if foliage:
 		instances.set_meta("species", id)
 	for i in range(props.size()):

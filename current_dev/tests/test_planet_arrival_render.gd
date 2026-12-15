@@ -62,6 +62,14 @@ func verify_opacity() -> void:
 	scene.queue_free()
 	await process_frame
 
+func solar_core_width(frame: Image) -> int:
+	var width := 0
+	for x in range(836, 1084):
+		var rgb := frame.get_pixel(x, 540)
+		if rgb.r > 0.93 and rgb.g > 0.90 and rgb.b > 0.79:
+			width += 1
+	return width
+
 func verify_solar_disc() -> void:
 	var scene := Node3D.new()
 	root.add_child(scene)
@@ -71,6 +79,7 @@ func verify_solar_disc() -> void:
 	var sky := Sky.new()
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/sky.gdshader")
+	material.set_shader_parameter("cloud_atlas", preload("res://assets/ground/sector_sky.png"))
 	sky.sky_material = material
 	environment.environment.sky = sky
 	scene.add_child(environment)
@@ -79,6 +88,17 @@ func verify_solar_disc() -> void:
 	scene.add_child(camera)
 	camera.look_at(Vector3(-0.44, 0.25, -1))
 	camera.make_current()
+	var wide := await image("ignis-solar-disc.png")
+	material.set_shader_parameter("icy_mix", 1.0)
+	var cool := await image("cryo-solar-disc.png")
+	var size_ignis := solar_core_width(wide)
+	var size_cryo := solar_core_width(cool)
+	check(size_ignis >= 60 and size_ignis <= 84 and size_cryo >= 48 and size_cryo < size_ignis,
+		"Solar cores at 24 degrees have distinct angular diameters on Ignis and Cryo (%d and %d px)" % [size_ignis, size_cryo])
+	material.set_shader_parameter("icy_mix", 0.0)
+	# Magnify the smaller solar disc to inspect its core and both dusty arcs
+	# at the same pixel scale as the lunar detail checks.
+	camera.fov = 5.4
 	var plain: Image = await image("")
 	material.set_shader_parameter("icy_mix", 1.0)
 	var ice: Image = await image("")
@@ -89,6 +109,7 @@ func verify_solar_disc() -> void:
 	var ringed: Image = await image("kharon-ringed-sun.png")
 	check(changed_pixels(plain, ringed, Rect2i(975, 630, 45, 25)) > 300 and changed_pixels(plain, ringed, Rect2i(900, 435, 40, 25)) == 0,
 		"Kharon's near ring crosses the disc while its far ring stays behind the sun")
+	camera.fov = 24
 	camera.look_at(Vector3(0.62, 0.3, -1))
 	material.set_shader_parameter("desert_mix", 0.0)
 	material.set_shader_parameter("ocean_mix", 1.0)
@@ -102,10 +123,24 @@ func verify_solar_disc() -> void:
 			"Moon blocks the changing sky at reveal %.2f" % reveal)
 	material.set_shader_parameter("ocean_mix", 0.0)
 	material.set_shader_parameter("icy_mix", 1.0)
+	var daylight_ring := await image("")
+	material.set_shader_parameter("planet_visibility", 0.0)
+	var daylight_clear := await image("")
+	check(changed_pixels(daylight_ring, daylight_clear, Rect2i(1260, 642, 80, 44)) > 1800,
+		"The ice ring remains distinct above the bright cloud deck")
+	# Check the same outer arc against orbital black. The flight sky is
+	# substantially brighter than the ring’s old black-level threshold.
+	material.set_shader_parameter("atmosphere_mix", 0.0)
+	material.set_shader_parameter("planet_visibility", 1.0)
 	var frost_ring: Image = await image("cryo-ringed-moon.png")
 	material.set_shader_parameter("planet_visibility", 0.0)
 	var hidden: Image = await image("")
-	check(frost_ring.get_pixel(1316, 669).b > 0.35 and hidden.get_pixel(1316, 669).b < 0.25,
+	var lit_ice := frost_ring.get_pixel(604, 411).b
+	var shaded_ice := frost_ring.get_pixel(1316, 669).b
+	check(lit_ice > 0.45 and lit_ice > shaded_ice * 1.55 and shaded_ice > hidden.get_pixel(1316, 669).b + 0.12,
+		"Cryo-Vex shadows the far arc of its ice rings")
+	check(frost_ring.get_pixel(1300, 704).b > 0.35 and hidden.get_pixel(1300, 704).b < 0.25
+		and hidden.get_pixel(604, 411).b < 0.25 and hidden.get_pixel(1316, 669).b < 0.25,
 		"Cryo-Vex's ice ring extends beyond the lunar limb and hides with the moon")
 	material.set_shader_parameter("icy_mix", 0.0)
 	material.set_shader_parameter("city_mix", 1.0)

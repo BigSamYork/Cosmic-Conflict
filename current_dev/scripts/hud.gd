@@ -1549,21 +1549,42 @@ func _draw_contact_labels() -> void:
 	for location in salvage_contacts:
 		_contact_label(location, "SALVAGE CORE", CYAN, occupied)
 
+func _masthead_backing(left: float, right: float) -> void:
+	var plate := PackedVector2Array([Vector2(left, 31), Vector2(right - 10, 31),
+		Vector2(right, 41), Vector2(right, 109), Vector2(left + 10, 109), Vector2(left, 99)])
+	draw_colored_polygon(plate, Color("#09141ce0"))
+	draw_line(plate[0], plate[1], Color("#98adb96b"), 1.0)
+	draw_line(plate[3], plate[4], Color("#030b14bb"), 1.0)
+
+func _draw_masthead(hangar: bool) -> void:
+	# Match the safe area used by PAUSE and reserve the centre for the combiner.
+	var area := preload("res://scripts/android_flight_controls.gd").safe_bounds(get_viewport(), size)
+	var factor := minf(1.0, minf(area.size.x / 1920.0, area.size.y / 1080.0))
+	if factor <= 0.0:
+		return
+	var right := area.size.x / factor
+	var caption := Color("#b1c1ca")
+	draw_set_transform(area.position, 0.0, Vector2.ONE * factor)
+	_masthead_backing(36, 406)
+	draw_texture_rect(preload("res://icon.svg"), Rect2(44, 40, 58, 58), false)
+	_text(Vector2(114, 66), "COSMIC CONFLICT", 30)
+	_text(Vector2(114, 93), "ASTRA RESCUE COMMAND    /    %s" % ProjectSettings.get_setting("application/config/version"), 14, caption)
+	if not hangar:
+		var id := campaign.sector if campaign != null and not flight.training else "ignis"
+		_masthead_backing(right - 326, right - 44)
+		_text(Vector2(right - 310, 65), SectorCatalog.name_for(id).to_upper(), 23, SectorCatalog.ACCENTS[id])
+		_text(Vector2(right - 310, 92), "RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK", 14, caption)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if not hangar:
+		draw_line(Vector2(44, 125), Vector2(size.x - 44, 125), Color("#33424c"), 1)
+
 func _draw() -> void:
 	if flight == null or font == null:
 		return
 	var width: float = size.x
 	var height: float = size.y
-	draw_line(Vector2(44, 48), Vector2(88, 48), AMBER, 3.0, true)
-	draw_line(Vector2(44, 48), Vector2(60, 78), AMBER, 3.0, true)
-	draw_line(Vector2(88, 48), Vector2(60, 78), CYAN, 2.0, true)
-	_text(Vector2(108, 72), "COSMIC CONFLICT", 30)
-	_text(Vector2(108, 99), "ASTRA RESCUE COMMAND    /    %s" % ProjectSettings.get_setting("application/config/version"), 14, MUTED)
 	var in_hangar_obs: bool = mode == "market" and station_tab == "hangar"
-	if not in_hangar_obs:
-		_text(Vector2(width - 300, 58), SectorCatalog.name_for(campaign.sector).to_upper() if campaign != null and not flight.training else "IGNIS PRIME", 23, SectorCatalog.ACCENTS[campaign.sector] if campaign != null else AMBER)
-		_text(Vector2(width - 300, 85), "RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK", 14, MUTED)
-		draw_line(Vector2(44, 125), Vector2(width - 44, 125), Color("#33424c"), 1)
+	_draw_masthead(in_hangar_obs)
 	if mode != "flight":
 		if in_hangar_obs:
 			_text(Vector2(44, height - 30), "ASTRA ORBITAL HANGAR  //  LIVE OBSERVATION  ·  MOVING CRANES, REPAIR ROBOTS & DOCKING TRAFFIC", 15, CYAN)

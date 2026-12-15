@@ -10,7 +10,13 @@ var fur := ShaderMaterial.new()
 var torso := Node3D.new()
 var head := Node3D.new()
 var jaw := Node3D.new()
+var face: MeshInstance3D
+var ground_height: Callable
+var contacts: MultiMesh
+var belly_shadow: MeshInstance3D
 var hind_legs: Array[Node3D] = []
+var calves: Array[Node3D] = []
+var heels: Array[Node3D] = []
 var upper_arms: Array[Node3D] = []
 var lower_arms: Array[Node3D] = []
 var wrists: Array[Node3D] = []
@@ -27,80 +33,40 @@ func _pelt(parent: Node3D, key: String, at: Vector3) -> MeshInstance3D:
 	parent.add_child(patch)
 	return patch
 
-func _leather(color: Color, wet: bool = false) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 0.19 if wet else 0.76
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = 0.85 if wet else 0.52
-	return m
-
 func _ready() -> void:
 	fur.shader = COAT
 	add_child(torso)
-	_pelt(torso, "haunch", Vector3(0, 0.2, -0.91))
-	var mantle := _pelt(torso, "mane", Vector3(0, 1.66, 1.23))
-	mantle.rotation.x = -0.26
+	_pelt(torso, "haunch", Vector3(0,0.18,-0.91))
+	var mantle := _pelt(torso, "mane", Vector3(0,1.51,1.06))
+	mantle.rotation.x = -0.211
 	torso.add_child(head)
-	head.position = Vector3(0, 2.34, 2.85)
-	_pelt(head, "skull", Vector3(0, 0.32, 0))
-	var pad := _leather(Color("#454348"))
-	var wet := _leather(Color("#24232a"), true)
-	var dark := _leather(Color("#30262a"))
-	var enamel := _leather(Color("#d8bd91"))
-	eyeshine = _leather(Color("#d6a24e"), true)
-	var glint := _leather(Color("#f9efc7"), true)
-	var muzzle := _leather(Color("#81817b"))
-	var gum := _leather(Color("#693d42"))
+	head.position = Vector3(0,2.27,3.059)
+	_pelt(head, "skull", Vector3(0,0.32,0))
 	head.add_child(jaw)
-	jaw.position = Vector3(0, -0.39, 0.80)
-	Art.skin(jaw, Vector3(0, -0.22, 0.62), Vector3(1.12, 0.57, 0.98), pad)
-	Art.skin(jaw, Vector3(0, 0.04, 0.75), Vector3(0.93, 0.24, 0.91), gum)
-	Art.skin(head, Vector3(0, -0.34, 1.22), Vector3(1.16, 0.54, 1.08), dark)
-	Art.skin(head, Vector3(0, 0.04, 1.39), Vector3(0.97, 0.68, 1.12), muzzle)
-	Art.skin(head, Vector3(0, 0.25, 2.33), Vector3(0.76, 0.36, 0.34), wet)
-	for side: float in [-1, 1]:
-		Art.skin(head, Vector3(side * 0.39, 0.24, 2.63), Vector3(0.20, 0.135, 0.068), dark)
-		var ear := _pelt(head, "ear", Vector3(side * 1.38, 1.29, -0.02))
-		ear.rotation.z = -side * 0.47
-		Art.skin(head, Vector3(side * 1.46, 1.31, 0.26), Vector3(0.245, 0.29, 0.12), pad)
-		var cheek := _pelt(head, "ruff", Vector3(side * 1.30, -0.11, 0.74))
-		cheek.rotation.z = side * 0.20
-		Art.skin(head, Vector3(side * 0.93, 0.67, 1.31), Vector3(0.63, 0.46, 0.395), pad)
-		Art.skin(head, Vector3(side * 0.91, 0.63, 1.65), Vector3(0.20, 0.179, 0.118), eyeshine)
-		Art.skin(head, Vector3(side * 0.91, 0.63, 1.74), Vector3(0.085, 0.133, 0.054), wet)
-		Art.skin(head, Vector3(side * 0.91 - 0.042, 0.687, 1.79), Vector3.ONE * 0.045, glint)
-		var brow := Art.skin(head, Vector3(side * 0.90, 0.96, 1.42), Vector3(0.735, 0.245, 0.25), muzzle)
-		brow.rotation.z = side * 0.23
-		Art.tooth(head, Vector3(side * 0.86, -0.26, 1.80), Vector3(side * 0.92, -0.80, 1.86), 0.175, 0.095, enamel)
-		Art.tooth(head, Vector3(side * 0.92, -0.80, 1.86), Vector3(side * 0.90, -1.09, 1.98), 0.10, 0.018, enamel)
-		for i in range(3):
-			Art.tooth(jaw, Vector3(side * (0.22 + i * 0.20), 0.15, 1.39 - 0.06 * i), Vector3(side * (0.22 + i * 0.20), 0.36, 1.44 - 0.06 * i), 0.086, 0.014, enamel)
-		var hip := Node3D.new()
-		torso.add_child(hip)
-		hip.position = Vector3(side * 2.0, -0.70, -1.9)
-		hind_legs.append(hip)
-		var thigh := _pelt(hip, "thigh", Vector3(0, -0.8, 0.12))
-		thigh.rotation.x = -0.39
-		_pelt(hip, "calf", Vector3(0, -2.12, -0.12))
-		_pelt(hip, "paw", Vector3(0, -2.88, 0.38))
-		var upper := Node3D.new()
-		var lower := Node3D.new()
-		var wrist := Node3D.new()
-		for joint in [upper, lower, wrist]: add_child(joint)
-		upper_arms.append(upper)
-		lower_arms.append(lower)
-		wrists.append(wrist)
-		_pelt(upper, "upper", Vector3.ZERO)
-		_pelt(lower, "lower", Vector3.ZERO)
-		_pelt(wrist, "paw", Vector3(0, 0.12, 0.14))
-		Art.skin(wrist, Vector3(0, -0.06, 0.48), Vector3(0.82, 0.38, 0.74), pad)
-		for i in range(4):
-			var x: float = (i - 1.5) * 0.36
-			var z: float = 1.02 - 0.11 * absf(i - 1.5)
-			Art.skin(wrist, Vector3(x, -0.18, z), Vector3(0.21, 0.27, 0.47), muzzle)
-			Art.tooth(wrist, Vector3(x, -0.18, z + 0.27), Vector3(x, -0.39, z + 0.81), 0.132, 0.018, wet)
+	jaw.position = Art.HINGE
+	face = Art.part(head,"face")
+	Art.part(jaw,"jaw")
+	eyeshine = StandardMaterial3D.new()
+	eyeshine.roughness = 0.209
+	eyeshine.albedo_color = Color("#83532e")
+	eyeshine.emission_enabled = true
+	eyeshine.emission = Color("#815228")
+	Art.part(head,"iris",eyeshine)
+	for side: float in [-1,1]:
+		var ear := _pelt(head,"ear",Vector3(side*1.248,1.366,-0.24))
+		ear.rotation.z = -side*0.336
+		var cheek := _pelt(head,"ruff",Vector3(side*1.21,0.032,0.588))
+		cheek.rotation.z = -side*0.204
+		hind_legs.append(_limb("thigh"))
+		calves.append(_limb("calf"))
+		heels.append(_limb("paw"))
+		upper_arms.append(_limb("upper"))
+		lower_arms.append(_limb("lower"))
+		wrists.append(_limb("paw"))
+	var at := PackedVector3Array()
+	at.resize(4)
+	contacts = StageArt.contacts(self,at,Vector2.ONE,0.73).multimesh
+	belly_shadow = StageArt.shadow(self,Vector3.ZERO,Vector2.ONE,0.38)
 	_setup_vapor(breath, head, 8)
 	# The drifting bank stays in the ravine as the beast runs through it.
 	_setup_vapor(powder, self, 12)
@@ -139,10 +105,51 @@ func _snowbank(age: float, reduced: bool) -> void:
 		mm.set_instance_transform(i, Transform3D(Basis.from_scale(size), at))
 		mm.set_instance_color(i, Color(0.70, 0.82, 0.91, fade * (0.18 if reduced else 0.43)))
 
+func _limb(key: String) -> Node3D:
+	var node := Node3D.new()
+	add_child(node)
+	_pelt(node,key,Vector3(0,0.112,0.078) if key=="paw" else Vector3.ZERO)
+	if key=="paw":
+		Art.part(node,"paw")
+	return node
+
 func _place_limb(joint: Node3D, a: Vector3, b: Vector3, rest_length: float) -> void:
-	var towards := a - b
-	var attitude := Basis(Quaternion(Vector3.UP, towards.normalized()))
-	joint.transform = Transform3D(attitude * Basis.from_scale(Vector3(1, towards.length() / rest_length, 1)), (a + b) * 0.5)
+	var towards := a-b
+	var attitude := Basis(Quaternion(Vector3.UP,towards.normalized()))
+	joint.transform = Transform3D(attitude*Basis.from_scale(Vector3(1,towards.length()/rest_length,1)),(a+b)*0.5)
+
+func _knee(a: Vector3, b: Vector3, hint: Vector3, upper: float, lower: float) -> Vector3:
+	var length := maxf(a.distance_to(b),0.001)
+	var axis := (b-a)/length
+	var bend := hint.slide(axis).normalized()
+	var chord := clampf((upper*upper-lower*lower+length*length)/(2.0*length),0,upper)
+	return a+axis*chord+bend*sqrt(maxf(0,upper*upper-chord*chord))
+
+func _sample_ice(p: Vector3, course: Transform3D) -> Vector3:
+	if not ground_height.is_valid():
+		return Vector3(p.x,0,p.z)
+	var q := course*p
+	q.y = ground_height.call(q)
+	return course.affine_inverse()*q
+
+func _grade(p: Vector3, course: Transform3D) -> Transform3D:
+	var x := Vector3.RIGHT*0.784
+	var z := Vector3.BACK*0.961
+	var dx := _sample_ice(p+x,course)-_sample_ice(p-x,course)
+	var dz := _sample_ice(p+z,course)-_sample_ice(p-z,course)
+	var y := dz.cross(dx).normalized()
+	return Transform3D(Basis(dx.normalized(),y,dx.normalized().cross(y)),_sample_ice(p,course))
+
+func _plant(paw: Node3D, p: Vector3, angle: Vector3, course: Transform3D, index: int) -> void:
+	var ice := _grade(p,course)
+	var sole := 0.535/maxf(ice.basis.y.y,0.66)
+	var lifted := smoothstep(0.0,1.5,p.y)
+	var slope := ice.basis.slerp(Basis.IDENTITY,lifted)
+	paw.transform = Transform3D(slope*Basis.from_euler(angle),ice.origin+Vector3.UP*(p.y+sole))
+	var shadow := ice
+	shadow.origin += ice.basis.y*0.028+ice.basis.z*0.237
+	var contact := 1.0-0.997*smoothstep(0.0,1.86,p.y)
+	contacts.set_instance_transform(index,shadow.scaled_local(Vector3(1.72*contact,1,2.289*contact)))
 
 func advance_event(age: float, reduced: bool) -> void:
 	var step := smoothstep(0.0 if reduced else 0.42, 1.45, age)
@@ -150,7 +157,7 @@ func advance_event(age: float, reduced: bool) -> void:
 	var slam := smoothstep(2.08 if reduced else 2.21, CONTACT, age)
 	var crouch := 0.0 if reduced else smoothstep(0.0, 0.45, age) * (1.0 - smoothstep(0.66, 1.18, age))
 	var exhale := 0.0 if reduced else smoothstep(0.68, 1.0, age) * (1.0 - smoothstep(1.20, 1.79, age))
-	eyeshine.emission_energy_multiplier = 0.85 + 3.8 * crouch + 1.25 * exhale
+	eyeshine.emission_energy_multiplier = 0.41 + 2.16 * crouch + 0.31 * exhale
 	var retreat := smoothstep(3.20, 5.5, age)
 	var brace := smoothstep(2.85, 3.63, age)
 	var stride := sin(age * 12) * ((1 - step) * 0.48 + retreat * 0.90)
@@ -163,28 +170,34 @@ func advance_event(age: float, reduced: bool) -> void:
 	torso.rotation.x = -0.26 * lift + 0.43 * slam - 0.14 * brace + 0.032 * stride + 0.23 * crouch + 0.10 * shake
 	head.rotation.x = 0.10 - 0.27 * lift + 0.29 * slam - 0.14 * brace - 0.31 * crouch - 0.18 * exhale + 0.16 * shake
 	head.rotation.y = sin(age * 2.34) * 0.10 + approach_side * 0.34 * crouch
-	jaw.rotation.x = 0.06 + 0.67 * (lift - 0.76 * slam) + 0.15 * brace + 0.47 * exhale - 0.15 * shake
+	jaw.rotation.x = 0.021 + 0.66 * (lift - 0.89 * slam) + 0.13 * brace + 0.47 * exhale - 0.106 * shake
+	face.set_instance_shader_parameter(&"jaw_angle",jaw.rotation.x)
+	var course := transform
+	if get_parent() is Node3D:
+		course = (get_parent() as Node3D).transform*transform
+	var ice := _grade(Vector3.ZERO,course)
+	belly_shadow.transform = StageArt.contact_frame(ice.origin,ice.basis.y,Vector2(4.39,5.27))
+	torso.position.y += ice.origin.y
 	for i in range(2):
-		var side: float = -1 if i == 0 else 1
-		hind_legs[i].rotation.x = 0.11 - side * stride * 0.56 + 0.12 * lift - 0.10 * slam
-		var shoulder := torso.transform * Vector3(side * 3.04, 1.95, 1.40)
-		var walk := Vector3(side * 3.27, 1.12 + maxf(0.0, side * stride) * 1.15, 3.40 + side * stride * 1.20)
-		var overhead := Vector3(side * 3.0, 12.1, 1.48)
-		var hit := Vector3(side * 1.45, 0.62, 6.05)
-		var wrist := walk.lerp(overhead, lift).lerp(hit, slam).lerp(walk, brace)
-		var shoulder_to_hand := wrist - shoulder
-		var length := maxf(shoulder_to_hand.length(), 0.01)
-		var axis := shoulder_to_hand / length
-		var fold := Vector3(side * 0.84, 0.18, -1.0)
-		fold = (fold - axis * fold.dot(axis)).normalized()
-		var upper_length := 3.95
-		var lower_length := 4.16
-		var chord: float = clampf((upper_length * upper_length - lower_length * lower_length + length * length) / (2 * length), 0, upper_length)
-		var elbow := shoulder + axis * chord + fold * sqrt(maxf(0, upper_length * upper_length - chord * chord))
-		_place_limb(upper_arms[i], shoulder, elbow, 3.36)
-		_place_limb(lower_arms[i], elbow, wrist, 4.20)
-		wrists[i].position = wrist
-		wrists[i].rotation = Vector3(-0.68 * lift + 0.86 * slam - 0.14 * brace, -side * 0.14, side * 0.19 * (lift - slam))
+		var side: float = -1 if i==0 else 1
+		# Alternating hind and fore prints. The lifted body and the closing
+		# paw both pivot from their own measured patch of glacial ice.
+		var hip := torso.transform*Vector3(side*1.843,-0.831,-1.847)
+		var rear := Vector3(side*1.938,maxf(0.0,-side*stride)*0.806,-1.827-side*stride*1.276)
+		_plant(heels[i],rear,Vector3(0,side*0.081,0),course,i+2)
+		var knee := _knee(hip,heels[i].position,Vector3(side*0.364,-0.048,1.0),1.954,1.733)
+		_place_limb(hind_legs[i],hip,knee,1.954)
+		_place_limb(calves[i],knee,heels[i].position,1.733)
+		var shoulder := torso.transform*Vector3(side*2.864,1.669,1.378)
+		var walk := Vector3(side*3.177,maxf(0.0,side*stride)*1.15,3.47+side*stride*1.208)
+		var overhead := Vector3(side*3.0,11.565,1.48)
+		var hit := Vector3(side*1.45,0.0,6.05)
+		var wrist := walk.lerp(overhead,lift).lerp(hit,slam).lerp(walk,brace)
+		var angle := Vector3(-0.68*(lift-slam),-side*0.14,side*0.19*(lift-slam))
+		_plant(wrists[i],wrist,angle,course,i)
+		var elbow := _knee(shoulder,wrists[i].position,Vector3(side*0.84,0.18,-1.0),3.95,4.16)
+		_place_limb(upper_arms[i],shoulder,elbow,3.95)
+		_place_limb(lower_arms[i],elbow,wrists[i].position,4.16)
 	fur.set_shader_parameter("age", age)
 	fur.set_shader_parameter("wind", 0.25 if reduced else 1.0)
 	var mm := breath.multimesh

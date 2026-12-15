@@ -1962,8 +1962,11 @@ func _clear_thermal_sweeps() -> void:
 func _advance_storm(delta: float, previous: Vector3) -> void:
 	var glow := 0.0
 	var source := Vector3.UP
+	var cloud := Vector3.ZERO
+	var endpoint := Vector3.ZERO
 	for field in lightning_fields:
 		field.reduced = settings["reduced_effects"]
+		field.ocean_age = ocean_age
 		field.pilot_radius = 0.0 if flight.roll_remaining > 0.0 or god_mode else flight.collision_radius
 		if field.advance(delta, previous, camera.global_position):
 			if _apply_pilot_damage("STORM LIGHTNING", flight.hull + flight.shields):
@@ -1971,13 +1974,18 @@ func _advance_storm(delta: float, previous: Vector3) -> void:
 		var brightness := field.cloud_brightness() * (1.0 - smoothstep(180.0, field.VIEW_RANGE, field.global_position.distance_to(camera.global_position)))
 		if brightness > glow:
 			glow = brightness
-			source = camera.global_position.direction_to(field.to_global(field.paths[0][0]))
+			cloud = field.to_global(field.paths[0][0])
+			endpoint = field.to_global(field.paths[0][-1])
+			source = camera.global_position.direction_to(cloud)
 	var sky: ShaderMaterial = get_world_3d().environment.sky.sky_material
 	sky.set_shader_parameter("storm_direction", source)
 	sky.set_shader_parameter("storm_glow", glow)
 	if ocean_material != null:
 		ocean_material.set_shader_parameter("storm_direction", source)
 		ocean_material.set_shader_parameter("storm_glow", glow)
+		if glow > 0.0:
+			ocean_material.set_shader_parameter("storm_cloud", cloud)
+			ocean_material.set_shader_parameter("storm_contact", endpoint)
 
 func _storm_aim(field: StormLightning, cycle: int) -> void:
 	# A leader picks a vicinity during warning. The actual discharge ray can
@@ -2967,6 +2975,8 @@ func _add_ground_cover(chunk: Node3D) -> void:
 					continue
 		elif surface is MeshInstance3D and surface.material_override != VectorArt.line_material:
 			mesh = surface.mesh
+			if mesh.has_meta(&"decorative_ground_cover"):
+				continue
 			transforms.append(surface.transform)
 			var material: Material = surface.material_override
 			if material is ShaderMaterial and material.shader == FrontierArt.WATER:
@@ -3807,7 +3817,7 @@ func _prepare_launch(reuse_station: bool = false) -> void:
 	launch_approach.configure(departure_station.global_transform)
 	director.ground_course = launch_approach.ground_course
 	_build_world(false)
-	launch_approach.attach_ground(world, ground_horizon)
+	launch_approach.attach_ground(world, ground_horizon, _haze_profile()[0])
 	retired_world = departure_world
 	station = departure_station
 	launch_prepared = true

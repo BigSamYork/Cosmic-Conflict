@@ -22,6 +22,7 @@ func run() -> void:
 			verify_breach_mounts(sector, orbital)
 			await verify_aim_points(sector, orbital)
 		await verify_tower(sector)
+		verify_pursuit_contact(sector)
 		verify_wreck_seams(sector)
 		if sector in BossEncounter.BossFooting.RUNNING_GEAR:
 			verify_suspension(sector)
@@ -31,6 +32,49 @@ func run() -> void:
 	await process_frame
 	print("SIEGE_TACTICS_FAILURES=", failures)
 	quit(failures)
+
+func verify_pursuit_contact(sector: String) -> void:
+	const Footing := BossEncounter.BossFooting
+	var course := Transform3D(Basis.from_euler(Vector3(0.18, 0.53, -0.3)), Vector3(-2630, 615, -9440))
+	var boss := BossEncounter.new()
+	boss.sector = sector
+	root.add_child(boss)
+	boss.configure_pursuit(Transform3D.IDENTITY, 3780, course)
+	var hull: Vector4 = Footing.UNDERSIDE[sector]
+	for step in 30:
+		boss.age = step * 1.963
+		boss.ocean_age = boss.age
+		boss.attack_brace = sin(boss.age * 0.75)
+		boss._update_pursuit()
+		var pose := course.affine_inverse() * boss.global_transform
+		var belly := pose * Vector3(0, -hull.w, hull.z)
+		var axis := Vector2(pose.basis.z.x, pose.basis.z.z).normalized()
+		var contact := Footing.shadow_pose
+		check(Footing.shadow_owner == boss.get_instance_id(), "Active pursuit owns the terrain projection")
+		check(Vector2(contact.x, contact.y).distance_to(Vector2(belly.x, belly.z)) < 0.003, "Projection follows bank and course")
+		check(Vector2(contact.z, contact.w).dot(axis) > 0.9999, "Shadow turns with the chassis")
+		var floor_y := FrontierArt.sea_frame(belly, boss.ocean_age).origin.y if sector == "thalassa" else GroundArt.surface_height(
+				belly, GroundArt.surface_plane(belly, sector, false))
+		var spread := smoothstep(0.0, 7.0, belly.y - floor_y)
+		check(is_equal_approx(Footing.shadow_shape.z, 0.8 - 0.38 * spread), "Hull opacity reflects clearance")
+		check(is_equal_approx(Footing.shadow_shape.w, spread), "The penumbra softens with height")
+	boss.begin_destruction()
+	boss.advance(1.0, PILOT, Vector3.ZERO)
+	boss.advance(0.6, PILOT, Vector3.ZERO)
+	check(Footing.shadow_owner == 0 and Footing.shadow_shape == Vector4.ZERO, "Sunk wreck leaves no projection")
+	boss.free()
+	var replacement := BossEncounter.new()
+	replacement.sector = sector
+	root.add_child(replacement)
+	replacement.configure_pursuit(Transform3D.IDENTITY)
+	var orbit := BossEncounter.new()
+	orbit.orbital = true
+	orbit.sector = sector
+	root.add_child(orbit)
+	orbit.configure_pursuit(Transform3D.IDENTITY)
+	check(Footing.shadow_owner == 0 and Footing.shadow_shape == Vector4.ZERO, "Entering orbit clears the earlier ground shadow")
+	replacement.free()
+	orbit.free()
 
 func verify_suspension(sector: String) -> void:
 	var boss := BossEncounter.new()

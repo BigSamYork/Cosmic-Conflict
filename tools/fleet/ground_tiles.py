@@ -44,7 +44,7 @@ def bake_tiles(output, sectors=None):
         ("vespera", (32, 37, 56), (105, 104, 133)),
         ("xylo", (29, 53, 44), (108, 132, 74)),
         ("kharon", (114, 79, 56), (211, 170, 103)),
-        ("thalassa", (40, 59, 67), (121, 145, 142)),
+        ("thalassa", (28, 59, 68), (181, 191, 151)),
     ]:
         if sectors is not None and sector not in sectors:
             continue
@@ -90,19 +90,17 @@ def bake_tiles(output, sectors=None):
             quartz = np.maximum(flecks - 0.48, 0)
             h = (0.56 + 0.17 * drift - 0.10 * hollows + 0.08 * grit
                  - (0.12 + 0.31 * hollows) * dark_grains + 0.18 * quartz)
-        else:
-            u = (x * 4 + (np.floor(y * 4) % 2) * 0.5) % 1
-            v = (y * 4) % 1
-            seam = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
-            bolt = np.hypot(np.minimum(u, 1 - u) - 0.065, np.minimum(v, 1 - v) - 0.067)
-            h = (
-                0.56
-                + 0.19 * broad
-                + 0.15 * micro
-                - 0.48 * np.exp(-seam * 96)
-                - 0.42 * np.exp(-(bolt**2) * 1500)
-            )
-            h += 0.11 * np.maximum(0, np.cos(2 * np.pi * (x + y) * 48)) ** 8
+        elif sector == "thalassa":
+            # Pockets of shell grit and pale carbonate beneath mobile silt.
+            # The water shader displaces the view through the surface.
+            s = np.rint((x + 0.083 * broad - 0.023 * grain) * size).astype(int) % size
+            t = np.rint((y + 0.091 * grain + 0.011 * grit) * size).astype(int) % size
+            shelf = 0.76 * broad[t, s] + 0.24 * grain[t, s] + 0.12 * grit
+            chalk = np.clip((shelf - 0.05) * 2.42, 0, 1)
+            ridges = np.sin(2 * np.pi * (9 * x + 34 * y + broad * 2.34 + grain * 0.39))
+            exposed = np.clip(0.62 + 0.59 * micro - 0.43 * broad, 0.0, 1.0)
+            h = (0.24 + 0.43 * chalk + 0.22 * shelf + 0.17 * grit[t, s]
+                 + exposed * (0.062 * ridges + 0.18 * np.maximum(flecks, 0)))
         shade = np.clip(
             (np.roll(h, 1, axis=1) - np.roll(h, -1, axis=1)) * 1.3
             + (np.roll(h, 1, axis=0) - np.roll(h, -1, axis=0)) * 0.85,

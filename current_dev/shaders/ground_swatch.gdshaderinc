@@ -30,6 +30,10 @@ vec3 ground_color(vec3 p, vec3 eye, out vec3 glow, out float finish) {
     vec3 primary = texture(swatch, uv + 0.16 * wind).rgb;
     vec2 rotated = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.53;
     vec3 secondary = texture(swatch, rotated + vec2(0.37, 0.81)).rgb;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+    primary = pow(primary, vec3(2.2));
+    secondary = pow(secondary, vec3(2.2));
+#endif
     vec3 stone = mix(primary, secondary, smoothstep(0.15, 0.89, deposits) * 0.72);
     stone *= mix(vec3(0.77, 0.81, 0.88), vec3(1.13, 1.08, 0.94), deposits);
     float light = 0.61 + 0.43 * max(dot(slope, vec3(-0.40, 0.82, 0.41)), 0.0);

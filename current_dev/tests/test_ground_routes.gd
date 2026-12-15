@@ -14,6 +14,7 @@ func run() -> void:
 func verify() -> void:
 	verify_geometry()
 	verify_canyon_rims()
+	verify_distant_ground()
 	verify_supplies()
 	await verify_game()
 
@@ -75,6 +76,67 @@ func verify_canyon_rims() -> void:
 			chunk.free()
 		check(seams, "%s rim follows the outer lane across the entrance, full split and rejoin seams" % sector)
 		check(collision, "%s keeps the original 29 collision cells per row inside the 153 m boundary" % sector)
+
+func verify_distant_ground() -> void:
+	var initial_quality := VectorArt.graphics_quality
+	for sector: String in ["ignis", "cryo", "kharon", "xylo", "vespera"]:
+		var extended := true
+		var seamless := true
+		var decorative := true
+		for quality in 3:
+			VectorArt.set_graphics_quality(quality)
+			var previous := {}
+			for block in [-1, 0, 8, 9, 10, 15, 16, 22, 23]:
+				var start: float = block * VectorArt.CHUNK_LENGTH
+				var tile: Node3D
+				match sector:
+					"xylo": tile = XyloArt.terrain_chunk(start, true)
+					"vespera": tile = VesperaArt.terrain_chunk(start, true)
+					"kharon": tile = FrontierArt.terrain_chunk(start, sector, true)
+					_: tile = VectorArt.terrain_chunk(start, true, sector == "cryo")
+				var beginning := {}
+				var end := {}
+				for child in tile.get_children():
+					if not child is MeshInstance3D or child.material_override != GroundArt.materials[sector]:
+						continue
+					var mesh: Mesh = child.mesh
+					extended = extended and mesh.get_surface_count() == 2 and mesh.get_aabb().size.x >= 936.0
+					if block == -1:
+						extended = extended and mesh.get_aabb().end.z >= 640.0
+					for surface in mesh.get_surface_count():
+						var arrays := mesh.surface_get_arrays(surface)
+						var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+						var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+						for i in points.size():
+							var p := points[i]
+							if p.z == -start:
+								beginning[p] = normals[i]
+							if p.z == -start - VectorArt.CHUNK_LENGTH:
+								end[p] = normals[i]
+					# Trimesh collision welds positions to 0.1 mm. Rebuild
+					# the original single surface with the same quantization.
+					var original := ArrayMesh.new()
+					original.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(0))
+					var faces: PackedVector3Array = mesh.get_meta(&"ground_cover").get_faces()
+					var fork := start + VectorArt.CHUNK_LENGTH > GroundRoute.FORK and start < GroundRoute.REJOIN
+					if fork and sector in ["cryo", "ignis"]:
+						var playable := {}
+						for point in mesh.get_meta(&"fragment_vertices"):
+							playable[point] = true
+						for p in faces:
+							decorative = decorative and playable.has(p)
+					else:
+						decorative = decorative and faces == original.create_trimesh_shape().get_faces()
+				if block in [0, 9, 10, 16, 23]:
+					seamless = seamless and beginning.size() == previous.size() and not beginning.is_empty()
+					for p: Vector3 in beginning:
+						seamless = seamless and previous.has(p) and previous[p].dot(beginning[p]) > 0.999
+				previous = end
+				tile.free()
+		check(extended, sector + " extends both sides and the first visible tile through the dive")
+		check(seamless, sector + " distant ground joins the next tile at the fork, split and rejoin")
+		check(decorative, sector + " keeps all collision vertices inside the original playable mesh")
+	VectorArt.set_graphics_quality(initial_quality)
 
 func verify_supplies() -> void:
 	var campaign := CampaignState.new()

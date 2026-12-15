@@ -423,6 +423,25 @@ void fragment() {
 	view.queue_free()
 	check(matching, "The foliage and water shader agree with all 96 CPU displacement samples within three millimetres")
 
+func verify_claw_projection(claw) -> void:
+	var article := preload("res://scripts/canopy_claw_art.gd")
+	var joined := true
+	var placed := true
+	for reduced in [false, true]:
+		for age in [0.84, 1.77, 2.29, 2.5, 4.58]:
+			claw.advance_event(age, reduced)
+			var shift: Vector3 = claw.wing.get_instance_shader_parameter(&"wrist_shift")
+			var wrist: Vector3 = claw.forearm.to_global(Vector3.DOWN * article.FORE_LENGTH)
+			joined = joined and wrist.distance_to(claw.wing.to_global(article.WRIST+shift)) < 0.002
+			var points: PackedVector4Array = claw.shadow_ink.get_shader_parameter(&"joints")
+			for digit in 5:
+				var tip: Vector3 = claw.talons[digit].to_global(article.hook_tip(digit))
+				var p: Vector3 = claw.shadow.to_local(tip)
+				var mark := points[digit*4+3]
+				placed = placed and Vector2(p.x,p.z).distance_to(Vector2(mark.x,mark.y)) < 0.002
+	check(joined, "The flight membrane reaches the wrist across the full search and grab")
+	check(placed, "All five fingertips cast their own moving shadow with either effects setting")
+
 func verify_surface_events() -> void:
 	for kind: String in ["ignis", "cryo", "cryo_creature", "vespera", "xylo", "kharon", "kharon_walker"]:
 		var sector := kind.get_slice("_", 0)
@@ -435,6 +454,7 @@ func verify_surface_events() -> void:
 		game._physics_process(1.0 / 60.0)
 		check(events.kind == kind and events.warning() and events.effect.get_parent() == game.world, "%s starts a live, warned surface event" % kind)
 		if kind == "xylo":
+			verify_claw_projection(events.effect)
 			events.effect.advance_event(1.0, false)
 			var feint: float = events.effect.hold.y
 			var shadow: float = events.effect.eclipse

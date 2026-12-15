@@ -112,6 +112,7 @@ func run() -> void:
 	game.mode = game.Mode.PAUSE
 	game._refresh_cabin_hazards(1.0)
 	check(is_equal_approx(game.cabin_hazards.cabin_age, frozen_cabin_clock), "Pausing freezes cabin smoke and fire animation")
+	await check_damage_composite(game)
 	game.is_campaign = false
 	game._set_cockpit("", 2)
 	check(game.cockpit_foredeck.texture == null and game.hull_plate.text.is_empty() and game.cockpit_artwork.material == null and game.gun_level_displayed == 0, "Recovery clears the previous hull and its upgrades")
@@ -119,6 +120,112 @@ func run() -> void:
 	await process_frame
 	print("COCKPIT_COMPOSITE_FAILURES=", failures)
 	quit(failures)
+
+func capture_damage(view: SubViewport) -> Image:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	return view.get_texture().get_image()
+
+func check_damage_mask(ship: String, artwork: Image, marks: Image) -> void:
+	var sites: Vector4 = CabinHazards.FRAME_SITES[ship]
+	var glass := 0
+	var metal := 0
+	var overspill := 0
+	for y in range(0, 509, 2):
+		for x in range(0, artwork.get_width(), 2):
+			if marks.get_pixel(x, y).a < 0.024:
+				continue
+			if artwork.get_pixel(x, y).a < 0.08:
+				glass += 1
+				continue
+			var p := Vector2(x, y)
+			if minf(p.distance_to(Vector2(sites.x, sites.y)), p.distance_to(Vector2(sites.z, sites.w))) > 21:
+				overspill += 1
+			else:
+				metal += 1
+	check(glass > 260 and metal > 10 and overspill == 0, "%s fractures stay in the glazing and dents stay on the frame" % ship)
+
+func count_hot(image: Image, region: Rect2i) -> int:
+	var count := 0
+	for y in range(region.position.y, region.end.y):
+		for x in range(region.position.x, region.end.x):
+			var color := image.get_pixel(x, y)
+			count += int(color.r > 0.41 and color.g > 0.23 and color.a > 0.52)
+	return count
+
+func check_damage_composite(game: Node3D) -> void:
+	# Isolate the overlay at source resolution to inspect coverage without
+	# weather, animated instrument pixels or frame resampling.
+	var view := SubViewport.new()
+	view.size = Vector2i(CockpitInstruments.SOURCE_SIZE)
+	view.transparent_bg = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var artwork := TextureRect.new()
+	artwork.self_modulate.a = 0.0
+	view.add_child(artwork)
+	var cabin := CabinHazards.new()
+	artwork.add_child(cabin)
+	var state := FlightState.new()
+	state.configure_campaign(CampaignState.new())
+	state.hull = state.max_hull * 0.08
+	check(CabinHazards.CANOPY_DETAIL.get_image().has_mipmaps() and CabinHazards.SMOKE_FIRE_TEX.get_image().has_mipmaps(),
+		"Packed damage maps retain detail filtering at smaller resolutions")
+	for ship: String in CampaignState.SHIPS:
+		game._set_cockpit(ship)
+		artwork.texture = game.cockpit_artwork.texture
+		cabin.update_state(0.0, state, ship, true, false, false)
+		cabin.smoke_fire_layer.hide()
+		var marks := await capture_damage(view)
+		check_damage_mask(ship, artwork.texture.get_image(), marks)
+	game._set_cockpit("rook", 2)
+	artwork.texture = game.cockpit_artwork.texture
+	cabin.update_state(0.0, state, "rook", true, false, false)
+	check(cabin.canopy_material.get_shader_parameter(&"frame_tex") == artwork.texture, "The fitted shroud changes the fracture mask")
+	cabin.canopy_layer.hide()
+	var neutral := await capture_damage(view)
+	state.offset_velocity = Vector2(21, -7)
+	cabin.update_state(0.0, state, "rook", true, false, false)
+	cabin.canopy_layer.hide()
+	var banking := await capture_damage(view)
+	var high := Rect2i(30, 281, 280, 181)
+	check(neutral.get_region(high).get_data() != banking.get_region(high).get_data(), "Banking carries smoke across the upper glass")
+	check(count_hot(banking, Rect2i(136, 556, 48, 45)) > 40 and count_hot(banking, Rect2i(1180, 632, 56, 34)) > 30,
+		"Fire stays rooted in the port seal and starboard vent")
+	for key: String in CockpitInstruments.PANELS:
+		var corners := PackedVector2Array(CockpitInstruments.PANELS[key].corners)
+		var occupied := 0
+		for y in range(1, view.size.y, 9):
+			for x in range(1, view.size.x, 9):
+				if banking.get_pixel(x, y).a > 0.005 and Geometry2D.is_point_in_polygon(Vector2(x, y), corners):
+					occupied += 1
+		check(occupied == 0, "Smoke and fire leave the %s panel clear" % key)
+	state.offset_velocity = Vector2.ZERO
+	state.hull = state.max_hull * 0.48
+	cabin.update_state(1.04, state, "rook", true, false, false)
+	cabin.canopy_layer.hide()
+	var sparks := await capture_damage(view)
+	cabin.update_state(0.88, state, "rook", true, true, false)
+	cabin.canopy_layer.hide()
+	var held := await capture_damage(view)
+	check(sparks.get_data() == held.get_data(), "Pause freezes airborne debris and smoke pixels")
+	cabin.update_state(0.0, state, "rook", true, false, true)
+	cabin.canopy_layer.hide()
+	var quiet := await capture_damage(view)
+	# Sample the flying particles above the exposed copper in the seal.
+	var arc := Rect2i(81, 508, 143, 80)
+	check(count_hot(sparks, arc) > 4 and count_hot(quiet, arc) == 0 and quiet.get_used_rect().has_area(),
+		"Reduced effects remove electrical bursts while retaining smoke before ignition")
+	state.hull = state.max_hull * 0.10
+	cabin.update_state(0.0, state, "rook", true, false, true)
+	cabin.canopy_layer.hide()
+	var reduced_fire := await capture_damage(view)
+	cabin.update_state(0.63, state, "rook", true, false, true)
+	cabin.canopy_layer.hide()
+	var reduced_after := await capture_damage(view)
+	check(reduced_fire.get_data() == reduced_after.get_data() and count_hot(reduced_fire, arc) > 30,
+		"Reduced effects keep the fire visible and stop airborne embers and flicker")
+	view.free()
 
 func similar(a: Color, b: Color) -> bool:
 	return maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))) < 0.04

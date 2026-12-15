@@ -23,6 +23,8 @@ static var sea_indices_by_tier: Dictionary = {}
 static func _static_init() -> void:
 	for shader: Shader in [WATER, WATER_REFLECTION, WATER_ARRIVAL]:
 		shader.set_default_texture_parameter(&"sea_detail", preload("res://assets/ground/sea_detail.png"))
+		shader.set_default_texture_parameter(&"shelf_color", preload("res://assets/ground/thalassa_surface.png"))
+		shader.set_default_texture_parameter(&"cloud_atlas", preload("res://assets/ground/sector_sky.png"))
 
 static func is_frontier(sector: String) -> bool:
 	return sector in ["thalassa", "kharon"]
@@ -139,6 +141,7 @@ static func terrain_chunk(start: float, sector: String, branching: bool) -> Node
 				arches.append(GroundArt.seat_piers(arch, 12.0, sector, branching))
 	var chunk := GroundArt.finish_chunk(batch.build(), terrain, scenery, sector, start, branching)
 	GroundArt.add_landmarks(chunk, "ruin_arch", arches)
+	GroundArt.TerrainContact.new().build(chunk, sector, branching)
 	return VectorArt.remember_model(key, chunk) if start < VectorArt.TERRAIN_CACHE_CHUNKS * 128 else chunk
 
 static func _rigs(start: float, branching: bool) -> Array[Transform3D]:

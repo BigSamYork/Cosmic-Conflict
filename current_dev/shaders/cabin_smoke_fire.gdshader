@@ -1,218 +1,218 @@
 shader_type canvas_item;
-render_mode unshaded;
+render_mode unshaded, blend_premul_alpha;
 
 uniform sampler2D smoke_fire_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D frame_tex : source_color, repeat_disable, filter_linear;
+uniform vec2 seal_origin = vec2(157.0, 602.0);
 uniform float damage : hint_range(0.0, 1.0) = 0.0;
 uniform float cabin_time = 0.0;
 uniform float hit_flash : hint_range(0.0, 1.0) = 0.0;
 uniform vec2 sway = vec2(0.0);
 uniform bool reduced = false;
 
-float hash1(float n) {
-	return fract(sin(n * 127.1) * 43758.5453);
+void over(inout vec4 stack, vec3 tint, float opacity) {
+	stack = mix(stack, vec4(tint, 1.0), opacity);
 }
 
-// Evaluates one buoyant rising smoke + turbulent cabin fire vent plume.
-void eval_vent(
-	vec2 p,
-	vec2 origin,
-	float smoke_onset,
-	float fire_onset,
-	float scale_w,
-	float seed,
-	float t,
-	inout vec3 out_rgb,
-	inout float out_a
-) {
-	float smoke_lvl = clamp((damage - smoke_onset) / max(0.88 - smoke_onset, 0.1), 0.0, 1.0);
-	if (smoke_lvl <= 0.002) {
-		return;
+float hash(float n) {
+	return fract(15.713 * fract(0.194 * n) * (n + 0.321));
+}
+
+// Hot wire ejecta follow a short arc. The end of each streak is the
+// position a few milliseconds earlier, including the change in velocity.
+void sparks(inout vec4 stack, vec2 point, float clock, float seed, float scale) {
+	float burst = clock * 0.69 + seed;
+	float phase = fract(burst);
+	if (phase > 0.28 || point.y < -5.0 || point.y > 126.0 || abs(point.x) > 115.0) { return; }
+	float arc = smoothstep(0.0, 0.019, phase) * (1.0 - smoothstep(0.019, 0.083, phase));
+	float corona = exp(-length(point * vec2(0.71, 1.4)) * 0.17);
+	over(stack, vec3(0.76, 0.9, 1.0), arc * corona * scale * 0.86);
+	for (int i = 0; i < 7; i++) {
+		float id = seed * 11.0 + float(i) * 8.1 + mod(floor(burst), 23.0);
+		float age = phase / 0.69 - 0.057 * hash(id);
+		if (age < 0.0 || age > 0.34) { continue; }
+		vec2 velocity = vec2((hash(id + 2.1) - 0.5) * 532.0, 210.0 + hash(id + 3.9) * 310.0);
+		vec2 head = vec2(5.3 * (hash(id + 5.1) - 0.5), 0.0) + velocity * age;
+		head.y -= age * age * 844.0;
+		velocity.y -= 1688.0 * age;
+		vec2 trace = velocity * min(0.014, age);
+		vec2 delta = head - point;
+		float along = clamp(dot(delta, trace) / max(0.01, dot(trace, trace)), 0.0, 1.0);
+		float d = length(delta - trace * along);
+		float fade = 1.0 - smoothstep(0.054, 0.34, age);
+		float a = scale * fade * (1.0 - 0.76 * along);
+		vec3 tint = mix(vec3(1.0, 0.31, 0.046), vec3(0.86, 0.96, 1.0), fade * fade);
+		over(stack, tint, a * (0.87 * (1.0 - smoothstep(0.21, 1.18, d)) + 0.13 * exp(-d * 0.42)));
 	}
-	float fire_lvl = clamp((damage - fire_onset) / max(0.95 - fire_onset, 0.1), 0.0, 1.0);
+}
 
-	// Buoyant upward coordinates above vent origin (h >= 0 means above vent)
-	float h = origin.y - p.y;
-	if (h < -14.0) {
-		return;
+// Embers have much lower inertia. A few hot fragments ride the same
+// broad flow as the ash and darken as they travel away from the vent.
+void embers(inout vec4 stack, vec2 point, float clock, float seed, float heat, float ash) {
+	if (point.y < 0.0 || point.y > 244.0 || abs(point.x) > 122.0) { return; }
+	float smoke_age = clamp(point.y / 243.0, 0.0, 1.0);
+	float airborne = 1.0 - smoothstep(0.08, 1.0, smoke_age);
+	float soot = smoothstep(0.042, 0.25, ash) * airborne * (1.0 - smoothstep(27.0, 98.0, abs(point.x)));
+	over(stack, vec3(1.0, 0.51, 0.16), soot * heat * 0.64);
+	for (int i = 0; i < 8; i++) {
+		float id = float(i) + seed * 4.0;
+		float age = fract(clock * (0.54 + hash(id) * 0.7) + hash(id + 1.71));
+		float x = (hash(id + 8.8) - 0.5) * (11.0 + 123.0 * age);
+		x += age * 12.0 * sin(seed + age * 11.0 + id);
+		vec2 drift = vec2(x, age * mix(128.0, 240.0, hash(id + 2.43)));
+		float d = length((point - drift) * vec2(1.0, 0.66));
+		float life = smoothstep(0.01, 0.08, age) * (1.0 - smoothstep(0.28, 0.91, age));
+		vec3 tint = mix(vec3(1.0, 0.74, 0.27), vec3(0.92, 0.15, 0.02), sqrt(age));
+		over(stack, tint, heat * life * (1.0 - smoothstep(0.18, 1.59, d)));
 	}
-	float max_smoke_h = mix(145.0, 440.0, smoke_lvl);
-	if (h > max_smoke_h) {
-		return;
+}
+
+float tongue(vec2 q, float length_px, float width, float shear, vec2 flow) {
+	float y = clamp(q.y / length_px, 0.0, 1.0);
+	float bend = shear * y + (flow.y - 0.50) * width * (0.18 + y * 1.68);
+	float taper = width * (1.0 - 0.74 * y) * (0.94 + 0.24 * sin(y * PI));
+	float shape = 1.0 - abs(q.x - bend) / max(1.0, taper);
+	return (shape - y * 0.69 + (flow.x - 0.44) * (0.91 + y)) * (1.0 - smoothstep(0.7, 1.0, y));
+}
+
+void flame(inout vec4 stack, vec2 q, float seed, float clock, float heat, float flicker,
+		float width, float reach, float lod, float slats) {
+	float height = reach * (0.31 + 0.69 * heat) * flicker;
+	if (q.y < -2.0 || q.y > height || abs(q.x) > 4.5 * width) { return; }
+	vec2 uv = vec2(q.x + seed * 13.7, clock * 173.0 - q.y);
+	vec4 fold = textureLod(smoke_fire_tex, uv / vec2(156.0, 204.0), lod + 1.51);
+	vec4 tip = textureLod(smoke_fire_tex, uv * vec2(0.0121, 0.0091) + fold.rg * 0.078, lod + 2.57);
+	vec2 flow = vec2(0.61 * fold.b + 0.39 * tip.b, fold.r);
+	float fuel;
+	if (slats > 0.0) {
+		// Several smaller jets leave gaps between the grille vanes.
+		fuel = tongue(q - vec2(width * 0.48, 0.0), height, width * 0.91, 7.8, flow);
+		fuel = max(fuel, tongue(q + vec2(width * 0.59, 0.0), height * 0.57, width * 0.86, -6.0, tip.br));
+		fuel = max(fuel, tongue(q - vec2(width * 1.35, 0.0), height * 0.32, width * 0.65, -4.0, fold.bg));
+	} else {
+		fuel = tongue(q + vec2(width * 0.34, 0.0), height, width, -7.8, flow);
+		fuel = max(fuel, tongue(q - vec2(width * 0.85, 0.0), height * 0.67, width * 0.73, 10.0, tip.br));
+		fuel = max(fuel, tongue(q + vec2(width * 1.35, 0.0), height * 0.38, width * 0.47, -8.0, fold.bg));
 	}
+	float veil = smoothstep(0.012, 0.36, fuel) * smoothstep(-1.5, 2.6, q.y);
+	veil *= 1.0 - slats * (1.0 - smoothstep(0.0, 8.0, q.y));
+	float hot = clamp(fuel * 0.72 - max(q.y, 0.0) / height * 0.11, 0.0, 1.0);
+	vec3 color = mix(vec3(0.87, 0.14, 0.025), vec3(1.0, 0.57, 0.13), smoothstep(0.0, 0.41, hot));
+	color = mix(color, vec3(1.0, 0.89, 0.52), smoothstep(0.40, 0.78, hot));
+	float core = exp(-max(q.y, 0.0) / 17.0) * smoothstep(0.57, 0.89, hot);
+	color = mix(color, vec3(1.0, 0.982, 0.87), core);
+	over(stack, color, veil * smoothstep(0.0, 0.14, heat) * (0.53 + 0.46 * hot));
+}
 
-	// Inertial cockpit sway + natural thermal curl meander as plume rises
-	float rise_norm = clamp(h / max(max_smoke_h, 1.0), 0.0, 1.0);
-	float drift_x = sway.x * (0.28 * h) + sin(h * 0.022 - t * 1.7 + seed) * (8.0 + 26.0 * rise_norm);
-	float dx = p.x - (origin.x + drift_x);
+// Coaming seam, slatted vent and the narrower instrument brow have
+// different cross sections. The lower edge tracks the lip of each.
+void vent(inout vec4 stack, vec2 p, vec4 frame, vec2 origin, float pitch,
+		vec2 thresholds, vec3 extent, float seed, float clock, float lod) {
+	float smoke = clamp((damage - thresholds.x) / (0.89 - thresholds.x), 0.0, 1.0);
+	if (smoke <= 0.0) { return; }
+	float heat = clamp((damage - thresholds.y) / max(0.1, 0.96 - thresholds.y), 0.0, 1.0);
+	vec2 q = vec2(p.x - origin.x, origin.y - p.y);
+	q.y += pitch * q.x * (1.0 - smoothstep(6.0, 67.0, abs(q.y)));
+	bool brow = pitch == 0.0;
+	float width = extent.x;
+	float rise = extent.y * (0.52 + 0.48 * smoke);
+	float flicker = reduced ? 0.94 : 0.94 + 0.092 * sin(13.3 * clock + seed) * cos(19.1 * clock - seed);
+	float h = max(0.0, q.y);
+	float t = h / rise;
+	if (q.y < -68.0 || t > 1.0 || abs(q.x) > 394.0) { return; }
+	float alpha = smoothstep(-1.8, 6.0, q.y);
 
-	// Plume widens with height
-	float smoke_half_w = scale_w * (0.42 + 1.85 * pow(max(h + 10.0, 0.0) / 160.0, 0.78));
-	if (abs(dx) > smoke_half_w * 1.45) {
-		return;
-	}
-
-	// Multi-octave upward-advected GIMP smoke/fire turbulence
-	vec2 uv_s1 = vec2((dx + seed * 37.0) / 210.0, (p.y + t * 62.0) / 210.0);
-	vec2 uv_s2 = vec2((dx * 1.7 - seed * 19.0) / 135.0 + 0.08 * sin(t * 0.9), (p.y * 1.5 + t * 98.0) / 135.0);
-	vec4 s1 = texture(smoke_fire_tex, uv_s1);
-	vec4 s2 = texture(smoke_fire_tex, uv_s2);
-	// Offset sample above-left for volumetric self-shadow gradient
-	vec4 s_lit = texture(smoke_fire_tex, uv_s1 + vec2(-0.035, -0.045));
-
-	float radial_falloff = 1.0 - smoothstep(smoke_half_w * 0.25, smoke_half_w * (1.05 + 0.28 * s1.g), abs(dx));
-	float base_in = smoothstep(-12.0, 10.0, h);
-	float top_fade = 1.0 - smoothstep(max_smoke_h * 0.48, max_smoke_h, h);
-
-	float turb_smoke = mix(s1.r, s2.g, 0.42);
-	float smoke_density = radial_falloff * base_in * top_fade * smoothstep(0.20, 0.72, turb_smoke) * (0.48 + 0.46 * smoke_lvl);
-
-	// Volumetric lighting on the smoke cloud:
-	// - Crisp cool cabin/sky rim on upper-left billowing folds so smoke reads against dark space
-	// - Console cyan bounce near bottom
-	// - Intense flickering orange under-lighting when cabin fire ignites!
-	float self_lit = clamp((turb_smoke - s_lit.r) * 2.6 + 0.52, 0.0, 1.0);
-	vec3 smoke_dark = mix(vec3(0.08, 0.095, 0.115), vec3(0.04, 0.04, 0.048), fire_lvl);
-	vec3 smoke_bright = vec3(0.44, 0.50, 0.56);
-	vec3 smoke_col = mix(smoke_dark, smoke_bright, self_lit * 0.74 + rise_norm * 0.22);
-	// Console cyan glow at base when no fire yet
-	smoke_col += vec3(0.09, 0.26, 0.32) * exp(-max(h, 0.0) / 54.0) * (1.0 - fire_lvl * 0.65);
-
-	float flicker = reduced ? 0.85 : (0.76 + 0.24 * sin(t * 17.0 + seed * 3.0) * cos(t * 29.0 - seed));
-	if (fire_lvl > 0.005) {
-		float fire_glow_reach = exp(-max(h, 0.0) / (85.0 + 115.0 * fire_lvl)) * exp(-abs(dx) / (scale_w * 1.6));
-		smoke_col += vec3(1.0, 0.40, 0.07) * fire_glow_reach * fire_lvl * flicker * 1.35;
-	}
-
-	// Blend smoke first
-	if (smoke_density > 0.004) {
-		float sa = clamp(smoke_density, 0.0, 0.86);
-		float new_a = sa + out_a * (1.0 - sa);
-		out_rgb = (smoke_col * sa + out_rgb * out_a * (1.0 - sa)) / max(new_a, 0.0001);
-		out_a = new_a;
-	}
-
-	// Intermittent electrical short-circuit sparks before & during fire (`damage > 0.44`)
-	if (!reduced && damage > 0.44 && h >= -4.0 && h < 95.0) {
-		float spark_burst = smoothstep(0.76, 0.96, sin(t * 7.3 + seed * 5.1) * cos(t * 11.9 - seed * 2.3)) + hit_flash * 0.8;
-		if (spark_burst > 0.05) {
-			vec2 uv_sp = vec2((dx + seed * 17.0) / 96.0, (p.y + t * 185.0) / 96.0);
-			float sp_tex = texture(smoke_fire_tex, uv_sp).a;
-			float sp_env = (1.0 - smoothstep(0.0, scale_w * 0.85, abs(dx))) * (1.0 - smoothstep(18.0, 92.0, h));
-			float spark = smoothstep(0.55, 0.92, sp_tex) * sp_env * clamp(spark_burst, 0.0, 1.0);
-			if (spark > 0.02) {
-				vec3 sp_col = mix(vec3(1.0, 0.68, 0.22), vec3(0.68, 0.92, 1.0), step(0.5, hash1(seed + floor(t * 12.0))));
-				out_rgb = mix(out_rgb, sp_col, clamp(spark, 0.0, 0.95));
-				out_a = max(out_a, spark * 0.92);
-			}
+	if (!brow && frame.a > 0.92 && h < 92.0 && abs(q.x) < 132.0) {
+		// Retain the occlusion between grille slats and let exposed
+		// bevels reflect more of the fire than recessed rubber.
+		float light = dot(frame.rgb, vec3(0.24, 0.63, 0.13));
+		float response = clamp(0.23 + 2.05 * light, 0.0, 1.0);
+		float spill = exp(-length(q * vec2(0.75, 1.0)) / 36.0);
+		spill *= 1.0 - smoothstep(51.0, 67.0, abs(q.y));
+		spill *= 1.0 - smoothstep(87.0, 131.0, abs(q.x));
+		over(stack, vec3(1.0, 0.465, 0.11), response * spill * heat * 0.94 * flicker);
+		if (pitch < 0.4 && abs(q.x) < 32.0 && abs(q.y) < 16.0) {
+			// The narrow wiring duct has opened along the rubber seal.
+			float lip = q.y + 0.76 * sin(0.7 * q.x) + 0.32 * sin(q.x * 2.4);
+			float rim = length(vec2(q.x / 23.0, lip / 4.1));
+			float split = 1.0 - smoothstep(0.73, 1.09, rim);
+			float cable = (1.0 - smoothstep(0.21, 1.63, abs(lip + 0.2 * q.x))) * split;
+			float metal = (1.0 - smoothstep(0.08, 0.26, abs(rim - 1.0))) * smoothstep(0.06, 3.7, -lip);
+			vec3 copper = mix(vec3(0.048, 0.036, 0.038), vec3(0.81, 0.32, 0.092), cable);
+			copper += vec3(0.45, 0.29, 0.19) * metal;
+			over(stack, copper, smoothstep(0.0, 0.19, smoke) * max(split, metal));
 		}
 	}
+	if (q.y < -2.0) { return; }
 
-	// Realistic Turbulent Cabin Fire (`fire_lvl > 0.0`)!
-	if (fire_lvl > 0.005) {
-		float flame_h = mix(42.0, 152.0, fire_lvl) * (0.90 + 0.10 * flicker);
-		if (h >= -10.0 && h < flame_h * 1.18) {
-			float fh = clamp((h + 8.0) / max(flame_h, 1.0), 0.0, 1.2);
-			// Buoyant teardrop flame width: broad at base, tapering to licking tongues at tip
-			float fw = scale_w * (0.58 * sin(clamp(fh * 1.35 + 0.22, 0.0, 3.14159)) + 0.14 * (1.0 - fh)) * (0.55 + 0.45 * fire_lvl);
-			vec2 uv_f1 = vec2((dx + seed * 23.0) / 108.0, (p.y + t * 156.0) / 118.0);
-			vec2 uv_f2 = vec2((dx * 1.9 - seed * 41.0) / 74.0, (p.y * 1.7 + t * 235.0) / 82.0);
-			float f_n1 = texture(smoke_fire_tex, uv_f1).b;
-			float f_n2 = texture(smoke_fire_tex, uv_f2).b;
-			float f_turb = f_n1 * 0.62 + f_n2 * 0.38;
+	// Thermal curl moves more slowly than the flame. Both densities
+	// broaden from a fixed opening, then follow flight-induced shear.
+	vec2 drift = reduced ? vec2(0.0) : sway;
+	float travel = h * (1.0 + 0.26 * drift.y);
+	float wobble = sin(travel * 0.016 - clock * 1.4 + seed);
+	float side = drift.x * travel * 0.62 + wobble * (0.035 + 0.085 * t) * travel;
+	float x = q.x - side;
+	float plume = width * 1.35 + travel * (0.21 + 0.086 * t);
+	if (abs(x) > max(plume * 1.43, 126.0)) { return; }
 
-			float core_shape = 1.0 - abs(dx) / max(fw, 2.5);
-			// Erode outer & upper edges with upward-licking turbulent flame tongues
-			float heat_val = core_shape + (f_turb - 0.48) * (0.75 + 0.85 * fh) - pow(max(fh, 0.0), 1.55) * 0.68;
-			float flame_mask = smoothstep(0.04, 0.34, heat_val) * smoothstep(-10.0, 2.0, h);
+	vec2 uv = vec2(x + seed * 61.3, clock * 78.0 - travel) / 279.0;
+	vec4 roll = textureLod(smoke_fire_tex, uv, lod + 0.88);
+	vec2 fine_uv = uv * vec2(1.74, 1.83) + vec2(0.048, 0.18) * clock + roll.rg * 0.074;
+	vec4 edge = textureLod(smoke_fire_tex, fine_uv, lod + 1.84);
+	float shade = textureLod(smoke_fire_tex, uv + vec2(-0.023, -0.034), lod + 1.2).r;
+	float density = 0.67 * roll.r + 0.19 * edge.g + 0.14 * edge.r;
+	float radial = abs(x + (roll.g - 0.5) * plume * 0.61) / plume;
+	float volume = (1.0 - smoothstep(0.03, 1.17, radial)) * (1.0 - smoothstep(0.39, 0.98, t));
+	float source = exp(-h / 35.0 - abs(x) / (width * 0.82));
+	float veil = min(1.0, smoothstep(0.085, 0.76, density) * volume + source * 0.58) * alpha;
+	veil *= smoothstep(0.0, 0.35, smoke) * (0.39 + smoke * 0.32);
+	float light = clamp(0.44 + 1.62 * (density - shade) + t * 0.34, 0.0, 1.0);
+	vec3 grey = mix(vec3(0.067, 0.075, 0.087), vec3(0.48, 0.51, 0.54), light);
+	grey *= 1.0 - heat * (0.23 + 0.23 * density);
+	float bounce = exp(-h / 105.0 - abs(x) / (2.6 * width)) * heat * flicker;
+	grey += vec3(0.97, 0.41, 0.078) * bounce;
+	over(stack, grey, veil);
 
-			if (flame_mask > 0.005) {
-				// True blackbody temperature color ramp:
-				// deep cherry-red tip -> rich orange body -> incandescent yellow-white core
-				float temp = clamp(heat_val * 1.28, 0.0, 1.0);
-				vec3 c_red = vec3(0.76, 0.09, 0.015);
-				vec3 c_org = vec3(1.00, 0.44, 0.05);
-				vec3 c_yel = vec3(1.00, 0.84, 0.34);
-				vec3 c_wht = vec3(1.00, 0.98, 0.88);
-				vec3 fire_col = mix(c_red, c_org, smoothstep(0.0, 0.36, temp));
-				fire_col = mix(fire_col, c_yel, smoothstep(0.36, 0.72, temp));
-				fire_col = mix(fire_col, c_wht, smoothstep(0.72, 0.98, temp));
-
-				float fa = clamp(flame_mask * (0.78 + 0.22 * temp), 0.0, 0.97);
-				// Additive-leaning emissive blend over dark smoke
-				out_rgb = mix(out_rgb, fire_col, fa);
-				out_a = max(out_a, fa);
-			}
-
-			// Rising incandescent glowing embers carried in the hot updraft
-			if (!reduced && h > 8.0) {
-				vec2 uv_em = vec2((dx * 0.9 + sin(t * 2.4 + h * 0.05) * 14.0) / 88.0, (p.y + t * 210.0) / 88.0);
-				float em = texture(smoke_fire_tex, uv_em).a;
-				float ember_m = smoothstep(0.62, 0.94, em) * (1.0 - smoothstep(0.0, scale_w * 0.95, abs(dx))) * (1.0 - fh * 0.85) * fire_lvl;
-				if (ember_m > 0.02) {
-					out_rgb = mix(out_rgb, vec3(1.0, 0.76, 0.28), clamp(ember_m, 0.0, 1.0));
-					out_a = max(out_a, ember_m * 0.95);
-				}
-			}
+	if (heat > 0.0) {
+		vec2 tongue_axis = vec2(q.x - side * 0.61, q.y);
+		float slats = pitch > 0.4 ? 0.23 + 0.72 * smoothstep(0.09, 0.26, frame.g) : 0.0;
+		flame(stack, tongue_axis, seed, clock, heat, flicker, width, extent.z, lod, slats);
+		if (!reduced) {
+			embers(stack, vec2(x, q.y), clock, seed, heat, edge.a);
+		}
+	}
+	if (!reduced && damage > 0.44) {
+		float ignite = smoothstep(0.44, 0.54, damage);
+		sparks(stack, q, clock, seed, ignite);
+		if (hit_flash > 0.03) {
+			sparks(stack, q, (1.0 - hit_flash) * 0.35, 7.0, hit_flash * ignite);
 		}
 	}
 }
 
 void fragment() {
-	if (damage <= 0.18) {
-		discard;
-	}
+	if (damage <= 0.18) { discard; }
 	vec2 p = UV * vec2(1376.0, 768.0);
-	float t = reduced ? 1.5 : cabin_time;
-
-	// Keep the 6 MFD/combiner screen interiors unobstructed so critical readouts stay legible
-	bool in_combiner = p.x > 504.0 && p.x < 871.0 && p.y > 98.0 && p.y < 188.0;
-	bool in_lower_screens = p.y > 596.0 && p.x > 240.0 && p.x < 1135.0;
-	float screen_guard = in_combiner ? 0.22 : (in_lower_screens ? 0.18 : 1.0);
-	// Keep central aiming crosshair clear of thick fire/smoke
-	float sight_guard = smoothstep(75.0, 175.0, length(p - vec2(688.0, 384.0)));
-
-	vec3 col = vec3(0.0);
-	float alpha = 0.0;
-
-	// Vent 1: Port outer sill / power bus junction (starts smoking at 20% missing hull, ignites at 58%)
-	eval_vent(p, vec2(184.0, 616.0), 0.20, 0.58, 62.0, 3.7, t, col, alpha);
-	// Vent 2: Starboard outer sill / coolant manifold (starts smoking at 26% missing hull, ignites at 64%)
-	eval_vent(p, vec2(1192.0, 612.0), 0.26, 0.64, 64.0, 11.9, t * 1.04, col, alpha);
-	// Vent 3: Port inboard weapon shroud seam (starts smoking at 38% missing hull, ignites at 74%)
-	eval_vent(p, vec2(436.0, 566.0), 0.38, 0.74, 46.0, 23.4, t * 0.96, col, alpha);
-	// Vent 4: Starboard inboard weapon shroud seam (starts smoking at 44% missing hull, ignites at 80%)
-	eval_vent(p, vec2(940.0, 566.0), 0.44, 0.80, 44.0, 37.8, t * 1.08, col, alpha);
-
-	// Overhead cabin smoke haze pooling subtly along the upper canopy crown under heavy damage
-	if (damage > 0.36 && p.y < 135.0) {
-		vec2 uv_top = vec2((p.x + t * 18.0) / 340.0, (p.y - t * 8.0) / 180.0);
-		float crown_smoke = texture(smoke_fire_tex, uv_top).r;
-		float haze = (1.0 - smoothstep(18.0, 132.0, p.y)) * smoothstep(0.32, 0.82, crown_smoke) * clamp((damage - 0.36) / 0.55, 0.0, 1.0) * 0.36;
-		vec3 haze_col = mix(vec3(0.10, 0.12, 0.15), vec3(0.38, 0.20, 0.10), clamp((damage - 0.62) * 2.0, 0.0, 0.65));
-		float new_a = haze + alpha * (1.0 - haze);
-		if (new_a > 0.0001) {
-			col = (haze_col * haze + col * alpha * (1.0 - haze)) / new_a;
-			alpha = new_a;
-		}
-	}
-
-	// Warm flickering firelight spill across the lower console metal rim when cabin fire is burning
-	float fire_spill = clamp((damage - 0.60) / 0.35, 0.0, 1.0);
-	if (fire_spill > 0.01 && p.y > 540.0 && !in_lower_screens) {
-		float flicker = reduced ? 0.8 : (0.72 + 0.28 * sin(t * 19.0) * cos(t * 27.0 + 1.1));
-		float d_port = exp(-length(p - vec2(196.0, 588.0)) / 155.0);
-		float d_stbd = exp(-length(p - vec2(1176.0, 584.0)) / 155.0);
-		float glow = (d_port + d_stbd) * fire_spill * flicker * 0.28;
-		float new_a = glow + alpha * (1.0 - glow);
-		if (new_a > 0.0001) {
-			col = (vec3(1.0, 0.42, 0.08) * glow + col * alpha * (1.0 - glow)) / new_a;
-			alpha = new_a;
-		}
-	}
-
-	alpha *= screen_guard * mix(0.25, 1.0, sight_guard);
-	if (alpha < 0.005) {
+	vec2 span = fwidth(p);
+	float lod = log2(max(0.16, max(span.x, span.y)));
+	// Leave the optics and the six projected readouts clear at all times.
+	float side = min(p.x, 1376.0 - p.x);
+	vec2 panel = vec2(side, p.y) - vec2(326.5, 660.0);
+	vec2 screen = vec2(dot(panel, vec2(0.921, -0.39)), dot(panel, vec2(0.39, 0.921)));
+	if (side > 600.0 || (side > 468.0 && p.y < 214.0) ||
+			(side > 425.0 && p.y > 607.0) || (abs(screen.x) < 68.0 && abs(screen.y) < 66.0)) {
 		discard;
 	}
-	COLOR = vec4(col, alpha);
+	vec4 frame = texture(frame_tex, UV);
+	float time = reduced ? 1.64 : cabin_time;
+	vec4 stack = vec4(0.0);
+	vent(stack, p, frame, seal_origin, 0.371, vec2(0.18, 0.60),
+		vec3(15.7, 496.0, 157.0), 1.36, time, lod);
+	vent(stack, p, frame, vec2(1206.0, 668.0), 0.422, vec2(0.32, 0.72),
+		vec3(20.6, 447.0, 118.0), 3.85, time * 0.82, lod);
+	vent(stack, p, frame, vec2(498.0, 593.0), 0.0, vec2(0.53, 1.0),
+		vec3(9.7, 213.0, 0.0), 5.52, time * 0.63, lod);
+	stack *= 1.0 - smoothstep(529.0, 600.0, side);
+	if (stack.a < 0.004) { discard; }
+	COLOR = stack;
 }

@@ -287,8 +287,10 @@ static func terrain_chunk(start: float, branching: bool = false, icy: bool = fal
 		var size := Vector3(1.0, 0.72 + (i % 3) * 0.36, 1.0)
 		scenery.append(GroundArt.placement(center, size, travel * 0.47))
 	var station: Vector3 = ground_point(-28.0 if branching or int(start / CHUNK_LENGTH) % 2 == 0 else 28.0, start + 64.0)
+	station.y = GroundArt.surface_height(station, GroundArt.surface_plane(station, "ignis", branching))
 	var chunk := _canyon_chunk(start, branching, false, scenery)
 	GroundArt.add_landmarks(chunk, "canyon_substation", [GroundArt.placement(station, Vector3.ONE)])
+	GroundArt.TerrainContact.new().build(chunk, "ignis", branching)
 	return remember_model(key, chunk) if start < TERRAIN_CACHE_CHUNKS * CHUNK_LENGTH else chunk
 
 static func _ice_chunk(start: float, branching: bool) -> Node3D:
@@ -308,4 +310,5 @@ static func _ice_chunk(start: float, branching: bool) -> Node3D:
 		var height := (18.0 + i % 4 * 7) / 22.0
 		scenery.append(GroundArt.placement(at, Vector3(1, height, 1), travel * 0.23))
 	var chunk := _canyon_chunk(start, branching, true, scenery)
+	GroundArt.TerrainContact.new().build(chunk, "cryo", branching)
 	return remember_model(key, chunk) if start < TERRAIN_CACHE_CHUNKS * CHUNK_LENGTH else chunk

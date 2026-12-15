@@ -119,6 +119,7 @@ static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 		cap.material_override = GroundArt.materials["xylo"]
 		chunk.add_child(cap)
 	_add_sedge_banks(chunk, start, branching)
+	GroundArt.TerrainContact.new().build(chunk, "xylo", branching)
 	return VectorArt.remember_model(key, chunk) if start < VectorArt.TERRAIN_CACHE_CHUNKS * VectorArt.CHUNK_LENGTH else chunk
 
 static func _burrow_cell(terrain: GeometryBatch, cap: GeometryBatch, corners: PackedVector3Array) -> void:

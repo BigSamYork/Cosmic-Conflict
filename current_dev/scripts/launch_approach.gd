@@ -35,7 +35,6 @@ var air_depth := 0.0
 var local_air := 0.0
 var streaks: MultiMeshInstance3D
 var streak_material: ShaderMaterial
-var star_positions := PackedVector3Array()
 var age: float = 0.0
 var star_travel: float = 0.0
 var ground_shaders: Array[ShaderMaterial] = []
@@ -53,24 +52,26 @@ func _ready() -> void:
 	if ATMOSPHERES.has(sector):
 		_build_entry_effects()
 	planet.hide()
-	var unit: MeshInstance3D = VectorArt.lines(PackedVector3Array([Vector3.ZERO, Vector3.BACK]), VectorArt.CYAN)
-	streak_material = unit.material_override.duplicate()
+	streak_material = ShaderMaterial.new()
+	streak_material.shader = preload("res://shaders/transit_stars.gdshader")
 	var instances := MultiMesh.new()
 	instances.transform_format = MultiMesh.TRANSFORM_3D
-	instances.mesh = unit.mesh
-	instances.instance_count = 128
+	instances.use_colors = true
+	instances.use_custom_data = true
+	instances.mesh = QuadMesh.new()
+	instances.instance_count = 272
+	instances.custom_aabb = AABB(Vector3(-116, -116, -480), Vector3(232, 232, 480))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 27117
+	for i in instances.instance_count:
+		instances.set_instance_transform(i, Transform3D.IDENTITY)
+		instances.set_instance_color(i, Color.WHITE)
+		instances.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
 	streaks = MultiMeshInstance3D.new()
 	streaks.multimesh = instances
 	streaks.material_override = streak_material
 	streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(streaks)
-	unit.free()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 27117
-	for _i in range(instances.instance_count):
-		var angle: float = rng.randf_range(0, TAU)
-		var radius: float = rng.randf_range(18, 75)
-		star_positions.append(Vector3(cos(angle) * radius, sin(angle) * radius, rng.randf_range(0, 400)))
 	streaks.hide()
 
 static func air_shell(destination: String) -> MeshInstance3D:
@@ -139,7 +140,7 @@ func configure(station_frame: Transform3D) -> void:
 	descent_frame = ground_course * Transform3D(Basis.looking_at(Vector3(0, -0.65, -1).normalized()), Vector3(0, 1600, 2000))
 	planet.global_transform = ground_course * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * PLANET_RADIUS), Vector3(0, -PLANET_RADIUS - SURFACE_CLEARANCE, 0))
 
-func attach_ground(ground: Node3D, horizon: Node3D = null) -> void:
+func attach_ground(ground: Node3D, horizon: Node3D = null, haze := Color("#263849")) -> void:
 	var copies: Dictionary = {}
 	for child in ground.find_children("*", "GeometryInstance3D", true, false):
 		var geometry := child as GeometryInstance3D
@@ -177,6 +178,7 @@ func attach_ground(ground: Node3D, horizon: Node3D = null) -> void:
 			material.set_shader_parameter("arrival_radius", PLANET_RADIUS)
 			material.set_shader_parameter("arrival_clearance", SURFACE_CLEARANCE)
 			material.set_shader_parameter("arrival_curvature", 1.0)
+			material.set_shader_parameter("arrival_haze", haze)
 			ground_shaders.append(material)
 			copies[original] = material
 		var mesh: Mesh = geometry.mesh if geometry is MeshInstance3D else null
@@ -258,14 +260,9 @@ func advance(delta: float, intensity: float, planet_reveal: float, ground_reveal
 	streaks.global_transform = camera_frame
 	streaks.visible = intensity > 0.001
 	streak_material.set_shader_parameter("effect_opacity", intensity)
-	streak_material.set_shader_parameter("halo_strength", VectorArt.line_material.get_shader_parameter("halo_strength"))
-	streak_material.set_shader_parameter("stroke_width", VectorArt.line_material.get_shader_parameter("stroke_width"))
 	if streaks.visible:
-		star_travel += delta * (250 + intensity * 800)
-		for i in range(star_positions.size()):
-			var at: Vector3 = star_positions[i]
-			at.z = -fposmod(at.z - star_travel, 400) - 8
-			streaks.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3(1, 1, 3 + intensity * 35)), at))
+		star_travel = fposmod(star_travel + delta * (150.0 + intensity * 465.0), 370.0)
+		streak_material.set_shader_parameter("travel", star_travel)
 
 static func _planet_model(destination: String = "ignis") -> Node3D:
 	assert(SectorCatalog.NAMES.has(destination), "Unknown arrival planet: " + destination)

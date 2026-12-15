@@ -266,64 +266,7 @@ def build_hull_grime_and_blasters():
     )
 
 
-def build_canopy_and_cabin_maps():
-    w, h = 512, 512
-    # 1. Canopy Damage Detail Map (512x512 seamless RGBA)
-    facet = solid_noise_gray(w, h, 3101, 9, 15.0, 15.0, turbulent=True)
-    frost = solid_noise_gray(w, h, 3102, 11, 16.0, 16.0, turbulent=False)
-
-    img_craze = Gimp.Image.new(w, h, Gimp.ImageBaseType.RGB)
-    lay_craze = Gimp.Layer.new(img_craze, "craze", w, h, Gimp.ImageType.RGBA_IMAGE, 100.0, Gimp.LayerMode.NORMAL)
-    img_craze.insert_layer(lay_craze, None, 0)
-    apply_gegl(lay_craze, "gegl:noise-solid", tileable=True, turbulent=True, seed=3103, detail=8, x_size=16.0, y_size=16.0)
-    apply_gegl(lay_craze, "gegl:motion-blur-linear", length=14.0, angle=35.0)
-    craze = bytearray(lay_craze.get_buffer().get(Gegl.Rectangle.new(0, 0, w, h), 1.0, "Y' u8", Gegl.AbyssPolicy.LOOP))
-    img_craze.delete()
-
-    soot = solid_noise_gray(w, h, 3104, 6, 6.0, 6.0, turbulent=True)
-    rgba_canopy = bytearray(w * h * 4)
-    for i in range(w * h):
-        j = i * 4
-        rgba_canopy[j] = facet[i]
-        rgba_canopy[j + 1] = frost[i]
-        rgba_canopy[j + 2] = craze[i]
-        rgba_canopy[j + 3] = soot[i]
-    save_rgba_via_gimp(RUNTIME_TEX / "canopy_damage_detail.png", w, h, bytes(rgba_canopy))
-
-    # 2. Cabin Smoke & Fire Turbulence Atlas (512x512 seamless RGBA)
-    # R: billowing smoke puffs; G: fine curling smoke wisps; B: turbulent flame tongues; A: hot ember clusters
-    puff_low = solid_noise_gray(w, h, 4101, 6, 4.0, 4.0, turbulent=False)
-    puff_hi = solid_noise_gray(w, h, 4102, 9, 9.0, 9.0, turbulent=True)
-
-    img_wisp = Gimp.Image.new(w, h, Gimp.ImageBaseType.RGB)
-    lay_wisp = Gimp.Layer.new(img_wisp, "wisp", w, h, Gimp.ImageType.RGBA_IMAGE, 100.0, Gimp.LayerMode.NORMAL)
-    img_wisp.insert_layer(lay_wisp, None, 0)
-    apply_gegl(lay_wisp, "gegl:noise-solid", tileable=True, turbulent=True, seed=4103, detail=8, x_size=10.0, y_size=6.0)
-    apply_gegl(lay_wisp, "gegl:motion-blur-linear", length=18.0, angle=90.0)
-    wisp = bytearray(lay_wisp.get_buffer().get(Gegl.Rectangle.new(0, 0, w, h), 1.0, "Y' u8", Gegl.AbyssPolicy.LOOP))
-    img_wisp.delete()
-
-    img_flame = Gimp.Image.new(w, h, Gimp.ImageBaseType.RGB)
-    lay_flame = Gimp.Layer.new(img_flame, "flame", w, h, Gimp.ImageType.RGBA_IMAGE, 100.0, Gimp.LayerMode.NORMAL)
-    img_flame.insert_layer(lay_flame, None, 0)
-    apply_gegl(lay_flame, "gegl:noise-solid", tileable=True, turbulent=True, seed=4104, detail=8, x_size=11.0, y_size=4.5)
-    apply_gegl(lay_flame, "gegl:motion-blur-linear", length=14.0, angle=90.0)
-    flame = bytearray(lay_flame.get_buffer().get(Gegl.Rectangle.new(0, 0, w, h), 1.0, "Y' u8", Gegl.AbyssPolicy.LOOP))
-    img_flame.delete()
-
-    ember_raw = solid_noise_gray(w, h, 4105, 10, 16.0, 16.0, turbulent=False)
-    rgba_sf = bytearray(w * h * 4)
-    for i in range(w * h):
-        j = i * 4
-        # Billowing puff = smooth base modulated by turbulent folds
-        puff = int(puff_low[i] * 0.65 + (255 - puff_hi[i]) * 0.35)
-        rgba_sf[j] = max(0, min(255, puff))
-        rgba_sf[j + 1] = wisp[i]
-        rgba_sf[j + 2] = flame[i]
-        # Sharp isolated bright sparks where ember_raw > 188; keep alpha >= 1 so PNG preserves RGB turbulence
-        sp = max(1, min(255, (ember_raw[i] - 188) * 4))
-        rgba_sf[j + 3] = sp
-    save_rgba_via_gimp(RUNTIME_TEX / "cabin_smoke_fire.png", w, h, bytes(rgba_sf))
+# The fracture and combustion atlases are built by tools/build_cabin_damage.py.
 
 
 def build_oil_and_completion_maps():
@@ -570,8 +513,6 @@ if not (WORK_TEX / "cockpit_grime.png").exists():
     build_cockpit_base_maps()
 if not (RUNTIME_TEX / "hull_blaster_scars.png").exists():
     build_hull_grime_and_blasters()
-if not (RUNTIME_TEX / "cabin_smoke_fire.png").exists():
-    build_canopy_and_cabin_maps()
 if not (RUNTIME_TEX / "hangar_oil_pool.png").exists():
     build_oil_and_completion_maps()
 build_intro_photoreal_maps()

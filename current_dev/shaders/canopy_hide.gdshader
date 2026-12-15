@@ -37,7 +37,7 @@ void fragment() {
 	float texture_weight = 0.69+0.36*mottle+0.22*grain+filtered*(0.22*pore-0.11);
 	vec3 flesh = mix(vec3(0.047,0.027,0.021),vec3(0.226,0.101,0.068),mottle);
 	flesh *= 1.0-0.19*dark;
-	vec3 shell = mix(vec3(0.042,0.029,0.017),vec3(0.148,0.113,0.067),mottle);
+	vec3 shell = mix(vec3(0.034,0.022,0.012),vec3(0.144,0.119,0.076),mottle);
 	shell *= 0.74+0.28*UV.y+0.045*crinkle+striae;
 	vec3 keratin = mix(vec3(0.039,0.026,0.021),vec3(0.547,0.414,0.247),
 		smoothstep(0.063,0.93,UV.y+0.19*(mottle-0.5)))*(0.81+striae+0.24*grain);
@@ -49,11 +49,20 @@ void fragment() {
 	float rib = abs(sin(PI*UV.x));
 	float thin = smoothstep(0.0,0.46,rib)*smoothstep(0.015,0.61,UV.y);
 	float depth = (0.29+0.71*thin)*(1.0-0.24*dark);
+	float bay = floor(UV.x);
+	float origin = 0.13+0.171*sin(4.32*bay);
+	float path = UV.y-origin;
+	float line = fract(UV.x)-0.61*path+0.078*(mottle-0.5)+0.024*(grain-0.5);
+	float aa = max(0.003,fwidth(UV.x));
+	float cord = (1.0-smoothstep(0.001,0.005+aa,abs(line)))*(1.0-smoothstep(0.21,0.84,path));
+	float branch = (1.0-smoothstep(0.0,0.003+aa,abs(line+0.32*(path-0.27))));
+	branch *= smoothstep(0.24,0.29,path)*(1.0-smoothstep(0.32,0.73,path));
+	depth *= 1.0-0.26*max(cord,branch)*min(1.0,0.023/aa);
 	vec3 web = mix(vec3(0.036,0.016,0.014),vec3(0.175,0.077,0.038),depth);
 	pigment = mix(pigment,web,membrane);
 	pigment *= texture_weight*(0.48+0.52*occlusion);
 
-	float relief = 0.042*grain+0.017*mottle+(0.013*pore+0.005*dark)*filtered;
+	float relief = 0.029*grain+0.013*mottle+(0.009*pore+0.005*dark)*filtered;
 	relief += hard*(0.044*striae+0.004*crinkle);
 	vec3 n = skin_normal(VERTEX,normalize(NORMAL),relief/(scale+membrane));
 	vec3 key = normalize((VIEW_MATRIX*vec4(sector_key,0.0)).xyz);

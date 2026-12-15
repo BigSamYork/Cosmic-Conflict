@@ -3,6 +3,15 @@ uniform mat4 arrival_world_to_ground;
 uniform float arrival_radius = 4000.0;
 uniform float arrival_clearance = 80.0;
 uniform float arrival_curvature = 0.0;
+uniform vec4 arrival_haze : source_color = vec4(0.15, 0.22, 0.29, 1.0);
+
+// The curved, distant shell looks through a longer path of air. The term
+// falls to zero before control returns to the level-flight material.
+float arrival_mist(float depth, float coverage) {
+	float distant = smoothstep(110.0, 810.0, depth);
+	float veil = 0.39 * (1.0 - smoothstep(0.05, 0.94, coverage));
+	return arrival_curvature * (veil + (0.94 - veil) * distant);
+}
 
 // A stable screen-space sample lets opaque objects fade into the descent
 // without stamping a repeating checkerboard across their silhouettes.
