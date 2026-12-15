@@ -3,14 +3,15 @@ extends RefCounted
 ## Release a full native game fixture after the final image and sound assertions.
 static func close_game(game: Node3D) -> void:
 	var tree := game.get_tree()
-	# Menu clicks normally outlive scene changes, so their player is a sibling of the game.
+	game.sound.stop_all()
+	game.queue_free()
+	# Menu sounds outlive scene changes. A pause cue can still be queued
+	# for deferred creation on the root until the scene's final frame.
+	await tree.process_frame
 	var ui := tree.root.get_node_or_null("InterfaceSound") as AudioStreamPlayer
 	if ui != null:
 		ui.queue_free()
-	game.sound.stop_all()
-	game.queue_free()
-	await tree.process_frame
-
+		await tree.process_frame
 	await wait_for_mix(tree)
 
 static func wait_for_mix(tree: SceneTree) -> void:

@@ -1,6 +1,6 @@
 // UV.y marks natural materials in baked scenery. Keep the same surface on the
 // approach and on the ground. UV.x is still available to collision and debris.
-void scenery_finish(vec3 p, vec3 n, vec3 eye, vec3 tint, vec2 finish,
+void scenery_finish(vec3 p, vec3 n, vec3 eye, mat3 world_to_local, vec3 tint, vec2 finish,
         out vec3 emission, out vec3 albedo, out float roughness, out float specular) {
     vec3 key = normalize(sector_key);
     float slope = clamp(n.y, 0.0, 1.0);
@@ -47,7 +47,7 @@ void scenery_finish(vec3 p, vec3 n, vec3 eye, vec3 tint, vec2 finish,
         float erosion = graphics_tier > 0.5 && !plaster ? fracture * (0.06 + 0.21 * detail) : 0.0;
         pigment *= (1.0 - erosion) * (0.83 + 0.17 * pore) * (0.87 + 0.26 * grit);
         roughness = mix(0.79, 0.97, grit);
-    } else if (finish.y < 0.245) {
+    } else if (finish.y < 0.218) {
         // Opaque multiple scattering deepens old blue ice in shadow. Only
         // exposed fracture faces and the unbroken core retain a sharp glint.
         float snow = smoothstep(0.60, 0.97, slope * 0.68 + 0.24 * mass + 0.23 * vein);
@@ -65,6 +65,58 @@ void scenery_finish(vec3 p, vec3 n, vec3 eye, vec3 tint, vec2 finish,
         scatter = tint * vec3(0.17, 0.30, 0.38) * (rim + 0.46 * back) * (1.0 - snow);
         roughness = mix(0.20 + 0.17 * vein, 0.83, snow);
         specular = mix(0.40, 0.13, snow);
+    } else if (finish.y < 0.245) {
+        // A pressure ridge has a clear core, cloudy beds and a broken skin
+        // of wind pack. Look a short distance into the block to shift buried
+        // fissures behind the opaque face as the flight path changes.
+        vec3 outward = normalize(model_normal);
+        vec3 local_eye = normalize(world_to_local * eye);
+        vec3 ray = refract(-local_eye, faceforward(outward, -local_eye, outward), 0.764);
+        float pack = 0.53 * mass + 0.39 * vein + 0.08 * grit;
+        vec3 deep = p + ray * (0.061 + 0.24 * mass);
+        float strata = surface_grain(deep * vec3(0.39, 0.77, 0.43) + vec3(7.84, 3.28, 0.62));
+        float fold = deep.y + deep.z * 0.59 - deep.x * 0.21 + 1.04 * (strata - 0.5);
+        float layer = surface_grain(vec3(deep.x * 0.51, fold * 2.7, deep.z * 0.69));
+        float bubbles = smoothstep(0.19, 0.93, 0.20 * layer + 0.47 * strata + 0.33 * mass);
+        float depth = 0.88 + 1.46 * (1.0 - bubbles) + 0.45 * (1.0 - ndv);
+        vec3 transmission = exp(-vec3(1.22, 0.63, 0.41) * depth);
+        vec3 water = vec3(0.019, 0.087, 0.138) + vec3(0.48, 0.65, 0.66) * transmission;
+        water = mix(water, vec3(0.52, 0.69, 0.76), bubbles * (0.19 + 0.14 * grit));
+        float joints = 0.0;
+        float broken = 0.0;
+        if (graphics_tier > 0.5 && detail > 0.005) {
+            // Two intersecting systems of near-planar faults. A slim, dark
+            // cleft is flanked by a scatter of tiny bubbles in the lip.
+            vec3 q = p + ray * 0.072;
+            float fracture = surface_grain(q * vec3(2.46, 2.14, 2.92) + layer);
+            vec2 seam = vec2(dot(q, vec3(-0.32, 0.15, 0.11)), dot(q, vec3(0.16, 0.25, 0.42)));
+            seam += vec2(0.12, 0.22) * (strata - 0.5) + 0.046 * (fracture - 0.5) + 0.018 * (grit - 0.5);
+            vec2 rupture = abs(fract(seam) - 0.50);
+            float gap = min(rupture.x, rupture.y);
+            float fault = smoothstep(0.36, 0.67, pack * 0.52 + 0.28 * strata + 0.20 * fracture) * detail;
+            float width = 0.0032 + 0.19 * min(0.039, pixel);
+            float lip = (1.0 - smoothstep(width, width * 2.3, gap)) * fault;
+            joints = (1.0 - smoothstep(0.001, width, gap)) * fault;
+            water += vec3(0.176, 0.211, 0.228) * lip * (0.43 + 0.78 * fracture);
+            water *= 1.0 - joints * 0.53;
+            broken = smoothstep(0.50, 0.86, vein * 0.23 + grit * 0.22 + fracture * 0.55) * detail;
+        }
+        // Diffuse snow gathers at the root, on the shoulders and in the
+        // sheltered breaks between slabs.
+        float drift = 1.0 - smoothstep(-0.91, 3.66, p.y + (pack - 0.51) * 5.5);
+        float ledge = smoothstep(0.16, 0.71, slope + (pack - 0.5) * 0.79);
+        float cover = max(ledge, max(drift, smoothstep(0.17, 0.42, tint.r)));
+        cover = max(cover, broken * (0.29 + 0.18 * rim));
+        vec3 snow = mix(vec3(0.25, 0.36, 0.46), vec3(0.74, 0.84, 0.95), pack);
+        float shade = min(1.0, tint.b * 2.74);
+        pigment = mix(water, snow, cover) * (0.14 + 0.88 * shade);
+        float back = pow(max(0.0, dot(-eye, key)), 2.3);
+        scatter = vec3(0.135, 0.205, 0.242) * (0.37 + rim * 0.94 + 0.61 * back) * (0.11 + 0.46 * bubbles);
+        scatter += snow * (0.032 + 0.04 * pack) * cover;
+        scatter *= shade * (1.0 - 0.86 * drift);
+        pigment *= 1.0 - 0.05 * drift;
+        roughness = mix(0.41 + 0.14 * vein + joints * 0.19, 0.91, cover);
+        specular = mix(0.23, 0.11, cover);
     } else if (finish.y < 0.315) {
         // Cork creases follow the grain direction and collect damp soil.
         float groove = smoothstep(0.23, 0.55, vein + 0.10 * (grit - 0.5));

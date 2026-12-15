@@ -173,16 +173,12 @@ func _stage_touchdown(selected: String) -> void:
 	var lift := _model("hangar_scissor_lift", "ground", Vector3(-16.1, 0, -10), 0, 0.35)
 	StageArt.shadow(set_pieces, lift.position, Vector2(2.75, 3.87)).rotation.y = lift.rotation.y
 
-	# A scale adapter sizes the same four-point carriage to the width of each
-	# hull. The contact plane is derived from the actual lowest tread.
+	# Fit the carriage to the selected hull before sampling its underside.
 	var pad := Vector3(-3.45, 0, -6.4)
 	var width: float = DOCK_SPAN[selected]
 	hero_ship = _model(selected, "fleet", pad, width, PI + 0.56, player_primary)
-	var adapter := Node3D.new()
-	adapter.scale = Vector3.ONE * float(GEAR_SIZE[selected])
-	hero_ship.add_child(adapter)
-	landing_gear = StageArt.landing_gear(adapter, selected)
-	landing_height = float(landing_gear.get_meta("height")) * adapter.global_basis.y.length()
+	landing_gear = StageArt.landing_gear(hero_ship, selected, float(GEAR_SIZE[selected]))
+	landing_height = float(landing_gear.get_meta("height")) * hero_ship.global_basis.y.length()
 	var parked := hero_ship.get_child(0).material_override as ShaderMaterial
 	parked.set_shader_parameter("berthed", true)
 	parked.set_shader_parameter("lamp_power", 0.46)

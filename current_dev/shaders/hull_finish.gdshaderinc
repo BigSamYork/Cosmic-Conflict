@@ -104,7 +104,8 @@ void fragment() {
     float pixel = length(fwidth(local_position));
 #ifdef SCENERY_FINISH
     if (!chitin && !living_shell && UV.y < 0.45 && UV.x < 0.69) {
-        scenery_finish(local_position, n, eye, COLOR.rgb, UV, EMISSION, ALBEDO, ROUGHNESS, SPECULAR);
+        scenery_finish(local_position, n, eye, transpose(MODEL_NORMAL_MATRIX),
+                COLOR.rgb, UV, EMISSION, ALBEDO, ROUGHNESS, SPECULAR);
     } else {
 #endif
     // Ribs behind the intact cardiac seal share the parent mesh and collision.

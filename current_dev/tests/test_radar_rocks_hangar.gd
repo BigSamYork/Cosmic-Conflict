@@ -1,5 +1,7 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
+
 var failures: int = 0
 
 func _initialize() -> void:
@@ -86,6 +88,37 @@ func fits_default_view(view: Transform3D, bounds: AABB) -> bool:
 			return false
 	return true
 
+func carriage_seated(gear: Node3D, hull: TriangleMesh) -> bool:
+	# A single low vertex can make an AABB look grounded. Require a flat
+	# contact patch in each quadrant and the full perimeter of every gasket.
+	var legs := gear.get_child(0) as MeshInstance3D
+	var sole := legs.mesh.get_aabb().position.y
+	var tread := {}
+	for p: Vector3 in legs.mesh.get_meta("fragment_vertices"):
+		if absf(p.y - sole) < 0.001:
+			var quadrant := Vector2(signf(p.x), signf(p.z))
+			if not tread.has(quadrant):
+				tread[quadrant] = AABB(p, Vector3.ZERO)
+			tread[quadrant] = tread[quadrant].expand(p)
+	if tread.size() != 4:
+		return false
+	for patch: AABB in tread.values():
+		if patch.size.x < 0.35 or patch.size.z < 0.40:
+			return false
+	var saddles := gear.get_node("Saddles") as MeshInstance3D
+	var points: PackedVector3Array = saddles.mesh.get_meta("fragment_vertices")
+	var contacts := 0
+	for i in range(0, points.size(), 4):
+		if points[i].direction_to(points[i + 1]).dot(Vector3.UP) < 0.9999:
+			continue
+		for t: float in [0.0, 0.25, 0.5, 0.75]:
+			var a := gear.transform * points[i].lerp(points[i + 3], t)
+			var b := gear.transform * points[i + 1].lerp(points[i + 2], t)
+			if hull.intersect_segment(a, b).is_empty():
+				return false
+		contacts += 1
+	return contacts == 4 * 8
+
 func verify_berth(station: StationHangar, id: String) -> void:
 	var ship := station.player_berth_ship
 	var gear := ship.get_node("LandingGear") as Node3D
@@ -109,6 +142,7 @@ func verify_berth(station: StationHangar, id: String) -> void:
 	var seat: Vector4 = cabin.get_shader_parameter("seat_crown")
 	var hood: Vector4 = cabin.get_shader_parameter("hood_edge")
 	var shell := hull.mesh.generate_triangle_mesh()
+	check(carriage_seated(gear, shell), "%s bears on all four shoes and fitted hull saddles" % id)
 	var enclosed := seat.z > hood.z and seat.w > 0.0 and hood.w > seat.w
 	for part: Vector4 in [seat, hood]:
 		var width := part.w * (0.60 if part == seat else 1.0)
@@ -127,6 +161,7 @@ func verify_equipment(station: StationHangar) -> void:
 		var sole := gear.global_transform * (Vector3.UP * pad_y)
 		var deck_hit := deck.intersect_ray(sole + Vector3.UP * 0.2, Vector3.DOWN)
 		supported = supported and not deck_hit.is_empty() and sole.distance_to(deck_hit["position"]) < 0.005
+		supported = supported and carriage_seated(gear, ship.get_child(0).mesh.generate_triangle_mesh())
 	check(supported, "All parked soles touch the modeled parking decks")
 	var runway_clear := true
 	for z in range(-125, 235, 2):
@@ -152,6 +187,8 @@ func verify_equipment(station: StationHangar) -> void:
 	var fan_error := 0.0
 	var inspected := 0
 	var seated := 0
+	var folding := false
+	var extending := false
 	var plume_fit := true
 	var lift := station.humanoid_robot.get_parent().get_child(0) as MeshInstance3D
 	check(lift.mesh.get_blend_shape_count() == 1 and lift.mesh.get_blend_shape_name(0) == &"Elevation",
@@ -206,6 +243,13 @@ func verify_equipment(station: StationHangar) -> void:
 		for entry in station.traffic_ships:
 			var ship: Node3D = entry["node"]
 			var gear: Node3D = entry["gear"]
+			var legs := gear.get_child(0) as MeshInstance3D
+			if gear.visible and not legs.visible:
+				var folded := gear.get_node("FoldingLegs") as MultiMeshInstance3D
+				folding = folding or (folded.visible and folded.multimesh.instance_count == 4)
+			elif gear.visible and legs.get_blend_shape_count() == 1:
+				var stroke := legs.get_blend_shape_value(0)
+				extending = extending or (stroke > 0.01 and stroke < 0.99 and gear.scale.is_equal_approx(Vector3.ONE))
 			if entry["landed"]:
 				var sole := gear.global_transform * (Vector3.UP * pad_y)
 				deck_error = maxf(deck_error, absf(sole.y - StationHangar.RUNWAY))
@@ -224,6 +268,7 @@ func verify_equipment(station: StationHangar) -> void:
 	check(framed, "The moving load camera keeps the complete turbine and spreader in view")
 	check(inspected > 0 and fan_error < 0.001, "Moving scan fans start on their camera lens")
 	check(seated > 0 and deck_error < 0.001, "The lift rider and arriving traffic remain on their respective deck surfaces")
+	check(folding and extending, "Arrivals unfold four rigid legs and extend the telescopic struts")
 	check(plume_fit, "Both thruster tiers use every modeled port on the four traffic hulls")
 	station.apply_graphics_quality(0)
 	station.advance(0.1)
@@ -392,9 +437,7 @@ func run() -> void:
 	check(game.rock_fragments.size() == game.MAX_ROCK_FRAGMENTS, "Physical fragment population remains bounded during heavy shattering")
 	game._clear_stage()
 	check(game.rock_fragments.is_empty() and game.rock_debris.is_empty(), "Phase cleanup removes all physical and visual rock fragments")
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 	print("RADAR_ROCK_HANGAR_FAILURES=", failures)
 	quit(failures)
 

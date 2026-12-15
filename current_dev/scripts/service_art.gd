@@ -20,6 +20,14 @@ const WINCH := Vector3(0.0, -0.32, 4.17)
 const HITCH := Vector3(0.0, -0.20, -3.954)
 
 static func attach(parent: Node3D, role: String) -> void:
+	# Static service fittings have one baked, indexed surface. Keep the
+	# same scenery finish as the procedural attachments and leave moving
+	# cables, guide lamps and their anchors in the encounter scripts.
+	if role in ["tow", "trailer", "relay"]:
+		var fittings := FleetArt.model(role, "service")
+		fittings.get_child(0).material_override = FleetArt.scenery
+		parent.add_child(fittings)
+		return
 	var key := "service:" + role
 	var cached := VectorArt.cached_model(key)
 	if cached == null:
@@ -30,12 +38,9 @@ static func attach(parent: Node3D, role: String) -> void:
 			"reeds": _reeds(art)
 			"cradle": _cradle(art)
 			"courier": _courier(art)
-			"relay": _relay(art)
 			"foundry": _foundry(art)
 			"ward": _ward(art)
 			"clinic": _clinic(art)
-			"tow": _tow(art)
-			"trailer": _trailer(art)
 		if role in ["tender", "cradle", "courier"]:
 			# The boom carries the transfer lens just outside the port engine
 			# when seen from behind on the pilot's approach.
@@ -241,46 +246,6 @@ static func _courier(art: Art) -> void:
 	for i in 3:
 		art.box(center + Vector3(0, -0.307, (i - 1) * 1.26), Vector3(2.722, 0.085, 0.191), OCHRE, 0.019)
 
-static func _relay(art: Art) -> void:
-	# A fixed service platform out of the walker's swept footprint.
-	art.box(Vector3(0, 0.026, 0), Vector3(4.819, 0.689, 4.27), GRAPHITE, 0.206)
-	art.box(Vector3(0, 0.381, 0), Vector3(4.527, 0.174, 4.009), STEEL, 0.074, Basis.IDENTITY, Art.STEEL)
-	for side: float in [-1.0, 1.0]:
-		for z: float in [-1.569, 1.562]:
-			var p := Vector3(side * 1.917, 0.059, z)
-			art.rod(p - Vector3.UP, p + Vector3.UP * 0.489, 0.359, OCHRE, Art.PAINT, 10)
-			art.rod(p + Vector3.UP * 0.476, p + Vector3.UP * 0.559, 0.259, Art.IRON, Art.STEEL, 8)
-		var x := side * 1.892
-		art.rod(Vector3(x, 1.328, -1.461), Vector3(x, 1.328, 1.356), 0.055, OCHRE)
-		for z: float in [-1.461, -0.034, 1.356]:
-			art.rod(Vector3(x, 0.429, z), Vector3(x, 1.374, z), 0.067, OCHRE)
-	art.box(Vector3(-0.334, 1.544, 0.401), Vector3(2.207, 2.253, 1.754), Color("#827969"), 0.182)
-	art.box(Vector3(-0.334, 2.682, 0.617), Vector3(2.593, 0.277, 2.67), GRAPHITE, 0.127)
-	art.box(Vector3(-0.334, 1.878, 1.288), Vector3(1.406, 0.887, 0.137), Art.SEAL, 0.049)
-	art.box(Vector3(-0.334, 1.884, 1.357), Vector3(1.208, 0.676, 0.062), Color("#215d5b"), 0.024, Basis.IDENTITY, Art.GLASS)
-	for i in 4:
-		var p := Vector3(-0.724 + i * 0.217, 1.904, 1.393)
-		art.box(p, Vector3(0.116, 0.319 + 0.057 * i, 0.039), GREEN, 0.013, Basis.IDENTITY, Art.LIGHT)
-	art.box(Vector3(-0.329, 1.22, 1.482), Vector3(1.516, 0.192, 0.488), STEEL, 0.054, Basis(Vector3.RIGHT, 0.207), Art.STEEL)
-	for i in 7:
-		art.box(Vector3(0.807, 1.373 + 0.118 * i, 0.436), Vector3(0.23, 0.064, 0.95), Art.IRON, 0.024)
-	var foot := Vector3(0.77, 0, -0.858)
-	art.rod(foot, foot + Vector3.UP * 1.17, 0.559, GRAPHITE, Art.STEEL, 12, 0.42)
-	art.rod(foot + Vector3.UP, foot + Vector3.UP * 5.228, 0.318, STEEL, Art.STEEL, 12, 0.169)
-	for i in 5:
-		var p := foot + Vector3.UP * (1.121 + i * 0.91)
-		art.rod(p, p + Vector3.UP * 0.14, 0.419 - 0.032 * i, OCHRE)
-	var dish := foot + Vector3.UP * 4.739
-	var axis := Vector3(-0.37, 0.42, 0.728).normalized()
-	art.rod(dish, dish + axis * 0.48, 0.373, Art.IRON, Art.STEEL, 16, 1.217)
-	art.rod(dish + axis * 0.46, dish + axis * 0.59, 1.201, ENAMEL, Art.PAINT, 24, 1.293)
-	art.hoop(dish + axis * 0.58, axis, 1.226, 0.091, EDGE, Art.STEEL, 24)
-	for i in 3:
-		var radial := axis.cross(Vector3.RIGHT).normalized().rotated(axis, i * TAU / 3)
-		art.rod(dish + axis * 0.592 + radial * 1.124, dish + axis * 1.481, 0.041, GRAPHITE)
-	art.rod(dish + axis * 1.409, dish + axis * 1.597, 0.179, Art.IRON)
-	art.rod(dish + axis * 1.594, dish + axis * 1.688, 0.119, GREEN, Art.LIGHT)
-
 static func _foundry(art: Art) -> void:
 	# The stern fork fits between the two nozzle bells. Its port and
 	# starboard spars continue under the shoulders to the cargo keel.
@@ -351,54 +316,6 @@ static func _clinic(art: Art) -> void:
 	art.box(Vector3(0, 1.567, -0.147), Vector3(0.756, 0.158, 0.836), GRAPHITE, 0.054)
 	art.box(Vector3(0, 1.639, -0.147), Vector3(0.516, 0.081, 0.147), GREEN, 0.027, Basis.IDENTITY, Art.LIGHT)
 	socket(art, CLINIC_PORT, Vector3(0.47, 0.023, 0.88).normalized(), 0.273)
-
-static func _tow(art: Art) -> void:
-	var hub := WINCH - Vector3.BACK * 0.477
-	art.rod(Vector3(0, -0.32, 3.30), hub, 0.401, GRAPHITE, Art.STEEL, 12, 0.31)
-	for side: float in [-1.0, 1.0]:
-		var x := side * 0.483
-		art.rail(Vector3(x, -0.795, 2.396), hub + Vector3.RIGHT * x, Vector2(0.252, 0.334), STEEL, Art.STEEL, 0.036)
-		art.rail(Vector3(x, 0.109, 2.764), hub + Vector3.RIGHT * x, Vector2(0.263, 0.276), STEEL, Art.STEEL, 0.042)
-		var axle := hub + Vector3.RIGHT * x
-		art.rod(axle - Vector3.RIGHT * 0.093, axle + Vector3.RIGHT * 0.093, 0.47, OCHRE, Art.PAINT, 16)
-		art.rod(axle, axle + Vector3.RIGHT * side * 0.149, 0.225, GRAPHITE, Art.STEEL, 10)
-	art.rod(hub - Vector3.RIGHT * 0.45, hub + Vector3.RIGHT * 0.45, 0.329, Art.SEAL, Art.FRAME, 18)
-	for i in 9:
-		art.hoop(hub + Vector3.RIGHT * (i - 4) * 0.086, Vector3.RIGHT, 0.342, 0.039, STEEL, Art.STEEL, 18, 5)
-	art.rod(hub + Vector3.BACK * 0.226, WINCH, 0.177, EDGE, Art.STEEL, 10, 0.118)
-	_saddle(art, 2.118, 2.919)
-	for side: float in [-1.0, 1.0]:
-		var x := side * 0.646
-		art.rod(Vector3(x, 1.68, -1.297), Vector3(x, 1.68, 1.255), 0.302, OCHRE, Art.PAINT, 14)
-		for z: float in [-0.904, 0.883]:
-			art.hoop(Vector3(x, 1.68, z), Vector3.BACK, 0.307, 0.057, GRAPHITE, Art.STEEL, 14)
-
-static func _trailer(art: Art) -> void:
-	_saddle(art, 4.907, 4.376)
-	for side: float in [-1.0, 1.0]:
-		# Cold caps over the idle nozzle lips keep the trailer visibly towed.
-		var cap := Vector3(side * 1.427, -0.171, 3.69)
-		art.rod(cap - Vector3.BACK * 0.091, cap + Vector3.BACK * 0.103, 0.46, GRAPHITE, Art.FRAME, 18, 0.388)
-		art.hoop(cap + Vector3.BACK * 0.092, Vector3.BACK, 0.339, 0.049, STEEL, Art.STEEL, 18)
-		var stem := HITCH + Vector3(side * 0.516, -0.022, 0.578)
-		art.rod(stem + Vector3.BACK * 0.198, HITCH, 0.116, OCHRE, Art.STEEL, 10, 0.141)
-		for j in 3:
-			var p := Vector3(side * 1.961, 1.38, (j - 1.0) * 1.757)
-			art.rail(p, Vector3(1.04 * side, 0.146, p.z),
-				Vector2(0.228, 0.214), STEEL, Art.STEEL, 0.052)
-			art.box(p + Vector3(0.312 * side, 0.204, 0), Vector3(0.206, 0.862, 0.241), OCHRE, 0.049)
-		var outer := Vector3(2.281 * side, 1.982, 0.0)
-		art.rod(outer - Vector3.BACK * 2.162, outer + Vector3.BACK * 2.162, 0.068, STEEL)
-		art.rod(outer + Vector3.BACK * 2.152, outer + Vector3.BACK * 2.221, 0.063, AMBER, Art.LIGHT)
-	art.rod(HITCH + Vector3.BACK * 0.663, HITCH, 0.271, GRAPHITE, Art.STEEL, 12, 0.131)
-	for i in 3:
-		var p := Vector3((i - 1) * 1.328, 1.918, -0.86 + 0.41 * i)
-		fairing(art, p, Vector3(1.145, 0.974, 2.279), STEEL if i != 1 else OCHRE)
-		for j in 6:
-			art.box(p + Vector3(0, 0.474, (j - 2.5) * 0.214), Vector3(0.738, 0.091, 0.098), GRAPHITE, 0.026)
-		art.rod(p + Vector3.BACK * 0.958, p + Vector3.BACK * 1.284, 0.324, Art.IRON, Art.STEEL, 12)
-		art.hoop(p + Vector3.BACK * 1.279, Vector3.BACK, 0.237, 0.052, EDGE, Art.STEEL, 12)
-	fairing(art, Vector3(-0.522, 1.669, 1.619), Vector3(2.174, 0.444, 0.872), GRAPHITE)
 
 static func tow_line(start: Vector3, end: Vector3) -> Node3D:
 	var art := Art.new()

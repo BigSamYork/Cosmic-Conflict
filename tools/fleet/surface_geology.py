@@ -179,38 +179,125 @@ def ice_cornice():
     return s
 
 
+def _pressure_block(s, base, radii, height, lean, rake, angle, seed, width, profile):
+    """A crevassed block of pressure ice with an overhanging cap of firn."""
+    rng = Random(seed)
+    u, v = radial(angle), radial(angle + pi/2)
+    rim = []
+    for i in range(width):
+        a = tau * (i + rng.uniform(-0.17, 0.17)) / width
+        r = rng.uniform(0.9, 1.09) / (cos(a)**4 + sin(a)**4)**0.25
+        rim.append((r*cos(a), r*sin(a), rng.uniform(-0.021, 0.021)))
+    rings = []
+    for t, scale in profile:
+        row = []
+        for x, y, chip in rim:
+            r = scale * rng.uniform(0.93, 1.075)
+            z = height * (t + chip + t*(x*rake[0] + y*rake[1]))
+            row.append(Vector(base) + u*(x*radii[0]*r) + v*(y*radii[1]*r)
+                       + Vector((lean[0]*t, lean[1]*t, z)))
+        rings.append(row)
+    s.rows(rings, "paint")
+
+
+def _firn_joint(s):
+    """Bind the pressure fractures with wind pack, keeping one collision skin."""
+    import bpy
+    from mathutils.noise import noise
+
+    mesh = bpy.data.meshes.new("Joined ice")
+    mesh.from_pydata(s.vertices, [], s.faces)
+    mesh.update()
+    volume = bpy.data.objects.new("Pressure ice", mesh)
+    bpy.context.scene.collection.objects.link(volume)
+    remesh = volume.modifiers.new("Snow bridges", "REMESH")
+    remesh.mode = 'VOXEL'
+    remesh.voxel_size = 0.117
+    collapse = volume.modifiers.new("Preserve ledges", "DECIMATE")
+    collapse.decimate_type = 'COLLAPSE'
+    collapse.use_collapse_triangulate = True
+    graph = bpy.context.evaluated_depsgraph_get()
+    # Match the former 3,120-triangle budget with a single closed mesh.
+    full = volume.evaluated_get(graph).data
+    collapse.ratio = min(1.0, 3072 / max(1, len(full.loop_triangles)))
+    graph.update()
+    skin = volume.evaluated_get(graph).data
+    s.vertices, s.faces, s.finishes, s.smooth, s.pigments = [], [], [], [], {}
+    for v in skin.vertices:
+        p = v.co.copy()
+        # Broad ablation scallops cut across the edge of harder glacial ice.
+        face = Vector((p.x*1.09 - p.z*0.14, p.y*1.21 + p.z*0.08, p.z*0.75))
+        ablation = 0.039*noise(face) + 0.013*noise(face*3.17)
+        s.vertices.append(p + v.normal * ablation)
+        snow = max(0.0, min(1.0, 0.76*v.normal.z + 0.11 + 0.12*noise(face*1.9)))
+        s.pigments[v.index] = ("ceramic", snow)
+    for poly in skin.polygons:
+        smooth = all(poly.normal.dot(skin.vertices[i].normal) > 0.35 for i in poly.vertices)
+        s.face(poly.vertices, "paint", smooth)
+    bpy.data.objects.remove(volume, do_unlink=True)
+    bpy.data.meshes.remove(mesh)
+
+
 def landmark_cryo():
     s = stone("landmark_cryo", ICE)
-    # Pressure ridge with broken, overlapping plates. Their upper edges
-    # retain broad planar cleavages and have different angles of repose.
-    serac(s, (0.036, -0.021, -2.819), 4.84, 3.512, 6.31, (-0.48, 0.54), 6)
-    for i, (x, y, r, h, dx, dy) in enumerate([
-            (-0.112, 0.035, 2.347, 21.431, 0.673, 0.575),
-            (-1.521, 0.691, 1.573, 14.568, -2.842, -0.613),
-            (1.412, -0.392, 1.609, 16.628, 0.455, -0.317),
-            (-0.791, -1.741, 1.287, 9.314, -0.936, -0.469),
-            (0.753, 1.483, 1.159, 11.672, 1.694, 0.56),
-            (-2.462, -0.843, 1.197, 7.143, -1.321, 0.571)]):
-        serac(s, (x, y, -1.212), r, r*0.928, h, (dx, dy), 27+i,
-              taper=0.584+0.211*cos(i*0.47))
-        serac(s, (x-r*0.44, y-r*0.43, 0.245), r*0.513, r*0.512, h*0.68,
-              (dx*0.73-0.351, dy*0.68-0.418), 6+i, taper=0.61)
+    s.palette.update(paint="5890a1", ceramic="c2d9e2")
+    # One thick curling lip is splitting along two large crevasses. The
+    # snow cap partly overhangs an undercut, exposing dense ice beneath.
+    profile = [(0, 0.98), (0.19, 0.97), (0.37, 0.96), (0.54, 0.97), (0.67, 0.83),
+               (0.76, 0.91), (0.81, 0.97), (0.88, 0.78), (0.92, 0.82), (0.963, 0.91),
+               (0.982, 0.82), (1.0, 0.56)]
+    for j, (x, y, rx, ry, h, dx, dy, ax, ay, angle) in enumerate([
+            (-0.18, -0.09, 2.64, 2.02, 24.5, 0.87, 0.76, -0.047, 0.036, 0.57),
+            (-1.62, 0.16, 2.61, 1.58, 18.4, -1.56, -0.82, 0.062, -0.06, 1.92),
+            (1.61, -0.59, 2.07, 1.71, 20.3, 1.16, -0.77, 0.042, -0.079, 0.73)]):
+        _pressure_block(s, (x, y, -3.18), (rx, ry), h, (dx, dy), (ax, ay), angle,
+                        512+j, 16, profile)
+    # Broken walls intersect each other at different heights and widen
+    # near the buried toes, where a fresh fall has obscured the ice.
+    shelf = [(0, 1.0), (0.27, 0.89), (0.61, 0.81), (0.74, 0.83), (0.88, 0.68),
+             (0.93, 0.73), (0.98, 0.61), (1.0, 0.42)]
+    for j, (x, y, rx, ry, h, dx, dy, ax, ay, angle) in enumerate([
+            (-0.67, -1.89, 2.51, 1.31, 12.6, -1.05, -0.63, 0.10, 0.12, 0.24),
+            (0.07, 1.51, 1.81, 1.86, 15.6, 0.05, 0.24, 0.16, -0.10, 2.24),
+            (2.08, 0.62, 2.44, 1.44, 10.6, 0.96, 0.64, -0.24, -0.06, 1.27),
+            (-2.19, 0.75, 1.87, 1.84, 12.9, -1.11, 0.69, 0.12, -0.09, 2.39),
+            (1.55, -1.35, 2.37, 1.48, 8.3, 0.46, -0.75, -0.08, -0.19, 0.27),
+            (-1.89, -1.14, 1.68, 1.24, 17.6, -0.29, -0.69, 0.16, 0.03, 0.97)]):
+        _pressure_block(s, (x, y, -3.23), (rx, ry), h, (dx, dy), (ax, ay), angle,
+                        459+j, 11, shelf)
     rng = Random(70135)
-    for j in range(18):
-        n = radial(j*2.42)
-        p = n*rng.uniform(1.53, 2.73)
-        length = rng.uniform(6.133, 17.24)
-        ashlar(s, (p.x, 0.73*p.y, length*0.471),
-               (rng.uniform(0.831, 1.617), rng.uniform(0.713, 1.475), length), 342+j,
-               ("alloy", "paint", "steel")[j%3], angle=j*2.425, wear=0.324,
-               taper=rng.uniform(0.471, 0.934), shift=(length*0.073, length*0.054),
-               rake=(rng.uniform(-1.72, 1.418), 0.282), cap="stripe")
+    rubble = [(0, 1.03), (0.49, 0.87), (0.89, 0.81), (1.0, 0.46)]
     for j in range(9):
-        n = radial(j*2.4)
-        p = n*3.134 - UP*0.684
-        p.y *= 0.64
-        serac(s, p, 1.31, 0.853, 1.785+0.622*cos(j), (n.x*0.324, n.y*0.51), j*31+7)
-    mark(s, 0, "ice")
+        a = j*2.39996
+        d = radial(a)
+        p = Vector((d.x*3.11, d.y*2.19, -2.82))
+        h = rng.uniform(5.68, 10.16)
+        _pressure_block(s, p, (rng.uniform(1.08, 1.85), rng.uniform(1.26, 1.81)), h,
+                        (-d.x*0.35, -d.y*0.21), (0.07, 0.078), a + 1.61,
+                        728+j, 7, rubble)
+    # Separate lobes of snow settle against the lower shelves, swept up
+    # along one flank so the windward edge still shows patches of blue.
+    drift = [(0, 1.0), (0.35, 1.04), (0.57, 1.11), (0.83, 0.91), (1.0, 0.63)]
+    for j in range(7):
+        a = j*tau/7 - 0.42
+        d = radial(a)
+        p = Vector((d.x*4.71, d.y*3.13, -2.61))
+        h = 5.37 + 0.84*sin(a*2.1)
+        _pressure_block(s, p, (2.28, 1.96), h, (-d.x*1.89, -d.y*1.42),
+                        (0.09, 0.27), a + pi/2, 61+j, 8, drift)
+    _firn_joint(s)
+    # Preserve the pilot's clearance at all rotations and the original
+    # bearing depth on the steeper banks.
+    for axis, (lo, hi) in enumerate([(-5.38, 4.70), (-3.45, 3.66), (-3.806, 22.039)]):
+        low = min(v[axis] for v in s.vertices)
+        high = max(v[axis] for v in s.vertices)
+        for v in s.vertices:
+            v[axis] *= lo/low if v[axis] < 0 else hi/high
+    for v in s.vertices:
+        ratio = min(1.0, 5.382 / max(v.xy.length, 0.01))
+        v.x *= ratio
+        v.y *= ratio
+    mark(s, 0, "ridge")
     return s
 
 

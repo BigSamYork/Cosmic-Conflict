@@ -19,47 +19,113 @@ def terminal():
     return build_expanded_terminal(Skin)
 
 
-def landing_gear():
-    """Common four-pad undercarriage. The socket bridge is fitted per hull."""
+def _landing_shoe(s, axle):
+    """Sprung sole, curved toe pressing and two integral sloping cheeks."""
+    # Keep the flat patch between the rockers exactly on the deck datum.
+    def tread(profile, finish):
+        rows = []
+        for y, w, height, depth in profile:
+            lip = min(depth * 0.26, 0.016)
+            section = [(-w + lip, 0), (w - lip, 0), (w, -lip), (w, lip - depth),
+                       (w - lip, -depth), (lip - w, -depth), (-w, lip - depth), (-w, -lip)]
+            rows.append([axle + Vector((x, y, height + z)) for x, z in section])
+        if finish == "alloy":
+            # Burnish only the exposed rim and let dirt settle into the return.
+            for i in range(len(rows)):
+                start = len(s.vertices) + i * 8
+                s.pigments[start + 2] = s.pigments[start + 7] = ("steel", 0.30)
+                s.pigments[start + 3] = s.pigments[start + 6] = ("seal", 0.64)
+        s.rows(rows, finish, smooth=False)
+
+    tread([(-0.41, 0.161, -0.16, 0.041), (-0.316, 0.257, -0.186, 0.054),
+           (0.316, 0.257, -0.186, 0.054), (0.41, 0.161, -0.16, 0.041)], "rubber")
+    tread([(-0.47, 0.142, -0.115, 0.031), (-0.386, 0.235, -0.127, 0.052),
+           (-0.272, 0.291, -0.136, 0.064), (0.272, 0.291, -0.136, 0.064),
+           (0.386, 0.235, -0.127, 0.052), (0.47, 0.142, -0.115, 0.031)], "alloy")
+    cheek = [(-0.369, -0.145), (0.369, -0.145), (0.308, -0.107), (0.163, -0.065),
+             (0.082, 0.046), (0.035, 0.083), (-0.035, 0.083), (-0.082, 0.046),
+             (-0.163, -0.065), (-0.308, -0.107)]
+    for side in (-1, 1):
+        x = side * 0.142
+        s.rows([[axle + Vector((x + dx, y * size, (z + 0.131) * size - 0.131))
+                 for y, z in cheek]
+                for dx, size in [(-0.031, 0.90), (-0.022, 1), (0.022, 1), (0.031, 0.90)]],
+               "paint", smooth=False)
+        for toe in (-1, 1):
+            p = axle + Vector((0.222 * side, 0.227 * toe, -0.142))
+            turn(s, p, UP, [(0, 0.027), (0.019, 0.027)], "steel", 6)
+    turn(s, axle, X, [(-0.189, 0.073), (0.189, 0.073)], "frame", 12)
+    for side in (-1, 1):
+        turn(s, axle, X * side, [(0.18, 0.066), (0.195, 0.066)], "steel", 12)
+        turn(s, axle, X * side, [(0.19, 0.046), (0.207, 0.046)], "frame", 6, smooth=False)
+
+
+def _landing_pose(stroke):
+    """Axial travel of each piston and folding motion of its anti-twist links."""
     s = Skin("landing_gear", "patrol")
-    s.palette.update(paint="414a4c", stripe="9f7643", frame="34383c", steel="869195",
-                     copper="80573d", rubber="1d2123", seal="24282b")
-    plate(s, (0, 0, -0.824), (0.77, 2.73, 0.18), "frame")
+    s.palette.update(paint="505b61", stripe="96602d", frame="263035", steel="a4afb0",
+                     alloy="414b50", rubber="202123", seal="171c21")
+    s.pigments = {}
     for direction in (-1, 1):
-        y = 1.142 * direction
-        plate(s, (0, y, -0.827), (2.24, 0.42, 0.24), "frame")
         for side in (-1, 1):
-            root = Vector((side * 0.96, y, -0.924))
-            ankle = Vector((side * 1.26, y * 1.29, -2.054))
+            # The upper pivot and four sole centers are shared with StageArt.
+            root = Vector((side * 0.84, direction * 1.01, -1.05))
+            ankle = Vector((side * 1.26, direction * 1.473, -2.185))
             axis = (ankle - root).normalized()
-            plate(s, root + UP * 0.043, (0.51, 0.51, 0.31), "paint")
-            sleeve(s, root, X, 0.194, 0.573, "alloy", 14)
-            sleeve(s, root, X, 0.104, 0.60, "steel", 12)
-            # A polished ram enters the dark bellows above the foot joint.
-            sleeve(s, root.lerp(ankle, 0.38), axis, 0.151, 0.74, "paint", 14)
-            sleeve(s, root.lerp(ankle, 0.64), axis, 0.17, 0.119, "seal", 14)
-            sleeve(s, root.lerp(ankle, 0.82), axis, 0.097, 0.51, "steel", 14)
-            sleeve(s, root.lerp(ankle, 0.24), axis, 0.159, 0.058, "stripe", 14)
-            # Triangulated torque link with both ends inside the same clevis.
-            a = Vector((side * 0.41, y * 0.94, -0.92))
-            b = root.lerp(ankle, 0.56)
-            hinge = a.lerp(ankle, 0.59) + Y * (-0.34 * direction)
-            beam(s, a, hinge, 0.099, 0.15, "frame")
-            beam(s, hinge, b, 0.099, 0.12, "alloy")
-            beam(s, hinge, ankle, 0.10, 0.107, "frame")
-            sleeve(s, hinge, X, 0.089, 0.23, "steel", 12)
-            sleeve(s, a, X, 0.098, 0.26, "alloy", 12)
-            sleeve(s, ankle, X, 0.16, 0.51, "frame", 16)
-            sleeve(s, ankle, X, 0.094, 0.57, "steel", 12)
-            x1, y1 = ankle.xy
-            for sign in (-1, 1):
-                plate(s, (x1 + sign*0.221, y1, -2.136), (0.109, 0.32, 0.34), "alloy", 0.28)
-            plate(s, (x1, y1, -2.268), (0.79, 0.98, 0.19), "paint", 0.42)
-            plate(s, (x1, y1, -2.368), (0.86, 1.07, 0.114), "rubber", 0.46)
-            for n in (-1, 1):
-                plate(s, (x1, y1 + n * 0.37, -2.174), (0.40, 0.096, 0.021), "alloy")
-            plate(s, (x1 + side*0.39, y1, -2.241), (0.034, 0.29, 0.052), "stripe")
+            ankle -= axis * stroke
+            run = (ankle - root).length
+            outside = X * side
+            fwd = Y * direction
+            fwd = (fwd - fwd.dot(axis) * axis).normalized()
+            _landing_shoe(s, ankle)
+            # Short trunnion in the saddle, tapered cylinder, gland and scraper.
+            turn(s, root, outside, [(-0.176, 0.123), (-0.154, 0.147),
+                                     (0.151, 0.147), (0.174, 0.124)], "alloy", 14)
+            turn(s, root, outside, [(0.168, 0.104), (0.186, 0.104)], "seal", 12)
+            turn(s, root, outside, [(0.181, 0.068), (0.202, 0.068)], "steel", 12)
+            turn(s, root, outside, [(0.199, 0.047), (0.218, 0.047)], "frame", 6, smooth=False)
+            turn(s, root, axis, [(0.041, 0.108), (0.178, 0.137), (0.23, 0.117),
+                                 (0.59, 0.105), (0.63, 0.113)], "paint", 16, caps=False)
+            turn(s, root, axis, [(0.164, 0.139), (0.196, 0.139)], "stripe", 16, caps=False)
+            turn(s, root, axis, [(0.198, 0.134), (0.213, 0.134)], "seal", 16, caps=False)
+            turn(s, root, axis, [(0.574, 0.107), (0.598, 0.133), (0.687, 0.133),
+                                 (0.712, 0.097)], "frame", 16)
+            turn(s, root, axis, [(0.649, 0.136), (0.663, 0.136)], "alloy", 16, caps=False)
+            # A dark wiper line follows the moving ram into the gland.
+            for i in range(14):
+                s.pigments[len(s.vertices) + i] = ("seal", 0.89)
+                s.pigments[len(s.vertices) + 28 + i] = ("frame", 0.57)
+            turn(s, root, axis, [(0.70, 0.077), (0.756, 0.077), (run - 0.113, 0.077)],
+                 "steel", 14, caps=False)
+            turn(s, ankle, -axis, [(0, 0.093), (0.081, 0.106), (0.149, 0.099),
+                                   (0.171, 0.083)], "frame", 14)
+            # Torque scissors pivot at the fixed collar and sliding axle collar.
+            # Both links keep the same pin-to-pin length at either end of travel.
+            a = root + axis * 0.63 + fwd * 0.103
+            b = ankle - axis * 0.115 + fwd * 0.091
+            normal = (b - a).normalized()
+            rise = (fwd - normal * fwd.dot(normal)).normalized()
+            knee = a.lerp(b, 0.5) + rise * (0.341 ** 2 - (b - a).length_squared / 4) ** 0.5
+            pin = axis.cross(fwd).normalized()
+            for p, width in [(a, 0.168), (b, 0.155), (knee, 0.159)]:
+                turn(s, p, pin, [(-width / 2, 0.044), (width / 2, 0.044)], "frame", 9)
+                turn(s, p, pin, [(-0.092, 0.023), (0.092, 0.023)], "steel", 6)
+            for k in (-1, 1):
+                offset = pin * (k * 0.054)
+                beam(s, a + offset, knee + offset, 0.062, 0.027, "paint", up=pin, bevel=0, taper=0.79)
+            beam(s, b, knee, 0.064, 0.059, "alloy", up=pin, bevel=0, taper=0.77)
+            # Protected pressure line follows the back of the barrel.
+            sweep(s, [root + axis * t - fwd * r for t, r in
+                      [(0.11, 0.095), (0.165, 0.171), (0.231, 0.176),
+                       (0.538, 0.157), (0.603, 0.111)]], [0.018] * 5, "seal", 7)
     return s
+
+
+def landing_gear():
+    carriage = _landing_pose(0.0)
+    folded = _landing_pose(0.346)
+    carriage.deformations = {"Compression": lambda p, i: folded.vertices[i]}
+    return carriage
 
 
 def cargo_gantry(scene, material):
@@ -153,7 +219,8 @@ def main():
     scene.name = "Astra station"
     material = flight_material()
     bake(terminal(), scene, material, OUTPUT, occlusion=True)
-    gear = bake(landing_gear(), scene, material, OUTPUT, occlusion=True)
+    carriage = landing_gear()
+    gear = bake(carriage, scene, material, OUTPUT, shape_keys=carriage.deformations, occlusion=True)
     gear.location = (0, 12, 0)
     hoist = cargo_gantry(scene, material)
     hoist.location = (30, 30, 22.5)

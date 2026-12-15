@@ -718,15 +718,13 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 			player_berth_ship.name = "PlayerDockedHull"
 			var h_scale := hangar_scale_for(ship_id)
 			player_berth_ship.scale = Vector3.ONE * h_scale
-			var gear := StageArt.landing_gear(player_berth_ship, ship_id)
 			var hull_aabb := FleetArt.mesh_for(ship_id, "fleet").get_aabb()
 			# The emergency skiff is narrower than the standard carriage.
 			# Fit the whole gear uniformly so the round pivots stay circular.
 			var gear_box := FleetArt.mesh_for("landing_gear", "ground").get_aabb()
 			var fit := minf(1.0, 0.75 * hull_aabb.size.x / gear_box.size.x)
-			gear.scale = Vector3.ONE * fit
-			var height := -gear.position.y - gear_box.position.y * fit
-			gear.set_meta("height", height)
+			var gear := StageArt.landing_gear(player_berth_ship, ship_id, fit)
+			var height := float(gear.get_meta("height"))
 			player_berth_ship.position = Vector3(0.0, RUNWAY + height * h_scale, BERTH_Z)
 			var radii := Vector2(minf(11.8, hull_aabb.size.x * h_scale * 0.82), hull_aabb.size.z * h_scale * 0.81)
 			player_shadow = StageArt.shadow(self, Vector3(0, RUNWAY, BERTH_Z), radii, 0.74)
@@ -750,9 +748,10 @@ func berth_camera_transform() -> Transform3D:
 	# Frame the hull and landing pads together at the default field of view.
 	# Stay inside the nearest repair slip even alongside the largest hull.
 	var focus := player_berth_ship.position
-	focus.y -= (focus.y - RUNWAY) * 0.14
+	focus.y -= (focus.y - RUNWAY) * 0.42
 	var radius := Vector2(player_berth_half_extents.x, player_berth_half_extents.z).length()
-	var eye := focus + Vector3(0.77, 0.47, 1.0).normalized() * (1.90 * radius)
+	# The narrow skiff has similar cabin and leg height to the wider ships.
+	var eye := focus + Vector3(0.77, 0.47, 1.0).normalized() * maxf(12.55, 1.90 * radius)
 	eye.x = minf(17.5, eye.x)
 	return Transform3D(Basis.looking_at(focus - eye), eye)
 
