@@ -54,6 +54,13 @@ void scenery_finish(vec3 p, vec3 n, vec3 eye, vec3 tint, vec2 finish,
         float inclusion = smoothstep(0.58, 0.84, vein + (grit - 0.5) * 0.18);
         pigment = mix(pigment * vec3(0.79, 0.94, 1.0), tint * vec3(1.18, 1.08, 1.03), inclusion);
         pigment = mix(pigment, vec3(0.72, 0.81, 0.87) * (0.83 + 0.25 * grit), snow * 0.76);
+        // Cloudy shear seams run diagonally across the ice. They dissolve
+        // into the larger shapes in the distance and at the lowest tier.
+        float seam = abs(vein + mass * 0.16 + (grit - 0.5) * 0.09 - 0.593);
+        float fracture = (1.0 - smoothstep(0.006, 0.032, seam)) * detail;
+        float fleck = smoothstep(0.69, 0.956, grit) * detail;
+        float frost = graphics_tier > 0.5 ? fracture * 0.12 + fleck * 0.23 : 0.0;
+        pigment = mix(pigment, vec3(0.69, 0.84, 0.92), frost * (0.19 + 0.81 * mass));
         float back = pow(max(dot(-eye, key), 0.0), 3.0);
         scatter = tint * vec3(0.17, 0.30, 0.38) * (rim + 0.46 * back) * (1.0 - snow);
         roughness = mix(0.20 + 0.17 * vein, 0.83, snow);

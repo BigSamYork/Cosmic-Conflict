@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, fog_disabled;
 
 uniform vec4 hue;
 uniform int spectrum;
-instance uniform float phase = 0.0;
+uniform float phase = 0.0;
 varying vec3 local;
 
 float grain(vec3 p) {

@@ -3,6 +3,7 @@ extends Node3D
 
 signal sound_requested(id: String)
 
+const Recovery := preload("res://scripts/recovery_art.gd")
 const RADIUS: float = 3.2
 const SALVAGE_CREDITS := 50
 var kind: String = "shield"
@@ -12,17 +13,7 @@ var model: Node3D
 
 func _ready() -> void:
 	assert(kind in ["shield", "ordnance", "flare"])
-	var batch := GeometryBatch.new()
-	var tint: Color = color()
-	batch.box(Vector3.ZERO, Vector3(1.8, 1.8, 1.8), tint, Color("#172a34"))
-	batch.ring(Vector3.ZERO, 2.8, tint, 6 if kind == "shield" else 4 if kind == "ordnance" else 8)
-	if kind == "shield":
-		batch.line(Vector3(-0.65, 0, 1), Vector3(0.65, 0, 1), tint)
-		batch.line(Vector3(0, -0.65, 1), Vector3(0, 0.65, 1), tint)
-	else:
-		for i in range(2 if kind == "ordnance" else 1):
-			batch.box(Vector3((i - 0.5) * 0.65 if kind == "ordnance" else 0.0, 0, 1), Vector3(0.25, 1.1, 0.2), tint)
-	model = batch.build()
+	model = Recovery.supply(kind)
 	add_child(model)
 
 func color() -> Color:

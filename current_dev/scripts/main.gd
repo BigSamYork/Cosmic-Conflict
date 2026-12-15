@@ -1026,6 +1026,7 @@ func _physics_process(delta: float) -> void:
 		burrow_serpent.advance(self, delta, to_global(previous), camera.global_position)
 	if boss != null:
 		var core_was_exposed := boss.core.unlocked
+		boss.ocean_age = ocean_age + delta
 		boss.advance(delta, camera.position, (camera.position - previous) / delta, flight.collision_radius)
 		if boss.core.unlocked and not core_was_exposed and not boss.defeated():
 			sound.play_cue("boss_breach")
@@ -1665,6 +1666,9 @@ func _clear_parasites() -> void:
 	if sound != null:
 		sound.set_parasite_audible(false)
 
+func _vacuum_effects() -> bool:
+	return is_campaign and campaign.phase in ["orbit", "orbit_boss", "asteroids", "docking"]
+
 func _confirm_impact(result: Dictionary, previous_armor: int, destroyed: bool) -> void:
 	var target: Node3D = result["collider"]
 	var at: Vector3 = result["position"]
@@ -1678,7 +1682,7 @@ func _confirm_impact(result: Dictionary, previous_armor: int, destroyed: bool) -
 	if target is RangeTarget and not target.destroyed:
 		var skin_normal := normal if target is BossPart and target.biological else Vector3.ZERO
 		var contact: Dictionary = target.mark_impact(at, result.get("direction", -toward_pilot),
-			surface == ImpactSpray.Surface.FLESH, previous_armor, is_campaign and campaign.phase == "orbit", skin_normal)
+			surface == ImpactSpray.Surface.FLESH, previous_armor, _vacuum_effects(), skin_normal)
 		at = contact.get("position", at)
 		normal = contact.get("normal", normal)
 	if surface != ImpactSpray.Surface.FLESH:
@@ -1695,7 +1699,7 @@ func _confirm_impact(result: Dictionary, previous_armor: int, destroyed: bool) -
 	var host := target.get_parent() as BossEncounter if target is BossPart else null
 	spray.build(at, normal.normalized(), surface, size, settings["reduced_effects"], host)
 	if host == null:
-		spray.set_instance_shader_parameter(&"orbital", is_campaign and campaign.phase == "orbit")
+		spray.spray_material.set_shader_parameter(&"orbital", _vacuum_effects())
 	impact_sprays.append(spray)
 	if destroyed:
 		sound.play_destruction(surface)
@@ -1839,6 +1843,7 @@ func _spawn_breakup(source: Node3D, destroyed: bool) -> void:
 		debris.pop_front()
 	var effect := BreakupEffect.new()
 	add_child(effect)
+	effect.orbital = _vacuum_effects()
 	var large_part: bool = source is BossPart and destroyed
 	effect.build(source, destroyed, VectorArt.AMBER if source is GroundTurret or source is BossEncounter else VectorArt.CYAN,
 		256 if large_part else 96, 3.2 if large_part else 2.6, 9.0 if large_part else 5.0)
@@ -1889,6 +1894,7 @@ func _spawn_rock_fragments(parent: Asteroid) -> void:
 			hud.show_message("FRAGMENT CLOUD FULL / OLDEST CHUNK DISPERSED")
 		var chunk := Asteroid.new()
 		chunk.fragment = true
+		chunk.glacial = parent.glacial
 		chunk.radius = parent.radius * 0.42
 		chunk.variant = (parent.variant + i) % AsteroidArt.VARIANTS
 		chunk.phase = parent.phase + i * 2.1
@@ -1937,6 +1943,7 @@ func _start_boss_destruction() -> void:
 				combat_lights.flash(boss.global_position + Vector3.UP * 8, Color("#ff944a"), 88, 1.3, 6.0)
 			var fragments := BreakupEffect.new()
 			add_child(fragments)
+			fragments.orbital = boss.orbital
 			fragments.build(boss, true, VectorArt.AMBER, 1024, 4.0, 14.0)
 			debris.append(fragments)
 			sound.play_destruction(ImpactSpray.surface_for(boss.core)))
@@ -2269,7 +2276,7 @@ func _spawn_burst(at: Vector3, outward := Vector3.ZERO) -> void:
 	if outward.is_zero_approx():
 		outward = at.direction_to(camera.global_position)
 	spray.build(at, outward.normalized(), ImpactSpray.Surface.HULL, 0.87, settings["reduced_effects"], null, true)
-	spray.set_instance_shader_parameter(&"orbital", is_campaign and campaign.phase == "orbit")
+	spray.spray_material.set_shader_parameter(&"orbital", _vacuum_effects())
 
 func _update_beams(delta: float) -> void:
 	for i in range(beams.size() - 1, -1, -1):
@@ -2458,7 +2465,7 @@ func _update_contacts() -> void:
 		var distance: float = camera.position.distance_to(target.global_position)
 		if target is Asteroid and (target.indestructible or distance > 140.0):
 			continue
-		if target is EggShip and distance > 140:
+		if target is EggShip and distance > (200.0 if target.protected_brood else 140.0):
 			continue
 		if target.destroyed or distance < 8.0 or distance > 450.0 or camera.is_position_behind(target.global_position):
 			continue
@@ -2502,6 +2509,8 @@ func _update_contacts() -> void:
 			if flight.elapsed > 12:
 				_voice_event("xylo_egg")
 		var contact := {"screen": camera.unproject_position(target.aim_point()), "distance": distance, "color": tint, "label": label}
+		if target is EggShip and target.infested:
+			contact["label_screen"] = target.warning_anchor(camera)
 		if target is FallingIce or (target is EggShip and target.infested):
 			contact["urgent"] = true
 		if target is BossPart:
@@ -2891,6 +2900,7 @@ func _spawn_road_turret(sector: String, health_scale: float) -> void:
 	turret.phase = float(i % 3) * 0.45
 	turret.missile_requested.connect(_launch_missile)
 	world.add_child(turret)
+	turret.seat_mount(ground_branch != null)
 	turrets.append(turret)
 	targets.append(turret)
 	next_road_turret += 1
@@ -3026,6 +3036,8 @@ func _advance_ocean(delta: float) -> void:
 		return
 	ocean_age += delta
 	ocean_material.set_shader_parameter("wave_time", ocean_age)
+	for turret in turrets:
+		turret.ride_swell(ocean_age)
 	for child in get_children():
 		if child is WorldEnvironment:
 			child.environment.sky.sky_material.set_shader_parameter("weather_time", ocean_age)
@@ -3883,6 +3895,7 @@ func _eject() -> void:
 	sequence = ""
 	var lost_ship := campaign.ship
 	var lost_primary := campaign.primary_level
+	var lost_in_orbit := _vacuum_effects()
 	var next: CampaignState = _snapshot()
 	next.eject()
 	if not _save_campaign(next, _eject):
@@ -3897,6 +3910,7 @@ func _eject() -> void:
 	hud.hide()
 	$CockpitArtworkLayer.hide()
 	ship_loss = PlayerDestruction.new()
+	ship_loss.orbital = lost_in_orbit
 	add_child(ship_loss)
 	ship_loss.reactor_burst.connect(func() -> void:
 		sound.play_destruction(ImpactSpray.Surface.HULL)

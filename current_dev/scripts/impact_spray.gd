@@ -5,7 +5,7 @@ const LIFETIME := 0.72
 const MAX_BURSTS := 16
 const SPRAY_SHADER := preload("res://shaders/impact_spray.gdshader")
 static var quad := QuadMesh.new()
-static var spray_material := ShaderMaterial.new()
+var spray_material := ShaderMaterial.new()
 var age := 0.0
 var carrier: Node3D
 var previous_carrier_position := Vector3.ZERO
@@ -39,8 +39,7 @@ static func skin_contact(part: BossPart, hit: Dictionary, axis: Vector3) -> Dict
 func build(at: Vector3, outward: Vector3, kind: Surface, size: float, reduced: bool, boss: BossEncounter = null, brief := false) -> void:
 	global_position = at
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if spray_material.shader == null:
-		spray_material.shader = SPRAY_SHADER
+	spray_material.shader = SPRAY_SHADER
 	material_override = spray_material
 	var particles := MultiMesh.new()
 	particles.transform_format = MultiMesh.TRANSFORM_3D
@@ -51,9 +50,9 @@ func build(at: Vector3, outward: Vector3, kind: Surface, size: float, reduced: b
 	var across := outward.cross(Vector3.RIGHT if absf(outward.y) > 0.9 else Vector3.UP).normalized()
 	var up := across.cross(outward)
 	var roll := randf() * TAU
-	set_instance_shader_parameter(&"mineral", kind == Surface.STONE)
+	spray_material.set_shader_parameter(&"mineral", kind == Surface.STONE)
 	if boss != null:
-		set_instance_shader_parameter(&"orbital", boss.orbital)
+		spray_material.set_shader_parameter(&"orbital", boss.orbital)
 	if kind == Surface.FLESH and boss != null:
 		carrier = boss
 		previous_carrier_position = boss.global_position
@@ -90,4 +89,4 @@ func advance(delta: float) -> void:
 		global_position += carrier.global_position - previous_carrier_position
 		previous_carrier_position = carrier.global_position
 	age += delta
-	set_instance_shader_parameter(&"burst_age", age)
+	spray_material.set_shader_parameter(&"burst_age", age)

@@ -10,6 +10,7 @@ def habitation_ring(s):
     # A continuous pressure corridor with twelve slightly raised habitation
     # sections. Four transfer locks connect the corridor to the crew hub.
     radius, y, z = 5.87, 11.80, .15
+    start = len(s.vertices)
     stations = [(0, .847), (.052, .858), (.087, .977), (.152, 1), (.307, 1),
                 (.345, 1), (.48, 1), (.52, 1), (.655, 1), (.693, 1),
                 (.848, 1), (.913, .977), (.948, .858)]
@@ -44,6 +45,9 @@ def habitation_ring(s):
                 (5.01, .70, .70, 0), (5.90, .677, .723, 0)],
                ["frame", "stripe", "alloy", "steel", "frame", "steel", "alloy", "stripe", "frame"],
                at=(0, y, z), profile=OCTAGON, axis=axis)
+    # The prologue spins the entire ring and all four spokes as one part,
+    # around the fixed transfer hub at Godot (0, .15, -11.8).
+    s.pose_coordinates = dict.fromkeys(range(start, len(s.vertices)), .375)
 
 
 def solar_wing(s, side, y):
@@ -263,7 +267,7 @@ def cruiser():
     stern.cover((1.41, 2.93, 6.33, 9.67), "undercoat", .087, slots=7)
     stern.cover((3.19, 4.19, 6.71, 9.29), "panel", .079, catches=True)
     stern.cover((2.15, 3.86, 22.62, 25.38), "undercoat", .089, slots=7)
-    # A continuous return lip encloses the launch bay, down to its bulkhead.
+    # A continuous return lip encloses the survey equipment down to its bulkhead.
     prow = s.loft([(5.91, 3.21, 2.931, .073), (6.91, 3.747, 3.21, .088),
                    (9.914, 4.351, 3.664, .143), (11.319, 4.26, 3.66, .143),
                    (15.61, 3.652, 3.389, .08), (17.979, 2.687, 2.944, .031),
@@ -273,6 +277,24 @@ def cruiser():
                   ["alloy", "paint", "stripe", "paint", "paint", "panel",
                    "paint", "steel", "frame", "seal", "rubber"], joints=(1, 3, 4),
                   profile=OCTAGON, ends=("frame", "rubber"))
+    # Rack the optics back slightly under the upper lip. Only the two
+    # witness lights emit, the three different objectives reflect the sky.
+    start = len(s.vertices)
+    s.loft([(16.295, 1.351, .657, -.295), (17.514, 1.498, .842, -.295),
+            (17.69, 1.45, .779, -.295), (17.748, 1.322, .666, -.295)],
+           ["frame", "alloy", "steel"], profile=OCTAGON, ends=("frame", "panel"))
+    for x, z, r in ((-.488, -.302, .64), (.672, -.099, .422), (.59, -.725, .19)):
+        s.barrel((x, 17.73, z), [(-.117, r), (.13, .997 * r), (.212, .897 * r),
+                 (.218, .716 * r), (.163, .65 * r), (.186, .537 * r), (.231, .32 * r)],
+                 ["frame", "alloy", "steel", "seal", "copper", "glass"],
+                 count=20, ends=("frame", "glass"))
+    for z in (-.598, -.758):
+        s.block((.987, 17.747, z), (.088, .049, .05), "frame")
+        s.block((.988, 17.794, z), (.049, .019, .026), "light")
+    for vertex in s.vertices[start:]:
+        y, z = vertex[1] - 17.742, vertex[2] + .295
+        vertex[1] = 17.742 + y * cos(.13) - z * sin(.13)
+        vertex[2] = -.295 + z * cos(.13) + y * sin(.13)
     s.loft([(7.288, .89, .61, 3.404), (8.18, 1.854, .93, 3.675),
             (10.62, 2.417, 1.092, 3.812), (12.476, 2.187, .977, 3.784),
             (14.495, 1.323, .632, 3.479)], ["frame", "paint", "paint", "panel"], joints=(2,))
@@ -287,7 +309,6 @@ def cruiser():
         x = side * 1.95
         for z in (-1.32, 1.42):
             s.drive((x, -18.08, z), 1.421, 4.256, color="alloy", accent="copper", sides=28, intake=False)
-        s.block((side * .83, 17.531, -1.166), (.061, .688, .069), "light")
         s.loft([(8.078, .52, .632, -.289), (9.545, .99, 1.062, -.455),
                 (13.796, .966, .976, -.51), (15.597, .738, .85, -.39),
                 (16.86, .578, .591, -.311)], ["frame", "panel", "alloy", "frame"],
@@ -297,14 +318,15 @@ def cruiser():
                 (18.378, .337, .282, 2.035), (19.17, .199, .216, 2.048),
                 (20.379, .09, .102, 2.088)], ["frame", "alloy", "frame", "steel"],
                at=(side * 2.16, 0, 0), profile=OCTAGON, ends=("frame", "light"))
-        j = 0 if side > 0 else 16
-        prow.cover((3.18, 3.84, j + side * 1.267, j + side * 2.46), "undercoat", .077, slots=5)
+        j = 0 if side > 0 else len(OCTAGON) // 2
+        prow.cover((3.18, 3.84, j + side * .377, j + side * 1.67), "undercoat", .077, slots=5)
         prow.cover((4.198, 4.834, j + side * .02, j + side * 1.69), "panel", .071, catches=True)
-        prow.cover((3.19, 3.807, j - side * 2.229, j - side * 4.489), "panel", .092, catches=True)
+        prow.cover((3.19, 3.807, j - side * 1.09, j - side * 2.84), "panel", .092, catches=True)
         for k in range(4):
             u = 1.16 + k * .173
             prow.stamp((u, u + .111, j + side * 1.35, j + side * 1.57),
                        "glass" if k != 2 else "light", .053)
+        j = 0 if side > 0 else len(CHINE) // 2
         stern.cover((2.1, 2.9, j - 1.1, j + 1.1), "undercoat", .095, slots=6)
         stern.stamp((1.32, 1.412, j + side * 1.28, j + side * 1.63),
                     "red" if side < 0 else "green", .05)

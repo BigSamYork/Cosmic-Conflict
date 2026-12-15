@@ -9,6 +9,15 @@ const SAND := Color("#e8bf65")
 const SEA_LEVEL := -1.8
 const SEA_COLUMNS := 96
 const SEA_ROWS := 24
+# Keep these five deep-water components in step with sea_swell.gdshaderinc.
+# XZ direction, angular wavenumber, amplitude in metres, initial phase.
+const SEA_WAVES := [
+	[Vector2(0.60, 0.80), 0.084, 1.016, 0.3],
+	[Vector2(-0.28, 0.96), 0.152, 0.538, 2.1],
+	[Vector2(0.91, 0.415), 0.256, 0.218, 4.7],
+	[Vector2(-0.96, 0.28), 0.115, 0.169, 3.4],
+	[Vector2(-0.936, 0.352), 0.138, 0.139, 1.8],
+]
 static var sea_indices_by_tier: Dictionary = {}
 
 static func _static_init() -> void:
@@ -18,9 +27,32 @@ static func _static_init() -> void:
 static func is_frontier(sector: String) -> bool:
 	return sector in ["thalassa", "kharon"]
 
+static func sea_frame(at: Vector3, seconds: float) -> Transform3D:
+	# A material point of the sea moves horizontally as well as vertically.
+	# Sample in the untransformed course, the same space as the water tiles.
+	var p := Vector2(at.x, at.z)
+	var offset := Vector3.ZERO
+	var gradient := Vector2.ZERO
+	var compression := 0.0
+	for wave: Array in SEA_WAVES:
+		var direction: Vector2 = wave[0]
+		var k: float = wave[1]
+		var amplitude: float = wave[2]
+		var phase: float = direction.dot(p) * k - sqrt(9.81 * k) * seconds + wave[3]
+		var rise := amplitude * sin(phase)
+		var surge := amplitude * cos(phase)
+		offset += Vector3(0.47 * direction.x * surge, rise, 0.47 * direction.y * surge)
+		gradient += direction * (k * surge)
+		compression += k * rise
+	var edge := 1.0 - smoothstep(218.0, 288.0, absf(at.x))
+	gradient *= edge / maxf(0.68, 1.0 - 0.47 * compression * edge)
+	var up := Vector3(-gradient.x, 1.0, -gradient.y).normalized()
+	var point := Vector3(p.x, SEA_LEVEL, p.y) + offset * edge
+	return Transform3D(Basis(Quaternion(Vector3.UP, up)), point)
+
 static func floor_point(x: float, travel: float, sector: String = "thalassa", branching: bool = false) -> Vector3:
 	var rise: float = 0
-	if sector == "kharon" and (not branching or absf(x - GroundRoute.lateral_offset(travel)) >= 15.0):
+	if sector == "kharon":
 		# Crescent dunes rise from the margins of the dry transport channel.
 		# The curved crest has a long stoss slope and a shorter, steeper slip face.
 		var shoulder := maxf(0, absf(x) - 16)
@@ -29,6 +61,13 @@ static func floor_point(x: float, travel: float, sector: String = "thalassa", br
 		var ridge := 0.5 + 0.5 * sin(phase + 0.53 * sin(phase - 0.4))
 		var dune_height := minf(9.0, shoulder * 0.20) * smoothstep(0.0, 25.0, shoulder)
 		rise = shoulder * (0.098 + 0.032 * sin(travel * 0.013 - x * 0.008)) + dune_height * ridge
+		if branching:
+			# The side route includes installations 14 metres off its centre.
+			# Grade the cut beyond their footings through the first row of
+			# non-playable banks, also on the coarse twenty-metre mesh.
+			var branch := GroundRoute.lateral_offset(travel)
+			var bank := smoothstep(20.0, 35.0, absf(x - branch))
+			rise *= lerpf(1.0, bank, smoothstep(0.0, 15.0, branch))
 	return Vector3(FlightState.rail_point(travel).x + x, -1 + rise, -travel)
 
 static func horizon(sector: String) -> Node3D:
@@ -96,7 +135,8 @@ static func terrain_chunk(start: float, sector: String, branching: bool) -> Node
 				continue
 			scenery.append(GroundArt.placement(at, Vector3(1, layout.randf_range(0.69, 1.35) + i * 0.18, 1), layout.randf_range(-1.2, 1.2)))
 			if i == 0 and layout.randf() < 0.29:
-				arches.append(GroundArt.placement(at + Vector3(0, 0, 30), Vector3(0.95, layout.randf_range(0.72, 1.21), 1), layout.randf_range(-0.52, 0.52)))
+				var arch := GroundArt.placement(at + Vector3(0, 0, 30), Vector3(0.95, layout.randf_range(0.72, 1.21), 1), layout.randf_range(-0.52, 0.52))
+				arches.append(GroundArt.seat_piers(arch, 12.0, sector, branching))
 	var chunk := GroundArt.finish_chunk(batch.build(), terrain, scenery, sector, start, branching)
 	GroundArt.add_landmarks(chunk, "ruin_arch", arches)
 	return VectorArt.remember_model(key, chunk) if start < VectorArt.TERRAIN_CACHE_CHUNKS * 128 else chunk

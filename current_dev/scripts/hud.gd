@@ -1577,7 +1577,7 @@ func _draw_transfer() -> void:
 	draw_rect(Rect2(left - 9, top, width + 18, 25), Color(ink, 0.92))
 	_text(Vector2(left, top + 19), label, 17, light if guide_locked else WHITE)
 
-func _contact_label(screen: Vector2, label: String, tint: Color, occupied: Array[Rect2], urgent := false) -> void:
+func _contact_label(screen: Vector2, label: String, tint: Color, occupied: Array[Rect2], urgent := false, above := false) -> void:
 	if not Rect2(Vector2.ZERO, size).has_point(screen):
 		return
 	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 16
@@ -1585,10 +1585,14 @@ func _contact_label(screen: Vector2, label: String, tint: Color, occupied: Array
 	# Keep each label close to its contact. Drop low-priority tags if both
 	# sides are already occupied by warnings, the gunsight or a wing light.
 	var offsets := [Vector2(0, -50), Vector2(0, 26), Vector2(0, -78), Vector2(0, 54)]
+	if above:
+		offsets = [Vector2(0, -32), Vector2(0, -60), Vector2(0, -88)]
+		tint = Color("#ffaeab")
 	if urgent:
 		# A brood warning or incoming strike can sit directly behind the guide.
 		var margin := width / 2 + maxf(guide_radius + 28, 52)
-		offsets.append_array([Vector2(margin, -12), Vector2(-margin, -12)])
+		var y := -32 if above else -12
+		offsets.append_array([Vector2(margin, y), Vector2(-margin, y)])
 	for offset: Vector2 in offsets:
 		var box := Rect2(Vector2(left, screen.y) + offset, Vector2(width, 24))
 		if box.position.y < 100 or box.end.y > size.y - 180 or box.position.x < 8 or box.end.x > size.x - 8:
@@ -1626,7 +1630,7 @@ func _draw_contact_labels() -> void:
 	for urgent in [true, false]:
 		for contact in contacts:
 			if contact.get("urgent", false) == urgent and not contact.get("label", "").is_empty():
-				_contact_label(contact.screen, contact.label, contact.color, occupied, urgent)
+				_contact_label(contact.get("label_screen", contact.screen), contact.label, contact.color, occupied, urgent, contact.has("label_screen"))
 	for location in salvage_contacts:
 		_contact_label(location, "SALVAGE CORE", CYAN, occupied)
 

@@ -48,6 +48,18 @@ var age: float = 0.0
 static var reduced_effects: bool = false
 static var graphics_quality: int = 1
 static var plume_mesh_cache: ArrayMesh
+static var berth_finishes: Dictionary[bool, ShaderMaterial] = {}
+
+static func berth_finish(clean: bool) -> ShaderMaterial:
+	if not berth_finishes.has(clean):
+		var finish := ShaderMaterial.new()
+		finish.shader = preload("res://shaders/berthed_hull.gdshader")
+		finish.set_shader_parameter("weathered", not clean)
+		finish.set_shader_parameter("hull_detail_transform", Vector4(0, 0, 0, -1.0 if clean else 1.0))
+		finish.set_shader_parameter("hull_grime_tex", FleetArt.HULL_GRIME)
+		finish.set_shader_parameter("hull_scars_tex", FleetArt.HULL_SCARS)
+		berth_finishes[clean] = finish
+	return berth_finishes[clean]
 
 func _ready() -> void:
 	add_child(EncounterArt.station())
@@ -65,9 +77,7 @@ func _ready() -> void:
 		for row in range(4):
 			var design: int = (row + (1 if side > 0 else 0)) % factories.size()
 			var ship: Node3D = factories[design].call()
-			ship.get_child(0).set_instance_shader_parameter("parked", true)
-			if row % 2 == 0:
-				FleetArt.set_pristine(ship, true)
+			ship.get_child(0).material_override = berth_finish(row % 2 == 0)
 			ship.name = "ParkedShip%d" % parked_ships.size()
 			ship.set_meta("design", design)
 			var bay: Vector3 = EncounterArt.PARKING_BAYS[row]
@@ -248,9 +258,7 @@ func _apply_battle_scars(surface: MeshInstance3D, seed_offset: float) -> void:
 func _stripped_hull(mesh: Mesh) -> MeshInstance3D:
 	var plate := MeshInstance3D.new()
 	plate.mesh = mesh
-	plate.material_override = FleetArt.hull_material
-	plate.set_instance_shader_parameter(&"parked", true)
-	plate.set_instance_shader_parameter(&"weathered", true)
+	plate.material_override = berth_finish(false)
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return plate
 

@@ -31,14 +31,14 @@ float surface_grain(vec3 p) {
 // Project onto Astra's expanded banks of overhead work lights in station space.
 // Strips run across the grand concourse and repair slips without a reflection pass.
 vec3 deck_reflection(vec3 p, vec3 ray, float polish) {
-    float travel = (42.0 - p.y) / max(ray.y, 0.01);
+    float travel = (40.7 - p.y) / max(ray.y, 0.01);
     vec2 ceiling = p.xz + travel * ray.xz;
     float across = min(min(abs(abs(ceiling.x) - 26.0), abs(abs(ceiling.x) - 52.0)), abs(abs(ceiling.x) - 74.0));
-    float along = abs(mod(ceiling.y, 20.0) - 10.0);
+    float along = abs(mod(ceiling.y - 1.75, 16.5) - 8.25);
     float blur = mix(0.095, 0.025, polish) * travel;
     float strip = (1.0 - smoothstep(0.3, 1.1 + blur, across)) *
         (1.0 - smoothstep(4.2, 5.2 + blur, along));
-    float inside = 1.0 - smoothstep(140.0, 195.0, abs(ceiling.y - 25.0));
+    float inside = 1.0 - smoothstep(143.0, 149.0, abs(ceiling.y - 1.75));
     vec3 lamp = ceiling.x < 0.0 ? vec3(0.42, 0.78, 1.0) : vec3(1.0, 0.63, 0.31);
     return lamp * strip * inside * smoothstep(0.02, 0.22, ray.y) * (0.62 / (1.0 + blur));
 }
@@ -110,7 +110,7 @@ void fragment() {
     vec3 key = normalize(sector_key);
     float pixel = length(fwidth(local_position));
 #ifdef SCENERY_FINISH
-    if (UV.y < 0.45 && UV.x < 0.69) {
+    if (!chitin && !living_shell && UV.y < 0.45 && UV.x < 0.69) {
         scenery_finish(local_position, n, eye, COLOR.rgb, UV, EMISSION, ALBEDO, ROUGHNESS, SPECULAR);
     } else {
 #endif
@@ -138,9 +138,18 @@ void fragment() {
         float fiber = surface_grain(p * vec3(8.0, 3.0, 4.2) + coarse);
         float pore = surface_grain(p * vec3(21.0, 10.0, 15.0));
         float visibility = 1.0 - smoothstep(0.026, 0.18, pixel * scale);
-        float thin = 1.0 - smoothstep(0.015, 0.082, abs(fiber - 0.43 + 0.065 * pore));
-        vascular = thin * visibility;
-        paint *= mix(vec3(0.94), vec3(0.74, 0.43, 0.38), vascular);
+        float grit = surface_grain(p * vec3(38.0, 20.0, 34.0) + 1.7 * fiber);
+        float branch = surface_grain(p * vec3(14.0, 4.2, 10.0) + 0.48 * coarse + pore * 0.14);
+        float trace = abs(0.74 * fiber + 0.20 * pore + 0.06 * grit - 0.49);
+        float branch_trace = abs(branch + 0.06 * grit - 0.49);
+        float width = fwidth(trace);
+        float cut = mix(0.012, 0.032, smoothstep(0.3, 0.74, branch));
+        float thin = 1.0 - smoothstep(0.0, cut + 0.7 * width, trace);
+        thin *= 1.0 - smoothstep(0.015, 0.085, width);
+        float tributary = (1.0 - smoothstep(0.0, 0.044, branch_trace)) *
+            (1.0 - smoothstep(0.02, 0.21, trace)) * smoothstep(0.2, 0.66, pore);
+        vascular = (thin * (0.41 + 0.52 * pore) + 0.51 * tributary) * visibility;
+        paint *= mix(vec3(0.94), vec3(0.72, 0.35, 0.34), vascular);
         paint *= 0.78 + 0.45 * coarse + (pore - 0.5) * 0.29 * visibility;
         polish = mix(0.36, 0.71, vascular) + 0.12 * fiber;
         relief = (0.009 * fiber - 0.004 * thin + 0.001 * pore) * visibility / scale;
@@ -213,6 +222,18 @@ void fragment() {
         paint = mix(paint, cabin, glass);
     } else if (tissue) {
         float back = max(0.0, -dot(n, key));
+        if (abs(finish - 0.205) < 0.003) {
+            float cosine = abs(dot(n, eye));
+            float sheen = pow(1.0 - clamp(cosine, 0.0, 1.0), 2.7);
+            float transmission = max(dot(-n, key), 0.0);
+            float thin = surface_grain(local_position * vec3(11.0, 3.2, 7.5));
+            float strands = smoothstep(0.53, 0.82, surface_grain(local_position * vec3(12.0, 21.0, 68.0))) *
+                (1.0 - smoothstep(0.004, 0.043, pixel));
+            vec3 film = mix(vec3(0.09, 0.124, 0.18), vec3(0.066, 0.186, 0.179), thin);
+            color += film * (0.34 + 0.66 * sheen) * (0.54 + 0.46 * daylight + 0.39 * strands);
+            color += vec3(0.137, 0.058, 0.024) * transmission * (1.0 - 0.57 * vascular);
+            polish = 0.71 - 0.12 * strands;
+        }
         float moist = pow(highlight, 104.0) * (0.076 + 0.22 * vascular);
         color += vec3(0.97, 0.91, 0.78) * moist;
         color += (paint * vec3(0.35, 0.18, 0.14) + vec3(0.04, 0.008, 0.004)) * rim * (0.38 + back);
@@ -272,6 +293,11 @@ void fragment() {
         color += mix(vec3(0.39, 0.14, 0.055), vec3(0.19, 0.36, 0.48), rim) * band;
         color += vec3(0.15, 0.24, 0.29) * rim * unveil.x * (0.4 + scatter);
     }
+#ifdef SCENERY_FINISH
+    if (hive_background) {
+        color *= 1.0 - 0.62 * smoothstep(85.0, 580.0, length(VERTEX));
+    }
+#endif
     color = highlight_rolloff(max(color, vec3(0.0)));
     EMISSION = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;
     ALBEDO = paint * mix(0.72, 0.38, metal);

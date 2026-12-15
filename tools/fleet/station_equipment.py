@@ -454,6 +454,7 @@ def astra_launch_catapult():
                 tube(s, [center + UP*0.21 - Y*18, center + UP*0.21], 0.128, "steel", 9)
         for y in (-6, 12):
             # Flexible service hose stowed against a pivoting support.
+            beam(s, p(7.67, y, -3.682), p(20.1, y, -3.682), 1.23, 0.37, "alloy")
             plate(s, p(14.11, y, -3.422), (3.24, 3.46, 1.07), "frame")
             plate(s, p(14.11, y, -2.16), (2.39, 2.23, 2.16), "paint")
             for dy in (-0.71, 0.71):
@@ -470,4 +471,200 @@ def astra_launch_catapult():
                      p(12.93, y, 5.05), p(10.08, y, 3.08), p(10.16, y, 2.43)],
                  0.185, "copper", 10, bend=0.47)
             sleeve(s, p(10.23, y, 2.53), X, 0.46, 0.78, "frame")
+    return s
+
+
+def astra_promenade_dome():
+    """A pressurized gallery with the transparent glazing supplied by the scene."""
+    s = equipment("astra_promenade_dome")
+    s.palette.update(paint="aeb9bb", stripe="b18a52", frame="3b4b56", steel="8a9ca2",
+                     alloy="647680", ceramic="d0cec5", copper="a37552",
+                     glass="8ca6ac", light="e6d7af")
+    plate(s, (0, 2, -0.607), (68, 52, 1.214), "frame", 0.092)
+    # Floor tiles are laid over a continuous gasket. Top surface matches
+    # the feet of the visitors and the planters at Y=0.16 in the cutscene.
+    plate(s, (0, 2, 0.039), (54.48, 42.41, 0.097), "alloy", 0.01)
+    for i in range(8):
+        for j in range(8):
+            plate(s, ((i-3.5)*6.8, 2 + (j-3.5)*5.25, 0.105),
+                  (6.772, 5.222, 0.11), "paint", 0.015)
+    for side in SIDES:
+        for x, w, finish in ((12.5, 0.125, "stripe"), (12.715, 0.044, "frame"),
+                             (26.103, 0.239, "alloy"), (26.497, 0.084, "steel")):
+            beam(s, (side*x, -18.97, 0.15), (side*x, 22.91, 0.15), w, 0.037, finish)
+    plate(s, (0, 24.376, 0.354), (56.31, 2.59, 1.47), "alloy")
+    plate(s, (0, 23.752, 1.103), (55.96, 1.43, 0.24), "frame")
+    for j in range(8):
+        x = (j - 3.5)*6.8
+        plate(s, (x, 23.156, 0.646), (5.96, 0.343, 0.915), "paint")
+        plate(s, (x, 22.998, 0.795), (5.58, 0.09, 0.137), "alloy")
+        plate(s, (x, 22.963, 0.795), (3.72, 0.049, 0.053), "light")
+
+    def pane_edge(x, angle, offset=0):
+        return Vector((x, 2 + (22+offset)*cos(angle), (18.5+offset)*sin(angle)))
+
+    # Flanged pressure ribs follow the twelve chords of the scripted glass.
+    # Two narrow seating strips back each edge, underneath the inner mullion.
+    for rib in range(-4, 5):
+        x = rib * 6.8
+        width = 0.245 if abs(rib) < 4 else 0.521
+        plate(s, (x, 23.971, 0.941), (1.307, 2.03, 1.46), "frame", 0.21)
+        plate(s, (x, 23.924, 1.611), (1.064, 1.564, 0.184), "steel")
+        for j in range(12):
+            a, b = j*pi/24, (j+1)*pi/24
+            n = Vector((0, cos((a+b)/2), sin((a+b)/2)))
+            for shift, span, height, finish in [(0.15, 0.72, width, "alloy"),
+                                                  (-0.24, 0.14, width*1.84, "steel"),
+                                                  (0.49, 0.176, width*1.92, "frame")]:
+                start, end = pane_edge(x, a, shift), pane_edge(x, b, shift)
+                overlap = (end-start).normalized()*0.024
+                beam(s, start-overlap, end+overlap, height, span, finish, up=n, bevel=0.09)
+            for side in SIDES:
+                dx = width*0.5 + 0.036
+                beam(s, pane_edge(x+side*dx, a), pane_edge(x+side*dx, b),
+                     0.13, 0.13, "glass", up=n, bevel=0)
+        top = pane_edge(x, pi/2)
+        beam(s, top + Y*0.41, top - Y*3.15, width*2.43, 0.85, "frame")
+    for j in (2, 5, 8, 11, 12):
+        a = j*pi/24
+        normal = Vector((0, cos(a), sin(a)))
+        beam(s, pane_edge(-27.68, a), pane_edge(27.68, a),
+             0.243 if j != 12 else 1.34, 0.329 if j != 12 else 1.176, "frame", up=normal)
+        beam(s, pane_edge(-27.68, a, -0.156), pane_edge(27.68, a, -0.156),
+             0.137, 0.092, "steel", up=normal)
+        for i in range(-4, 5):
+            center = pane_edge(i*6.8, a, -0.236)
+            sleeve(s, center, normal, 0.293, 0.321, "alloy", 12)
+            sleeve(s, center-normal*0.149, normal, 0.159, 0.095, "steel", 12)
+    for side in SIDES:
+        # A return wall, ceiling rib and angled knee enclose each outer bay.
+        x = side*27.433
+        beam(s, (x, -0.72, -0.612), (x, -0.72, 18.643), 1.78, 1.54, "frame")
+        beam(s, (x, -0.72, 11.106), (x, 7.671, 17.66), 0.91, 1.35, "alloy")
+        beam(s, (x, -0.72, 1.35), (x, 23.35, 1.35), 1.34, 1.47, "alloy")
+        beam(s, (x, 1.61, 0.93), (x, 1.61, 18.32), 1.062, 1.73, "paint")
+        beam(s, (x, 1.61, 4.306), (x, 18.087, 12.683), 0.72, 0.814, "alloy")
+        beam(s, (x, 1.61, 8.62), (x, 1.61, 0.13), 1.618, 2.27, "alloy")
+    # Brushed observation rail with intermediate safety cables and returns.
+    for z in (0.451, 0.701, 0.919):
+        tube(s, [(-26.02, 21.5, z), (26.02, 21.5, z)], 0.016, "steel", 6)
+    for i in range(-10, 11):
+        x = i*2.58
+        sleeve(s, (x, 21.5, 0.221), UP, 0.147, 0.142, "alloy", 12)
+        beam(s, (x, 21.5, 0.224), (x, 21.5, 1.165), 0.078, 0.095, "steel")
+    tube(s, [(-26.31, 22.993, 1.15), (-26.31, 21.5, 1.15), (26.31, 21.5, 1.15),
+             (26.31, 22.993, 1.15)], 0.066, "copper", 10, bend=0.36)
+    # Memorial. Seat the lamp between two bronze yokes on the stone plinth.
+    foot = Vector((0, 12, 0))
+    turn(s, foot, UP, [(0.074, 2.411), (0.23, 2.411), (0.28, 2.31), (0.338, 2.31),
+                       (0.364, 2.14), (0.457, 2.14), (0.499, 2.06)], "frame", 48)
+    rim(s, foot + UP*0.477, UP, 2.047, 0.098, 0.089, "copper", 48)
+    sleeve(s, foot + UP*0.504, UP, 1.587, 0.253, "alloy", 36)
+    turn(s, foot, UP, [(0.566, 1.441), (0.671, 1.389), (0.762, 1.187),
+                       (1.673, 0.86), (2.046, 0.785), (2.177, 0.803)], "ceramic", 32)
+    sleeve(s, foot + UP*2.162, UP, 0.878, 0.168, "frame", 40)
+    rim(s, foot + UP*2.213, UP, 0.899, 0.092, 0.081, "copper", 40)
+    # Inlaid brass crest, with an eight-point star relief and corner pins.
+    plate(s, (0, 11.185, 1.583), (1.054, 0.242, 0.402), "copper", 0.13)
+    plate(s, (0, 11.071, 1.583), (1.013, 0.039, 0.356), "frame", 0.11)
+    for side in SIDES:
+        for sign in SIDES:
+            sleeve(s, (side*0.463, 11.038, 1.704+min(0, sign*0.239)), Y,
+                   0.018, 0.038, "copper", 8)
+        for j in range(3):
+            beam(s, (side*0.149, 11.051, 1.641-j*0.055),
+                 (side*(0.399-j*0.053), 11.051, 1.641-j*0.055), 0.024, 0.019, "copper")
+    hub = Vector((0, 11.044, 1.583))
+    for j in range(8):
+        a = tau*j/8
+        beam(s, hub, hub + (X*cos(a) + UP*sin(a)) * (0.091 if j%2 else 0.15),
+             0.049, 0.035, "stripe", up=Y, taper=0.04)
+    sleeve(s, hub, Y, 0.047, 0.053, "steel", 12)
+    center = foot + UP*3.15
+    rim(s, center, -Y, 1.194, 0.108, 0.221, "copper", 64)
+    rim(s, center, -Y, 1.082, 0.043, 0.099, "steel", 64)
+    for side in SIDES:
+        beam(s, center+X*side*0.352-UP*1.023, center+X*side*0.19-UP*0.25,
+             0.113, 0.118, "copper")
+    sleeve(s, center - UP*0.342, UP, 0.311, 0.129, "frame", 24)
+    turn(s, center, UP, [(-0.329, 0.176), (-0.228, 0.201), (-0.16, 0.228),
+                         (0.152, 0.228), (0.225, 0.201), (0.29, 0.176)], "light", 32)
+    for i in range(8):
+        n = radial((i+0.5)*tau/8)
+        tube(s, [center+n*0.223-UP*0.314, center+n*0.257-UP*0.224,
+                 center+n*0.257+UP*0.183, center+n*0.203+UP*0.286],
+             0.017, "copper", 7, bend=0.076)
+    for z in (-0.178, 0.141):
+        rim(s, center+UP*z, UP, 0.269, 0.043, 0.031, "alloy", 32)
+    turn(s, center, UP, [(0.243, 0.238), (0.273, 0.261), (0.306, 0.208),
+                         (0.373, 0.119), (0.381, 0.021)], "copper", 24)
+    return s
+
+
+def orbital_jump_gate():
+    """Double toroidal truss and fitted optical stations around the open passage."""
+    s = equipment("orbital_jump_gate")
+    s.palette.update(paint="8f9ba0", stripe="a77541", frame="2b3945", steel="74878c",
+                     alloy="465360", ceramic="c2c9c7", copper="815740",
+                     glass="41676b", light="83bac0")
+    o = Vector((0, 0, 0))
+    for side in SIDES:
+        rim(s, Y*1.071*side, -Y, 19.11, 1.26, 0.79, "frame", 128)
+        rim(s, Y*0.756*side, -Y, 17.689, 0.73, 0.53, "alloy", 128)
+    rim(s, o, -Y, 17.341, 0.62, 1.44, "frame", 128)
+    for j in range(32):
+        a = tau*j/32
+        b = tau*(j+1)/32
+        u = Vector((cos(a), 0, sin(a)))
+        v = Vector((-sin(a), 0, cos(a)))
+        beam(s, u*17.05 - Y*1.15, u*18.768 - Y*1.15, 0.461, 0.686, "alloy", up=-Y)
+        beam(s, u*17.05 + Y*1.15, u*18.768 + Y*1.15, 0.461, 0.686, "alloy", up=Y)
+        beam(s, u*18.44 - Y*1.131, u*18.44+Y*1.131, 0.524, 0.679, "frame", up=u)
+        new_u = Vector((cos(b), 0, sin(b)))
+        beam(s, u*18.875 - Y*1.054, new_u*18.875 + Y*1.054, 0.329, 0.402,
+             "alloy", up=(u+new_u).normalized())
+        # Cladding bridges two spines, with occasional exposed bays and
+        # inset radiator slats at the power distribution nodes.
+        if j % 8 in (2, 5):
+            for i in range(5):
+                start = a + i*(b-a)/5
+                arc(s, o, start + 0.003, start+0.029, 19.63, 0.62, 2.793,
+                    "steel", 2, axis=-Y)
+        else:
+            arc(s, o, a+0.003, b-0.003, 19.661, 0.651, 3.097, "paint", 5, axis=-Y)
+            arc(s, o, a+0.009, b-0.009, 19.765, 0.164, 1.782,
+                "alloy" if j % 4 else "stripe", 5, axis=-Y)
+        arc(s, o, a+0.004, b-0.004, 16.963, 0.471, 2.435, "steel", 5, axis=-Y)
+        for side in SIDES:
+            arc(s, Y*side*1.498, a+0.007, b-0.007, 19.27, 1.214, 0.346,
+                "paint" if j % 4 else "alloy", 5, axis=-Y)
+            arc(s, Y*side*1.649, a+0.019, b-0.031, 19.013, 0.648, 0.147,
+                "alloy" if j%4 else "copper", 5, axis=-Y)
+            arc(s, Y*side*1.223, a+0.012, b-0.012, 16.984, 0.48, 0.307,
+                "seal", 5, axis=-Y)
+            arc(s, Y*side*1.371, a+0.026, b-0.026, 16.857, 0.163, 0.079,
+                "light" if j % 4 else "steel", 4, axis=-Y)
+        if j % 4:
+            continue
+        # Radial projector pods nest into the ring. A pair of outer
+        # counterweights hints at the station's principal docking axis.
+        reach = 22.343 if j % 16 == 0 else 20.516
+        beam(s, u*17.93, u*reach, 2.371, 3.857, "alloy", up=Y, taper=0.73)
+        beam(s, u*18.613, u*14.907, 2.453, 4.469, "frame", up=Y, taper=0.524)
+        beam(s, u*15.163, u*14.355, 1.158, 2.438, "steel", up=Y, taper=0.65)
+        for side in SIDES:
+            beam(s, u*15.135, u*17.418 + v*side*2.324, 0.473, 1.844, "alloy",
+                 up=Y, taper=0.853)
+            beam(s, u*18.513 + Y*side*1.87, u*15.477 + Y*side*1.164,
+                 1.259, 0.713, "paint", up=Y, taper=0.638)
+            beam(s, u*reach+Y*side*1.31, u*18.924+Y*side*1.804,
+                 1.74, 0.461, "paint", up=Y, taper=0.73)
+            if reach > 22:
+                beam(s, u*22.035, u*19.145 + v*side*2.224, 0.731, 1.165, "steel", up=Y)
+            sleeve(s, u*18.166 + Y*side*2.019, Y, 0.692, 0.537, "steel", 16)
+            work_lamp(s, u*18.166 + Y*side*2.201, Y*side, 0.479)
+        sleeve(s, u*reach, u, 0.918, 0.893, "frame", 12)
+        sleeve(s, u*14.459, u, 0.759, 0.72, "frame", 16)
+        rim(s, u*14.104, u, 0.623, 0.146, 0.472, "copper", 16)
+        sleeve(s, u*14.086, u, 0.482, 0.224, "glass", 16)
     return s

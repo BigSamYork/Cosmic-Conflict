@@ -27,6 +27,22 @@ static func shadow(parent: Node3D, at: Vector3, radii: Vector2, opacity := 0.6) 
 	parent.add_child(decal)
 	return decal
 
+# Contact point, normal and footprint all live in the local frame of the
+# supporting part. Project its lateral axis onto the sloping ground.
+static func contact_frame(at: Vector3, normal: Vector3, radii: Vector2) -> Transform3D:
+	var up := normal.normalized()
+	var reference := Vector3.RIGHT if absf(up.x) < 0.97 else Vector3.BACK
+	var along := reference.slide(up).normalized()
+	var across := along.cross(up)
+	var frame := Basis(along * radii.x, up, across * radii.y)
+	return Transform3D(frame, at + up * 0.035)
+
+static func ground_contact(parent: Node3D, at: Vector3, normal: Vector3, radii: Vector2,
+		opacity := 0.55) -> MeshInstance3D:
+	var patch := shadow(parent, at, radii, opacity)
+	patch.transform = contact_frame(at, normal, radii)
+	return patch
+
 static func fitting(parent: Node3D, key: String, make: Callable) -> MeshInstance3D:
 	if not fittings.has(key):
 		var kit: IndustrialArt = make.call()

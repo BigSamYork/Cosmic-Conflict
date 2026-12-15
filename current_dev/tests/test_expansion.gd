@@ -94,10 +94,18 @@ func verify_player_destruction() -> void:
 		game._process(1.0 / 60)
 		if i == 45:
 			check(loss.engine_fire != null and loss.ship.visible, "The engine burns before the reactor fractures the hull")
+			check(loss.engine_fire.orbital and loss.fire_light.is_visible_in_tree()
+				and loss.engine_fire.global_position.distance_to(loss.ship.to_global(loss.engine_port)) < 0.002
+				and loss.status.text == "HULL BREACH", "The burning plate and local light stay on the rolling orbital hull")
 			await shot("ejection-breach")
 		if i == 145:
 			check(not loss.ship.visible and loss.panels.size() >= 6 and loss.shards.pieces.size() > 0 and loss.ring.visible, "The reactor throws actual hull sections, guns and debris through the shock ring")
+			check(loss.find_children("ScorchedEdges", "", true, false).size() >= 2
+				and loss.rotations.size() == loss.panels.size() and loss.status.text == "REACTOR LOST",
+				"Burnt panel edges and tumble accompany the loss readout")
 			await shot("ejection-reactor")
+		if i == 240:
+			check(not loss.ring.visible and loss.status.text == loss.RECOVERY, "The shock clears before the recovery signal")
 	check(game.mode == game.Mode.TRANSITION and game.campaign.stats.ejections == 1, "The wreck remains in view and the loss settles only once")
 	game._process(0.6)
 	game._process(0.016)
@@ -237,6 +245,7 @@ func verify_worlds() -> void:
 			game.resume_flight()
 			game._advance_ocean(1)
 			check(game.ocean_material.get_shader_parameter("wave_time") == age + 1, "Actual ocean surface receives simulation-driven wave time")
+			await verify_swell()
 			for lightning in game.lightning_fields:
 				lightning.advance(2, game.camera.global_position, game.camera.global_position)
 		else:
@@ -350,6 +359,69 @@ func verify_ocean_tiles() -> void:
 	game.settings["reduced_effects"] = false
 	game._apply_settings()
 	check(game.ocean_material.shader == FrontierArt.WATER_REFLECTION, "Full effects restores reflections on already streamed water")
+
+func verify_swell() -> void:
+	var crest := -INF
+	var trough := INF
+	var surge := 0.0
+	var normal_y := 1.0
+	for i in 2048:
+		var at := Vector3((37 * i) % 400 - 200, FrontierArt.SEA_LEVEL, -(73 * i % 4096))
+		var frame := FrontierArt.sea_frame(at, (13 * i % 103) * 0.45)
+		var motion := frame.origin - at
+		crest = maxf(crest, motion.y)
+		trough = minf(trough, motion.y)
+		surge = maxf(surge, Vector2(motion.x, motion.z).length())
+		normal_y = minf(normal_y, frame.basis.y.y)
+	check(crest > 1.5 and trough < -1.5 and crest <= 2.081 and trough >= -2.081 and surge < 0.99 and normal_y > 0.95,
+			"Crossing swells stay inside the tide and motion bounds (%.2f to %.2f m, surge %.2f m)" % [trough, crest, surge])
+	var aligned: bool = not game.turrets.is_empty()
+	for turret: GroundTurret in game.turrets:
+		var deck := turret.transform * turret.mount.transform
+		var water := FrontierArt.sea_frame(turret.mooring, game.ocean_age)
+		var point := deck * Vector3(0, -GroundTurret.FREEBOARD, 0)
+		aligned = aligned and point.distance_to(water.origin) < 0.002 and deck.basis.y.dot(water.basis.y) > 0.9999
+	check(aligned, "Every pontoon follows the same moving waterline through the fork")
+	if DisplayServer.get_name() == "headless":
+		return
+	# Run the actual wave include on the GPU. Compare both height and lateral
+	# movement at tile boundaries, inside the playable channel and at the fade.
+	var view := SubViewport.new()
+	view.size = Vector2i(32, 2)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var samples := ColorRect.new()
+	samples.size = Vector2(view.size)
+	view.add_child(samples)
+	var water := ShaderMaterial.new()
+	water.shader = Shader.new()
+	water.shader.code = """
+shader_type canvas_item;
+#include "res://shaders/sea_swell.gdshaderinc"
+uniform vec3 expected[32];
+void fragment() {
+	int i = clamp(int(UV.x * 32.0), 0, 31);
+	vec2 p = vec2(-279.0 + 18.0 * float(i), -128.0 * float(i));
+	vec3 gradient;
+	vec3 motion = sea_swell(p, gradient) * (1.0 - smoothstep(218.0, 288.0, abs(p.x)));
+	COLOR = distance(motion, expected[i]) < 0.003 ? vec4(0, 1, 0, 1) : vec4(1, 0, 0, 1);
+}
+"""
+	samples.material = water
+	var matching := true
+	for seconds: float in [0.0, 4.35, 69.2]:
+		var offsets := PackedVector3Array()
+		for i in 32:
+			var point := Vector3(-279 + 18 * i, FrontierArt.SEA_LEVEL, -128 * i)
+			offsets.append(FrontierArt.sea_frame(point, seconds).origin - point)
+		water.set_shader_parameter(&"expected", offsets)
+		water.set_shader_parameter(&"wave_time", seconds)
+		await RenderingServer.frame_post_draw
+		var frame := view.get_texture().get_image()
+		for i in 32:
+			matching = matching and frame.get_pixel(i, 0).g > 0.99
+	view.queue_free()
+	check(matching, "The foliage and water shader agree with all 96 CPU displacement samples within three millimetres")
 
 func verify_surface_events() -> void:
 	for kind: String in ["ignis", "cryo", "cryo_creature", "vespera", "xylo", "kharon", "kharon_walker"]:

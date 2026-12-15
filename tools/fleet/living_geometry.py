@@ -12,6 +12,7 @@ class Organism(Airframe):
 
     def __init__(self, name):
         super().__init__(name, "hive")
+        self.pigments = {}
         self.palette.update(paint="697044", panel="59623e", undercoat="373b29",
                             stripe="91794f", ceramic="bbae7a", light="deb775",
                             frame="4a3741", seam="2e2228", seal="534040", rubber="232229")
@@ -37,10 +38,11 @@ class Organism(Airframe):
         """
         centres = [Vector(point[:3]) for point in stations]
         rows = []
+        prior, u = None, None
         for i, centre in enumerate(centres):
             a, b = centres[max(i - 1, 0)], centres[min(i + 1, len(stations) - 1)]
             along = (b - a).normalized()
-            if i:
+            if prior is not None:
                 u = prior.rotation_difference(along) @ u
             else:
                 u = along.orthogonal().normalized()

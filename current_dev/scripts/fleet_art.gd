@@ -8,7 +8,9 @@ const PILOT_LAYER := 16
 static var hull_material := ShaderMaterial.new()
 static var scenery := ShaderMaterial.new()
 static var limb := ShaderMaterial.new()
+static var cuticle := ShaderMaterial.new()
 static var egg_shell := ShaderMaterial.new()
+static var distant_shell := ShaderMaterial.new()
 static var meshes: Dictionary[String, Mesh] = {}
 
 static func _static_init() -> void:
@@ -17,15 +19,20 @@ static func _static_init() -> void:
 	limb.shader = scenery.shader
 	limb.set_shader_parameter("chitin", true)
 	limb.set_shader_parameter("weathered", false)
-	egg_shell.shader = scenery.shader
-	egg_shell.set_shader_parameter("living_shell", true)
-	egg_shell.set_shader_parameter("weathered", false)
-	for surface in [hull_material, scenery, limb, egg_shell]:
+	# Small joints and trailing pores take the fine shell pigment, with
+	# fixed vertices at their pivots and at the particle emission plane.
+	for shell in [cuticle, egg_shell, distant_shell]:
+		shell.shader = scenery.shader
+		shell.set_shader_parameter("living_shell", true)
+		shell.set_shader_parameter("weathered", false)
+	cuticle.set_shader_parameter("pulse_strength", 0.0)
+	distant_shell.set_shader_parameter("hive_background", true)
+	for surface in [hull_material, scenery, limb, cuticle, egg_shell, distant_shell]:
 		surface.set_shader_parameter("hull_grime_tex", HULL_GRIME)
 		surface.set_shader_parameter("hull_scars_tex", HULL_SCARS)
 
 static func set_pulse_strength(strength: float) -> void:
-	for surface in [hull_material, scenery, limb, egg_shell]:
+	for surface in [hull_material, scenery, limb, egg_shell, distant_shell]:
 		surface.set_shader_parameter("pulse_strength", strength)
 
 static func mesh_for(id: String, folder: String = "fleet") -> Mesh:
@@ -112,9 +119,11 @@ static func model(id: String, folder: String = "fleet") -> Node3D:
 	# Reserve the limited GLES instance buffer for meshes that actually need
 	# independent state (cloaking, breathing, damage, landing and navigation).
 	var shell := id in ["bio_titan", "bio_titan_sealed", "titan_leg", "leviathan", "leviathan_sealed",
-			"boss_organ_body", "boss_spore", "boss_membrane", "mount_xylo", "spitter", "insect"]
-	if id in ["hive_flight_leg", "living_spore_round"]:
+			"boss_organ_body", "boss_spore", "boss_membrane"]
+	if id in ["mount_xylo", "spitter", "insect"]:
 		hull.material_override = limb
+	elif id in ["hive_flight_leg", "living_spore_round"]:
+		hull.material_override = cuticle
 	elif id.begins_with("egg_") or id.begins_with("clutch_") or id in [
 			"hive_mother", "hive_mother_far"]:
 		hull.material_override = egg_shell

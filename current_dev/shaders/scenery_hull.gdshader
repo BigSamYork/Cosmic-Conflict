@@ -5,6 +5,7 @@ shader_type spatial;
 const bool parked = false;
 uniform bool weathered = true;
 uniform bool living_shell = false;
+uniform bool hive_background = false;
 uniform bool chitin = false;
 const bool terminal = false;
 const bool cardiac_sealed = false;

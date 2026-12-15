@@ -3,6 +3,7 @@ render_mode unshaded, cull_back, depth_draw_never, fog_disabled;
 
 uniform vec4 air_color : source_color;
 uniform float shell_depth = 0.08;
+uniform vec3 solar_direction = vec3(-0.3, 0.8, 0.5);
 uniform float reveal = 0.0;
 varying vec3 shell_position;
 
@@ -18,25 +19,33 @@ void fragment() {
     float near_length = max(dot(shell_position, eye), 0.0);
     float impact = length(cross(shell_position, eye));
     float path = impact < 1.0 ? near_length - sqrt(max(0.0, 1.0 - impact * impact)) : 2.0 * near_length;
-    float step_length = max(path, 0.0) / 6.0;
-    vec3 sun = normalize(vec3(-0.3, 0.8, 0.5));
+    float step_length = max(path, 0.0) / 10.0;
+    vec3 sun = normalize(solar_direction);
     // Sunlight crosses a long layer of aerosols at the twilight boundary.
     // The upper air still catches blue light after the surface goes dark.
-    float forward_scatter = pow(max(0.0, dot(-eye, sun)), 6.0);
+    float toward_sun = max(0.0, dot(-eye, sun));
+    float forward_scatter = 0.24 * pow(toward_sun, 5.0) + 0.76 * pow(toward_sun, 31.0);
+    vec3 air = OUTPUT_IS_SRGB ? pow(air_color.rgb, vec3(2.2)) : air_color.rgb;
     vec3 scattered = vec3(0.0);
     float depth = 0.0;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 10; i++) {
         vec3 point = shell_position - eye * (float(i) + 0.5) * step_length;
         float h = clamp((length(point) - 1.0) / shell_depth, 0.0, 1.0);
-        float density = exp(-4.8 * h) * (1.0 - smoothstep(0.72, 1.0, h)) * step_length / shell_depth;
-        float elevation = dot(normalize(point), sun) + h * 0.28;
-        float daylight = smoothstep(-0.12, 0.35, elevation);
-        float twilight = 1.0 - smoothstep(0.0, 0.19, abs(elevation));
-        vec3 low_air = mix(air_color.rgb, vec3(1.0, 0.30, 0.10), twilight * 0.66);
-        vec3 hue = mix(low_air, vec3(0.22, 0.43, 0.86), smoothstep(0.08, 0.77, h));
-        scattered += density * hue * (0.04 + 1.19 * daylight + 0.47 * twilight + 0.35 * daylight * forward_scatter);
+        float molecular = exp(-14.8 * h);
+        float aerosols = exp(-29.0 * h);
+        float density = (molecular + 0.35 * aerosols) * step_length / shell_depth;
+        float elevation = dot(normalize(point), sun) + 0.53 * sqrt(h * shell_depth);
+        float daylight = smoothstep(-0.12, 0.31, elevation);
+        float twilight = exp(-17.0 * abs(elevation));
+        vec3 low_air = mix(air, vec3(0.84, 0.28, 0.071), twilight * 0.76);
+        vec3 cold = mix(vec3(0.049, 0.204, 0.50), air, 0.44);
+        vec3 hue = mix(low_air, cold, smoothstep(0.014, 0.28, h));
+        vec3 scatter = hue * (0.011 + 0.72 * daylight + 0.38 * twilight);
+        scatter += vec3(0.84, 0.77, 0.65) * forward_scatter * daylight * aerosols;
+        scattered += density * scatter;
         depth += density;
     }
-    ALBEDO = scattered / max(depth, 0.0001);
-    ALPHA = reveal * (1.0 - exp(-0.72 * depth));
+    vec3 haze = scattered / max(depth, 0.0001);
+    ALBEDO = OUTPUT_IS_SRGB ? pow(haze, vec3(1.0 / 2.2)) : haze;
+    ALPHA = reveal * (1.0 - exp(-0.68 * depth));
 }

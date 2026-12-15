@@ -7,7 +7,7 @@ uniform vec4 hue;
 uniform float radius;
 uniform int shape;
 uniform int spectrum;
-instance uniform vec2 exposure = vec2(0.0, 1.0);
+uniform vec2 exposure = vec2(0.0, 1.0);
 varying vec4 path;
 varying float extent;
 varying flat float visibility;
@@ -67,6 +67,11 @@ void fragment() {
 	} else if (shape == 3) {
 		width = mix(1.0, 0.7, path.x);
 		proximity = smoothstep(0.38, 2.0, path.z);
+	} else if (shape == 4) {
+		// Diffuse capture envelope narrows into the receiving end.
+		width = mix(1.21, 0.49, path.x);
+		proximity = smoothstep(0.38, 1.7, path.z);
+		edge = 1.0 - smoothstep(0.985, 1.0, path.x);
 	}
 	float r = abs(across) / width;
 	float core = exp(-r * r * 79.0);
@@ -82,6 +87,11 @@ void fragment() {
 			float filament = (across - field * 0.4) * 9.0;
 			corona += exp(-filament * filament) * fluid;
 		}
+	}
+	if (shape == 4) {
+		float flow = 0.5 + 0.5 * sin(longitudinal * 1.71 - elapsed * 16.0 + field);
+		core *= 0.19 + 0.18 * flow;
+		corona *= 1.16 + 0.48 * flow;
 	}
 	vec3 hot = mix(hue.rgb, vec3(1.0), (shape == 1 ? 0.10 : 0.66) * core);
 	vec3 cold = hue.rgb;

@@ -164,3 +164,28 @@ def track(s, x, bottom, length, height, width, *, stations=15, teeth=7, finish="
         beam(s, mid - X * width/2, mid + X * width/2, step * 0.83, r * 0.124,
              finish, up=face, bevel=0.32)
     s.rows(rows, "seal", caps=False, smooth=False)
+
+
+def plate(s, at, size, finish, chamfer=0.13):
+    x, y, z = at
+    w, d, h = [v / 2 for v in size]
+    cut = min(w, d) * chamfer
+    edge = min(cut, h * 0.32)
+    ring = [
+        (w - cut, d),
+        (-w + cut, d),
+        (-w, d - cut),
+        (-w, -d + cut),
+        (-w + cut, -d),
+        (w - cut, -d),
+        (w, -d + cut),
+        (w, d - cut),
+    ]
+    s.rows(
+        [
+            [(x + a * scale, y + b * scale, z + level) for a, b in ring]
+            for level, scale in [(-h, 0.94), (-h + edge, 1), (h - edge, 1), (h, 0.94)]
+        ],
+        finish,
+        smooth=False,
+    )

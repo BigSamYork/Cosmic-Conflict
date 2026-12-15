@@ -2,9 +2,9 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 #include "blood.gdshaderinc"
 
-instance uniform float burst_age = 0.0;
-instance uniform bool orbital = false;
-instance uniform bool mineral = false;
+uniform float burst_age = 0.0;
+uniform bool orbital = false;
+uniform bool mineral = false;
 varying flat vec4 particle;
 varying flat float progress;
 varying flat float attenuation;

@@ -11,6 +11,8 @@ var guided_lockable: bool = true
 var ground_pilot: Camera3D
 const SCAR_SHADER := preload("res://shaders/impact_scar.gdshader")
 var scar_slot := 0
+var scar_surface: MeshInstance3D
+var scar_face := -1
 var scar_surfaces: Array[MeshInstance3D] = []
 var armor_before_damage := 0
 
@@ -45,7 +47,8 @@ func surface_contact(at: Vector3, shot_axis: Vector3) -> Dictionary:
 		if distance < nearest:
 			nearest = distance
 			var normal := (surface.global_basis.inverse().transposed() * Vector3(hit.normal)).normalized()
-			contact = {"surface": surface, "position": point, "normal": -normal if normal.dot(axis) > 0.0 else normal}
+			contact = {"surface": surface, "position": point, "normal": -normal if normal.dot(axis) > 0.0 else normal,
+				"face": hit.get("face_index", -1)}
 	return contact
 
 func mark_impact(at: Vector3, shot_axis: Vector3, organic: bool, previous_armor: int,
@@ -55,6 +58,8 @@ func mark_impact(at: Vector3, shot_axis: Vector3, organic: bool, previous_armor:
 		contact = surface_contact(at, shot_axis)
 		at = contact.get("position", at)
 		skin_normal = contact.get("normal", -shot_axis)
+	scar_surface = contact.get("surface")
+	scar_face = contact.get("face", -1)
 	if not skin_normal.is_zero_approx():
 		shot_axis = -skin_normal
 	if armor_before_damage == 0:
@@ -98,6 +103,8 @@ func clear_impact_marks() -> void:
 	for surface in scar_surfaces:
 		surface.material_overlay = null
 	scar_surfaces.clear()
+	scar_surface = null
+	scar_face = -1
 	scar_slot = 0
 	armor_before_damage = 0
 

@@ -15,6 +15,7 @@ func run() -> void:
 		for vertex in vertices:
 			bound = maxf(bound, vertex.length())
 		check(bound < 1.25 and vertices.size() > 500, "Cratered variant %d stays inside its collision envelope" % variant)
+		check(watertight(model, vertices), "Variant %d has continuous ridges and no loose rim edges" % variant)
 		var center: Vector3 = AsteroidArt.crater_center(0, variant)
 		var tangent: Vector3 = center.cross(Vector3.UP).normalized()
 		var edge: Vector3 = center * cos(AsteroidArt.crater_radius(0)) + tangent * sin(AsteroidArt.crater_radius(0))
@@ -33,6 +34,26 @@ func run() -> void:
 			break
 	check(collected and not pickup.active and not pickup.advance(0.1, Vector3.ZERO, Vector3.ZERO, true), "Tractor pulls in a core and allows only one collection")
 	pickup.queue_free()
+	var carrier := Node3D.new()
+	carrier.rotation = Vector3(0.8, 0.4, 0.12)
+	carrier.scale = Vector3(0.99, 0.95, 1.03)
+	root.add_child(carrier)
+	var pod := MineralPickup.new()
+	pod.biological = true
+	carrier.add_child(pod)
+	var receiver := Vector3(7.0, -3.0, 5.0)
+	var path := Vector3(6, 4, -9).normalized()
+	pod.global_position = receiver + path * (MineralPickup.TRACTOR_RANGE + 0.02)
+	pod.advance(0.0, receiver, receiver, true)
+	check(not pod.tether.visible, "The tether stays off outside the capture envelope")
+	pod.global_position = receiver + path * (MineralPickup.TRACTOR_RANGE - 0.001)
+	pod.advance(0.0, receiver, receiver, true)
+	check(pod.tether.visible and pod.tether.global_position.distance_to(pod.global_position) < 0.001 and
+		pod.tether.to_global(Vector3.FORWARD).distance_to(receiver) < 0.001,
+		"The full oblique tether lands on both the rotating pickup and the receiver")
+	pod.advance(MineralPickup.LIFETIME, receiver, receiver, true)
+	check(not pod.active and not pod.tether.visible, "The nutrient pod and capture beam expire together")
+	carrier.queue_free()
 	var swept := MineralPickup.new()
 	root.add_child(swept)
 	check(swept.advance(0.1, Vector3(-10, 0, 0), Vector3(10, 0, 0), false), "Fast flight through a core uses swept collection detection")
@@ -51,7 +72,7 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	occluded.advance(0.1, Vector3.ZERO, Vector3.ZERO, true)
-	check(occluded.position == Vector3(10, 0, 0) and not occluded.being_pulled, "The tractor does not pull mineral cores through solid rocks")
+	check(occluded.position == Vector3(10, 0, 0) and not occluded.being_pulled and not occluded.tether.visible, "The tractor does not pull mineral cores through solid rocks")
 	occluded.advance(MineralPickup.LIFETIME, Vector3.ZERO, Vector3.ZERO, false)
 	check(not occluded.active, "Uncollected cores expire without a reward")
 	occluded.queue_free()
@@ -131,6 +152,25 @@ func run() -> void:
 	await process_frame
 	print("ASTEROID_MINING_FAILURES=", failures)
 	quit(failures)
+
+func watertight(model: Node3D, vertices: PackedVector3Array) -> bool:
+	# A crest may use its own material batch. Across both batches every
+	# edge of the shared geometry still needs its opposite half.
+	var edges := {}
+	for surface: MeshInstance3D in model.get_children():
+		if surface.mesh.get_meta(&"fragment_vertices") != vertices:
+			return false
+		var faces: PackedInt32Array = surface.mesh.get_meta(&"fragment_indices")
+		for i in range(0, faces.size(), 3):
+			for j in 3:
+				var edge := Vector2i(faces[i + j], faces[i + (j + 1) % 3])
+				if edges.has(edge):
+					return false
+				edges[edge] = true
+	for edge: Vector2i in edges:
+		if not edges.has(Vector2i(edge.y, edge.x)):
+			return false
+	return not edges.is_empty()
 
 func verify_crossings() -> void:
 	for sector in ["cryo", "ignis", "xylo"]:

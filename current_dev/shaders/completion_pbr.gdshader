@@ -2,56 +2,95 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
 uniform sampler2D deck_pbr_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D sky_panorama : filter_linear_mipmap;
 uniform float reflection_strength : hint_range(0.0, 1.0) = 0.55;
-
-varying vec3 v_local_pos;
-varying vec3 v_world_normal;
-varying float v_finish;
-
-vec2 dir_to_pano_uv(vec3 dir) {
-	vec3 d = normalize(dir);
-	float u = atan(d.x, -d.z) / TAU + 0.5;
-	float v = acos(clamp(d.y, -1.0, 1.0)) / PI;
-	return vec2(fract(u), clamp(v, 0.0, 1.0));
-}
+uniform float tile_size = 0.0;
+uniform float ring_angle = 0.0;
+uniform bool berthed = false;
+uniform float lamp_power = 1.0;
+varying vec3 local_position;
+varying vec3 local_normal;
 
 void vertex() {
-	v_local_pos = VERTEX;
-	v_world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-	v_finish = UV.x;
+	local_position = VERTEX;
+	local_normal = NORMAL;
+	// The spokes, ribs and windows of the rotating habitat share a pivot.
+	// The collar and the cargo spine stay fixed in ship coordinates.
+	if (ring_angle != 0.0 && abs(UV.y - 0.375) < 0.002) {
+		float c = cos(ring_angle);
+		float s = sin(ring_angle);
+		mat2 spin = mat2(vec2(c, s), vec2(-s, c));
+		VERTEX.xy = spin * (VERTEX.xy - vec2(0.0, 0.15)) + vec2(0.0, 0.15);
+		NORMAL.xy = spin * NORMAL.xy;
+	}
 }
 
 void fragment() {
-	vec2 tile_uv = v_local_pos.xz * 0.14;
-	vec4 pbr = texture(deck_pbr_tex, tile_uv);
-	float grain = (pbr.r - 0.5);
-	float polish_map = pbr.g;
-	float tile_bevel = pbr.b;
+	vec3 normal = normalize(NORMAL);
+	float finish = UV.x;
+	float edge = pow(1.0 - clamp(abs(dot(normal, VIEW)), 0.0, 1.0), 4.0);
+	vec3 paint = COLOR.rgb;
+	float steel = 1.0 - smoothstep(0.037, 0.067, abs(finish - 0.29));
+	float glass = 1.0 - smoothstep(0.013, 0.032, abs(finish - 0.44));
+	float frame = 1.0 - smoothstep(0.004, 0.012, abs(finish - 0.18));
+	vec3 axes = abs(normalize(local_normal));
+	axes = axes * axes * axes * axes;
+	axes /= max(0.001, dot(axes, vec3(1.0)));
 
-	vec3 base_col = COLOR.rgb;
-	bool is_light = v_finish > 0.80;
-	bool is_metal = v_finish > 0.24 && v_finish < 0.36;
-
-	// Micro-surface bump normal from GIMP terrazzo/brushed-alloy map
-	vec3 n_world = normalize(v_world_normal + vec3(dFdx(grain) * 0.45, 0.0, dFdy(grain) * 0.45));
-	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
-
-	vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	vec3 refl_dir = reflect(-eye, n_world);
-	float facing = clamp(dot(n_world, eye), 0.0, 1.0);
-	float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 4.2);
-
-	vec3 sky_refl = texture(sky_panorama, dir_to_pano_uv(refl_dir)).rgb;
-
-	ALBEDO = base_col * (0.92 + 0.14 * grain) * (0.86 + 0.14 * tile_bevel);
-	METALLIC = is_metal ? 0.88 : 0.22;
-	ROUGHNESS = clamp((is_metal ? 0.16 : 0.22) + (0.5 - polish_map) * 0.14 + (1.0 - tile_bevel) * 0.18, 0.05, 0.85);
-	SPECULAR = 0.65;
-
-	if (is_light) {
-		EMISSION = base_col * 2.4;
+	if (tile_size > 0.0) {
+		// Each texture repeat contains four slabs. Sample the bevel at the
+		// actual tile pitch and filter the joints with the screen footprint.
+		vec2 tile = local_position.xz / tile_size;
+		vec4 wear = texture(deck_pbr_tex, tile * 0.25);
+		vec2 distance_to_joint = 0.5 - abs(fract(tile) - 0.5);
+		vec2 pixel = clamp(fwidth(tile), vec2(0.00001), vec2(1.0));
+		vec2 groove = (1.0 - smoothstep(vec2(0.002), vec2(0.004) + pixel, distance_to_joint))
+				* min(vec2(1.0), 0.007 / pixel);
+		float joint = max(groove.x, groove.y);
+		float ramp = tile_size > 1.5 ? 1.0 : 0.0;
+		vec3 stone = mix(vec3(0.164, 0.180, 0.183), vec3(0.097, 0.110, 0.119), ramp);
+		float height = 0.0024 * wear.r + 0.0018 * wear.b - 0.008 * joint;
+		// Normal perturbation in the plane of the floor, independent of camera roll.
+		vec2 dx = dFdx(local_position.xz);
+		vec2 dy = dFdy(local_position.xz);
+		float area = dx.x * dy.y - dx.y * dy.x;
+		vec2 slope = (dFdx(height) * dy.yx - dFdy(height) * dx.yx)
+				* vec2(1.0, -1.0) * sign(area) / max(abs(area), 0.000001);
+		slope = clamp(slope, vec2(-0.18), vec2(0.18)) * axes.y;
+		NORMAL = normalize(normal - mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, slope.y));
+		ALBEDO = stone * (0.79 + 0.31 * wear.r + 0.12 * wear.b) * (1.0 - 0.69 * joint);
+		METALLIC = 0.055;
+		ROUGHNESS = clamp(0.53 + 0.17 * ramp - 0.30 * wear.g + 0.28 * joint, 0.24, 0.88);
+		SPECULAR = 0.39;
 	} else {
-		EMISSION = sky_refl * fresnel * reflection_strength * tile_bevel;
+		// Paint, bare alloy, dark elastomer and laminated viewports. The
+		// environment supplies indirect reflections and the two keys cast light.
+		vec3 uv = local_position * 0.194;
+		vec3 brushing = axes.x * texture(deck_pbr_tex, uv.yz).rgb
+				+ axes.y * texture(deck_pbr_tex, uv.xz).rgb
+				+ axes.z * texture(deck_pbr_tex, uv.xy).rgb;
+		paint *= (0.928 + 0.17 * brushing.r) * (1.0 - 0.13 * frame);
+		paint = mix(paint, paint * 0.16 + vec3(0.006, 0.013, 0.025), glass);
+		ALBEDO = paint;
+		METALLIC = 0.065 + 0.69 * steel + 0.09 * frame;
+		ROUGHNESS = mix(0.465 - 0.118 * steel + 0.17 * frame + (0.5 - brushing.g) * 0.25, 0.096, glass);
+		SPECULAR = 0.195 + reflection_strength * 0.34 + glass * 0.09;
+		EMISSION = (vec3(0.014, 0.023, 0.033) + vec3(0.055, 0.077, 0.093) * edge)
+				* reflection_strength * (steel + 1.8 * glass);
+		if (finish > 0.8) {
+			ALBEDO = paint * 0.085;
+			EMISSION = (paint + 0.025) * lamp_power * (1.46 - 0.59 * edge);
+			SPECULAR = 0.04;
+		} else if (finish > 0.69 && finish < 0.78) {
+			if (berthed) { discard; }
+			float flow = 1.0 - clamp(UV.y, 0.0, 1.0);
+			ALBEDO = paint * 0.04;
+			EMISSION = (paint + vec3(0.16, 0.32, 0.45)) * flow * flow * (1.34 - edge);
+		}
+	}
+	// glTF and the generated fittings supply linear vertex colors. The
+	// Compatibility renderer expects sRGB material inputs, even for emission.
+	if (OUTPUT_IS_SRGB) {
+		ALBEDO = pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.2));
+		EMISSION = pow(max(EMISSION, vec3(0.0)), vec3(1.0 / 2.2));
 	}
 }

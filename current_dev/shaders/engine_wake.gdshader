@@ -2,9 +2,9 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 #include "radiance.gdshaderinc"
 
-instance uniform vec4 exhaust_color = vec4(1.0, 0.17, 0.025, 1.0);
-instance uniform float flight_age = 0.0;
-instance uniform int style = 0;
+uniform vec4 exhaust_color = vec4(1.0, 0.17, 0.025, 1.0);
+uniform float flight_age = 0.0;
+uniform int style = 0;
 varying flat vec3 sample_data;
 
 void vertex() {

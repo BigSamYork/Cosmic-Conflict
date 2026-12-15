@@ -50,6 +50,9 @@ func _run() -> void:
 		"Intro sequence enables ACES filmic tonemapping and sky radiance reflections")
 	for shot_id in ["aegis", "blockade", "departure", "answer"]:
 		intro_stage.stage(shot_id)
+		var hull: MeshInstance3D = intro_stage.subject.get_child(0)
+		check(hull.material_override is ShaderMaterial and hull.material_override.shader == OpeningStageScript.Cine.PBR,
+			"The lead ship in " + shot_id + " uses the undamaged cinematic material")
 		var all_pristine := true
 		for node in intro_stage.set_pieces.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
@@ -62,6 +65,12 @@ func _run() -> void:
 			check((intro_stage.subject.get_child(0) as MeshInstance3D).mesh == FleetArt.mesh_for("usv_aegis_colony_ship", "fleet"),
 				"Intro shot 'aegis' uses the new FreeCAD USV Aegis-4 Colony Transport")
 			intro_stage.advance(1.2)
+			var uv: PackedVector2Array = hull.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+			var tagged := 0
+			for point in uv:
+				tagged += int(absf(point.y - 0.375) < 0.002)
+			check(tagged > 0 and tagged < uv.size() and hull.material_override.get_shader_parameter("ring_angle") > 0,
+				"Only the tagged habitat and spokes turn about the transfer hub")
 			await _save_shot(root, "v23_01_intro_aegis_photoreal.png")
 		elif shot_id == "blockade":
 			check((intro_stage.subject.get_child(0) as MeshInstance3D).mesh == FleetArt.mesh_for("blockade_dreadnought", "fleet"),
@@ -72,10 +81,26 @@ func _run() -> void:
 			var subj_mesh := (intro_stage.subject.get_child(0) as MeshInstance3D).mesh
 			check(subj_mesh == FleetArt.mesh_for("intro_cruiser", "fleet"),
 				"Intro sequence pilot ship uses the new FreeCAD Command Cruiser (intro_cruiser.glb)")
+			check(intro_stage.set_pieces.has_node("RailCradle") and intro_stage.vents.size() == 2,
+				"Launch berth includes its supporting cradle and both purge lines")
+			intro_stage.mount_holo_table([])
+			check(not intro_stage.table_visible() and intro_stage.camera.position.is_equal_approx(intro_stage.from),
+				"An empty telemetry set goes straight to the launch view")
 			intro_stage.advance(2.8)
 			await _save_shot(root, "v23_03_intro_departure_photoreal.png")
 		elif shot_id == "answer":
+			var separation := PackedVector3Array()
+			for wing in intro_stage.formation:
+				separation.append(wing.position - intro_stage.subject.position)
 			intro_stage.advance(1.4)
+			var climbing := intro_stage.subject.position.normalized()
+			check(climbing.y > 0.0 and climbing.dot(-intro_stage.subject.basis.z.normalized()) > 0.9999,
+				"Vanguard ascends in the direction of its bow")
+			var in_formation := separation.size() == 2
+			for i in separation.size():
+				var relative := intro_stage.formation[i].position - intro_stage.subject.position
+				in_formation = in_formation and relative.distance_to(separation[i]) < 0.001 and relative.dot(climbing) < 0
+			check(in_formation, "Both escorts keep station behind the cruiser")
 			await _save_shot(root, "v23_04_intro_answer_photoreal.png")
 	intro_stage.free()
 	await process_frame

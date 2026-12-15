@@ -218,7 +218,7 @@ func advance(delta: float, pilot: Vector3, radius: float) -> bool:
 			add_child(rupture)
 			var direction := global_basis * fired_from.direction_to(locked_lane)
 			rupture.build(source_light.global_position, direction.normalized(), Spray.Surface.FLESH, 1.8, PrimaryArt.reduced)
-			rupture.set_instance_shader_parameter(&"orbital", emitter.orbital)
+			rupture.spray_material.set_shader_parameter(&"orbital", emitter.orbital)
 		rupture.advance(finish - begin)
 		rupture.visible = finish < Spray.LIFETIME
 	var steps := maxi(1, ceili((finish - begin) * 45.0))

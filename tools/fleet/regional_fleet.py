@@ -93,13 +93,29 @@ def web_drone():
 def traffic():
     s = Airframe("traffic", "nyx")
     s.palette.update(paint="69677b", stripe="af935d", light="edb768", glass="1d2530",
-                     ceramic="c2b79f", alloy="6b7172")
+                     ceramic="a79f8c", alloy="6b7172")
     cargo = s.loft([(-3.348, .871, .307, -.304), (-2.796, 1.216, .527, -.353),
                     (-1.813, 1.429, .595, -.361), (-.103, 1.472, .618, -.367),
                     (1.497, 1.39, .556, -.346), (2.221, 1.25, .534, -.327),
-                    (2.954, 1.038, .461, -.266), (3.441, .679, .251, -.194)],
-                   ["frame", "undercoat", "paint", "paint", "panel", "undercoat", "ceramic"],
-                   joints=(2, 3, 4, 6))
+                    (2.954, 1.038, .461, -.266), (3.296, .798, .319, -.217),
+                    (3.413, .709, .27, -.199), (3.441, .679, .251, -.194),
+                    (3.441, .597, .186, -.203), (3.42, .572, .161, -.203),
+                    (3.358, .532, .143, -.203)],
+                   ["frame", "undercoat", "paint", "paint", "panel", "undercoat", "panel",
+                    "ceramic", "steel", "alloy", "frame", "rubber"],
+                   joints=(2, 3, 4, 6), ends=("frame", "seal"))
+    # The centre service hatch and two approach cameras sit inside a
+    # common bumper. The dark rebate preserves the rounded pressure shell.
+    s.loft([(3.348,.189,.145,0), (3.392,.174,.133,0),
+            (3.401,.139,.101,0), (3.388,.114,.078,0)],
+           ["frame", "alloy", "seal"], at=(0,0,-.203), profile=OCTAGON,
+           ends=("frame","undercoat"))
+    for side in SIDES:
+        s.loft([(3.344,.151,.121,0), (3.388,.143,.099,0),
+                (3.401,.129,.079,0), (3.384,.104,.062,0)],
+               ["frame", "undercoat", "steel"], at=(side*.342,0,-.203),
+               profile=OCTAGON, ends=("frame", "glass"))
+        s.block((side*.358,3.385,-.217),(.062,.012,.017), "alloy")
     # The bays are openings in the passenger belt. The wall and glass
     # use one loft with inset jambs on either side of each window.
     level = [(-2.912, .826, .355, .421), (-2.061, 1.212, .656, .507)]
@@ -131,7 +147,7 @@ def traffic():
         return "paint" if j > 16 else "panel"
 
     base = len(s.vertices)
-    roof = s.loft(level, windows, ends=("undercoat", "ceramic"))
+    roof = s.loft(level, windows, ends=("undercoat", "panel"))
     for i in glass_bays:
         for k in (i, i + 1):
             for j in (-1, 0, 1, 15, 16, 17):

@@ -35,7 +35,7 @@ void fragment() {
 	vec3 eye = normalize(transpose(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX) * VIEW);
 	vec3 ray = reflect(-eye, n);
 	float fresnel = 0.06 + 0.94 * pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 4.0);
-	vec2 ceiling = on_floor.xz + ray.xz * (40.9 - on_floor.y) / max(0.012, ray.y);
+	vec2 ceiling = on_floor.xz + ray.xz * (40.7 - on_floor.y) / max(0.012, ray.y);
 	vec3 rows = abs(abs(ceiling.x) - vec3(26.0, 52.0, 74.0));
 	float strip = 1.0 - smoothstep(0.28, 1.64, min(rows.x, min(rows.y, rows.z)));
 	strip *= 1.0 - smoothstep(3.9, 5.8, abs(mod(ceiling.y - 1.75, 16.5) - 8.25));

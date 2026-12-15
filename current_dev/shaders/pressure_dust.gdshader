@@ -28,6 +28,10 @@ void fragment() {
 	vec3 shade = hot ? vec3(0.061, 0.040, 0.028) : vec3(0.068, 0.062, 0.084);
 	vec3 lit = hot ? vec3(0.60, 0.43, 0.31) : vec3(0.41, 0.34, 0.47);
 	vec3 color = mix(shade, lit, cloud.y);
+	if (hot) {
+		vec3 cold = mix(vec3(0.029, 0.039, 0.061), vec3(0.24, 0.34, 0.46), cloud.y);
+		color = mix(color, cold, smoothstep(0.19, 0.76, elapsed) * 0.92);
+	}
 	vec3 flash = hot ? vec3(1.0, 0.42, 0.12) : vec3(0.58, 0.23, 0.86);
 	color += flash * exp(-elapsed * 5.0) * (1.0 - p.y) * (0.7 + 0.6 * state.x);
 	ALBEDO = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;

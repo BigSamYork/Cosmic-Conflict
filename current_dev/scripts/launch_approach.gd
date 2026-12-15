@@ -73,30 +73,36 @@ func _ready() -> void:
 		star_positions.append(Vector3(cos(angle) * radius, sin(angle) * radius, rng.randf_range(0, 400)))
 	streaks.hide()
 
-func _build_entry_effects() -> void:
-	var profile: Array = ATMOSPHERES[sector]
-	air_depth = profile[1]
-	atmosphere_material = ShaderMaterial.new()
-	atmosphere_material.shader = preload("res://shaders/arrival_atmosphere.gdshader")
-	atmosphere_material.set_shader_parameter("air_color", profile[0])
-	atmosphere_material.set_shader_parameter("shell_depth", air_depth)
+static func air_shell(destination: String) -> MeshInstance3D:
+	var profile: Array = ATMOSPHERES[destination]
+	var thickness: float = profile[1]
+	var haze := ShaderMaterial.new()
+	haze.shader = preload("res://shaders/arrival_atmosphere.gdshader")
+	haze.set_shader_parameter("air_color", profile[0])
+	haze.set_shader_parameter("shell_depth", thickness)
 	var sphere := SphereMesh.new()
 	sphere.radius = 1.0
 	sphere.height = 2.0
 	sphere.radial_segments = 128
 	sphere.rings = 64
-	atmosphere = MeshInstance3D.new()
-	atmosphere.mesh = sphere
-	atmosphere.material_override = atmosphere_material
-	atmosphere.extra_cull_margin = air_depth
-	atmosphere.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shell := MeshInstance3D.new()
+	shell.mesh = sphere
+	shell.material_override = haze
+	shell.extra_cull_margin = thickness
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return shell
+
+func _build_entry_effects() -> void:
+	atmosphere = air_shell(sector)
+	atmosphere_material = atmosphere.material_override
+	air_depth = atmosphere.extra_cull_margin
 	planet.add_child(atmosphere)
 	var layer := CanvasLayer.new()
 	layer.layer = 0 # Outside the windshield, below the cockpit and instruments.
 	add_child(layer)
 	plasma_material = ShaderMaterial.new()
 	plasma_material.shader = preload("res://shaders/reentry_plasma.gdshader")
-	plasma_material.set_shader_parameter("ion_tint", profile[0])
+	plasma_material.set_shader_parameter("ion_tint", ATMOSPHERES[sector][0])
 	plasma_material.set_shader_parameter("flow_map", preload("res://assets/ground/sector_sky.png"))
 	plasma = ColorRect.new()
 	plasma.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -141,7 +147,7 @@ func attach_ground(ground: Node3D, horizon: Node3D = null) -> void:
 		assert(original is StandardMaterial3D or original is ShaderMaterial)
 		if not copies.has(original):
 			var material: ShaderMaterial
-			if original in [FleetArt.hull_material, FleetArt.scenery, GroundArt.foliage_material]:
+			if original in [FleetArt.hull_material, FleetArt.scenery, FleetArt.limb, FleetArt.cuticle, FleetArt.egg_shell, GroundArt.foliage_material]:
 				material = ShaderMaterial.new()
 				material.shader = GROUND_SHADER
 				material.set_shader_parameter("use_vertex_color", true)
@@ -290,6 +296,7 @@ static func _planet_model(destination: String = "ignis") -> Node3D:
 	var surface: MeshInstance3D = VectorArt.solid(vertices, triangles, Color.WHITE)
 	var material := ShaderMaterial.new()
 	material.shader = PLANET_SHADER
+	material.set_shader_parameter("weather_map", preload("res://assets/ground/sector_sky.png"))
 	material.set_shader_parameter("terrain_style", SectorCatalog.NAMES.keys().find(destination))
 	surface.material_override = material
 	model.add_child(surface)

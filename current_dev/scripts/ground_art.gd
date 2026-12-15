@@ -72,6 +72,16 @@ static func surface_plane(at: Vector3, sector: String, branching: bool) -> Plane
 static func surface_height(at: Vector3, face: Plane) -> float:
 	return (face.d - face.normal.x * at.x - face.normal.z * at.z) / face.normal.y
 
+static func seat_piers(pose: Transform3D, radius: float, sector: String, branching: bool) -> Transform3D:
+	# The two ends stand on separate terrain triangles. Sink the higher
+	# pier into the slope to keep the opening upright and both ends planted.
+	var base := INF
+	for signum: float in [-1.0, 1.0]:
+		var foot := pose * Vector3(signum * radius, 0.0, 0.0)
+		base = minf(base, surface_height(foot, surface_plane(foot, sector, branching)))
+	pose.origin.y = base
+	return pose
+
 static func _ground_normals(vertices: PackedVector3Array, sector: String, branching: bool) -> PackedVector3Array:
 	var normals := PackedVector3Array()
 	normals.resize(vertices.size())
@@ -144,6 +154,8 @@ static func finish_chunk(model: Node3D, floor_mesh: GeometryBatch, props: Array[
 		if fraction < clampf(0.43 + district * 0.17, 0.13, 0.78):
 			var size := 0.83 + fraction * 0.36
 			pose.basis = pose.basis.rotated(Vector3.UP, (fraction - 0.31) * 0.92).scaled_local(Vector3(size, 0.79 + 0.43 * (1.0 - fraction), size))
+			if sector == "cryo":
+				pose = seat_piers(pose, 4.73, sector, branching)
 			landmarks.append(pose)
 		else:
 			familiar.append(pose)
@@ -209,7 +221,10 @@ static func add_landmarks(model: Node3D, id: String, props: Array[Transform3D], 
 		if foliage:
 			instances.set_instance_color(i, Color.WHITE)
 			var at := props[i].origin
-			instances.set_instance_custom_data(i, Color(at.x, at.z, float(floating), props[i].basis.get_scale().y))
+			# A positive marker also carries the plant's yaw. Convert course
+			# surge to local coordinates before the instance transform runs.
+			var heading := 1.0 + fposmod(props[i].basis.get_euler().y, TAU) if floating else 0.0
+			instances.set_instance_custom_data(i, Color(at.x, at.z, heading, props[i].basis.get_scale().y))
 	var terrain_prop := MultiMeshInstance3D.new()
 	terrain_prop.multimesh = instances
 	terrain_prop.material_override = foliage_material if foliage else FleetArt.scenery

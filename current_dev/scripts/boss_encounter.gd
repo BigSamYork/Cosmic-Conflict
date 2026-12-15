@@ -44,6 +44,7 @@ var cloak: StealthSignature
 var core_rings: Array[Node3D] = []
 var bio_legs: Array[Node3D] = []
 var tempest_legs: Array[Node3D] = []
+var ocean_age := 0.0
 var collectors: Array[Node3D] = []
 var interlock_opened := false
 var wreck_direction := 1.0

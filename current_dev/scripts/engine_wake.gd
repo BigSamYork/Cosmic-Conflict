@@ -4,12 +4,12 @@ extends MultiMeshInstance3D
 enum Style { JET, FROST, SPORE }
 const Discharge := preload("res://scripts/discharge_art.gd")
 static var sprites: MultiMesh
-static var emission := ShaderMaterial.new()
+var emission := ShaderMaterial.new()
 
 # Local zero is the emitting surface. Positive Z is the downstream axis.
 func mount(body: Node3D, tint: Color, style := Style.JET) -> void:
+	emission.shader = preload("res://shaders/engine_wake.gdshader")
 	if sprites == null:
-		emission.shader = preload("res://shaders/engine_wake.gdshader")
 		sprites = MultiMesh.new()
 		sprites.transform_format = MultiMesh.TRANSFORM_3D
 		sprites.use_custom_data = true
@@ -23,11 +23,11 @@ func mount(body: Node3D, tint: Color, style := Style.JET) -> void:
 	material_override = emission
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(self)
-	set_instance_shader_parameter(&"exhaust_color", Discharge.linear(tint))
-	set_instance_shader_parameter(&"style", style)
+	emission.set_shader_parameter(&"exhaust_color", Discharge.linear(tint))
+	emission.set_shader_parameter(&"style", style)
 	visible = not PrimaryArt.reduced
 
 func advance(age: float) -> void:
 	visible = not PrimaryArt.reduced
 	if visible:
-		set_instance_shader_parameter(&"flight_age", age)
+		emission.set_shader_parameter(&"flight_age", age)

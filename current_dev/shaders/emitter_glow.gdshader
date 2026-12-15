@@ -7,7 +7,7 @@ uniform float radius;
 uniform float flare;
 uniform bool axial = false;
 uniform bool seated = false;
-instance uniform vec2 exposure = vec2(0.0, 1.0);
+uniform vec2 exposure = vec2(0.0, 1.0);
 varying flat float gain;
 
 void vertex() {

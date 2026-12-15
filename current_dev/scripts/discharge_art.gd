@@ -2,7 +2,7 @@ extends RefCounted
 
 # The visual segments run from local zero to -Z. Collision and timing are
 # owned by the caller. Only the centreline is clipped by the renderer.
-enum Shape { BEAM, GUIDE, TRAIL, TRACER }
+enum Shape { BEAM, GUIDE, TRAIL, TRACER, TETHER }
 enum Spectrum { HEAT, FROST, PRISM, ACID, ION, SOLAR }
 enum Wave { EMP, MINERAL, REACTOR }
 
@@ -39,16 +39,15 @@ static func channel(tint: Color, radius: float, shape := Shape.BEAM, spectrum :=
 		var unit := VectorArt.lines(PackedVector3Array([Vector3.ZERO, Vector3.FORWARD]), Color.WHITE)
 		segment_mesh = unit.mesh
 		unit.free()
-	var key := Vector4(radius, tint.to_rgba32() >> 8, shape, spectrum)
-	if not materials.has(key):
-		var material := ShaderMaterial.new()
-		material.shader = BEAM
-		material.set_shader_parameter(&"hue", linear(tint))
-		material.set_shader_parameter(&"radius", radius)
-		material.set_shader_parameter(&"shape", shape)
-		material.set_shader_parameter(&"spectrum", spectrum)
-		materials[key] = material
-	var result := _instance(segment_mesh, materials[key], maxf(radius, 1.0))
+	# A single instance uniform reserves 16 slots in the GL global buffer.
+	# Give moving lights their own small parameter block and share geometry.
+	var material := ShaderMaterial.new()
+	material.shader = BEAM
+	material.set_shader_parameter(&"hue", linear(tint))
+	material.set_shader_parameter(&"radius", radius)
+	material.set_shader_parameter(&"shape", shape)
+	material.set_shader_parameter(&"spectrum", spectrum)
+	var result := _instance(segment_mesh, material, maxf(radius, 1.0))
 	if shape == Shape.BEAM:
 		# Looking along a column projects both ends to the same pixel. A
 		# limited scatter lobe retains a cue without drawing a near-plane cap.
@@ -60,17 +59,14 @@ static func channel(tint: Color, radius: float, shape := Shape.BEAM, spectrum :=
 static func glow(tint: Color, radius: float, flare := 0.0, axial := false, seated := false) -> MeshInstance3D:
 	if source_mesh == null:
 		source_mesh = QuadMesh.new()
-	var key := Vector4(-radius if axial else radius, tint.to_rgba32() >> 8, flare, float(seated))
-	if not materials.has(key):
-		var material := ShaderMaterial.new()
-		material.shader = LIGHT
-		material.set_shader_parameter(&"hue", linear(tint))
-		material.set_shader_parameter(&"radius", radius)
-		material.set_shader_parameter(&"flare", flare)
-		material.set_shader_parameter(&"axial", axial)
-		material.set_shader_parameter(&"seated", seated)
-		materials[key] = material
-	return _instance(source_mesh, materials[key], radius)
+	var material := ShaderMaterial.new()
+	material.shader = LIGHT
+	material.set_shader_parameter(&"hue", linear(tint))
+	material.set_shader_parameter(&"radius", radius)
+	material.set_shader_parameter(&"flare", flare)
+	material.set_shader_parameter(&"axial", axial)
+	material.set_shader_parameter(&"seated", seated)
+	return _instance(source_mesh, material, radius)
 
 static func shock(kind: Wave) -> MeshInstance3D:
 	if wave_mesh == null:
@@ -132,7 +128,12 @@ static func charge(pair: Node3D, fraction: float) -> void:
 		drive(port, fraction, gain)
 
 static func drive(surface: GeometryInstance3D, age: float, intensity: float) -> void:
-	surface.set_instance_shader_parameter(&"exposure", Vector2(age, intensity))
+	var material := surface.material_override as ShaderMaterial
+	if material != null and (material.shader == LIGHT or material.shader == BEAM):
+		material.set_shader_parameter(&"exposure", Vector2(age, intensity))
+	else:
+		# Primary bolts share the current quality preset.
+		surface.set_instance_shader_parameter(&"exposure", Vector2(age, intensity))
 
 static func drive_beam(beam: GeometryInstance3D, age: float, intensity: float) -> void:
 	drive(beam, age, intensity)

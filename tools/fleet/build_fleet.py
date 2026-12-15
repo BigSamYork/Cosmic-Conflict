@@ -56,6 +56,7 @@ FINISH = {
     "frame": 0.18,
     "paint": 0.15,
     "stripe": 0.16,
+    "membrane": 0.205,
     "ceramic": 0.12,
     "lining": 0.55,
     "fascia": 0.58,
@@ -612,155 +613,53 @@ def command_ship(name, livery, kind):
     return s
 
 
-def bio(name, kind, variant=0, distant=False):
+def leviathan(name):
     s = Skin(name, "hive")
-    if kind == "egg":
-        mat = ["paint", "glass", "copper"][variant]
-        ribs = 6 if distant else 9
-        s.pod((0, 0, 0), (0.78, 0.72, 1.22), mat, 6 if distant else 14, 12 if distant else 24)
-        for i in range(ribs):
-            a = tau * i / ribs
-            line = []
-            for j in range(9 if distant else 15):
-                t = j / (8 if distant else 14)
-                v = mix(-1.42, 1.42, t)
-                line.append(
-                    (
-                        0.81 * cos(v) * cos(a + 0.8 * t),
-                        0.78 * cos(v) * sin(a + 0.8 * t),
-                        1.26 * sin(v),
-                    )
-                )
-            s.tube(
-                line,
-                [0.025 + 0.055 * sin(pi * j / (len(line) - 1)) for j in range(len(line))],
-                "light" if variant == 2 else "stripe",
-                4 if distant else 7,
-            )
-        return s
-    if kind == "leviathan":
-        s.pod((0, -9, 0), (17.3, 19.2, 14.5), "glass", 18, 32)
-        for i in range(6):
-            at = (sin(i * 0.36) * 18, 18 + i * 14, 10 + i * 7)
-            r = 13 - i * 1.3
-            s.pod(at, (r, 12, 11 - i), "paint", 12, 24)
-            for side in SIDES:
-                x, y, z = at
-                s.tube(
-                    [
-                        (x + side * r * 0.8, y - 5, z + 1),
-                        (x + side * r * 1.13, y + 3, z + 5),
-                        (x + side * r * 1.37, y + 7, z + 8),
-                    ],
-                    [1.75, 1.1, 0.10],
-                    "stripe",
-                    12,
-                )
+    s.pod((0, -9, 0), (17.3, 19.2, 14.5), "glass", 18, 32)
+    for i in range(6):
+        at = (sin(i * 0.36) * 18, 18 + i * 14, 10 + i * 7)
+        r = 13 - i * 1.3
+        s.pod(at, (r, 12, 11 - i), "paint", 12, 24)
         for side in SIDES:
-            for i in range(3):
-                x, y, z = side * (22 + 16 * i), -27 + 22 * i, 9 + 4 * i
-                s.tube(
-                    [(side * 6, y + 5, 0), (x * 0.7, y + 2, z - 5), (x, y, z - 2)],
-                    [4.8, 2.9, 2.1],
-                    "paint",
-                )
-                s.pod((x, y, z - 2), (5, 5, 2.1), "stripe")
-            for j in range(5):
-                x = side * (4 + j * 2)
-                s.pod((x, -23 + j * 0.8, 6 - j * 0.8), (1.35, 2.4, 1.28), "light")
+            x, y, z = at
             s.tube(
                 [
-                    (side * 9, -17, -4),
-                    (side * 15, -24, -9),
-                    (side * 13, -32, -12),
-                    (side * 10, -36, -11),
+                    (x + side * r * 0.8, y - 5, z + 1),
+                    (x + side * r * 1.13, y + 3, z + 5),
+                    (x + side * r * 1.37, y + 7, z + 8),
                 ],
-                [3, 1.6, 0.81, 0.12],
+                [1.75, 1.1, 0.10],
                 "stripe",
+                12,
             )
-        return carve_chest(s, (4, -23.3, -4), 4.3, sealed=name == "leviathan_sealed")
-    mother = kind == "mother"
-    k = 0.49 if mother else 1
-    ysign = -1 if mother else 1
-    s.pod(
-        (0, -0.48 * ysign * k, 0.12 * k),
-        (1.12 * k, 2.42 * k, 0.83 * k),
-        "glass",
-        8 if distant else 14,
-        16 if distant else 24,
-    )
-    for j in range(5):
-        r = (1 - j * 0.11) * k
-        s.pod(
-            (0, (-0.14 - j * 0.63) * ysign * k, (0.22 + j * 0.10) * k),
-            (r, 0.78 * k, r * 0.85),
-            "paint",
-            6 if distant else 10,
-            12 if distant else 20,
-        )
-    s.pod((0, 1.52 * ysign * k, 0.08 * k), (1.04 * k, 1.12 * k, 0.78 * k), "stripe", 8, 18)
     for side in SIDES:
         for i in range(3):
-            s.pod(
-                (
-                    side * (0.54 + i * 0.13) * k,
-                    (2.40 - i * 0.27) * ysign * k,
-                    (0.23 + i * 0.11) * k,
-                ),
-                (0.17 * k, 0.25 * k, 0.16 * k),
-                "light",
-                5,
-                10,
+            x, y, z = side * (22 + 16 * i), -27 + 22 * i, 9 + 4 * i
+            s.tube(
+                [(side * 6, y + 5, 0), (x * 0.7, y + 2, z - 5), (x, y, z - 2)],
+                [4.8, 2.9, 2.1],
+                "paint",
             )
+            s.pod((x, y, z - 2), (5, 5, 2.1), "stripe")
+        for j in range(5):
+            x = side * (4 + j * 2)
+            s.pod((x, -23 + j * 0.8, 6 - j * 0.8), (1.35, 2.4, 1.28), "light")
         s.tube(
             [
-                (side * 0.53 * k, 2.04 * ysign * k, 0),
-                (side * 1.13 * k, 2.85 * ysign * k, -0.26 * k),
-                (side * 0.85 * k, 3.56 * ysign * k, 0.13 * k),
+                (side * 9, -17, -4),
+                (side * 15, -24, -9),
+                (side * 13, -32, -12),
+                (side * 10, -36, -11),
             ],
-            [0.23 * k, 0.13 * k, 0.025 * k],
+            [3, 1.6, 0.81, 0.12],
             "stripe",
-            9,
         )
-        for i in range(2):
-            fore = (1 - i * 1.92) * k
-            span = (3.2 if mother else 4.15 - i * 0.85) * k
-            stations = [
-                (0.64 * k, fore + 0.51 * k, fore - 0.6 * k, 0.25 * k, 0.16 * k),
-                (span * 0.65, fore + (0.20 - i * 0.50) * k, fore - 1.3 * k, 1.07 * k, 0.21 * k),
-                (span, fore + (0.74 - i) * k, fore - 0.26 * k, 0.64 * k, 0.07 * k),
-            ]
-            membrane = s.wing(side, stations, "paint" if mother else "glass", False)
-            for j in range(4):
-                a = 0.22 + j * 0.12
-                path = [
-                    membrane(a + u * 0.14, 0.12 + u * 0.69, lift=0.035 * k)
-                    for u in [0, 0.25, 0.50, 0.75, 1]
-                ]
-                s.tube(path, [k * x for x in [0.04, 0.035, 0.03, 0.019, 0.006]], "stripe", 6)
-            s.tube(
-                [(side * x, le, z) for x, le, tr, z, h in stations],
-                [0.11 * k, 0.095 * k, 0.022 * k],
-                "stripe",
-                7,
-            )
-            for j in range(2 if distant else 5):
-                u = 0.27 + j * 0.11
-                x, le, tr, z, h = interpolate(stations, u)
-                s.tube(
-                    [
-                        (side * x, le, z + 0.05 * k),
-                        (side * (x + 0.27 * k), mix(le, tr, 0.72), z + h),
-                    ],
-                    [0.027 * k, 0.012 * k],
-                    "light",
-                    5,
-                )
-    return s
+    return carve_chest(s, (4, -23.3, -4), 4.3, sealed=name == "leviathan_sealed")
 
 
 def all_ships():
     from command_fleet import convoy
+    from organic_flight import eggs, swarm
     from patrol_fleet import patrol
     from pilot_ships import players
     from regional_fleet import regional
@@ -779,14 +678,10 @@ def all_ships():
     ]:
         yield command_ship(name, livery, kind)
 
-    yield bio("leviathan", "leviathan")
-    yield bio("leviathan_sealed", "leviathan")
-    yield bio("insect", "insect")
-    yield bio("hive_mother", "mother")
-    yield bio("hive_mother_far", "mother", distant=True)
-    for i in range(3):
-        yield bio("egg_" + str(i), "egg", i)
-        yield bio("egg_" + str(i) + "_far", "egg", i, True)
+    yield leviathan("leviathan")
+    yield leviathan("leviathan_sealed")
+    yield from swarm()
+    yield from eggs()
 
 
 def linear_color(hexcode):
@@ -877,9 +772,27 @@ def bake(s, scene, game_material, output=OUTPUT, shape_keys=None, *, occlusion=F
     from array import array
 
     samples, coords = array("f"), array("f")
+    pigments = getattr(s, "pigments", {})
+    light_levels = getattr(s, "light_levels", {})
     for polygon, kind, smooth in zip(mesh.polygons, s.finishes, s.smooth):
         polygon.use_smooth = smooth
-        samples.extend(colors[kind] * polygon.loop_total)
+        # Chromatic variation across a growing membrane shares the same
+        # material tag as the underlying tissue, even across a moving joint.
+        if kind == "light" and light_levels:
+            for vertex in polygon.vertices:
+                gain = light_levels.get(vertex, (1, 1, 1))
+                samples.extend(channel * k for channel, k in zip(colors[kind], gain))
+                samples.append(1.0)
+        elif pigments and FINISH[kind] < .7:
+            base = colors[kind]
+            for vertex in polygon.vertices:
+                if vertex in pigments:
+                    name, weight = pigments[vertex]
+                    samples.extend(mix(a, b, max(0, min(1, weight))) for a, b in zip(base, colors[name]))
+                else:
+                    samples.extend(base)
+        else:
+            samples.extend(colors[kind] * polygon.loop_total)
         if kind == "jet":
             for vertex in polygon.vertices:
                 coords.extend((FINISH[kind], 1 - s.jet_coordinates[vertex]))

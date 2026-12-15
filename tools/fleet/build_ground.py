@@ -14,6 +14,9 @@ from mathutils import Vector
 
 sys.path.insert(0, str(Path.cwd() / "tools/fleet"))
 from build_fleet import ROOT, Skin, bake, flight_material
+import surface_geology as geology
+import surface_machines as machines
+from ground_forms import plate
 from ground_tiles import bake_tiles
 
 OUTPUT = ROOT / "current_dev/assets/ground"
@@ -43,31 +46,6 @@ def lathe(s, profile, finish, n=32, at=(0, 0), stretch=(1, 1), phase=0, smooth=T
         ],
         finish,
         smooth=smooth,
-    )
-
-
-def plate(s, at, size, finish, chamfer=0.13):
-    x, y, z = at
-    w, d, h = [v / 2 for v in size]
-    cut = min(w, d) * chamfer
-    edge = min(cut, h * 0.32)
-    ring = [
-        (w - cut, d),
-        (-w + cut, d),
-        (-w, d - cut),
-        (-w, -d + cut),
-        (-w + cut, -d),
-        (w - cut, -d),
-        (w, -d + cut),
-        (w, d - cut),
-    ]
-    s.rows(
-        [
-            [(x + a * scale, y + b * scale, z + level) for a, b in ring]
-            for level, scale in [(-h, 0.94), (-h + edge, 1), (h - edge, 1), (h, 0.94)]
-        ],
-        finish,
-        smooth=False,
     )
 
 
@@ -323,205 +301,21 @@ def tower(sector):
 
 
 def mount(sector):
-    s = Skin("mount_" + sector, SECTORS[sector])
-    if sector == "xylo":
-        s.pod((0, 0, 0.14), (2.38, 2.6, 1.32), "paint", 14, 32)
-        for i in range(8):
-            a = tau * i / 8
-            s.tube(
-                [
-                    (r * cos(a + twist), r * sin(a + twist), z)
-                    for r, z, twist in [
-                        (1.25, 0.82, 0),
-                        (2, 0.48, 0.13),
-                        (2.68, -0.49, 0.22),
-                        (3.25, -0.85, 0.31),
-                    ]
-                ],
-                [0.51, 0.48, 0.34, 0.105],
-                "stripe",
-                12,
-            )
-            s.pod((1.94 * cos(a), 2.05 * sin(a), 0.52), (0.34, 0.38, 0.30), "glass")
-        return s
-    if sector == "cryo":
-        for x in [-2.46, 2.46]:
-            plate(s, (x, 0, -0.1), (1.48, 7.34, 1.72), "seam", 0.4)
-            for j in range(10):
-                y = -3.05 + j * 0.67
-                plate(s, (x, y, 0.69), (1.43, 0.48, 0.18), "steel")
-            for j in range(5):
-                s.pod(
-                    (x * 1.27, -2.64 + j * 1.32, -0.12),
-                    (0.21, 0.59, 0.59),
-                    "paint",
-                    8,
-                    20,
-                )
-    elif sector == "thalassa":
-        for x in [-2.52, 2.52]:
-            s.pod((x, 0, -0.13), (0.91, 3.63, 0.86), "paint", 14, 32)
-            for y in [-1.90, 1.90]:
-                plate(s, (x, y, 0.45), (1.55, 0.32, 0.38), "copper")
-    else:
-        count = 3 if sector == "kharon" else 4
-        for i in range(count):
-            a = tau * i / count + pi / 4
-            x, y = 2.66 * cos(a), 2.85 * sin(a)
-            plate(s, (x, y, -0.67), (1.82, 1.7, 0.72), "frame")
-            pipe(
-                s,
-                [(x, y, -0.52), (x * 0.78, y * 0.78, 0.50), (x * 0.40, y * 0.40, 0.74)],
-                0.35,
-                "copper" if sector == "ignis" else "steel",
-            )
-    n = 6 if sector == "kharon" else 12 if sector == "vespera" else 36
-    lathe(
-        s,
-        [(-0.85, 2.33), (-0.52, 2.78), (0.04, 2.68), (0.60, 2.22), (0.85, 1.68)],
-        "paint",
-        n,
-        smooth=n > 12,
-    )
-    lathe(
-        s,
-        [(0.78, 1.42), (0.91, 1.70), (1.12, 1.62), (1.27, 1.31), (1.57, 1.25)],
-        "frame",
-    )
-    for i in range(16):
-        a = tau * i / 16
-        pipe(
-            s,
-            [
-                (1.66 * cos(a), 1.66 * sin(a), 0.97),
-                (1.66 * cos(a + 0.19), 1.66 * sin(a + 0.19), 0.97),
-            ],
-            0.055,
-            "light" if i % 4 == 0 else "steel",
-            7,
-        )
-    return s
+    return machines.mount(sector)
 
 
 def turret_head(bio):
-    s = Skin("spitter" if bio else "battery", "hive" if bio else "gunmetal")
-    s.pod((0, -0.23, 0.04), (1.87, 1.59, 0.95), "paint", 14, 32)
-    if bio:
-        s.palette.update(stripe="a77d70", glass="76394e")
-        for i in range(7):
-            y = -1.1 + i * 0.35
-            s.pod((0, y, 0.69), (0.76 - i * 0.045, 0.27, 0.32), "stripe", 8, 20)
-    else:
-        plate(s, (0, -0.43, 0.81), (1.61, 1.69, 0.43), "seam")
-        for j in range(7):
-            plate(s, (0, -1.10 + j * 0.21, 1.03), (1.34, 0.105, 0.105), "steel")
-        plate(s, (0, 0.73, 0.69), (0.69, 0.52, 0.33), "frame")
-        s.pod((0, 0.96, 0.72), (0.24, 0.11, 0.13), "light", 8, 16)
-    for side in [-1, 1]:
-        x = 0.95 * side
-        if bio:
-            s.tube(
-                [
-                    (side * 1.37, -0.76, 0.32),
-                    (side * 1.45, 0.54, 0.20),
-                    (x, 1.75, 0.02),
-                    (x, 3.22, 0.02),
-                    (x, 4.20, 0),
-                ],
-                [0.64, 0.76, 0.52, 0.32, 0.42],
-                "stripe",
-                24,
-            )
-            for j in range(7):
-                s.pod(
-                    (side * (1.78 - 0.075 * j), -0.75 + j * 0.51, 0.29),
-                    (0.19, 0.40, 0.27),
-                    "paint",
-                    7,
-                    16,
-                )
-            s.pod((x, 4.23, 0.02), (0.30, 0.055, 0.30), "seam", 8, 24)
-        else:
-            s.shell(
-                (x, 0, 0),
-                [
-                    (-1.43, 0.54, 0.58, 0),
-                    (-0.83, 0.71, 0.66, 0),
-                    (0.65, 0.64, 0.59, 0),
-                    (1.59, 0.47, 0.49, 0),
-                ],
-            )
-            pipe(s, [(x, 1, 0), (x, 4.23, 0)], 0.34, "steel", 24)
-            for j in range(5):
-                y = 1.45 + j * 0.52
-                pipe(
-                    s,
-                    [(x, y, 0), (x, y + 0.16, 0)],
-                    0.43,
-                    "paint" if j % 2 else "copper",
-                    24,
-                )
-            pipe(s, [(x, 4.20, 0), (x, 4.29, 0)], 0.27, "seam", 24)
-            pipe(
-                s, [(x, 1.12, 0.45), (x, 3.71, 0.45), (x, 3.91, 0.27)], 0.074, "copper"
-            )
-            for k in range(6):
-                a = tau * k / 6
-                pipe(
-                    s,
-                    [
-                        (x + 0.31 * cos(a), 3.86, 0.31 * sin(a)),
-                        (x + 0.31 * cos(a), 4.25, 0.31 * sin(a)),
-                    ],
-                    0.062,
-                    "steel",
-                    7,
-                )
-            s.pod((side * 1.65, -0.32, 0.15), (0.23, 0.61, 0.55), "frame", 8, 24)
-            s.pod((side * 1.84, -0.32, 0.15), (0.11, 0.37, 0.34), "copper", 8, 20)
-        s.pod((side * 0.95, -1.12, 0.46), (0.30, 0.32, 0.21), "glass")
-    return s
+    return machines.spitter() if bio else machines.battery()
 
 
 def landmark(sector):
     s = Skin("landmark_" + sector, SECTORS[sector])
     if sector == "ignis":
-        s.palette.update(
-            paint="704842", frame="443840", stripe="a66b53", steel="70575b"
-        )
-        for k, (x, y, r, h) in enumerate(
-            [(0, 0, 2.8, 3.4), (1.9, -1.3, 1.65, 2.1), (-1.9, 0.4, 1.25, 1.65)]
-        ):
-
-            def rim(level, radius, x=x, y=y, k=k, h=h):
-                return [
-                    (
-                        x
-                        + radius * (1 + 0.10 * sin(a * 3 + k)) * cos(a)
-                        + 0.26 * level,
-                        y + radius * (1.09 + 0.14 * cos(a * 2)) * sin(a),
-                        h * level + 0.13 * sin(a * 3 + 0.35 * level),
-                    )
-                    for a in [j * tau / 19 for j in range(19)]
-                ]
-
-            for bottom, top, r1, r2, finish in [
-                (-0.24, 0.19, 1.12, 1, "frame"),
-                (0.14, 0.37, 1.04, 0.86, "paint"),
-                (0.34, 0.44, 0.92, 0.96, "stripe"),
-                (0.41, 0.72, 0.95, 0.69, "paint"),
-                (0.70, 0.80, 0.74, 0.76, "steel"),
-                (0.77, 0.99, 0.77, 0.55, "paint"),
-            ]:
-                s.rows([rim(bottom, r * r1), rim(top, r * r2)], finish, smooth=False)
+        return geology.landmark_ignis()
     elif sector == "cryo":
-        for x, y, r, h, lean in [
-            (0, 0, 2.15, 22, 0.67),
-            (-2, 0.4, 1.4, 13, -2.5),
-            (2, -0.6, 1.61, 16, 2.5),
-            (0.4, 2, 1.15, 9, 0.9),
-        ]:
-            crystal(s, x, y, -1, r, h, lean, x)
+        return geology.landmark_cryo()
+    elif sector == "kharon":
+        return geology.landmark_kharon()
     elif sector == "xylo":
         s.palette.update(
             paint="45674e",
@@ -693,133 +487,15 @@ def landmark(sector):
                 24,
                 (-7 + i * 5, -14),
             )
-    else:
-        s.palette.update(
-            paint="b99062", frame="6f5846", stripe="dfb578", light="5fc9c1"
-        )
-        for j in range(10):
-            z = j * 3.7
-            r = 8.2 - j * 0.55
-            lathe(
-                s,
-                [
-                    (z - 0.8, r),
-                    (z + 0.48, r * 1.03),
-                    (z + 3.0, r * 0.91),
-                    (z + 3.3, r * 0.87),
-                ],
-                "paint" if j % 3 else "stripe",
-                6,
-                phase=pi / 6,
-                smooth=False,
-            )
-        crystal(s, 0, 0, 35, 2.6, 8, 0.5)
-        for side in [-1, 1]:
-            pipe(
-                s,
-                [
-                    (side * 3.8, -6.9, 2),
-                    (side * 2.8, -5.7, 11),
-                    (side * 1.3, -5.4, 14),
-                    (side * 1.8, -4.9, 19),
-                    (side * 0.7, -3.1, 31),
-                ],
-                0.17,
-                "light",
-            )
     return s
 
 
 def canyon_substation():
-    s = Skin("canyon_substation", "gunmetal")
-    plate(s, (0, 0, 0.31), (8, 12, 0.85), "frame")
-    for side in [-1, 1]:
-        lathe(
-            s,
-            [(0.63, 0.91), (0.89, 1.04), (2.18, 1.04), (2.50, 0.87), (2.68, 0.52)],
-            "paint",
-            28,
-            (side * 2.18, -2.64),
-        )
-        pipe(
-            s,
-            [
-                (side * 2.18, -2.64, 2.68),
-                (side * 2.18, -2.64, 3.17),
-                (side * 0.91, -0.80, 3.17),
-            ],
-            0.18,
-            "copper",
-        )
-    plate(s, (0, 1.68, 1.71), (5.85, 6.06, 2.33), "paint")
-    plate(s, (0, 1.68, 2.92), (5.91, 6.13, 0.19), "steel")
-    for x in [-1.45, 1.45]:
-        lathe(s, [(2.98, 0.91), (3.10, 1.07), (3.20, 1.04)], "seam", 28, (x, 1.28))
-        for j in range(9):
-            a = j * tau / 9
-            pipe(
-                s,
-                [
-                    (x + 0.2 * cos(a), 1.28 + 0.2 * sin(a), 3.23),
-                    (x + 0.64 * cos(a + 0.21), 1.28 + 0.64 * sin(a + 0.21), 3.24),
-                    (x + 0.85 * cos(a + 0.43), 1.28 + 0.85 * sin(a + 0.43), 3.22),
-                ],
-                0.075,
-                "steel",
-                6,
-            )
-    for x in [-2.04, -1.36, -0.68, 0, 0.68, 1.36, 2.04]:
-        plate(s, (x, 4.73, 1.86), (0.46, 0.12, 0.61), "glass")
-    for side in [-1, 1]:
-        pipe(s, [(side * 3.55, -4.9, 0.95), (side * 3.55, 4.85, 0.95)], 0.12, "stripe")
-    return s
+    return machines.canyon_substation()
 
 
 def ruin_arch():
-    s = Skin("ruin_arch", "desert")
-    for side in [-1, 1]:
-        for j in range(6):
-            z = j * 4.6
-            lathe(
-                s,
-                [
-                    (z - 0.25, 3.65),
-                    (z + 0.39, 3.81),
-                    (z + 4.22, 3.18),
-                    (z + 4.48, 3.25),
-                ],
-                "paint" if j % 2 else "copper",
-                8,
-                (side * 12, 0),
-                stretch=(0.90, 1.15),
-                phase=pi / 8,
-                smooth=False,
-            )
-        for j in range(6):
-            # Voussoirs form the two rising sides of the opening.
-            a0 = j * pi / 12 + 0.008
-            a1 = (j + 1) * pi / 12 - 0.008
-            rings = []
-            for a in [a0, (a0 + a1) / 2, a1]:
-                rings.append(
-                    [
-                        (side * r * cos(a), y, 27 + r * sin(a))
-                        for r, y in [(9.1, -3.15), (15, -3.15), (15, 3.15), (9.1, 3.15)]
-                    ]
-                )
-            s.rows(
-                rings,
-                "stripe" if j % 3 == 1 else "paint",
-                reverse=side < 0,
-                smooth=False,
-            )
-        pipe(
-            s,
-            [(side * 12, -3.75, 1), (side * 12, -3.75, 20), (side * 11.1, -3.75, 23)],
-            0.18,
-            "light",
-        )
-    return s
+    return geology.ruin_arch()
 
 
 def main(standalone=False):
@@ -836,16 +512,16 @@ def main(standalone=False):
     material = flight_material()
     for i, sector in enumerate(SECTORS):
         for row, skin in enumerate([tower(sector), mount(sector), landmark(sector)]):
-            obj = bake(skin, scene, material, OUTPUT)
+            obj = bake(skin, scene, material, OUTPUT, occlusion=True)
             if row == 2:
                 obj.location = (i * 80, 115, 0)
             else:
                 obj.location = (i * 10, -row * 10, 5.5 if row == 0 else 1)
     for i, bio in enumerate([False, True]):
-        obj = bake(turret_head(bio), scene, material, OUTPUT)
+        obj = bake(turret_head(bio), scene, material, OUTPUT, occlusion=True)
         obj.location = (30 if bio else 0, -10, 3)
     for i, skin in enumerate([canyon_substation(), ruin_arch()]):
-        obj = bake(skin, scene, material, OUTPUT)
+        obj = bake(skin, scene, material, OUTPUT, occlusion=True)
         obj.location = (i * 80, 175, 0)
     bake_tiles(OUTPUT)
     bpy.ops.object.select_all(action="DESELECT")

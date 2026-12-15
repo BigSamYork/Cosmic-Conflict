@@ -81,6 +81,7 @@ func build(next_phase: String, entry: Transform3D = Transform3D.IDENTITY, destin
 			var travel: float = 70 + i * 51.0
 			for slot in range(4):
 				var asteroid := Asteroid.new()
+				asteroid.glacial = sector == "cryo"
 				asteroid.travel = travel + (9 if slot % 2 == 1 else 0)
 				if i == 0 and slot == 0:
 					asteroid.radius = 4.6

@@ -42,6 +42,7 @@ func _ready() -> void:
 		turret.transform = GroundRoute.frame(turret.travel)
 		turret.position += turret.basis.x * (-14 if i % 2 == 0 else 14)
 		turret.position.y = 0.1
+		turret.seat_mount(true)
 		turret.armor = ceili(6 * health_scale)
 		turret.fire_interval = 1.9
 		turrets.append(turret)

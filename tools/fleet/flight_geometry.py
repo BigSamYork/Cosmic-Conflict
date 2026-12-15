@@ -4,7 +4,7 @@ Sections run aft to forward along +Y. Up is +Z. The paint on a panel is
 assigned to faces of that panel, including the bevel and its recessed joints.
 """
 
-from math import cos, pi, sin, tau
+from math import cos, sin, tau
 
 from build_fleet import Skin, mix, signed_power
 from flight_panels import Surface
@@ -196,7 +196,7 @@ class Airframe(Skin):
             for i in range(start, len(self.vertices)):
                 self.vertices[i][2] += (self.vertices[i][1] - y) * slope
 
-    def flying_wing(self, sections, profile, finish):
+    def flying_wing(self, sections, profile, finish, *, smooth=True):
         """One continuous wing and centre body, from port to starboard.
 
         The chord profile may be a function of station, allowing a vent
@@ -219,7 +219,7 @@ class Airframe(Skin):
             return finish((-1 if i < span else 1), (span - i - 1 if i < span else i - span), j)
 
         self.bands(halves[-1].rows[:0:-1] + halves[1].rows, material,
-                   reverse=False, ends=("frame", "frame"))
+                   reverse=False, smooth=smooth, ends=("frame", "frame"))
         return halves
 
     def duct(self, mouth, size, *, color="paint", lip="alloy", lining="rubber"):

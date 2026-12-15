@@ -26,7 +26,12 @@ void vertex() {
 	if (INSTANCE_CUSTOM.z > 0.5) {
 		vec3 gradient;
 		vec3 swell = sea_swell(origin, gradient);
-		VERTEX.y += swell.y / max(0.01, INSTANCE_CUSTOM.w);
+		float heading = INSTANCE_CUSTOM.z - 1.0;
+		float c = cos(heading);
+		float s = sin(heading);
+		swell.xz = mat2(vec2(c, s), vec2(-s, c)) * swell.xz;
+		float edge = 1.0 - smoothstep(218.0, 288.0, abs(origin.x));
+		VERTEX += swell * (edge / max(0.01, INSTANCE_CUSTOM.w));
 	}
 	leaf_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }

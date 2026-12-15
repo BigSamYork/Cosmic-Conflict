@@ -50,7 +50,7 @@ const DIMENSIONS := {
 }
 
 static var shapes := {}
-static var coatings := {}
+var coating := ShaderMaterial.new()
 var body := MeshInstance3D.new()
 var tail: MeshInstance3D
 var radiance: MeshInstance3D
@@ -64,14 +64,11 @@ func build(move: String, hue: Color, style: int, index: int) -> void:
 	var key := Vector2i(style, variant)
 	if not shapes.has(key):
 		shapes[key] = _profile_mesh(style, variant)
-	if not coatings.has(style):
-		var coating := ShaderMaterial.new()
-		coating.shader = SKIN
-		coating.set_shader_parameter(&"spectrum", style)
-		coating.set_shader_parameter(&"hue", Discharge.linear(hue))
-		coatings[style] = coating
+	coating.shader = SKIN
+	coating.set_shader_parameter(&"spectrum", style)
+	coating.set_shader_parameter(&"hue", Discharge.linear(hue))
 	body.mesh = shapes[key]
-	body.material_override = coatings[style]
+	body.material_override = coating
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.scale = Vector3(size.x, size.x, size.y)
 	add_child(body)
@@ -88,7 +85,7 @@ func build(move: String, hue: Color, style: int, index: int) -> void:
 func animate(seconds: float) -> void:
 	var phase := seconds + seed_offset
 	var power := emission * (0.86 + 0.14 * cos(phase * 8.31))
-	body.set_instance_shader_parameter(&"phase", phase)
+	coating.set_shader_parameter(&"phase", phase)
 	Discharge.drive(radiance, phase, power)
 	Discharge.drive(tail, phase, power * smoothstep(0.0, 0.048, seconds))
 

@@ -50,6 +50,15 @@ func run() -> void:
 				await capture("spoof")
 		elif cue.id == "clearance":
 			check(speaker.text == "LARK" and speaker.modulate.is_equal_approx(intro.BLUE), "Lark returns on her own channel")
+		if cue.shot == "departure" and not seen.has(cue.shot):
+			check(intro.feed_views.size() == 4 and intro.stage.table_visible(),
+				"The launch console is present with all four live feeds")
+			var moving := true
+			for v: SubViewport in intro.feed_views:
+				moving = moving and v.get_child(0).elapsed > 0.0
+			check(moving, "The standby scenes advance while the console is in view")
+			var monitors: Array = intro.stage.display_table.find_children("ColonyFeed*", "MeshInstance3D", true, false)
+			check(monitors.size() == 4, "Every standby scene has a fitted screen")
 		if cue.shot in intro.stage.FEEDS:
 			check(intro.feed_views.size() == 4 and intro.get_node("Overlay/Feeds").visible, "Four live tactical feeds on the holo-table")
 		if native and intro.voice_on and not voices_heard.has(cue.speaker):

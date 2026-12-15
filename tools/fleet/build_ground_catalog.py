@@ -18,6 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_astra_station as station
 import build_surface_life as life
 import station_equipment as equipment
+import surface_geology as geology
+import surface_machines as machines
 from build_fleet import bake, flight_material
 from build_ground import OUTPUT
 from build_world_gardens import COLLECTIONS, garden_model
@@ -28,6 +30,17 @@ def catalog():
               for sector, rows in COLLECTIONS.items() for model in rows}
     models["astra_terminal"] = station.terminal
     models["landing_gear"] = station.landing_gear
+    models["gate_projector"] = life.gate_projector
+    for name in ("patrol_gate", "survival_pod"):
+        models[name] = partial(life.instrument_marker, name)
+    for sector in machines.LIVERY:
+        models["mount_"+sector] = partial(machines.mount, sector)
+    for model in (machines.battery, machines.spitter, machines.canyon_substation):
+        models[model.__name__] = model
+    for model in (geology.ice_calving, geology.ice_cornice, geology.landmark_cryo, geology.vista_cryo,
+                  geology.landmark_ignis, geology.vista_ignis, geology.landmark_kharon, geology.vista_kharon,
+                  geology.ruin_arch, geology.ruin_corbel, geology.ruin_keystone):
+        models[model.__name__] = model
     for model in (equipment.astra_launch_catapult, equipment.astra_promenade_dome,
                   equipment.orbital_jump_gate, equipment.hangar_scissor_lift, equipment.hangar_crane_trolley,
                   equipment.hangar_tracked_robot, equipment.hangar_humanoid_bot):

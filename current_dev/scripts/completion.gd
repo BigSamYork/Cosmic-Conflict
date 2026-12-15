@@ -1,6 +1,7 @@
 class_name CompletionSequence
 extends Node
 
+const Captions := preload("res://scripts/cinema_overlay.gd")
 const AMBER := Color("#f5c488")
 const BLUE := Color("#8ce6ed")
 const GOLD := Color("#ffe5a3")
@@ -119,7 +120,8 @@ func _ready() -> void:
 		score.volume_db = -80.0
 		score.play()
 
-	$Overlay/Title.text = "DAWN OVER ASTRA  ·  TOUR %d COMPLETE" % pending_tour
+	$Overlay/Title.text = "Dawn Over Astra   ·   Tour %d Complete" % pending_tour
+	$Overlay/Skip.text = "Continue  [Esc]"
 	$Overlay/Skip.pressed.connect(_skip)
 	if OS.has_feature("android"):
 		$Overlay/Skip.text = "Continue"
@@ -139,10 +141,10 @@ func _next_cue() -> void:
 
 	$Overlay/Title.visible = index in [0, CUES.size() - 1]
 	if index == CUES.size() - 1:
-		$Overlay/Title.text = "TWO KNOCKS HOME"
+		$Overlay/Title.text = "Two Knocks Home"
 	$Overlay/Speaker.text = String(cue["speaker"])
 	$Overlay/Speaker.modulate = BLUE if cue["color"] == "blue" else AMBER
-	$Overlay/Caption.text = ""
+	$Overlay.write("")
 
 	clock = 0.0
 	knocks.clear()
@@ -174,14 +176,14 @@ func _update_frame(delta: float) -> void:
 		if sound_on:
 			hull.play()
 		$Overlay/Speaker.hide()
-		$Overlay/Caption.text = "[Two warm knocks on the boarding ladder]"
+		$Overlay.write("[Two warm knocks on the boarding ladder]")
 
 	if clock >= lead_s:
 		$Overlay/Speaker.show()
 		var speech_time := clock - lead_s
 		while caption_page + 1 < page_starts.size() and speech_time >= page_starts[caption_page + 1]:
 			caption_page += 1
-			$Overlay/Caption.text = caption_pages[caption_page]
+			$Overlay.write(caption_pages[caption_page])
 	elif knocks.is_empty():
 		$Overlay/Speaker.hide()
 
@@ -199,20 +201,9 @@ func _update_frame(delta: float) -> void:
 		score.volume_db = linear_to_db(maxf(0.0001, music_gain * env_gain))
 
 func _paginate(line: String, speech_length: float) -> void:
-	caption_pages.clear()
-	page_starts.clear()
+	caption_pages = Captions.portions(line, CUES[index].id)
+	page_starts = Captions.cue_times(caption_pages, line.length(), speech_length)
 	caption_page = -1
-	var page := ""
-	var consumed := 0
-	for word in line.split(" ", false):
-		if page.length() + word.length() > 83 or (page.length() >= 32 and page.right(1) in [".", "?", "!"]):
-			caption_pages.append(page)
-			page_starts.append(float(consumed) / float(maxi(1, line.length())) * speech_length)
-			consumed += page.length() + 1
-			page = ""
-		page += ("" if page.is_empty() else " ") + word
-	caption_pages.append(page)
-	page_starts.append(float(consumed) / float(maxi(1, line.length())) * speech_length)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_SPACE]:
