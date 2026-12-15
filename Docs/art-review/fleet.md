@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 64 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 68 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -288,7 +288,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Form low swept platforms along the wing and cradle the prism against the spine.
 3. **Surface and light**  Use dusky violet panels with low-contrast magenta flashes and dark recessed optics.
 4. **In context**  Ensure the transition into cloak leaves the separate target faces readable.
-5. **Change**  Integrate shadowed weapon platforms and a prism seat into the stealth wing.
+5. **Change**  ~~Integrate shadowed weapon platforms and a prism seat into the stealth wing.~~
 
 ### F029
 
@@ -298,7 +298,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Taper the vanes into continuous side hulls with substantial root sections.
 3. **Surface and light**  Grade the fins from dark turquoise roots to weathered ivory protective edges.
 4. **In context**  Keep six batteries distinct against the pale wings and ten breach sites attached after destruction.
-5. **Change**  Merge the ivory vanes into teal side hulls with substantial supports beneath the outer batteries.
+5. **Change**  ~~Merge the ivory vanes into teal side hulls with substantial supports beneath the outer batteries.~~
 
 ### F030
 
@@ -308,7 +308,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Set faceted obelisks into wide, braced bases around a recessed central lens.
 3. **Surface and light**  Mount dark mineral facets in dusty brass sockets with narrow reflected turquoise highlights.
 4. **In context**  Keep each turret silhouetted outside its own obelisk at approach range.
-5. **Change**  Sink the obelisks into wide brass sockets and recess the lens between them.
+5. **Change**  ~~Sink the obelisks into wide brass sockets and recess the lens between them.~~
 
 ### F031
 
@@ -578,7 +578,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Step a recessed bearing into a wider, lower footing and raised central pivot.
 3. **Surface and light**  Shade the rotating joint under a steel shoulder and subdue the repeated copper dots.
 4. **In context**  Maintain contact with the hull and swivelling head during tracking and recoil.
-5. **Change**  Replace the thin saucer with a stepped pivot and verify hull contact during tracking.
+5. **Change**  ~~Replace the thin saucer with a stepped pivot and verify hull contact during tracking.~~
 
 ### F058
 

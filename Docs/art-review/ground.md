@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 67 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 74 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -28,7 +28,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Merge the cheeks into a low faceted casing and seat the sight.
 3. **Surface and light**  Darken the sleeve recesses against brushed housings and dull the gold trim.
 4. **In context**  Keep both sockets aligned as the head swivels above five bases.
-5. **Change**  Rebuild the twin housing as one armored casting with recessed working ends.
+5. **Change**  ~~Rebuild the twin housing as one armored casting with recessed working ends.~~
 
 ### G003
 
@@ -78,7 +78,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Recess the fans in a framed roof and connect the tanks to the housing.
 3. **Surface and light**  Shadow the fan wells and separate painted covers from bare service metal.
 4. **In context**  Retain the roof under the existing collision probe on the canyon slope.
-5. **Change**  Frame the fan wells and seat the side tanks in a single reinforced enclosure.
+5. **Change**  ~~Frame the fan wells and seat the side tanks in a single reinforced enclosure.~~
 
 ### G008
 
@@ -498,7 +498,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Give the sand installation a stepped apron with wide ballast skids.
 3. **Surface and light**  Shade sand-colored footing plates under dusty ochre armor.
 4. **In context**  Set skids low enough for uneven sand at the roadway shoulder.
-5. **Change**  Fit a broad sand apron and stepped ballast skids.
+5. **Change**  ~~Fit a broad sand apron and stepped ballast skids.~~
 
 ### G050
 
@@ -508,7 +508,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Connect the segmented floats through a transverse deck and raised bearing.
 3. **Surface and light**  Separate dark pontoon seams from faded blue-green deck paint.
 4. **In context**  Place the float bottoms through the nominal waterline without hiding the head.
-5. **Change**  Seat segmented pontoons beneath a rigid deck and raised pivot.
+5. **Change**  ~~Seat segmented pontoons beneath a rigid deck and raised pivot.~~
 
 ### G051
 
@@ -518,7 +518,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Set a recessed turntable into a fitted urban plinth with service channels.
 3. **Surface and light**  Use black service recesses and sparing violet locator strips.
 4. **In context**  Preserve the small hostile silhouette against the bright city windows.
-5. **Change**  Recess the pivot into a service plinth with restrained city lighting.
+5. **Change**  ~~Recess the pivot into a service plinth with restrained city lighting.~~
 
 ### G052
 
@@ -528,7 +528,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Fan segmented roots out from a layered socket beneath the head.
 3. **Surface and light**  Mute olive chitin, darken the root folds and expose fibrous brown joints.
 4. **In context**  Keep the organic pivot fitted under both ground and boss spitters.
-5. **Change**  Build a layered, rooted carapace supporting the pivoting spitter.
+5. **Change**  ~~Build a layered, rooted carapace supporting the pivoting spitter.~~
 
 ### G053
 
@@ -628,7 +628,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Blend paired tapered ducts and ribbed glands into a shielded carapace.
 3. **Surface and light**  Replace plastic pink with shaded keratin plates and soft recesses around moist ducts.
 4. **In context**  Keep both openings aligned with existing flight cues as the head turns.
-5. **Change**  Reshape the spitter into a cohesive ribbed gland with paired recessed openings.
+5. **Change**  ~~Reshape the spitter into a cohesive ribbed gland with paired recessed openings.~~
 
 ### G063
 

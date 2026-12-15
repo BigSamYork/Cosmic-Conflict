@@ -1,6 +1,6 @@
 # Flight and mission scenery
 
-[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 22 / 72 completed
+[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 23 / 72 completed
 
 Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical interference.
 
@@ -208,7 +208,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Cluster eggs loosely around drifting maternal bodies while preserving transit clearance.
 3. **Surface and light**  Darken distant shells and reserve wet highlights for near silhouettes.
 4. **In context**  Keep the clear approach tunnel, exit and stable low-end instance budget.
-5. **Change**  Group eggs loosely around mothers and verify the path through the hive.
+5. **Change**  ~~Group eggs loosely around mothers and verify the path through the hive.~~
 
 ### N020
 

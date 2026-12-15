@@ -1,6 +1,6 @@
 # Materials, lighting, cinematics and hangar
 
-[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 38 / 59 completed
+[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 47 / 59 completed
 
 Shared finishes, work lights, opening and closing shots, standby feeds, service bays and traffic.
 
@@ -10,7 +10,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 
 **Revised frames**
 
-[Lighting](views/after-stage-lighting.jpg) · [Orbit](views/after-stage-orbit.jpg) · [Repairs](views/after-stage-repairs.jpg) · [Service](views/after-stage-service.jpg) · [Terminal](views/after-stage-terminal.jpg)
+[Berth](views/after-stage-berth.jpg) · [Feeds](views/after-stage-feeds.jpg) · [Lighting](views/after-stage-lighting.jpg) · [Orbit](views/after-stage-orbit.jpg) · [Repairs](views/after-stage-repairs.jpg) · [Service](views/after-stage-service.jpg) · [Terminal](views/after-stage-terminal.jpg)
 
 ## Implementation and checks
 
@@ -19,6 +19,9 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 - The motion study checks both heavy ships for 60 simulated seconds each. It measures a minimum clearance of 1.03 m around the tracked bases and a minimum 3.64 m margin to the platform edges. A further 120 samples check the lift rider, both crane endpoints, the welding joints, the inspection lenses and each arrival.
 - The valve, falling drop and reflected ripple use a common impact time. Ray tests against the imported deck check both ends of each leak. The lighting study shows cloak discharge over 0.48 s and the same dark scene with the headlamp off and on.
 - [Run the station checks](../../current_dev/tests/test_radar_rocks_hangar.gd) with Godot 4.7 from `current_dev` using `godot --headless --script res://tests/test_radar_rocks_hangar.gd`.
+- The matching opening views follow the current camera in each build. The console frames are captured in the opening itself. The four larger views below them show each miniature set at full resolution.
+- The ring, spokes and cabin windows rotate about the same local pivot. The camera follows Vanguard’s forward axis and both wingmen retain their relative positions. The lower rail saddles are seated using six intersections with Vanguard’s imported mesh.
+- [Opening playback](../../current_dev/tests/test_opening.gd) checks the source change, every word of the dialogue and all four active viewpoints on the console. [Stage tests](../../current_dev/tests/test_v1022_upgrades.gd) check the habitat tags, empty console, moving formation and deck fixtures.
 
 ## Five rounds
 
@@ -170,7 +173,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Brace the service towers and align the cradle to the underside.
 3. **Surface and light**  Separate deck seams, shielded work lights and a soft pool of shadow.
 4. **In context**  Keep a clear aisle from the initial view to release.
-5. **Change**  Ground the cruiser in a service cradle and bring back structure and shadow on the launch apron.
+5. **Change**  ~~Ground the cruiser in a service cradle and bring back structure and shadow on the launch apron.~~
 
 ### S016
 
@@ -180,7 +183,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Seat a pair of couplings under the ship and attach vapor to each.
 3. **Surface and light**  Backlight ragged edges against the shaded hull.
 4. **In context**  Drift upward and spread without hiding the fittings or flooding the shot.
-5. **Change**  Connect both vapor streams to the umbilicals and soften their expanding edges.
+5. **Change**  ~~Connect both vapor streams to the umbilicals and soften their expanding edges.~~
 
 ### S017
 
@@ -190,7 +193,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Set each screen into a dark fitted enclosure.
 3. **Surface and light**  Let the active screen cast a small amount of light on the rim.
 4. **In context**  Keep empty screens outside the active launch shot and frame populated feeds.
-5. **Change**  Frame active monitors, support the console and skip its shot when there are no feeds.
+5. **Change**  ~~Frame active monitors, support the console and skip its shot when there are no feeds.~~
 
 ### S018
 
@@ -200,7 +203,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Frame location, dialogue and speaker as one optical readout.
 3. **Surface and light**  Use restrained backing and separate warm and cool channel indicators.
 4. **In context**  Keep the skip control accessible and preserve spoken timing and identity changes.
-5. **Change**  Improve subtitle backing and establish a consistent opening title and radio hierarchy.
+5. **Change**  ~~Improve subtitle backing and establish a consistent opening title and radio hierarchy.~~
 
 ### S019
 
@@ -210,7 +213,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Attach the gantries and kiln to one service spine.
 3. **Surface and light**  Light a real seam with a small weld and hot debris.
 4. **In context**  Keep the weld registered with the stationary hull during the camera move.
-5. **Change**  Connect the unused drydock set and seat its welding effect.
+5. **Change**  ~~Connect the unused drydock set and seat its welding effect.~~
 
 ### S020
 
@@ -220,7 +223,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Shape cots and articulated silhouettes along an insulated aisle.
 3. **Surface and light**  Show a range of thermal values across blankets, crew and cold equipment.
 4. **In context**  Keep warm bodies readable in the small standby feed.
-5. **Change**  Add framed beds, posed attendants and temperature variation to the standby ward.
+5. **Change**  ~~Add framed beds, posed attendants and temperature variation to the standby ward.~~
 
 ### S021
 
@@ -230,7 +233,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Separate the queue into connected lanes around walking aisles.
 3. **Surface and light**  Vary coat values and place small light rods in raised hands.
 4. **In context**  Keep instancing and preserve a legible crowd silhouette in the standby feed.
-5. **Change**  Give the crowd shoulders and arms, spaced queues and hand-held guide lights.
+5. **Change**  ~~Give the crowd shoulders and arms, spaced queues and hand-held guide lights.~~
 
 ### S022
 
@@ -240,7 +243,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Set the skiffs on supports and let cables sag between endpoints.
 3. **Surface and light**  Insulate the leads and confine the traveling light to a small signal.
 4. **In context**  Pulses need to follow the exact cable bends.
-5. **Change**  Support the parked skiffs and route pulsing cables from a staffed terminal.
+5. **Change**  ~~Support the parked skiffs and route pulsing cables from a staffed terminal.~~
 
 ### S023
 
@@ -410,7 +413,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Align joints and footings with service lanes.
 3. **Surface and light**  Use fine aggregate, darker seams and rougher traffic paths.
 4. **In context**  Control shimmer where the rails recede.
-5. **Change**  Restore visible joints, roughness and wear under daylight.
+5. **Change**  ~~Restore visible joints, roughness and wear under daylight.~~
 
 ### S040
 

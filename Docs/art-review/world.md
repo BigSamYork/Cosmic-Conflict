@@ -1,6 +1,6 @@
 # Planets and atmosphere
 
-[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 9 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 10 / 94 completed
 
 Orbital views, approach, six surface environments, water, weather, terrain and natural hazards.
 
@@ -17,6 +17,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 - The orbit study pairs each incoming world with the same camera, lighting phase and atmospheric reveal in v1.0.23. The horizon study compares Godot Mobile and Compatibility at a second camera position.
 - The weather field uses three packed channels. Terrain, high cloud and a moving lower deck use separate projections. The same daylight direction drives specular glints, twilight and the thinner outer shell.
 - The combined Xylo-to-Thalassa arrival exposed a Compatibility shader buffer limit. Sharing static hull finishes and moving the animated emitter settings off the instance buffer reduced Xylo’s count from 152 to 8 in the transition fixture. The test uses both sectors consecutively without restarting the process.
+- [Ocean checks](../../current_dev/tests/test_expansion.gd) compare the moving waterline at the rigid supports to the wave surface. Across 2,048 samples the height varied from −1.92 to 1.99 m, with at most 0.74 m lateral movement. At 96 points on each renderer the sampled GPU displacement agreed with the CPU to within 3 mm.
 
 ## Five rounds
 
@@ -618,7 +619,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Vary crest groups with crossing swell while maintaining the sea level.
 3. **Surface and light**  Let wave slopes change reflected brightness and crest backlighting.
 4. **In context**  Preserve wave height, shared vegetation motion and continuous chunk edges.
-5. **Change**  Broaden crest grouping under a secondary, phase coherent cross swell.
+5. **Change**  ~~Broaden crest grouping under a secondary, phase coherent cross swell.~~
 
 ### W061
 
