@@ -1,6 +1,6 @@
 # Planets and atmosphere
 
-[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 77 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 91 / 94 completed
 
 Orbital views, approach, six surface environments, water, weather, terrain and natural hazards.
 
@@ -10,7 +10,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 
 **Revised frames**
 
-[Banked](views/after-world-banked.jpg) · [Clouds](views/after-world-clouds.jpg) · [Descent](views/after-world-descent.jpg) · [Handoff Inner](views/after-world-handoff-inner.jpg) · [Handoff Outer](views/after-world-handoff-outer.jpg) · [Haze](views/after-world-haze.jpg) · [Horizon](views/after-world-horizon.jpg) · [Lightning](views/after-world-lightning.jpg) · [Mist](views/after-world-mist.jpg) · [Ocean](views/after-world-ocean.jpg) · [Orbit](views/after-world-orbit.jpg) · [Precipitation](views/after-world-precipitation.jpg) · [Reflections](views/after-world-reflections.jpg) · [Satellites](views/after-world-satellites.jpg) · [Seating](views/after-world-seating.jpg) · [Skyline](views/after-world-skyline.jpg) · [Viaduct](views/after-world-viaduct.jpg) · [Visibility](views/after-world-visibility.jpg)
+[Banked](views/after-world-banked.jpg) · [Clouds](views/after-world-clouds.jpg) · [Descent](views/after-world-descent.jpg) · [Glacier](views/after-world-glacier.jpg) · [Handoff Inner](views/after-world-handoff-inner.jpg) · [Handoff Outer](views/after-world-handoff-outer.jpg) · [Haze](views/after-world-haze.jpg) · [Horizon](views/after-world-horizon.jpg) · [Lightning](views/after-world-lightning.jpg) · [Mist](views/after-world-mist.jpg) · [Ocean](views/after-world-ocean.jpg) · [Orbit](views/after-world-orbit.jpg) · [Precipitation](views/after-world-precipitation.jpg) · [Reflections](views/after-world-reflections.jpg) · [Sand](views/after-world-sand.jpg) · [Satellites](views/after-world-satellites.jpg) · [Seating](views/after-world-seating.jpg) · [Skyline](views/after-world-skyline.jpg) · [Viaduct](views/after-world-viaduct.jpg) · [Visibility](views/after-world-visibility.jpg)
 
 ## Implementation and checks
 
@@ -29,6 +29,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 - Across 465 land tiles on three graphics settings, every tested footing met the ground. [Route checks](../../current_dev/tests/test_ground_routes.gd) also verify shared normals and unchanged collision along the new terrain extensions. Shadow geometry is drawn separately so the isolated plates can show its exact placement.
 - Vespera’s suspended beams and bridge piers clear the flight corridors. The geometry studies show 153 staggered towers and the 217 tree crowns of Xylo’s outer forest under a uniform sky to expose the silhouette.
 - [Weather tests](../../current_dev/tests/test_surface_weather_render.gd) bank the camera by 90° with time held still and compare the rotated square image to the level view. All six fields retained their position and orientation relative to the horizon on both renderers, moved with elapsed time and stopped on Reduced. The particle sheet magnifies isolated samples against a neutral field so tiny shapes can be inspected without the scenery.
+- The volcanic, glacial, city, marsh and desert surfaces use new detail maps. Regenerating individual maps produced the same bytes as a full build. The comparison pairs use matching camera positions on High and show the new sky, props and surface together.
 
 ## Five rounds
 
@@ -420,7 +421,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Introduce broad scoria islands and subsidiary broken fracture lines.
 3. **Surface and light**  Distinguish matte crust, rough mineral pits and sparse thermal fractures.
 4. **In context**  Keep narrow cracks legible in mipmaps without distant sparkle.
-5. **Change**  Rebuild basalt channels with broken fissures and clustered granular crust.
+5. **Change**  ~~Rebuild basalt channels with broken fissures and clustered granular crust.~~
 
 ### W040
 
@@ -430,7 +431,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Repurpose the swatch for granular scoria on exposed ground.
 3. **Surface and light**  Use charcoal scoria with restrained iron tones on cooler ridges.
 4. **In context**  Fade granular detail on distant walls and preserve lava visibility.
-5. **Change**  Rework and blend the scoria swatch into exposed canyon shelves.
+5. **Change**  ~~Rework and blend the scoria swatch into exposed canyon shelves.~~
 
 ### W041
 
@@ -440,7 +441,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Vary fissure widths and interrupt flow with dark crust shelves.
 3. **Surface and light**  Use dark porous banks beside a graded molten center and fewer bright hotspots.
 4. **In context**  Keep flow anchored to terrain and moving only inside active fissures.
-5. **Change**  Interrupt molten seams with cooling crust and darken rough canyon recesses.
+5. **Change**  ~~Interrupt molten seams with cooling crust and darken rough canyon recesses.~~
 
 ### W042
 
@@ -450,7 +451,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Carry a few irregular dark ridges into the distant ash.
 3. **Surface and light**  Scatter warm ash across farther silhouettes while deepening nearby ridge shadow.
 4. **In context**  Avoid visible edge transitions above the canyon during a roll.
-5. **Change**  Add overlapping ash softened ridges to the distant canyon.
+5. **Change**  ~~Add overlapping ash softened ridges to the distant canyon.~~
 
 ### W043
 
@@ -460,7 +461,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Reshape deposits into elongated wind drifts with softer interrupted margins.
 3. **Surface and light**  Use soft, sheltered deposits with restrained fine grain under diffuse light.
 4. **In context**  Check for repeating spirals and bright aliasing at high speed.
-5. **Change**  Rebuild packed snow with broken wind streaks and subtle grain.
+5. **Change**  ~~Rebuild packed snow with broken wind streaks and subtle grain.~~
 
 ### W044
 
@@ -470,7 +471,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Develop irregular compressed ice plates for wind scoured surfaces.
 3. **Surface and light**  Darken translucent ice inclusions beneath compressed pale layers.
 4. **In context**  Keep tile edges invisible in broad stretches of frozen river.
-5. **Change**  Rework the ice swatch into compacted, partially translucent glacier beds.
+5. **Change**  ~~Rework the ice swatch into compacted, partially translucent glacier beds.~~
 
 ### W045
 
@@ -480,7 +481,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Separate broken wall strata, shelf snow and compacted channel ice.
 3. **Surface and light**  Balance shadowed blue ice, pale strata and diffuse snow without white clipping.
 4. **In context**  Maintain the river sheen under low flight and rolled High views.
-5. **Change**  Break stretched ice bands, mute glare and shade snow pockets separately.
+5. **Change**  ~~Break stretched ice bands, mute glare and shade snow pockets separately.~~
 
 ### W046
 
@@ -490,7 +491,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Continue pale ice shoulders through depth faded glacial ridges.
 3. **Surface and light**  Lift distant ice with cool atmospheric scattering and recessed valley shadow.
 4. **In context**  Keep silhouettes smooth when viewed from above or on a bank.
-5. **Change**  Extend Cryo ridge silhouettes into a pale glacier horizon.
+5. **Change**  ~~Extend Cryo ridge silhouettes into a pale glacier horizon.~~
 
 ### W047
 
@@ -500,7 +501,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Vary aggregate scale and group worn patches into subtle repairs.
 3. **Surface and light**  Keep wet mineral chips darker than raised aggregate and worn repairs.
 4. **In context**  Preserve coarse patch boundaries without fine sparkle at speed.
-5. **Change**  Rebuild asphalt grain around uneven repaired and exposed patches.
+5. **Change**  ~~Rebuild asphalt grain around uneven repaired and exposed patches.~~
 
 ### W048
 
@@ -550,7 +551,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Break moss with silt, decaying fibers and irregular exposed clay.
 3. **Surface and light**  Alternate muted moss, dark wet clay and organic deposits.
 4. **In context**  Let narrow fibers fade before they alias in a bank.
-5. **Change**  Repaint the marsh swatch with broken moss and sediment patches.
+5. **Change**  ~~Repaint the marsh swatch with broken moss and sediment patches.~~
 
 ### W053
 
@@ -560,7 +561,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Separate muddy banks from still pools and directional ripples.
 3. **Surface and light**  Use rough bank highlights and dark water reflections over irregular silt.
 4. **In context**  Keep pools stable under fast motion and preserve the burrow opening.
-5. **Change**  Reduce mud swirl and separate glossy shallow pools from matte bank deposits.
+5. **Change**  ~~Reduce mud swirl and separate glossy shallow pools from matte bank deposits.~~
 
 ### W054
 
@@ -580,7 +581,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Scatter iron rich deposits among quieter beds of quartz.
 3. **Surface and light**  Use low contrast ochre and iron bands with rare pale grains.
 4. **In context**  Filter grain against the changing footprint on fast passes.
-5. **Change**  Rebuild dune color with broad sediment beds and sparse grains.
+5. **Change**  ~~Rebuild dune color with broad sediment beds and sparse grains.~~
 
 ### W056
 
@@ -590,7 +591,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Break crests across differently exposed windward and sheltered faces.
 3. **Surface and light**  Shade lee slopes and temper quartz glints with local roughness.
 4. **In context**  Avoid moiré across the rolled view and retain reduced motion.
-5. **Change**  Interrupt regular dune ripples and filter glints over shadowed slip faces.
+5. **Change**  ~~Interrupt regular dune ripples and filter glints over shadowed slip faces.~~
 
 ### W057
 
@@ -600,7 +601,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Blend staggered dune shoulders into the dusty skyline.
 3. **Surface and light**  Separate warm nearby ridges from paler sand suspended farther away.
 4. **In context**  Keep distant dunes below the flight approach and avoid abrupt silhouettes.
-5. **Change**  Layer receding dune ridges against the dusty desert horizon.
+5. **Change**  ~~Layer receding dune ridges against the dusty desert horizon.~~
 
 ### W058
 
