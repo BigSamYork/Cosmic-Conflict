@@ -1,5 +1,6 @@
 shader_type sky;
 global uniform vec3 sector_ambient;
+global uniform float graphics_tier;
 #include "palette.gdshaderinc"
 uniform float sun_height = 0.25;
 uniform float icy_mix : hint_range(0.0, 1.0) = 0.0;
@@ -130,13 +131,24 @@ void sky() {
 	float night = 1.0 - smoothstep(-0.55, -0.05, sun_height);
 	star *= mix(1.0, smoothstep(0.02, 0.41, height), atmosphere_mix) * (1.0 + night * 5.0);
 	COLOR += mix(vec3(0.40, 0.68, 0.94), vec3(1.0, 0.73, 0.47), fract(seed * 831.0)) * star;
+	if (graphics_tier > 1.5) {
+		// High tier: secondary deep-field star clusters & subtle galactic dust glow
+		vec3 deep_field = EYEDIR * 640.0 + vec3(19.3, 7.1, 31.7);
+		float deep_seed = hash(floor(deep_field));
+		float deep_core = dot(fract(deep_field) - 0.5, fract(deep_field) - 0.5);
+		float twinkle = 0.75 + 0.25 * sin(TIME * 2.8 + deep_seed * 62.0);
+		float deep_star = smoothstep(0.991, 1.0, deep_seed) * (1.0 - smoothstep(0.01, 0.20, deep_core)) * twinkle;
+		deep_star *= mix(1.0, smoothstep(0.08, 0.52, height), atmosphere_mix) * (0.65 + night * 2.5);
+		COLOR += mix(vec3(0.55, 0.78, 1.0), vec3(1.0, 0.82, 0.62), fract(deep_seed * 419.0)) * deep_star;
+	}
 	vec2 drift = vec2(surface_time * 0.00065, 0.0) * atmosphere_mix;
 	float longitude = atan(EYEDIR.x, -EYEDIR.z);
 	vec3 air = texture(cloud_atlas, SKY_COORDS + drift).rgb;
-	vec3 wisps = texture(cloud_atlas, vec2(SKY_COORDS.x * 2.0 + 0.41, SKY_COORDS.y + 0.25) - drift * 0.55).rgb;
+	vec3 wisps = graphics_tier > 0.5 ? texture(cloud_atlas, vec2(SKY_COORDS.x * 2.0 + 0.41, SKY_COORDS.y + 0.25) - drift * 0.55).rgb : air;
 	float ribbon = height - (0.27 + 0.17 * sin(longitude * 2.0 + 0.3) + 0.055 * cos(longitude * 5.0));
 	float nebula = exp(-ribbon * ribbon * 19.0) * smoothstep(0.33, 0.79, air.r) * (0.44 + 0.86 * wisps.g);
-	COLOR += mix(vec3(0.075, 0.065, 0.17), vec3(0.045, 0.14, 0.15), air.b) * nebula * (1.0 - 0.79 * atmosphere_mix);
+	float neb_boost = graphics_tier > 1.5 ? 1.55 : 1.0;
+	COLOR += mix(vec3(0.075, 0.065, 0.17), vec3(0.045, 0.14, 0.15), air.b) * nebula * neb_boost * (1.0 - 0.79 * atmosphere_mix);
 	float volcanic = max(0.0, 1.0 - icy_mix - city_mix - swamp_mix - ocean_mix - desert_mix);
 	float cloud_bank = smoothstep(0.27, 0.77, air.r * 0.74 + wisps.r * 0.26) * exp(-3.0 * height);
 	vec3 haze = volcanic * vec3(0.23, 0.085, 0.048) + desert_mix * vec3(0.26, 0.18, 0.105) +

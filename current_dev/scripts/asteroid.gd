@@ -44,6 +44,16 @@ func _ready() -> void:
 func create_model() -> Node3D:
 	return AsteroidArt.create(variant, tint())
 
+func refresh_quality() -> void:
+	if destroyed or appearance == null:
+		return
+	var current_basis := appearance.basis
+	remove_child(appearance)
+	appearance.queue_free()
+	appearance = create_model()
+	appearance.basis = current_basis
+	add_child(appearance)
+
 func tint() -> Color:
 	return Color("#d49071") if indestructible else Color("#eb80e8") if volatile else VectorArt.AMBER if mineral else Color("#a8a4b6")
 

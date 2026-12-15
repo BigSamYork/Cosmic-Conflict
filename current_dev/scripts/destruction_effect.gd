@@ -20,7 +20,7 @@ func _ready() -> void:
 	particles.transform_format = MultiMesh.TRANSFORM_3D
 	particles.use_custom_data = true
 	particles.mesh = sprite
-	particles.instance_count = 18 if reduced else 55
+	particles.instance_count = 18 if reduced else (110 if VectorArt.graphics_quality >= 2 else 55)
 	particles.custom_aabb = AABB(Vector3.ONE * -size * 4, Vector3.ONE * size * 8)
 	for i in range(particles.instance_count):
 		var family := fmod(i * 0.381966, 1.0)

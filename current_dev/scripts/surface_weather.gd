@@ -29,7 +29,8 @@ func _ready() -> void:
 	field.transform_format = MultiMesh.TRANSFORM_3D
 	field.use_custom_data = true
 	field.mesh = flake
-	field.instance_count = 116
+	field.instance_count = 260
+	field.visible_instance_count = 260 if VectorArt.graphics_quality >= 2 else 116
 	field.custom_aabb = AABB(Vector3(-47, -26, -74), Vector3(94, 52, 74))
 	var random := RandomNumberGenerator.new()
 	random.seed = 473991
@@ -47,6 +48,8 @@ func _ready() -> void:
 func configure(sector: String, ground: bool, reduced: bool) -> void:
 	active = ground and not reduced
 	visible = active
+	if multimesh != null:
+		multimesh.visible_instance_count = 0 if reduced else (260 if VectorArt.graphics_quality >= 2 else 116)
 	if sector != climate:
 		climate = sector
 		age = 0.0

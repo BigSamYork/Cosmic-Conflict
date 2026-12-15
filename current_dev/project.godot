@@ -42,6 +42,10 @@ ground_motion={
 "type": "float",
 "value": 1.0
 }
+graphics_tier={
+"type": "float",
+"value": 1.0
+}
 sector_ambient={
 "type": "vec3",
 "value": Vector3(1, 1, 1)

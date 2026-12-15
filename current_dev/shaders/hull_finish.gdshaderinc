@@ -1,4 +1,5 @@
 global uniform vec3 sector_ambient;
+global uniform float graphics_tier;
 render_mode ambient_light_disabled, diffuse_lambert, cull_disabled;
 
 // A broad key and cool reflected light hold the armor's shape in space.
@@ -7,7 +8,7 @@ varying vec3 hull_normal;
 varying vec3 model_normal;
 varying vec3 local_position;
 
-uniform float pulse_strength : hint_range(0.0, 1.0) = 1.0;
+uniform float pulse_strength : hint_range(0.0, 2.0) = 1.0;
 uniform sampler2D hull_grime_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D hull_scars_tex : repeat_enable, filter_linear_mipmap;
 
@@ -108,7 +109,8 @@ void fragment() {
     // across all mechanical ships (both player fleet and enemy hulls).
     float scar_crater_glow = 0.0;
     float scar_rim_boost = 0.0;
-    if (!tissue && finish < 0.69 && glass < 0.5) {
+    float bump_height = 0.0;
+    if (graphics_tier > 0.5 && !tissue && finish < 0.69 && glass < 0.5) {
         vec3 tw = pow(abs(normalize(model_normal)), vec3(4.0));
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
         float g_scale = terminal ? 0.026 : 0.165;
@@ -130,6 +132,7 @@ void fragment() {
         float edge_wear = smoothstep(0.58, 0.86, grime.b) * detail_fade * (0.35 + 0.65 * rim);
         paint = mix(paint, vec3(0.54, 0.60, 0.66), edge_wear * 0.45);
         polish = clamp(polish + edge_wear * 0.28, 0.05, 0.96);
+        bump_height = (grime.b - 0.5) * 0.35 * detail_fade - soot * 0.25;
 
         // Scorched blaster impacts & plasma burn grazes on ship exteriors (player & enemy)
         if (!terminal && finish < 0.40) {
@@ -156,7 +159,22 @@ void fragment() {
             polish *= 1.0 - 0.75 * max(blast_soot, pit);
             scar_rim_boost = spall_rim * detail_fade;
             scar_crater_glow = smoothstep(0.48, 0.92, pit) * detail_fade;
+            bump_height += (spall_rim * 1.4 - pit * 2.2) * detail_fade;
         }
+    }
+    if (graphics_tier > 1.5 && detail > 0.05 && finish < 0.69) {
+        // High tier: perturb surface normal from micro-grain & blaster-crater relief for real 3D glints!
+        vec3 dp_dx = dFdx(local_position);
+        vec3 dp_dy = dFdy(local_position);
+        float db_dx = dFdx(bump_height);
+        float db_dy = dFdy(bump_height);
+        vec3 surf_grad = (dp_dx * db_dx + dp_dy * db_dy) / max(dot(dp_dx, dp_dx) + dot(dp_dy, dp_dy), 0.00001);
+        n = normalize(n - MODEL_NORMAL_MATRIX * surf_grad * 0.22);
+        facing = clamp(dot(n, eye), 0.0, 1.0);
+        rim = pow(1.0 - facing, 3.0);
+        highlight = clamp(dot(n, normalize(eye + key)), 0.0, 1.0);
+        reflect_dir = reflect(-eye, n);
+        sky_band = smoothstep(-0.12, 0.08, reflect_dir.y) * (1.0 - smoothstep(0.28, 0.57, reflect_dir.y));
     }
     // glTF COLOR_0 is linear. Compatibility writes its unshaded result to sRGB.
     float shine = pow(highlight, mix(14.0, 112.0, polish * polish));
@@ -175,14 +193,29 @@ void fragment() {
         color *= 0.74;
         color += fresnel * (sky_band * vec3(0.14, 0.52, 0.76) +
             horizon * vec3(0.53, 0.86, 1.0) + vec3(0.06, 0.13, 0.22));
+        if (graphics_tier > 1.5) {
+            // High tier: dichroic gold-cyan aerospace canopy coating & crisp starlight specular!
+            float sun_glint = pow(clamp(dot(reflect_dir, normalize(vec3(-0.44, 0.35, -1.0))), 0.0, 1.0), 96.0);
+            vec3 dichroic = mix(vec3(0.20, 0.78, 1.0), vec3(1.0, 0.76, 0.38), pow(1.0 - facing, 2.0));
+            color += dichroic * fresnel * 0.28 + vec3(1.0, 0.95, 0.86) * sun_glint * 1.35;
+        }
     } else if (tissue) {
         float wet = pow(highlight, 171.0) + 0.14 * sky_band * rim;
         color += vec3(0.86, 0.95, 0.82) * wet * polish + vec3(0.092, 0.013, 0.008) * rim;
+    } else if (graphics_tier > 1.5 && finish < 0.69) {
+        // High tier: aerospace dual-lobe clearcoat & procedural sky/nebula environment reflection!
+        float clearcoat_fresnel = 0.04 + 0.96 * pow(1.0 - facing, 4.5);
+        float nebula_ref = 0.5 + 0.5 * sin(reflect_dir.x * 5.2 + reflect_dir.z * 3.7) * cos(reflect_dir.y * 6.4);
+        vec3 env_sky = mix(vec3(0.05, 0.10, 0.18), vec3(0.32, 0.58, 0.82), clamp(reflect_dir.y * 0.5 + 0.5, 0.0, 1.0));
+        env_sky += vec3(0.26, 0.14, 0.34) * nebula_ref * smoothstep(-0.2, 0.5, reflect_dir.y);
+        float coat_spec = pow(highlight, 190.0) * (0.35 + 0.65 * polish);
+        color += env_sky * clearcoat_fresnel * polish * (0.28 + 0.35 * metal) + vec3(0.88, 0.95, 1.0) * coat_spec * 0.55;
+        color += vec3(1.0, 0.34, 0.06) * scar_crater_glow * 0.42;
     }
     // Lubricant gathers in frame recesses and on bare steel. Local coordinates
     // keep leaks attached to moving turrets, parked ships and station equipment.
     bool frame = abs(finish - 0.18) < 0.008;
-    if (!tissue && (frame || abs(finish - 0.29) < 0.008)) {
+    if (graphics_tier > 0.5 && !tissue && (frame || abs(finish - 0.29) < 0.008)) {
         float residue = surface_grain(local_position * vec3(1.3, 0.27, 1.3));
         float grains = surface_grain(local_position * 0.38);
         float film = smoothstep(0.59, 0.74, residue * 0.66 + grains * 0.34);
@@ -194,9 +227,17 @@ void fragment() {
         float inside = 1.0 - smoothstep(135.0, 195.0, abs(local_position.z - 25.0));
         // Darker baseline shadow in the cavernous interior so OmniLight3D point lights carve rich pools of light
         color *= mix(vec3(1.0), vec3(0.28, 0.35, 0.43), inside);
-        vec3 ray = transpose(mat3(MODEL_MATRIX)) * reflect_dir;
-        if (local_position.y < 8.0 && ray.y > 0.02) {
-            color += deck_reflection(local_position, ray, polish) * (0.45 + rim);
+        if (graphics_tier > 0.5) {
+            vec3 ray = transpose(mat3(MODEL_MATRIX)) * reflect_dir;
+            if (local_position.y < 8.0 && ray.y > 0.02) {
+                float ref_boost = graphics_tier > 1.5 ? 0.78 : 0.45;
+                color += deck_reflection(local_position, ray, polish) * (ref_boost + rim);
+                if (graphics_tier > 1.5) {
+                    // High tier: polished hangar floor also reflects emerald/cyan runway guide strips!
+                    float r_strip = 1.0 - smoothstep(0.6, 3.8, abs(abs(local_position.x) - 12.5));
+                    color += vec3(0.22, 0.85, 0.68) * r_strip * inside * (0.18 + 0.35 * rim);
+                }
+            }
         }
     }
     if (finish > 0.69 && finish < 0.78) {
@@ -210,6 +251,10 @@ void fragment() {
         vec3 plasma = mix(vec3(0.09, 0.32, 0.80), paint, (1.0 - tail) * 0.9);
         color = plasma * (0.38 + cells * 0.5 + 0.43 * rim);
         color += vec3(0.77, 0.88, 1.0) * (1.65 * pow(1.0 - tail, 3.0) + 0.92 * shock);
+        if (graphics_tier > 1.5) {
+            float mach = pow(0.5 + 0.5 * sin(tail * 42.0 - flow * 14.0), 5.0) * (1.0 - tail);
+            color += vec3(0.62, 0.52, 1.0) * mach * 1.15 + vec3(0.85, 0.96, 1.0) * pow(1.0 - tail, 5.0) * 0.85;
+        }
     } else if (finish > 0.8) {
         float phase = local_position.x * 1.7 + local_position.z * 0.8;
         float pulse = sin(TIME * 3.4 + phase) * 0.09;

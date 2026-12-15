@@ -98,7 +98,9 @@ static func _stroke_point(direction: Vector3, vertices: PackedVector3Array, ring
 	return surface * 1.003
 
 static func create(variant: int, tint: Color, distant: bool = false, icy: bool = false) -> Node3D:
-	var key: String = "crater-rock:%d:%s:%s" % [variant, tint.to_html(), distant] + (":ice" if icy else "")
+	var q: int = VectorArt.graphics_quality
+	var q_suffix: String = "" if q == 1 else (":q%d" % q)
+	var key: String = "crater-rock:%d:%s:%s" % [variant, tint.to_html(), distant] + (":ice" if icy else "") + q_suffix
 	var cached: Node3D = VectorArt.cached_model(key)
 	if cached != null:
 		return cached
@@ -108,6 +110,12 @@ static func create(variant: int, tint: Color, distant: bool = false, icy: bool =
 	var triangles := PackedInt32Array()
 	var rings: int = (18 if variant >= 3 else 14) if distant else 28
 	var sectors: int = (36 if variant >= 3 else 28) if distant else 56
+	if q == 0:
+		rings = (10 if variant >= 3 else 8) if distant else 14
+		sectors = (20 if variant >= 3 else 16) if distant else 28
+	elif q == 2:
+		rings = (28 if variant >= 3 else 22) if distant else 44
+		sectors = (56 if variant >= 3 else 44) if distant else 88
 	var centers := _crater_centers(variant)
 	for ring in range(1, rings):
 		var theta: float = PI * ring / rings
@@ -148,24 +156,34 @@ static func create(variant: int, tint: Color, distant: bool = false, icy: bool =
 		var center: Vector3 = crater_center(i, variant)
 		var u: Vector3 = center.cross(Vector3.UP).normalized()
 		var v: Vector3 = center.cross(u).normalized()
-		for band in [1.0, 0.64]:
+		var bands := [1.0] if (q == 0 and distant) else [1.0, 0.64]
+		for band: float in bands:
 			var rim := PackedVector3Array()
 			var angular_radius: float = crater_radius(i) * band
 			var segments: int = (20 if variant >= 3 else 16) if distant else 28
+			if q == 0:
+				segments = 10 if distant else 16
+			elif q == 2:
+				segments = (28 if variant >= 3 else 24) if distant else 40
 			for j in range(segments):
 				var angle: float = TAU * j / segments
 				var local_radius: float = angular_radius * (1.0 + 0.045 * sin(angle * 3.0 + i))
 				var direction: Vector3 = center * cos(local_radius) + (u * cos(angle) + v * sin(angle)) * sin(local_radius)
 				rim.append(_stroke_point(direction, vertices, rings, sectors))
 			batch.outline(rim, tint.darkened(0.59 if band == 1.0 else 0.73))
-		if not distant:
+		if not distant and q > 0:
 			for spoke in range(5):
 				var angle: float = spoke * TAU / 5 + i
 				var radial: Vector3 = u * cos(angle) + v * sin(angle)
 				var a: Vector3 = center * cos(crater_radius(i)) + radial * sin(crater_radius(i))
 				var b: Vector3 = center * cos(crater_radius(i) * 0.7) + radial * sin(crater_radius(i) * 0.7)
 				batch.line(_stroke_point(a, vertices, rings, sectors), _stroke_point(b, vertices, rings, sectors), tint.darkened(0.73))
-	for crack in range((12 if variant >= 3 else 18) if distant else 32):
+	var crack_count: int = (12 if variant >= 3 else 18) if distant else 32
+	if q == 0:
+		crack_count = 6 if distant else 14
+	elif q == 2:
+		crack_count = (18 if variant >= 3 else 24) if distant else 44
+	for crack in range(crack_count):
 		var start: Vector3 = Vector3(sin(crack * 2.3), cos(crack * 1.7), sin(crack * 0.9 + 0.5)).normalized()
 		var tangent: Vector3 = start.cross(Vector3(0.3, 1, 0.2)).normalized()
 		var previous: Vector3 = _stroke_point(start, vertices, rings, sectors)

@@ -169,6 +169,19 @@ func _create_batch(model: Node3D, transforms: Array[Transform3D], axes: PackedVe
 		add_child(node)
 	batches.append({"meshes": meshes, "transforms": transforms, "axes": axes, "speeds": speeds, "center": center, "giant": giant,
 		"bounds_center": global_transform * bounds.get_center(), "bounds_radius": bounds.size.length() * 0.5})
+	if VectorArt.graphics_quality == 0 and not giant:
+		for m in meshes:
+			m.visible_instance_count = mini(m.instance_count, maxi(1, m.instance_count / 2)) if m.instance_count > 0 else 0
+
+func apply_quality(quality: int) -> void:
+	for batch in batches:
+		if bool(batch["giant"]):
+			continue
+		for m: MultiMesh in batch["meshes"]:
+			if quality == 0:
+				m.visible_instance_count = mini(m.instance_count, maxi(1, m.instance_count / 2)) if m.instance_count > 0 else 0
+			else:
+				m.visible_instance_count = -1
 
 func animate(time: float, pilot: Vector3) -> void:
 	animation_time = time

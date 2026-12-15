@@ -70,10 +70,8 @@ func run() -> void:
 	check(game.campaign.flares == 3 and game.campaign.ammo == 6, "Native market reload refills only the dedicated flare pod")
 	await process_frame
 	await process_frame
-	var scroll: ScrollContainer = game.hud.menu.find_child("EquipmentScroll", true, false)
-	check(scroll != null, "Countermeasure market cards have a reachable scroller")
-	if scroll != null:
-		scroll.set_deferred("scroll_vertical", 10000)
+	var grid: GridContainer = game.hud.menu.find_child("MarketCatalogGrid", true, false)
+	check(grid != null and grid.get_child_count() == 16 and game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()), "Countermeasure market cards appear directly on the single-screen Astra Market")
 	await process_frame
 	await process_frame
 	await game._capture("countermeasure-market.png")

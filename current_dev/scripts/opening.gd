@@ -41,10 +41,20 @@ func _ready() -> void:
 	sound_on = DisplayServer.get_name() != "headless" and not bool(config.get_value("flight_lab", "mute", false))
 	var voice_level := clampi(int(config.get_value("flight_lab", "voice_volume", 70)), 0, 100)
 	var music_level := clampi(int(config.get_value("flight_lab", "music_volume", AmbientMusic.DEFAULT_VOLUME)), 0, 100)
-	reduced = bool(config.get_value("flight_lab", "reduced_effects", false)) or "--reduced-effects" in OS.get_cmdline_user_args()
+	var quality := int(config.get_value("flight_lab", "graphics_quality", -1))
+	if "--reduced-effects" in OS.get_cmdline_user_args():
+		quality = 0
+	elif quality < 0 or quality > 2:
+		quality = 0 if bool(config.get_value("flight_lab", "reduced_effects", false)) else 1
+	reduced = quality == 0
 	stage.reduced = reduced
-	stage.get_world_3d().environment.glow_enabled = not reduced
-	VectorArt.set_reduced_effects(reduced)
+	var env: Environment = stage.get_world_3d().environment
+	if env != null:
+		env.glow_enabled = not reduced
+		if quality >= 2:
+			env.glow_intensity = 1.26
+			env.glow_bloom = 0.13
+	VectorArt.set_graphics_quality(quality)
 	voice_on = sound_on and voice_level > 0
 	radio_bus = ComputerVoice.create_radio_bus("LarkOpening-%d" % get_instance_id())
 	dialogue.volume_db = linear_to_db(maxf(0.001, voice_level / 100.0)) - 3.0

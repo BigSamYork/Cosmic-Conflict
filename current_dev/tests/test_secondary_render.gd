@@ -101,14 +101,11 @@ func run() -> void:
 	game._show_market()
 	await process_frame
 	await process_frame
-	var scroll: ScrollContainer = game.hud.menu.find_child("EquipmentScroll", true, false)
-	check(scroll != null, "Market exposes the equipment scroller")
-	if scroll != null:
-		scroll.set_deferred("scroll_vertical", 300)
+	var grid: GridContainer = game.hud.menu.find_child("MarketCatalogGrid", true, false)
+	check(grid != null and grid.get_child_count() == 16 and game.hud.menu.find_child("EquipmentScroll", true, false) == null, "Market exposes all 16 ships and equipment cards on a single non-scrolling screen")
 	await process_frame
 	await process_frame
-	check(scroll != null and scroll.scroll_vertical > 0, "New secondary cards can be reached by scrolling the market")
-	check(game.hud.menu.get_global_rect().end.y <= game.hud.size.y, "Market station selection and new weapon cards fit the screen")
+	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()), "Single-screen Astra Market fits wholly inside the viewport")
 	await game._capture("tactical-market-weapons.png")
 	game.sound.stop_all()
 	game.queue_free()
