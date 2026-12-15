@@ -1,6 +1,6 @@
 # Materials, lighting, cinematics and hangar
 
-[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 47 / 59 completed
+[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 59 / 59 completed
 
 Shared finishes, work lights, opening and closing shots, standby feeds, service bays and traffic.
 
@@ -10,7 +10,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 
 **Revised frames**
 
-[Berth](views/after-stage-berth.jpg) · [Feeds](views/after-stage-feeds.jpg) · [Lighting](views/after-stage-lighting.jpg) · [Orbit](views/after-stage-orbit.jpg) · [Repairs](views/after-stage-repairs.jpg) · [Service](views/after-stage-service.jpg) · [Terminal](views/after-stage-terminal.jpg)
+[Berth](views/after-stage-berth.jpg) · [Feeds](views/after-stage-feeds.jpg) · [Lighting](views/after-stage-lighting.jpg) · [Orbit](views/after-stage-orbit.jpg) · [Repairs](views/after-stage-repairs.jpg) · [Reunion](views/after-stage-reunion.jpg) · [Service](views/after-stage-service.jpg) · [Terminal](views/after-stage-terminal.jpg) · [Touchdown](views/after-stage-touchdown.jpg) · [Window](views/after-stage-window.jpg)
 
 ## Implementation and checks
 
@@ -22,6 +22,9 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 - The matching opening views follow the current camera in each build. The console frames are captured in the opening itself. The four larger views below them show each miniature set at full resolution.
 - The ring, spokes and cabin windows rotate about the same local pivot. The camera follows Vanguard’s forward axis and both wingmen retain their relative positions. The lower rail saddles are seated using six intersections with Vanguard’s imported mesh.
 - [Opening playback](../../current_dev/tests/test_opening.gd) checks the source change, every word of the dialogue and all four active viewpoints on the console. [Stage tests](../../current_dev/tests/test_v1022_upgrades.gd) check the habitat tags, empty console, moving formation and deck fixtures.
+- All six transports, the flagship and the selected ship stay in frame for both arrival cues. The honor flight now passes outside the terminal. The [reunion checks](../../current_dev/tests/test_v1022_upgrades.gd) follow all five playable hulls through 67 landing samples apiece and verify that the soles come to rest within one millimetre of the deck.
+- All 96 window panes follow the dome ribs. The three ships fly along their forward axes beyond the wall. The interior shot uses the same sunlight direction for the sky and the cast shadows.
+- The opening and closing overlay fit 54 caption pages in one or two lines at each of six viewport sizes from 960 × 540 through 2560 × 1080. Skipping and normal completion both returned to the game on Vulkan Mobile and OpenGL Compatibility.
 
 ## Five rounds
 
@@ -423,7 +426,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Orient the dawn horizon through the curved observation port.
 3. **Surface and light**  Retain a cool upper sky above a narrow amber cloud rim.
 4. **In context**  Keep the sun visible without bleaching the promenade when the camera pans.
-5. **Change**  Show a layered sunlit horizon through the observation glass.
+5. **Change**  ~~Show a layered sunlit horizon through the observation glass.~~
 
 ### S041
 
@@ -433,7 +436,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Scale tiles to people and break up mirrored seams.
 3. **Surface and light**  Give aggregate, seam edges and worn walking lanes distinct reflectance.
 4. **In context**  Keep silhouettes grounded throughout the camera move.
-5. **Change**  Recover tile scale and subtle wear under direct light.
+5. **Change**  ~~Recover tile scale and subtle wear under direct light.~~
 
 ### S042
 
@@ -443,7 +446,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Derive different responses for deck, glazing, metal and lit inserts.
 3. **Surface and light**  Compress highlights and balance metallic reflection with diffuse fill.
 4. **In context**  Verify the same surfaces at entry, ascent and reunion in both renderers.
-5. **Change**  Separate surface finishes and preserve highlight detail in the cinematic sets.
+5. **Change**  ~~Separate surface finishes and preserve highlight detail in the cinematic sets.~~
 
 ### S043
 
@@ -533,7 +536,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Stagger six transports across the planetary limb and leave the hero a clear lane.
 3. **Surface and light**  Reduce the white glow on engine faces and keep dark hull separation.
 4. **In context**  Preserve the formation throughout both radio cues for any selected hull.
-5. **Change**  Separate hull silhouettes and reveal the convoy at orbital scale.
+5. **Change**  ~~Separate hull silhouettes and reveal the convoy at orbital scale.~~
 
 ### S052
 
@@ -543,7 +546,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Stage a crossing formation outside the station with the terminal behind.
 3. **Surface and light**  Light the near hulls against the dark orbital sky.
 4. **In context**  Keep the overhead pass clear of the camera and outside station geometry.
-5. **Change**  Move the honor flight outside Astra and frame the passing formation.
+5. **Change**  ~~Move the honor flight outside Astra and frame the passing formation.~~
 
 ### S053
 
@@ -553,7 +556,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Land the ship on measured pads behind a protected pedestrian line.
 3. **Surface and light**  Fade the underside into a growing shadow near contact.
 4. **In context**  Test every playable hull and the skiff for crowd and floor clearance.
-5. **Change**  Show a complete supported landing with clear separation from the waiting party.
+5. **Change**  ~~Show a complete supported landing with clear separation from the waiting party.~~
 
 ### S054
 
@@ -563,7 +566,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Articulate the wrist and hand from the existing shoulder socket.
 3. **Surface and light**  Use dark flexible joints and muted service enamel.
 4. **In context**  Time a brief greeting with the knocks and return to rest.
-5. **Change**  Animate a connected palm, forearm and shoulder from the actual socket.
+5. **Change**  ~~Animate a connected palm, forearm and shoulder from the actual socket.~~
 
 ### S055
 
@@ -573,7 +576,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Shape posed figures with articulated limbs, clothed torsos and varied stance.
 3. **Surface and light**  Separate fabric folds, skin values and shoe contact shadows.
 4. **In context**  Arrange families in small groups away from the landing zone and window mullions.
-5. **Change**  Replace the pegs with human silhouettes in varied clothes and poses.
+5. **Change**  ~~Replace the pegs with human silhouettes in varied clothes and poses.~~
 
 ### S056
 
@@ -583,7 +586,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Fit curved, clustered leaves to planted recesses at the window.
 3. **Surface and light**  Use dark loam, shaded roots and backlit leaf tips.
 4. **In context**  Keep the foliage clear of moving ships and people.
-5. **Change**  Grow tapered foliage from fitted planters with visible soil and leaf variation.
+5. **Change**  ~~Grow tapered foliage from fitted planters with visible soil and leaf variation.~~
 
 ### S057
 
@@ -593,7 +596,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Seal the curved frame with panes that follow every rib.
 3. **Surface and light**  Show faint grazing reflections and small highlights at the seals.
 4. **In context**  Keep the passing ships legible behind the glass.
-5. **Change**  Fit pressure glazing to the curved dome and retain a clear view of dawn.
+5. **Change**  ~~Fit pressure glazing to the curved dome and retain a clear view of dawn.~~
 
 ### S058
 
@@ -603,7 +606,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Face the ships along their paths, staggering depth and height.
 3. **Surface and light**  Keep reflected sunrise on the same side of each hull.
 4. **In context**  Frame the leading ship between window posts for part of the pass.
-5. **Change**  Align the parade with the view and give the ships believable relative motion.
+5. **Change**  ~~Align the parade with the view and give the ships believable relative motion.~~
 
 ### S059
 
@@ -613,4 +616,4 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Align the location and title with the established opening displays.
 3. **Surface and light**  Limit backing to the text area with a short falloff.
 4. **In context**  Check the longest subtitle page, skip control and completion transition.
-5. **Change**  Frame the ending titles and captions consistently with the opening and preserve the view.
+5. **Change**  ~~Frame the ending titles and captions consistently with the opening and preserve the view.~~

@@ -1,6 +1,6 @@
 # Flight and mission scenery
 
-[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 38 / 72 completed
+[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 53 / 72 completed
 
 Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical interference.
 
@@ -10,7 +10,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 
 **Revised frames**
 
-[Boulders](views/after-flight-boulders.jpg) · [Giants](views/after-flight-giants.jpg) · [Materials](views/after-flight-materials.jpg)
+[Boulders](views/after-flight-boulders.jpg) · [Gates](views/after-flight-gates.jpg) · [Giants](views/after-flight-giants.jpg) · [Materials](views/after-flight-materials.jpg) · [Transport](views/after-flight-transport.jpg)
 
 ## Implementation and checks
 
@@ -18,6 +18,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 - [Mining](../../current_dev/tests/test_asteroid_mining.gd) checks the mesh edge pairs. The completed belt placed 38 peripheral rocks at 2,250 m in [the visual check](../../current_dev/tests/test_belt_visual.gd).
 - The protected brood warning was checked at seven distances between 17 and 200.1 m. Its anchor follows the upper edge of the rotating shell.
 - The Vespera web checks both ends of every moving line. The eleven lanes on each side of the gate share one draw. The [gate tests](../../current_dev/tests/test_vespera_render.gd) verify the open passage and shutter response. Two renderers covered 128 views with at most 1.9% beam coverage.
+- Eleven service and transfer assemblies were inspected from five angles each. The cable study follows the winch drum, braided line and trailer hitch. [Patrol](../../current_dev/tests/test_surface_patrol.gd) and [Xylo](../../current_dev/tests/test_xylo.gd) check transfer alignment, the tow endpoints and the timing of the lamps.
 
 ## Five rounds
 
@@ -379,7 +380,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Link compact identifiers and the relay cue to visible service markers on the cargo.
 3. **Surface and light**  Keep translucent green identifiers above shaded cargo and distinguish hostile battery warnings.
 4. **In context**  Clamp text height through approach and separate the battery and cargo identifiers.
-5. **Change**  Constrain projected label size and offset rescue identifiers clear of equipment and targets.
+5. **Change**  ~~Constrain projected label size and offset rescue identifiers clear of equipment and targets.~~
 
 ### N037
 
@@ -389,7 +390,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Add a focused lamp on the transfer side aimed at the rendezvous marker.
 3. **Surface and light**  Use a small, focused green lamp behind protective side glazing.
 4. **In context**  Keep the 1.7 metre hold zone, existing progress display and two second timing.
-5. **Change**  Fit recessed approach lights facing the original transfer points and verify the hold cue.
+5. **Change**  ~~Fit recessed approach lights facing the original transfer points and verify the hold cue.~~
 
 ### N038
 
@@ -399,7 +400,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Associate distinct service lights and compact identifiers with each civilian role.
 3. **Surface and light**  Keep service colors muted beside warm passenger windows and subdued identification lamps.
 4. **In context**  Scale even the longest convoy names to fit the camera during a detour.
-5. **Change**  Give each convoy role an attached identifying module and constrain text during side passes.
+5. **Change**  ~~Give each convoy role an attached identifying module and constrain text during side passes.~~
 
 ### N039
 
@@ -409,7 +410,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Terminate a tensioned cable in visible couplers on both hulls.
 3. **Surface and light**  Give the cable a restrained braided highlight and darker sleeves where it enters the couplers.
 4. **In context**  Keep both anchors attached during motion, including the 1.5 scale trailer.
-5. **Change**  Fit a solid cable and couplers between actual hull surfaces and inspect both ends.
+5. **Change**  ~~Fit a solid cable and couplers between actual hull surfaces and inspect both ends.~~
 
 ### N040
 
@@ -419,7 +420,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Connect the clinic craft’s wing light visually to the designated escort side.
 3. **Surface and light**  Place a green guide light in a dark recessed wing socket.
 4. **In context**  Light only during the available escort window and retain the 1.1 metre tolerance.
-5. **Change**  Pulse a clinic wing light during the active escort window and confirm prompt alignment.
+5. **Change**  ~~Pulse a clinic wing light during the active escort window and confirm prompt alignment.~~
 
 ### N041
 
@@ -489,7 +490,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Seat a heat-stained casting tray in a sturdy cargo saddle.
 3. **Surface and light**  Use oxidized iron beneath worn orange retention brackets and cooler cast molds.
 4. **In context**  Keep the tray fixed while separating the civilian marker from the nearby battery.
-5. **Change**  Fit a supported mold tray and keep its label separate from the battery cue.
+5. **Change**  ~~Fit a supported mold tray and keep its label separate from the battery cue.~~
 
 ### N048
 
@@ -499,7 +500,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Mount two insulated battery packs against a recessed transfer socket.
 3. **Surface and light**  Use ivory insulation and recessed cyan charge windows with darker bus housings.
 4. **In context**  Keep the pack clear of the wing indicator during the two second transfer.
-5. **Change**  Mount an insulated power bank above the tender’s visible transfer socket.
+5. **Change**  ~~Mount an insulated power bank above the tender’s visible transfer socket.~~
 
 ### N049
 
@@ -509,7 +510,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Secure a bundle of vented reed containers against the pod.
 3. **Surface and light**  Show natural reed greens through translucent sleeves and subdued amber straps.
 4. **In context**  Match pallet placement to the 4.2 metre collection check and clear it immediately on pickup.
-5. **Change**  Attach a green reed pallet to the capsule and verify sweep collection.
+5. **Change**  ~~Attach a green reed pallet to the capsule and verify sweep collection.~~
 
 ### N050
 
@@ -519,7 +520,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Clamp a short braced recovery frame around the lower hull.
 3. **Surface and light**  Use salt-darkened steel with polished wear at the contact pads.
 4. **In context**  Keep the receiving side clear through approach and the full transfer hold.
-5. **Change**  Fit a braced recovery cradle with visible coupling pads clear of the receiving side.
+5. **Change**  ~~Fit a braced recovery cradle with visible coupling pads clear of the receiving side.~~
 
 ### N051
 
@@ -529,7 +530,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Attach a flat, strapped cargo pallet low against the transport.
 3. **Surface and light**  Set ochre securing bands into the fine seam of the low cargo case.
 4. **In context**  Retain the ordinary Kharon handoff path and keep cargo visible below the marker.
-5. **Change**  Strap a low delivery pallet to the courier and check the standard handoff.
+5. **Change**  ~~Strap a low delivery pallet to the courier and check the standard handoff.~~
 
 ### N052
 
@@ -539,7 +540,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Seat a fixed communications mast and covered terminal on the service platform.
 3. **Surface and light**  Give the terminal a recessed signal lamp and dark antenna joints.
 4. **In context**  Keep the relay clear of the walker’s swept legs and preserve its encounter timing.
-5. **Change**  Replace the hovering shuttle with a seated relay clear of the walker and its label.
+5. **Change**  ~~Replace the hovering shuttle with a seated relay clear of the walker and its label.~~
 
 ### N053
 
@@ -549,7 +550,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Add a heavy stern yoke and reinforced shoulder plates.
 3. **Surface and light**  Break heavy oxidized steel into bright, worn contact surfaces and soot-dark cavities.
 4. **In context**  Seat both shoulders against the hull throughout the pilot-relative convoy motion.
-5. **Change**  Add a fitted towing yoke and dark shoulder plates to distinguish the foundry tug.
+5. **Change**  ~~Add a fitted towing yoke and dark shoulder plates to distinguish the foundry tug.~~
 
 ### N054
 
@@ -559,7 +560,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Enclose the medical module with opaque side bays and a raised service roof.
 3. **Surface and light**  Use insulated ivory panels with narrow cold-blue internal lighting.
 4. **In context**  Keep the ward silhouette and label readable at the normal 69 metre offset.
-5. **Change**  Add enclosed insulated ward bays and subdued cold service lamps.
+5. **Change**  ~~Add enclosed insulated ward bays and subdued cold service lamps.~~
 
 ### N055
 
@@ -569,7 +570,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Nest treatment pods against the cabin sides and seat a clinic lamp above them.
 3. **Surface and light**  Suggest a sealed treatment interior with diffused green lamps behind dark glazing.
 4. **In context**  Maintain visibility through the detour while the boat shifts farther from the flight lane.
-5. **Change**  Integrate treatment modules and a clinic lamp visible in both normal and detour views.
+5. **Change**  ~~Integrate treatment modules and a clinic lamp visible in both normal and detour views.~~
 
 ### N056
 
@@ -579,7 +580,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Give the lead craft a winch and the trailer a broad machinery deck.
 3. **Surface and light**  Mix scuffed tool steel with small warm hazard markers near the deck edge.
 4. **In context**  Maintain the existing hull separation and clear the cable throughout the tow.
-5. **Change**  Fit a forward winch and broad machinery trailer and check cable clearance.
+5. **Change**  ~~Fit a forward winch and broad machinery trailer and check cable clearance.~~
 
 ### N057
 

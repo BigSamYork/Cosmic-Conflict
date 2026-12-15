@@ -1,12 +1,17 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 88 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 112 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
 **Starting frames**
 
 [Models 01](views/before-ground-models-01.jpg) · [Models 02](views/before-ground-models-02.jpg) · [Models 03](views/before-ground-models-03.jpg) · [Models 04](views/before-ground-models-04.jpg) · [Models 05](views/before-ground-models-05.jpg) · [Models 06](views/before-ground-models-06.jpg) · [Models 07](views/before-ground-models-07.jpg) · [Models 08](views/before-ground-models-08.jpg) · [Scene 01](views/before-ground-scene-01.jpg) · [Scene 02](views/before-ground-scene-02.jpg) · [Scene 03](views/before-ground-scene-03.jpg) · [Scene 04](views/before-ground-scene-04.jpg) · [Scene 05](views/before-ground-scene-05.jpg) · [Scene 06](views/before-ground-scene-06.jpg) · [Scene 07](views/before-ground-scene-07.jpg) · [V123 Ground 01](views/before-ground-v123-ground-01.jpg)
+
+## Implementation and checks
+
+- The five dish, mast and sensory assemblies were checked at 24 angles in 14 mounting configurations. All 90 measured road placements overlap the supporting ground by at least 0.22 m.
+- Six tower bodies and their 18 wreck sections were checked for closed cut surfaces. All 1,463 cut points meet the matching neighboring section. Disconnected lights go dark. Across 558 placements on the main and alternate routes, every tower overlaps the supporting surface by at least 0.075 m.
 
 ## Five rounds
 
@@ -758,7 +763,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Hold a fractured crystal in a broad clamped seat.
 3. **Surface and light**  Contrast light-scattering ice with a dark metal seat and amber markers.
 4. **In context**  Retain the distant edge cue and three independent collapse bands.
-5. **Change**  Clamp fractured blue ice into a mechanical collar above the target markers.
+5. **Change**  ~~Clamp fractured blue ice into a mechanical collar above the target markers.~~
 
 ### G076
 
@@ -768,7 +773,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Fit transverse girders and collars between the vertical frame and stacks.
 3. **Surface and light**  Blacken the core beneath a cooler braced frame and muted copper line.
 4. **In context**  Preserve visible distant strokes at 750 m on reduced settings.
-5. **Change**  Tie the cage together with intermediate girders around darker core tubing.
+5. **Change**  ~~Tie the cage together with intermediate girders around darker core tubing.~~
 
 ### G077
 
@@ -778,7 +783,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Break the mass into interlocked courses with an inset conduit.
 3. **Surface and light**  Set narrow inlays against worn ochre stone with deep contact shadow.
 4. **In context**  Keep the entire marker distinct from intact desert spires at range.
-5. **Change**  Model a jointed sandstone tower with narrow inset conduits.
+5. **Change**  ~~Model a jointed sandstone tower with narrow inset conduits.~~
 
 ### G078
 
@@ -788,7 +793,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Support a hooded beacon on a ribbed marine shaft.
 3. **Surface and light**  Break up glossy teal with salt-worn metal and a small bright lens.
 4. **In context**  Preserve the navigation cue and silhouette through spray.
-5. **Change**  House a shielded lens above a ribbed marine support.
+5. **Change**  ~~House a shielded lens above a ribbed marine support.~~
 
 ### G079
 
@@ -798,7 +803,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Add shared spandrels and structural service decks between the shafts.
 3. **Surface and light**  Shade purple cladding and recess pink light within dark service ribs.
 4. **In context**  Maintain the separable three-shaft silhouette against the city skyline.
-5. **Change**  Unify the three shafts with framed decks and recessed violet strips.
+5. **Change**  ~~Unify the three shafts with framed decks and recessed violet strips.~~
 
 ### G080
 
@@ -808,7 +813,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Grow bark ribs from a flared root into a folded crown.
 3. **Surface and light**  Use fibrous bark, dark folds and a pale translucent bud.
 4. **In context**  Keep the growing crown visible above vegetation and distinct from the brood.
-5. **Change**  Grow fluted stalks from a flared base into a folded crown.
+5. **Change**  ~~Grow fluted stalks from a flared base into a folded crown.~~
 
 ### G081
 
@@ -938,7 +943,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Tear the mounting collar around a splintered mineral center.
 3. **Surface and light**  Use exposed pale ice against the dark sheared collar.
 4. **In context**  Leave the damaged collar seated when only the upper mass breaks.
-5. **Change**  Splinter the crystal seat inside a torn mounting collar.
+5. **Change**  ~~Splinter the crystal seat inside a torn mounting collar.~~
 
 ### G094
 
@@ -948,7 +953,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Close both cuts with offset cleavage faces and broken facets.
 3. **Surface and light**  Shade broken ice faces lighter than the old blue exterior.
 4. **In context**  Match both neighboring sections before the falling pivot separates.
-5. **Change**  Close both broken ends with uneven ice cleavage faces.
+5. **Change**  ~~Close both broken ends with uneven ice cleavage faces.~~
 
 ### G095
 
@@ -958,7 +963,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Remove the orphan sliver and expose a rough underside.
 3. **Surface and light**  Turn the exposed tip base cloudy along the split.
 4. **In context**  Keep the shattered point together during the initial tumble.
-5. **Change**  Remove the detached sliver and expose a rough crystalline underside.
+5. **Change**  ~~Remove the detached sliver and expose a rough crystalline underside.~~
 
 ### G096
 
@@ -968,7 +973,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Rupture the pipe collars unevenly around the remaining foundation.
 3. **Surface and light**  Exposed pipe interiors go nearly black beside bare metal edges.
 4. **In context**  Keep the damaged base upright after a mid-height strike.
-5. **Change**  Rupture the frame stubs around a darkened core.
+5. **Change**  ~~Rupture the frame stubs around a darkened core.~~
 
 ### G097
 
@@ -978,7 +983,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Break the frame at staggered heights and expose bent brace ends.
 3. **Surface and light**  Separate soot-dark ducts and dull exposed steel at the shears.
 4. **In context**  Retain the frame silhouette when the section tips clear.
-5. **Change**  Expose bent bracing and split pipe ends at both breaks.
+5. **Change**  ~~Expose bent bracing and split pipe ends at both breaks.~~
 
 ### G098
 
@@ -988,7 +993,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Shear the lower supports beneath a damaged upper deck.
 3. **Surface and light**  Darken dead stack lights and expose fresh edges below.
 4. **In context**  Keep stack stubs attached until the final breakup.
-5. **Change**  Shear the upper supports and extinguish the disconnected stacks.
+5. **Change**  ~~Shear the upper supports and extinguish the disconnected stacks.~~
 
 ### G099
 
@@ -998,7 +1003,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Chip the top course around an exposed broken chase.
 3. **Surface and light**  Use pale fresh fracture faces around an unlit channel.
 4. **In context**  Preserve the plinth’s position when the shaft departs.
-5. **Change**  Chip the plinth around a broken, unlit conduit.
+5. **Change**  ~~Chip the plinth around a broken, unlit conduit.~~
 
 ### G100
 
@@ -1008,7 +1013,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Separate the stone layers along staggered chipped fracture lines.
 3. **Surface and light**  Expose dust-colored stone beneath the weathered outer courses.
 4. **In context**  Align the carved edges with the full tower at the handoff.
-5. **Change**  Split the middle stone courses along irregular pale fractures.
+5. **Change**  ~~Split the middle stone courses along irregular pale fractures.~~
 
 ### G101
 
@@ -1018,7 +1023,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Cut away part of the supporting course and expose the bed below.
 3. **Surface and light**  Show a rough stone underside and a muted stone crown.
 4. **In context**  Keep the lighter underside visible as the crown rotates.
-5. **Change**  Expose the broken stone bed under the detached crown.
+5. **Change**  ~~Expose the broken stone bed under the detached crown.~~
 
 ### G102
 
@@ -1028,7 +1033,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Buckle the rim and expose an internal diaphragm.
 3. **Surface and light**  Use dark exposed internals below a torn blue-green lip.
 4. **In context**  Avoid an open view through the stationary foundation.
-5. **Change**  Tear the blue rim around a recessed internal plate.
+5. **Change**  ~~Tear the blue rim around a recessed internal plate.~~
 
 ### G103
 
@@ -1038,7 +1043,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Peel the steel shell around staggered fractured ribs.
 3. **Surface and light**  Dull the green outer coating and expose a cold metal edge.
 4. **In context**  Make the split visible during the shaft’s short falling arc.
-5. **Change**  Split the shell and stagger the exposed marine ribs.
+5. **Change**  ~~Split the shell and stagger the exposed marine ribs.~~
 
 ### G104
 
@@ -1048,7 +1053,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Break its lower anchors unevenly and expose the beacon’s underside.
 3. **Surface and light**  Mute the broken light bands above a dark sheared base.
 4. **In context**  Keep the dead beacon readable through sea spray.
-5. **Change**  Break the beacon anchors and mute the disconnected light bands.
+5. **Change**  ~~Break the beacon anchors and mute the disconnected light bands.~~
 
 ### G105
 
@@ -1058,7 +1063,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Open the upper deck around ragged severed service shafts.
 3. **Surface and light**  Expose dark shaft cores beneath damaged painted rims.
 4. **In context**  Keep the exposed footprint matched to the intact service deck.
-5. **Change**  Expose dark shaft openings inside fractured support rims.
+5. **Change**  ~~Expose dark shaft openings inside fractured support rims.~~
 
 ### G106
 
@@ -1068,7 +1073,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Give the shafts torn liners and irregular deck breaks.
 3. **Surface and light**  Replace floating lights with dead conduits and broken dark glazing.
 4. **In context**  Avoid illuminated points hanging in the air while the tower falls.
-5. **Change**  Break the central decks and terminate severed lighting runs.
+5. **Change**  ~~Break the central decks and terminate severed lighting runs.~~
 
 ### G107
 
@@ -1078,7 +1083,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Shear the underside and cut one corner of the support frame.
 3. **Surface and light**  Shadow the broken underside and turn off disconnected tip lamps.
 4. **In context**  Retain a recognizable triad of tips throughout the tumble.
-5. **Change**  Shear the crown frame and extinguish the disconnected tip lamps.
+5. **Change**  ~~Shear the crown frame and extinguish the disconnected tip lamps.~~
 
 ### G108
 
@@ -1088,7 +1093,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Split the stalks to reveal fibrous tissue and a recessed pith.
 3. **Surface and light**  Contrast pale torn fibers with darker bark and sap.
 4. **In context**  Leave the rooted base intact when the upper stalk detaches.
-5. **Change**  Tear the rooted stem open around a dark pith.
+5. **Change**  ~~Tear the rooted stem open around a dark pith.~~
 
 ### G109
 
@@ -1098,7 +1103,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Tear unequal fibers from the exposed stem at each end.
 3. **Surface and light**  Build a moist dark pith beneath exposed cream fiber ends.
 4. **In context**  Keep the torn stalk profile continuous up to separation.
-5. **Change**  Show uneven torn fibers and a moist inner stem at both ends.
+5. **Change**  ~~Show uneven torn fibers and a moist inner stem at both ends.~~
 
 ### G110
 
@@ -1108,7 +1113,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Split the crown base into torn leaf sheaths surrounding the bud.
 3. **Surface and light**  Mute the former glow and darken wet torn tissue.
 4. **In context**  Hold the dying bud in the torn crown until breakup.
-5. **Change**  Split the crown sheaths and dim the severed bud.
+5. **Change**  ~~Split the crown sheaths and dim the severed bud.~~
 
 ### G111
 
