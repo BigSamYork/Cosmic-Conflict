@@ -1,12 +1,22 @@
 # Cockpits and displays
 
-[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 1 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 37 / 94 completed
 
 Pilot views, equipment overlays, glass, displays, menus, controls and identity artwork.
 
 **Starting frames**
 
 [Frames 01](views/before-bridge-frames-01.jpg) · [Frames 02](views/before-bridge-frames-02.jpg) · [Menus](views/before-bridge-menus.jpg) · [V123 Sheet 01](views/before-bridge-v123-sheet-01.jpg) · [V123 Sheet 02](views/before-bridge-v123-sheet-02.jpg)
+
+**Revised frames**
+
+[C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg)
+
+## Implementation and checks
+
+- The six cockpit frames and their controls are fitted to the game’s projection corners. The [pilot station library](../../Art/Pilot%20stations.blend) contains nine editable collections. The revised foredecks use the pilot meshes, fitted bow assemblies and contact shading.
+- [Equipment checks](../../current_dev/tests/test_gun_art.gd) cover 90 aperture and rotor positions, all 50 mounted emitters across 15 loadouts, both shoulder plates on ten enemy hulls and the exhausts on five player hulls. Both renderers also passed the canopy parasite alignment test with the new upper arch.
+- The [catalogue](../../current_dev/assets/catalogue) uses two mipmapped sheets with transparent margins. The 22 portraits were checked at 36, 58 and 82 pixels across eight menu states on both renderers. [Store tests](../../current_dev/tests/test_graphics_shields_store.gd) check order, separation and margin clearance. Repeated Vulkan generation produced byte-identical PNGs.
 
 ## Five rounds
 
@@ -18,7 +28,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Join the combiner rails to an overhead casing and recess all six panels.
 3. **Surface and light**  Use a dark anti-glare hood with directional edge reflections and soft socket shadows.
 4. **In context**  Preserve the clear central sight line and leave the recovery hull badge blank.
-5. **Change**  Recess the six dark display seats and anchor the hanging combiner without closing the windshield.
+5. **Change**  ~~Recess the six dark display seats and anchor the hanging combiner without closing the windshield.~~
 
 ### C002
 
@@ -28,7 +38,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Set both curved ribs into flared brackets behind the dashboard lip.
 3. **Surface and light**  Use rubbed alloy, dark rubber seals and muted red identification bands.
 4. **In context**  Keep the curved rail highlights and damage mask registered at multiple aspect ratios.
-5. **Change**  Join both red-banded arches to shadowed support brackets and seal the inner glass edge.
+5. **Change**  ~~Join both red-banded arches to shadowed support brackets and seal the inner glass edge.~~
 
 ### C003
 
@@ -38,7 +48,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Seat the bubble in a slim lower seal with lighter, swept sill shoulders.
 3. **Surface and light**  Carry the cold wing reflection into dark glass edging and small amber catches.
 4. **In context**  Keep the bubble unobstructed when the outer projectors and side displays appear.
-5. **Change**  Set the frameless bubble in a low swept sill with shaded seals and amber latches.
+5. **Change**  ~~Set the frameless bubble in a low swept sill with shaded seals and amber latches.~~
 
 ### C004
 
@@ -48,7 +58,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Flare each jamb into a bolted sill plate and brace adjoining panes beneath the brow.
 3. **Surface and light**  Carry white-grey enamel into graphite joints with narrow ochre locks and subdued glazing reflections.
 4. **In context**  Retain the clear central aperture, two tested opaque struts and legible overhead guidance.
-5. **Change**  Seat octagonal struts in flared, shaded brackets that match the exterior bridge.
+5. **Change**  ~~Seat octagonal struts in flared, shaded brackets that match the exterior bridge.~~
 
 ### C005
 
@@ -58,7 +68,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Extend stepped bridge shoulders toward the two visible bow arms.
 3. **Surface and light**  Use aubergine enamel on the shoulders with cool, edge-lit structural joints.
 4. **In context**  Keep both bow arms readable at all three equipment levels.
-5. **Change**  Bridge the broad pillars to stepped purple shoulders aligned with the split bow.
+5. **Change**  ~~Bridge the broad pillars to stepped purple shoulders aligned with the split bow.~~
 
 ### C006
 
@@ -68,7 +78,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Shape an asymmetric protective side ledge and a compact pod-side latch.
 3. **Surface and light**  Carry the warm tank reflection into orange-brown paint and shadowed black seals.
 4. **In context**  Leave the offset starboard capsule visible without masking the right display.
-5. **Change**  Shape warm asymmetric coaming around a recessed pod latch and retain the frameless view.
+5. **Change**  ~~Shape warm asymmetric coaming around a recessed pod latch and retain the frameless view.~~
 
 ### C007
 
@@ -78,7 +88,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Contour the white nose around narrow panel joins and both red outer edges.
 3. **Surface and light**  Shade the cowling under the sill and restrict bright glints to the rolled shoulder.
 4. **In context**  Retain a visible strip of nose behind the stock emitters and upgrades.
-5. **Change**  Give the white nose rolled red shoulders, tighter seams and shadow below the console.
+5. **Change**  ~~Give the white nose rolled red shoulders, tighter seams and shadow below the console.~~
 
 ### C008
 
@@ -88,7 +98,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Taper the central service panel and bring the swept shoulders into perspective.
 3. **Surface and light**  Use satin blue-grey plating, fine amber trim and a shadow below the screen.
 4. **In context**  Keep the distant tip beneath moving flight symbols and aligned with the exterior.
-5. **Change**  Build a perspective-tapered blue service panel with fine amber edging below the flight symbols.
+5. **Change**  ~~Build a perspective-tapered blue service panel with fine amber edging below the flight symbols.~~
 
 ### C009
 
@@ -98,7 +108,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Show the short bevelled nose with paired shoulders aligned to the four outboard drives.
 3. **Surface and light**  Shade the blue-grey ledge under the sill and pick out the nose bevel in ochre.
 4. **In context**  Check all three equipment tiers against the two forward shoulder edges and central sight line.
-5. **Change**  Align the stepped, ochre-edged foredeck with the short exterior nose and recessed bridge.
+5. **Change**  ~~Align the stepped, ochre-edged foredeck with the short exterior nose and recessed bridge.~~
 
 ### C010
 
@@ -108,7 +118,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Recess the fin banks into the twin arms and lower the central bridge.
 3. **Surface and light**  Use worn purple plates with darker inset slats and thin pale metal lips.
 4. **In context**  Check both forks against all equipment outlines and the wide canopy rim.
-5. **Change**  Set the fin banks within two low purple arms and preserve their visible separation.
+5. **Change**  ~~Set the fin banks within two low purple arms and preserve their visible separation.~~
 
 ### C011
 
@@ -118,7 +128,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Expose the tank collar and connect its cradle to the low orange nose.
 3. **Surface and light**  Add contact shadow beneath steel straps and turn the pale tank away from direct light.
 4. **In context**  Preserve the asymmetric offset and clear central view with every equipment tier.
-5. **Change**  Join the pale rescue tank to an orange nose with a shadowed retaining collar.
+5. **Change**  ~~Join the pale rescue tank to an orange nose with a shadowed retaining collar.~~
 
 ### C012
 
@@ -128,7 +138,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Shape foreshortened metallic vanes around a shaded bearing within the inspection window.
 3. **Surface and light**  Light only the trailing cavity and place an asymmetric glint on the moving rim.
 4. **In context**  Keep all 32 frames centred in both mirrored windows during spin-up and coast.
-5. **Change**  Shade the rotor vanes and hub across 32 frames and verify registration during coast.
+5. **Change**  ~~Shade the rotor vanes and hub across 32 frames and verify registration during coast.~~
 
 ### C013
 
@@ -138,7 +148,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Shape the inspection aperture around the rotor and taper the cheek plates toward the nose.
 3. **Surface and light**  Use a charcoal interior, rubbed metal rim and subdued ceramic shoulders.
 4. **In context**  Check both rotor windows and forward apertures at the calibrated positions on every hull.
-5. **Change**  Fit both rotor windows into tapering shrouds with dark wells and ceramic edges.
+5. **Change**  ~~Fit both rotor windows into tapering shrouds with dark wells and ceramic edges.~~
 
 ### C014
 
@@ -148,7 +158,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align elongated twin channels and a central recess with the exterior spine.
 3. **Surface and light**  Confine cyan light to recessed strips and shadow the fins beneath a dark lip.
 4. **In context**  Retain both forward effect origins and leave every projected display unobstructed.
-5. **Change**  Replace the rainbow ladder with shaded twin channels aligned to both beam origins.
+5. **Change**  ~~Replace the rainbow ladder with shaded twin channels aligned to both beam origins.~~
 
 ### C015
 
@@ -738,7 +748,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Carry a jagged dark crust and branching hot fissures across a shaded globe.
 3. **Surface and light**  Keep ember light local and shade the far limb into deep brown.
 4. **In context**  Retain a recognisable hot fault at the smallest evacuation log size.
-5. **Change**  Replace the wire globe with a shaded volcanic disc and narrow glowing faults.
+5. **Change**  ~~Replace the wire globe with a shaded volcanic disc and narrow glowing faults.~~
 
 ### C074
 
@@ -748,7 +758,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Follow a curved polar boundary with separated blue-white ice shelves.
 3. **Surface and light**  Contrast the pale cap with a cold terminator and restrained atmospheric rim.
 4. **In context**  Keep the cap distinct from the brighter ocean icon on both screens.
-5. **Change**  Shape a shaded ice world with irregular polar shelves and deep blue shadow.
+5. **Change**  ~~Shape a shaded ice world with irregular polar shelves and deep blue shadow.~~
 
 ### C075
 
@@ -758,7 +768,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Wrap short linked city lights around broad areas of dark land.
 3. **Surface and light**  Use muted plum haze and a few warm settlements on the night side.
 4. **In context**  Preserve clustered city lights when the symbol shrinks in the pilot log.
-5. **Change**  Render a dusk globe with clustered urban lights and a subdued violet limb.
+5. **Change**  ~~Render a dusk globe with clustered urban lights and a subdued violet limb.~~
 
 ### C076
 
@@ -768,7 +778,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Trace organic swamp channels through mottled island masses.
 3. **Surface and light**  Set pale moss against deep, shaded violet-green water.
 4. **In context**  Avoid fine noise that flickers or disappears in the station log.
-5. **Change**  Give the Xylo disc irregular marsh channels and shaded green land masses.
+5. **Change**  ~~Give the Xylo disc irregular marsh channels and shaded green land masses.~~
 
 ### C077
 
@@ -778,7 +788,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Curve a broken storm belt around a deep ocean face.
 3. **Surface and light**  Highlight storm crests and leave wide areas of dark blue water.
 4. **In context**  Retain the ocean and cloud contrast when shown beside Cryo at small scale.
-5. **Change**  Paint a shaded ocean world with a broad spiralling cloud belt.
+5. **Change**  ~~Paint a shaded ocean world with a broad spiralling cloud belt.~~
 
 ### C078
 
@@ -788,7 +798,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Sweep broad dune bands over a shaded, sand-coloured disc.
 3. **Surface and light**  Use ochre dust and a cool shadowed edge without glowing fissures.
 4. **In context**  Keep the desert silhouette distinct at both catalogue and compact log scales.
-5. **Change**  Shape Kharon with broad shaded dunes and an atmospheric dust rim.
+5. **Change**  ~~Shape Kharon with broad shaded dunes and an atmospheric dust rim.~~
 
 ### C079
 
@@ -798,7 +808,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Show a short ivory fuselage between broad red drive pods.
 3. **Surface and light**  Separate the dark intake recesses from bright ceramic shoulders.
 4. **In context**  Retain the two pods inside the small catalogue slot above the ownership badge.
-5. **Change**  Replace the arrow with a shaded twin-pod scout silhouette.
+5. **Change**  ~~Replace the arrow with a shaded twin-pod scout silhouette.~~
 
 ### C080
 
@@ -808,7 +818,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Use the forward wing sweep and narrow blue centre of the exterior.
 3. **Surface and light**  Catch one amber edge against a darker blue underside.
 4. **In context**  Keep the forward sweep visible without losing either wing at small scale.
-5. **Change**  Render a slim blue forward-swept profile with a narrow amber leading edge.
+5. **Change**  ~~Render a slim blue forward-swept profile with a narrow amber leading edge.~~
 
 ### C081
 
@@ -818,7 +828,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Show a broad armoured wedge with paired shoulders and a long spine.
 3. **Surface and light**  Distinguish dark blue armour from warm shoulder panels and a raised centre.
 4. **In context**  Keep the broad centre distinct beside the forked Bastion in the same row.
-5. **Change**  Replace the box symbol with a shaded heavy wedge and raised armoured spine.
+5. **Change**  ~~Replace the box symbol with a shaded heavy wedge and raised armoured spine.~~
 
 ### C082
 
@@ -828,7 +838,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Show a broad stern branching into two separate forward arms.
 3. **Surface and light**  Outline the fork gap with restrained pale lips on darker purple armour.
 4. **In context**  Keep the central opening readable when purchased and disabled.
-5. **Change**  Show the purple twin-arm silhouette with a clear negative space between the bows.
+5. **Change**  ~~Show the purple twin-arm silhouette with a clear negative space between the bows.~~
 
 ### C083
 
@@ -838,7 +848,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Seat the luminous channels inside a tapered metallic emitter silhouette.
 3. **Surface and light**  Keep the casing shaded and restrict light to two narrow slots.
 4. **In context**  Fit plate detail above the status badge at every primary level.
-5. **Change**  Give the primary icon a shaded housing and recessed luminous channels.
+5. **Change**  ~~Give the primary icon a shaded housing and recessed luminous channels.~~
 
 ### C084
 
@@ -848,7 +858,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Distinguish the launcher housing from separate stored supplies with a framed aperture.
 3. **Surface and light**  Use a dark front recess set into a pale chamfered case.
 4. **In context**  Retain the separate launcher profile beside the swarm and EMP icons.
-5. **Change**  Distinguish the launcher with a shaded case and a single inset aperture.
+5. **Change**  ~~Distinguish the launcher with a shaded case and a single inset aperture.~~
 
 ### C085
 
@@ -858,7 +868,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Group three recessed ports into a compact equipment face.
 3. **Surface and light**  Separate cool dark apertures and bright rim highlights from the shared body.
 4. **In context**  Keep the three ports visible when the catalogue marks equipment installed.
-5. **Change**  Replace the arrows with a shaded module carrying three distinct ports.
+5. **Change**  ~~Replace the arrows with a shaded module carrying three distinct ports.~~
 
 ### C086
 
@@ -868,7 +878,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Frame a dark induction unit around a compact field source.
 3. **Surface and light**  Use a small cyan core and a subdued gradient along the field edge.
 4. **In context**  Keep the field distinguishable from the solid thermal and shield symbols.
-5. **Change**  Set the field rings around a shaded core and dark induction housing.
+5. **Change**  ~~Set the field rings around a shaded core and dark induction housing.~~
 
 ### C087
 
@@ -878,7 +888,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Curve a shield surface over a small physical emitter.
 3. **Surface and light**  Use a graded blue surface with a brighter grazing edge.
 4. **In context**  Retain the dome profile without relying on transparency over the card background.
-5. **Change**  Model a luminous curved shield above a compact shaded emitter.
+5. **Change**  ~~Model a luminous curved shield above a compact shaded emitter.~~
 
 ### C088
 
@@ -888,7 +898,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Stagger bevelled armour tiles and expose their thickness along one side.
 3. **Surface and light**  Shade the undersides and give exposed edges a restrained metallic highlight.
 4. **In context**  Keep the layers separate at the icon’s minimum drawing size.
-5. **Change**  Give armour plates visible thickness, bevel lighting and overlap shadows.
+5. **Change**  ~~Give armour plates visible thickness, bevel lighting and overlap shadows.~~
 
 ### C089
 
@@ -898,7 +908,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Enclose recessed fins in a common cooling block.
 3. **Surface and light**  Use dark slots and short cool edge glints over a steel case.
 4. **In context**  Resolve the slots at small scale without growing into the upgrade label.
-5. **Change**  Recess shaded cooling fins inside a compact radiator frame.
+5. **Change**  ~~Recess shaded cooling fins inside a compact radiator frame.~~
 
 ### C090
 
@@ -908,7 +918,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Place a small fan of flares above a fitted pod silhouette.
 3. **Surface and light**  Use a darker case with warm points and fading trails.
 4. **In context**  Keep the fitted pod distinct from reload packs when the bay is full.
-5. **Change**  Separate the flare pod from its reload with a shaded housing and short flare trails.
+5. **Change**  ~~Separate the flare pod from its reload with a shaded housing and short flare trails.~~
 
 ### C091
 
@@ -918,7 +928,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Draw a compact projector focused toward a distinct mineral fragment.
 3. **Surface and light**  Use a subdued blue beam and warm glint on the recovered ore.
 4. **In context**  Keep the source and fragment legible over both neutral and purchased cards.
-5. **Change**  Replace open rings with a shaded tractor emitter drawing in a mineral fragment.
+5. **Change**  ~~Replace open rings with a shaded tractor emitter drawing in a mineral fragment.~~
 
 ### C092
 
@@ -928,7 +938,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Show a recessed lens seated in an angled lamp body.
 3. **Surface and light**  Fade the broad beam away from a warm bright lens.
 4. **In context**  Preserve a dark edge next to the beam against each catalogue background.
-5. **Change**  Fit a convex lens in a compact housing with a softly fading beam.
+5. **Change**  ~~Fit a convex lens in a compact housing with a softly fading beam.~~
 
 ### C093
 
@@ -938,7 +948,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Place several stored cartridges inside a short transport case.
 3. **Surface and light**  Use restrained amber marks above dark channels and metal lips.
 4. **In context**  Distinguish refills even when the full-bay button is greyed out.
-5. **Change**  Show a shaded supply case with grouped contents distinct from the single launcher.
+5. **Change**  ~~Show a shaded supply case with grouped contents distinct from the single launcher.~~
 
 ### C094
 
@@ -948,4 +958,4 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Fit short replacement cells into a compact refill carrier.
 3. **Surface and light**  Use a dark tray and three amber ends with a common highlight.
 4. **In context**  Keep the cells legible above full, locked and purchasable states.
-5. **Change**  Replace duplicate starbursts with three warm-ended cells seated in a dark refill tray.
+5. **Change**  ~~Replace duplicate starbursts with three warm-ended cells seated in a dark refill tray.~~

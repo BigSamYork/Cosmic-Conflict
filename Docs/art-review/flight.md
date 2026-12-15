@@ -1,6 +1,6 @@
 # Flight and mission scenery
 
-[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 53 / 72 completed
+[Back to the checklist](../ART_REVIEW.md#flight-and-mission-scenery) · 72 / 72 completed
 
 Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical interference.
 
@@ -19,6 +19,9 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 - The protected brood warning was checked at seven distances between 17 and 200.1 m. Its anchor follows the upper edge of the rotating shell.
 - The Vespera web checks both ends of every moving line. The eleven lanes on each side of the gate share one draw. The [gate tests](../../current_dev/tests/test_vespera_render.gd) verify the open passage and shutter response. Two renderers covered 128 views with at most 1.9% beam coverage.
 - Eleven service and transfer assemblies were inspected from five angles each. The cable study follows the winch drum, braided line and trailer hitch. [Patrol](../../current_dev/tests/test_surface_patrol.gd) and [Xylo](../../current_dev/tests/test_xylo.gd) check transfer alignment, the tow endpoints and the timing of the lamps.
+- The ten patrol jobs have separate service attachments and projected labels. Seventeen approaches were checked at four distances. The [range test](../../current_dev/tests/test_combat.gd) checks the trainer’s bank against its original path.
+- The pressure and shutter cues were sampled against the recorded sound envelopes. The [playback checks](../../current_dev/tests/test_polish_render_audio.gd) cover the catch, hold, pause and release.
+- For deployed units, [Vespera](../../current_dev/tests/test_vespera.gd) checks eight corners of each pod at six times. All 80 seeded launches held at least 0.68 m of structural clearance.
 
 ## Five rounds
 
@@ -430,7 +433,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Use physically seated status lights and compact labels tied to each contract stage.
 3. **Surface and light**  Illuminate hardware selectively around each threshold and keep compact green text above the silhouette.
 4. **In context**  Keep all stage labels legible above the 3.35 metre crossing zone.
-5. **Change**  Scale labels above the patrol hardware and check readability during every contract stage.
+5. **Change**  ~~Scale labels above the patrol hardware and check readability during every contract stage.~~
 
 ### N042
 
@@ -440,7 +443,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Give the central pod distinct distress, cargo and survey lamp patterns.
 3. **Surface and light**  Nest the job lamps against the orange pressure shell in dark steel collars.
 4. **In context**  Retain the existing reduced ring size and clear the service pod on collection.
-5. **Change**  Fit individual lamp housings to patrol capsules and render rescue, freight and survey side by side.
+5. **Change**  ~~Fit individual lamp housings to patrol capsules and render rescue, freight and survey side by side.~~
 
 ### N043
 
@@ -450,7 +453,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Coordinate the visual bank with lateral acceleration while retaining sight of the canopy.
 3. **Surface and light**  Preserve the trainer’s pale panels, dark canopy and visible training markings as it banks.
 4. **In context**  Keep the existing training path and hitbox while banking the visible body.
-5. **Change**  Synchronize the trainer’s visual bank with its drift and verify unchanged target placement.
+5. **Change**  ~~Synchronize the trainer’s visual bank with its drift and verify unchanged target placement.~~
 
 ### N044
 
@@ -460,7 +463,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Recess the aperture blades behind a curved reflective cover with a stepped bezel.
 3. **Surface and light**  Shade aperture leaves separately and distort reflections over smoked optical glass.
 4. **In context**  Time the aperture catch and pupil adjustment to the sound and avoid corner clipping.
-5. **Change**  Layer aperture blades, smoked glass and curved reflections through the existing shutter animation.
+5. **Change**  ~~Layer aperture blades, smoked glass and curved reflections through the existing shutter animation.~~
 
 ### N045
 
@@ -470,7 +473,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Separate fingertip and knuckle contact patches and articulate the palm pressure zones.
 3. **Surface and light**  Use moist pressure patches, broken ridges and a thin condensation film between fingertips.
 4. **In context**  Preserve contact timing and let residue trail behind the dragging palm.
-5. **Change**  Reshape unequal finger pads, vary contact pressure and leave a fading condensation smear.
+5. **Change**  ~~Reshape unequal finger pads, vary contact pressure and leave a fading condensation smear.~~
 
 ### N046
 
@@ -480,7 +483,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Stage the lens approach and mist deposition around their existing sound cues.
 3. **Surface and light**  Balance the interruption against the sky and instrument exposure without washing out gauges.
 4. **In context**  Retain pause, cancellation, voice timing and the HUD’s foreground order.
-5. **Change**  Smooth the signal approach and release, then check contact against audio, pause and cancellation.
+5. **Change**  ~~Smooth the signal approach and release, then check contact against audio, pause and cancellation.~~
 
 ### N047
 
@@ -590,7 +593,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Light the inner fixtures progressively on the approach side.
 3. **Surface and light**  Use directional green glass lamps with dark occluding brows.
 4. **In context**  Preserve three alternating gates at 74 metre intervals and update the lit side.
-5. **Change**  Mount directional green indicators and verify that all three slalom approaches remain clear.
+5. **Change**  ~~Mount directional green indicators and verify that all three slalom approaches remain clear.~~
 
 ### N058
 
@@ -600,7 +603,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Seat an intermittent distress lamp on the rescue capsule.
 3. **Surface and light**  Concentrate a warm rescue flash behind a protective amber dome.
 4. **In context**  Keep the distress cue readable until the existing contact triggers collection.
-5. **Change**  Add a recessed amber distress beacon to the pod and clear it on rescue.
+5. **Change**  ~~Add a recessed amber distress beacon to the pod and clear it on rescue.~~
 
 ### N059
 
@@ -610,7 +613,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Fit a compact sensor aperture to the forward end of the pod.
 3. **Surface and light**  Give the sensor dark optical glass and a recessed cyan confirmation light.
 4. **In context**  Retain the 175 metre scan range, progress text and 1.35 second scan.
-5. **Change**  Fit a glass sensor aperture and verify the scan text never covers it.
+5. **Change**  ~~Fit a glass sensor aperture and verify the scan text never covers it.~~
 
 ### N060
 
@@ -620,7 +623,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Brace the pod with a transport frame that disappears upon collection.
 3. **Surface and light**  Show dark padded rails against amber shipping straps.
 4. **In context**  Hide the freight after collection and preserve the offset delivery gate.
-5. **Change**  Add a padded cargo brace that disappears with the pod at pickup.
+5. **Change**  ~~Add a padded cargo brace that disappears with the pod at pickup.~~
 
 ### N061
 
@@ -630,7 +633,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Aim a green wing lamp toward the existing formation opening.
 3. **Surface and light**  Set a bright green light in a dark wingtip bezel.
 4. **In context**  Keep the wing light readable through the two second formation hold.
-5. **Change**  Mount a green wing light toward the open formation ring and verify both approach sides.
+5. **Change**  ~~Mount a green wing light toward the open formation ring and verify both approach sides.~~
 
 ### N062
 
@@ -640,7 +643,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Add a recessed service bay and working lights facing the rendezvous.
 3. **Surface and light**  Use cold work lights in a recessed service bay and warmer hull markings.
 4. **In context**  Leave the service position clear while the tender matches speed.
-5. **Change**  Add a recessed work bay and light the service side throughout the hold.
+5. **Change**  ~~Add a recessed work bay and light the service side throughout the hold.~~
 
 ### N063
 
@@ -650,7 +653,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Place short vent housings with narrow vapor wisps outside the crossing path.
 3. **Surface and light**  Backlight a low-density condensation veil with green vent lamps.
 4. **In context**  Keep vapor thin at the crossing and preserve the low-effects path.
-5. **Change**  Fit vent housings with restrained vapor and check visibility during the crossing.
+5. **Change**  ~~Fit vent housings with restrained vapor and check visibility during the crossing.~~
 
 ### N064
 
@@ -660,7 +663,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Give both passage thresholds paired civilian clearance lights.
 3. **Surface and light**  Let two pale green lamps mark the corridor limits without bright free-floating shapes.
 4. **In context**  Keep the exit visually distinct for the entire protected 185 metre stretch.
-5. **Change**  Add paired civilian passage lamps and verify entry and exit remain distinguishable.
+5. **Change**  ~~Add paired civilian passage lamps and verify entry and exit remain distinguishable.~~
 
 ### N065
 
@@ -670,7 +673,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Place a dim service indicator at the transfer hatch.
 3. **Surface and light**  Use a weak amber fault lamp and a darkened deck.
 4. **In context**  Preserve the transfer threshold and extinguish the fault light on resolution.
-5. **Change**  Integrate a dim fault lamp into the disabled skiff and verify its shutdown.
+5. **Change**  ~~Integrate a dim fault lamp into the disabled skiff and verify its shutdown.~~
 
 ### N066
 
@@ -680,7 +683,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Differentiate the bounty entry with inset amber markers on the green rim.
 3. **Surface and light**  Pair a small amber lens with the established green gate illumination.
 4. **In context**  Change the status cue at the existing entrance and exit stages.
-5. **Change**  Add amber inset markers and switch their appearance for the exit stage.
+5. **Change**  ~~Add amber inset markers and switch their appearance for the exit stage.~~
 
 ### N067
 
@@ -690,7 +693,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Seat compact tapering plumes directly inside the mechanical nacelles.
 3. **Surface and light**  Keep a white-amber glint at the nozzle with subdued copper-colored exhaust.
 4. **In context**  Keep both roots fixed through banking and dim during stun without changing engagement.
-5. **Change**  Replace amber wires with two nozzle-mounted, tapered wakes and inspect the stunned pose.
+5. **Change**  ~~Replace amber wires with two nozzle-mounted, tapered wakes and inspect the stunned pose.~~
 
 ### N068
 
@@ -700,7 +703,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Bind finer, shorter streams to the actual pores on the abdominal tip.
 3. **Surface and light**  Let a moist yellow-green pore catch light before the secretion fades.
 4. **In context**  Shorten and dim the wake on stun and respect reduced effects.
-5. **Change**  Replace floating green trails with short pore-bound secretion wakes and check stun attenuation.
+5. **Change**  ~~Replace floating green trails with short pore-bound secretion wakes and check stun attenuation.~~
 
 ### N069
 
@@ -710,7 +713,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 2. **Structure**  Stagger spacing, bank and silhouette within the existing four streams.
 3. **Surface and light**  Vary the reflected light through slightly different bank angles and cabin orientations.
 4. **In context**  Use deterministic per-pod variation while retaining bridge clearance, safe lanes and paused motion.
-5. **Change**  Vary spacing, bank and vertical drift deterministically and verify all 80 pods retain safe clearance.
+5. **Change**  ~~Vary spacing, bank and vertical drift deterministically and verify all 80 pods retain safe clearance.~~
 
 ### N070
 

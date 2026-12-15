@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 112 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 135 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -8,10 +8,18 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 
 [Models 01](views/before-ground-models-01.jpg) · [Models 02](views/before-ground-models-02.jpg) · [Models 03](views/before-ground-models-03.jpg) · [Models 04](views/before-ground-models-04.jpg) · [Models 05](views/before-ground-models-05.jpg) · [Models 06](views/before-ground-models-06.jpg) · [Models 07](views/before-ground-models-07.jpg) · [Models 08](views/before-ground-models-08.jpg) · [Scene 01](views/before-ground-scene-01.jpg) · [Scene 02](views/before-ground-scene-02.jpg) · [Scene 03](views/before-ground-scene-03.jpg) · [Scene 04](views/before-ground-scene-04.jpg) · [Scene 05](views/before-ground-scene-05.jpg) · [Scene 06](views/before-ground-scene-06.jpg) · [Scene 07](views/before-ground-scene-07.jpg) · [V123 Ground 01](views/before-ground-v123-ground-01.jpg)
 
+**Revised frames**
+
+[G001 G007](views/after-ground-G001-G007.jpg) · [G008 G014](views/after-ground-G008-G014.jpg) · [G015 G021](views/after-ground-G015-G021.jpg) · [G022 G028](views/after-ground-G022-G028.jpg) · [G029 G035](views/after-ground-G029-G035.jpg) · [G036 G042](views/after-ground-G036-G042.jpg) · [G043 G049](views/after-ground-G043-G049.jpg) · [G050 G056](views/after-ground-G050-G056.jpg) · [G057 G063](views/after-ground-G057-G063.jpg) · [G064 G070](views/after-ground-G064-G070.jpg) · [G071 G077](views/after-ground-G071-G077.jpg) · [G078 G084](views/after-ground-G078-G084.jpg) · [G085 G091](views/after-ground-G085-G091.jpg) · [G092 G098](views/after-ground-G092-G098.jpg) · [G099 G105](views/after-ground-G099-G105.jpg) · [G106 G112](views/after-ground-G106-G112.jpg) · [G113 G142](views/after-ground-G113-G142.jpg) · [G143 G146](views/after-ground-G143-G146.jpg)
+
 ## Implementation and checks
 
 - The five dish, mast and sensory assemblies were checked at 24 angles in 14 mounting configurations. All 90 measured road placements overlap the supporting ground by at least 0.22 m.
 - Six tower bodies and their 18 wreck sections were checked for closed cut surfaces. All 1,463 cut points meet the matching neighboring section. Disconnected lights go dark. Across 558 placements on the main and alternate routes, every tower overlaps the supporting surface by at least 0.075 m.
+- The Kharon walker uses the visible branch terrain. Four scenarios covered 10,416 stance samples. Recorded foot centers settled 0.024–0.025 m into the ground. Twelve sampled impacts reached the ground at 2.5 seconds.
+- The Cryo and Kharon hulls use rigid links aligned with the terrain, with each corresponding hit surface moved alongside the visual part. The contact sweep covered 289,872 points per renderer. [Siege tests](../../current_dev/tests/test_siege_tactics.gd) include the rolling course and all three quality settings.
+- The Tempest assembly maintained link contact to within 4 μm over 168,000 extreme leg poses. Goliath’s closed chest blocked all 28,350 samples through the seam. The open chest cleared all 450 central rays.
+- The parasite skin has 52,768 triangles in one closed surface. [Xylo](../../current_dev/tests/test_xylo.gd) checks all eight suction lips against their wet impressions on the canopy.
 
 ## Five rounds
 
@@ -43,7 +51,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Arc the forelimbs into the shoulders and grow armored sockets around the pads.
 3. **Surface and light**  Use occluded shell plates, muted lichen hues and warmer connective tissue.
 4. **In context**  The torso must still expose both sacs and the heart opening.
-5. **Change**  Reshape the torso and forelimb roots into overlapping chitin with supported end plates.
+5. **Change**  ~~Reshape the torso and forelimb roots into overlapping chitin with supported end plates.~~
 
 ### G004
 
@@ -53,7 +61,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Overlap its edge with the rib line and bury the cut ends.
 3. **Surface and light**  Match adjacent shell pigmentation and deepen the shadow under overlapping ribs.
 4. **In context**  Hide the heart from all tested angles until the actual interlock releases.
-5. **Change**  Blend the seal into the surrounding shell and check closed and exposed chest views.
+5. **Change**  ~~Blend the seal into the surrounding shell and check closed and exposed chest views.~~
 
 ### G005
 
@@ -63,7 +71,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Taper the tip and branch irregular ribs into a nesting foot.
 3. **Surface and light**  Break the gloss into translucent dark red bands and fibrous raised seams.
 4. **In context**  Preserve the infested red silhouette during slow rotation among intact clutches.
-5. **Change**  Model an asymmetric ribbed sac with a dark red membrane.
+5. **Change**  ~~Model an asymmetric ribbed sac with a dark red membrane.~~
 
 ### G006
 
@@ -73,7 +81,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Taper and fold the leg roots into the body, retaining contact anchors.
 3. **Surface and light**  Vary the wet suction rims against a darker leathery mantle.
 4. **In context**  Hold eight feet at the glass during the staggered latch and peel.
-5. **Change**  Blend the tapered legs into the ventral folds while retaining all eight contact points.
+5. **Change**  ~~Blend the tapered legs into the ventral folds while retaining all eight contact points.~~
 
 ### G007
 
@@ -193,7 +201,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Widen the roots, seat the rotating drill and blend in the side modules.
 3. **Surface and light**  Darken track valleys and warm bare bearing edges beneath ice-white plating.
 4. **In context**  Close the visible gap under the moving tracks without lowering the targets.
-5. **Change**  Broaden the support roots and extend the tracked undercarriage to the snow.
+5. **Change**  ~~Broaden the support roots and extend the tracked undercarriage to the snow.~~
 
 ### G019
 
@@ -203,7 +211,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Thicken the helical lip, recess the teeth and seat the hub.
 3. **Surface and light**  Distinguish cold steel flights from darker scored valleys and pale teeth.
 4. **In context**  Check the rotating hub at maximum extension and full retraction.
-5. **Change**  Rebuild the drill flights as thick continuous spirals with seated teeth.
+5. **Change**  ~~Rebuild the drill flights as thick continuous spirals with seated teeth.~~
 
 ### G020
 
@@ -293,7 +301,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Join the rails with structural vanes and inset emitting faces.
 3. **Surface and light**  Frame small violet emitters in dark insulated shoes and dull copper rails.
 4. **In context**  Maintain physical contact on all three rings through rotating and tilted poses.
-5. **Change**  Replace loose beads with inset emitters and brace every ring into its rotating seat.
+5. **Change**  ~~Replace loose beads with inset emitters and brace every ring into its rotating seat.~~
 
 ### G029
 
@@ -343,7 +351,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Join the shoulder bearings to a braced central guide and collar the stacks.
 3. **Surface and light**  Temper orange plating with dark attachment beds and soot-dark exhaust rims.
 4. **In context**  Keep the ram centered and all four hip pivots connected during recoil.
-5. **Change**  Blend the four hip bearings and central ram guide into one braced chassis.
+5. **Change**  ~~Blend the four hip bearings and central ram guide into one braced chassis.~~
 
 ### G034
 
@@ -353,7 +361,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Shape a stepped sleeve inside the guide and broaden the impact crown.
 3. **Surface and light**  Contrast a sliding steel piston against a dark shroud and abraded foot.
 4. **In context**  Retain the ground strike point at 2.5 seconds and clear the body during recovery.
-5. **Change**  Sleeve the sliding ram and broaden its impact crown.
+5. **Change**  ~~Sleeve the sliding ram and broaden its impact crown.~~
 
 ### G035
 
@@ -363,7 +371,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Taper the beam into a reinforced ankle eye and separate the lower casing.
 3. **Surface and light**  Darken recessed rails and expose polished metal on sliding sections.
 4. **In context**  Keep the lower pivot seated through the full stride and collapse.
-5. **Change**  Differentiate the lower link with an armored taper into its ankle bearing.
+5. **Change**  ~~Differentiate the lower link with an armored taper into its ankle bearing.~~
 
 ### G036
 
@@ -373,7 +381,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Build a hinged heel shoe with ground cleats and a recessed pivot.
 3. **Surface and light**  Use dark bearing liners above dust-colored tread blocks.
 4. **In context**  Keep each foot on its own sampled dune height during stance.
-5. **Change**  Rebuild each shoe with a recessed ankle pivot and cleated sole.
+5. **Change**  ~~Rebuild each shoe with a recessed ankle pivot and cleated sole.~~
 
 ### G037
 
@@ -383,7 +391,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Join the rails with a broad braced shoulder casing around the pivot.
 3. **Surface and light**  Shade the covered beams against a broader ochre shoulder guard.
 4. **In context**  Keep the upper link inside the shoulder throughout the alternating gait.
-5. **Change**  Connect the upper rails with a guarded shoulder casing.
+5. **Change**  ~~Connect the upper rails with a guarded shoulder casing.~~
 
 ### G038
 
@@ -543,7 +551,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Wrap the core in a recessed collar and buttress the hull into its arms.
 3. **Surface and light**  Shadow the channels between purple columns and confine light to inset bands.
 4. **In context**  Ensure all moving rings stay seated and the exposed center remains aimable.
-5. **Change**  Seat the central module and brace the tower around its three rotating decks.
+5. **Change**  ~~Seat the central module and brace the tower around its three rotating decks.~~
 
 ### G054
 
@@ -623,7 +631,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Brace shaped reflector panels behind a caged central receiver.
 3. **Surface and light**  Frame a smaller cyan source with tarnished reflective copper panels.
 4. **In context**  Keep both reflective arrays clear during spin and maximum attack tilt.
-5. **Change**  Fit braced copper reflectors around a smaller, shielded receiver.
+5. **Change**  ~~Fit braced copper reflectors around a smaller, shielded receiver.~~
 
 ### G062
 
@@ -643,7 +651,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Close the arm roots into the stepped hull and saddle each collector.
 3. **Surface and light**  Give sandy panels dark inset gaps and restrained copper trim.
 4. **In context**  Close the skids’ visible gap over sand without obscuring the two relays.
-5. **Change**  Seat both collectors and extend the load-bearing skids to the desert floor.
+5. **Change**  ~~Seat both collectors and extend the load-bearing skids to the desert floor.~~
 
 ### G064
 
@@ -673,7 +681,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Articulate the knee casing and seat the ankle in a braced tread.
 3. **Surface and light**  Show dark pivot liners, exposed steel and salt-worn blue plates.
 4. **In context**  Extend the stance foot toward the water while the opposite pair lifts.
-5. **Change**  Seat each ankle in a tread and extend the planted feet to the water.
+5. **Change**  ~~Seat each ankle in a tread and extend the planted feet to the water.~~
 
 ### G067
 
@@ -683,7 +691,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Tie the roof into a pilothouse and carry the loads into armored hip roots.
 3. **Surface and light**  Separate dark structural beams from muted blue marine paint and shaded bridge glazing.
 4. **In context**  Maintain hip contact under the diagonal gait and flooded-side list.
-5. **Change**  Frame a recessed pilothouse and integrate the shoulders into the hip structure.
+5. **Change**  ~~Frame a recessed pilothouse and integrate the shoulders into the hip structure.~~
 
 ### G068
 
@@ -753,7 +761,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Broaden the planted toes and overlap knee guards into a tapered shin.
 3. **Surface and light**  Blend darker joint skin into lichen-colored plating with worn ivory claws.
 4. **In context**  Limit penetration on the planted foot while the other clears the marsh.
-5. **Change**  Widen the planted toes and shape a jointed shin with controlled foot clearance.
+5. **Change**  ~~Widen the planted toes and shape a jointed shin with controlled foot clearance.~~
 
 ### G075
 
@@ -1243,7 +1251,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Distinguish thin lobes from thick ridges and taper the reflection at joints.
 3. **Surface and light**  Mute broad emission and let grazing highlights follow stretched, damp folds.
 4. **In context**  Anchor vessel patterns to tissue as compression and release shift the limbs.
-5. **Change**  Temper the glowing veins and give the stretched mantle a localized wet sheen.
+5. **Change**  ~~Temper the glowing veins and give the stretched mantle a localized wet sheen.~~
 
 ### G124
 
@@ -1253,7 +1261,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Break the perimeter and leave irregular pressure ridges and wet patches.
 3. **Surface and light**  Vary the meniscus highlights and emphasize trapped air within each print.
 4. **In context**  Keep prints fixed on the pane during the staggered release.
-5. **Change**  Vary eight wet suction impressions with uneven rims and trapped bubbles.
+5. **Change**  ~~Vary eight wet suction impressions with uneven rims and trapped bubbles.~~
 
 ### G125
 
@@ -1263,7 +1271,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Vary hook curvature and taper each tip toward the opening.
 3. **Surface and light**  Keep wet fascia dark beneath fine, pale keratin and broken highlights.
 4. **In context**  Maintain the mouth-to-hole path through a full lunge and retraction.
-5. **Change**  Shape asymmetric tapered hooks with wet recesses around the opening.
+5. **Change**  ~~Shape asymmetric tapered hooks with wet recesses around the opening.~~
 
 ### G126
 
@@ -1273,7 +1281,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Stagger fracture roots and introduce irregular chipped facets between cracks.
 3. **Surface and light**  Alternate shaded crack edges with thin directional glints and translucent chips.
 4. **In context**  Keep the puncture registered to the tongue through the shard burst.
-5. **Change**  Fracture the rim into irregular chips with thin light-catching cracks.
+5. **Change**  ~~Fracture the rim into irregular chips with thin light-catching cracks.~~
 
 ### G127
 
@@ -1373,7 +1381,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Seat modules into fitted sockets and connect loose equipment to the parent mass.
 3. **Surface and light**  Bake contact shadow at static joints and contrast moving rings against dark seats.
 4. **In context**  Retain all target origins, open approach rays and fixed timing during pursuit.
-5. **Change**  Fit visible support interfaces and verify the assembled ground boss mounts in motion.
+5. **Change**  ~~Fit visible support interfaces and verify the assembled ground boss mounts in motion.~~
 
 ### G137
 

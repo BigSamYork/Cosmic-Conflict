@@ -1,6 +1,6 @@
 # Planets and atmosphere
 
-[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 10 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 36 / 94 completed
 
 Orbital views, approach, six surface environments, water, weather, terrain and natural hazards.
 
@@ -18,6 +18,9 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 - The weather field uses three packed channels. Terrain, high cloud and a moving lower deck use separate projections. The same daylight direction drives specular glints, twilight and the thinner outer shell.
 - The combined Xylo-to-Thalassa arrival exposed a Compatibility shader buffer limit. Sharing static hull finishes and moving the animated emitter settings off the instance buffer reduced Xylo’s count from 152 to 8 in the transition fixture. The test uses both sectors consecutively without restarting the process.
 - [Ocean checks](../../current_dev/tests/test_expansion.gd) compare the moving waterline at the rigid supports to the wave surface. Across 2,048 samples the height varied from −1.92 to 1.99 m, with at most 0.74 m lateral movement. At 96 points on each renderer the sampled GPU displacement agreed with the CPU to within 3 mm.
+- [Thermal hazard checks](../../current_dev/tests/test_thermal_hazards.gd) follow the terrain at the eight Ignis vents. Warning edges sit 3.7–5.2 cm above the sampled surface, with a raised crater lip and the outer apron buried into the ground.
+- Frost, corrosive spray and spore eruptions were checked through their warning and discharge phases. The railcar now tips onto measured wheel and sill vertices. [Frontier tests](../../current_dev/tests/test_frontier_hazard.gd) cover contact on slopes and reduced particle counts.
+- The falling-ice and keystone warnings follow the actual overhead shape. [Release checks](../../current_dev/tests/test_release_polish.gd) cover destruction and landing across 16 sloped sites. Shoe dust follows the measured distance to the terrain.
 
 ## Five rounds
 
@@ -709,7 +712,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Trace the danger radius with broken glowing ground fissures.
 3. **Surface and light**  Warm the surrounding rock with a restrained amber glow at the perimeter.
 4. **In context**  Preserve the original warning and eruption windows and exact danger radius.
-5. **Change**  Seat broken incandescent warning seams against the real ground under the vent.
+5. **Change**  ~~Seat broken incandescent warning seams against the real ground under the vent.~~
 
 ### W070
 
@@ -719,7 +722,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Blend cracked lava shelves into the sampled underlying ground.
 3. **Surface and light**  Darken cooled rock under hot overlapping flow edges.
 4. **In context**  Keep the contact surface aligned with its collider on slopes.
-5. **Change**  Blend rocky apron shoulders and molten patches into sampled canyon slopes.
+5. **Change**  ~~Blend rocky apron shoulders and molten patches into sampled canyon slopes.~~
 
 ### W071
 
@@ -729,7 +732,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Notch the crater and widen the lower shoulders unevenly.
 3. **Surface and light**  Shade the recessed throat and cool the rough outer crust.
 4. **In context**  Keep the collision envelope and vent origin at existing dimensions.
-5. **Change**  Carve an irregular crater lip and roughen the surrounding cone.
+5. **Change**  ~~Carve an irregular crater lip and roughen the surrounding cone.~~
 
 ### W072
 
@@ -739,7 +742,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Use tapered fountain sheets and a broken incandescent center.
 3. **Surface and light**  Grade a hot center through darker red spray to translucent heat.
 4. **In context**  Keep the plume height tied to the existing active hazard interval.
-5. **Change**  Replace visible rod outlines with broken tapering sheets and hot spray.
+5. **Change**  ~~Replace visible rod outlines with broken tapering sheets and hot spray.~~
 
 ### W073
 
@@ -749,7 +752,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Widen pooled lava and narrow flowing channels around cooling patches.
 3. **Surface and light**  Layer dark plates across brighter liquid with cooler channel margins.
 4. **In context**  Animate only the exposed liquid downstream, retaining the cooling cycle.
-5. **Change**  Shape cooling rafts and graded stream edges across volcanic runnels.
+5. **Change**  ~~Shape cooling rafts and graded stream edges across volcanic runnels.~~
 
 ### W074
 
@@ -759,7 +762,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Overlap uneven rising billows and shear the cooling upper plume.
 3. **Surface and light**  Self shade dense ash and let warm light scatter at the base.
 4. **In context**  Preserve the sightline through dispersing smoke as the eruption ends.
-5. **Change**  Stagger wind sheared ash billows with darker interiors and fading edges.
+5. **Change**  ~~Stagger wind sheared ash billows with darker interiors and fading edges.~~
 
 ### W075
 
@@ -769,7 +772,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Vary chipped profiles, scatter and trailing ash by stone size.
 3. **Surface and light**  Heat one fracture face and darken the cooler outer crust.
 4. **In context**  Retain ballistic timing and existing instance limits.
-5. **Change**  Vary chipped cinder profiles, local incandescence and visible size.
+5. **Change**  ~~Vary chipped cinder profiles, local incandescence and visible size.~~
 
 ### W076
 
@@ -779,7 +782,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Group fractured ice plates along the real danger perimeter.
 3. **Surface and light**  Mix powdery rims and colder fractures around a readable warning accent.
 4. **In context**  Maintain the exact field radius, warning lead and active duration.
-5. **Change**  Embed irregular frost plates along a readable icy warning boundary.
+5. **Change**  ~~Embed irregular frost plates along a readable icy warning boundary.~~
 
 ### W077
 
@@ -789,7 +792,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Grow irregular ice splinters from a dense powder plume.
 3. **Surface and light**  Mix sharp translucent blue ice with a soft pale mist.
 4. **In context**  Preserve the field height and leave the pilot a clear lateral route.
-5. **Change**  Replace guide wires with splintered ice and expanding frost vapor.
+5. **Change**  ~~Replace guide wires with splintered ice and expanding frost vapor.~~
 
 ### W078
 
@@ -799,7 +802,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Group blistered, swollen vents inside a corroded boundary.
 3. **Surface and light**  Use wet, stained tissue and a narrow yellow green warning seam.
 4. **In context**  Keep the perimeter distinct from ordinary foliage and the spore warning.
-5. **Change**  Ground acid vents in a discolored, visibly hazardous patch.
+5. **Change**  ~~Ground acid vents in a discolored, visibly hazardous patch.~~
 
 ### W079
 
@@ -809,7 +812,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Split tapered jets into larger drops and fine trailing spray.
 3. **Surface and light**  Light curved liquid edges against a darker transparent green center.
 4. **In context**  Keep the damage volume and onset visible through the spray.
-5. **Change**  Form tapered liquid jets and separating drops above the acid vents.
+5. **Change**  ~~Form tapered liquid jets and separating drops above the acid vents.~~
 
 ### W080
 
@@ -819,7 +822,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Nest cracked spore pods in a darker irregular fungal bed.
 3. **Surface and light**  Shade the pod cores with muted ochre pollen and dark fissures.
 4. **In context**  Keep the warning visible at flight distance on all tiers.
-5. **Change**  Use split spore pods and a fungal bed distinct from acid vents.
+5. **Change**  ~~Use split spore pods and a fungal bed distinct from acid vents.~~
 
 ### W081
 
@@ -829,7 +832,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Cluster varied seeds inside a drifting translucent pollen cloud.
 3. **Surface and light**  Diffuse light through the cloud and backlight a few individual seeds.
 4. **In context**  Preserve the active height and avoid obscuring nearby targets.
-5. **Change**  Replace isolated dots with drifting, uneven seed clusters in a translucent bloom.
+5. **Change**  ~~Replace isolated dots with drifting, uneven seed clusters in a translucent bloom.~~
 
 ### W082
 
@@ -839,7 +842,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Differentiate polished fracture planes from old frosted outer faces.
 3. **Surface and light**  Scatter cool light inside fresh ice and roughen frost deposits.
 4. **In context**  Keep debris visible against white snow without clipped glare.
-5. **Change**  Shade rough old ice and taper light through fractured blue edges.
+5. **Change**  ~~Shade rough old ice and taper light through fractured blue edges.~~
 
 ### W083
 
@@ -849,7 +852,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Separate glazing, painted metal, wheel housings and warning lamps.
 3. **Surface and light**  Add restrained glass reflections, matte recessed gear and local panel wear.
 4. **In context**  Keep carriage orientation readable as it twists and falls.
-5. **Change**  Differentiate glazing, worn metal and inset running lamps in motion.
+5. **Change**  ~~Differentiate glazing, worn metal and inset running lamps in motion.~~
 
 ### W084
 
@@ -859,7 +862,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Branch cracks between slabs with varied length and fork angles.
 3. **Surface and light**  Darken open cracks with a fine bright fracture rim.
 4. **In context**  Keep precursor cracks visible until slab movement takes over.
-5. **Change**  Branch and taper the rift network between rising ice plates.
+5. **Change**  ~~Branch and taper the rift network between rising ice plates.~~
 
 ### W085
 
@@ -869,7 +872,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Use irregular fragments scaled to their parent panels or fracture planes.
 3. **Surface and light**  Expose darker metal cores and pale fresh ice faces.
 4. **In context**  Retain original impact times and reduced fragment budgets.
-5. **Change**  Replace regular cubes with chipped, sector appropriate impact fragments.
+5. **Change**  ~~Replace regular cubes with chipped, sector appropriate impact fragments.~~
 
 ### W086
 
@@ -879,7 +882,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Break clouds into turbulent lobes with an open center.
 3. **Surface and light**  Vary density from dark centers to faint windblown edges.
 4. **In context**  Keep the approaching creature and carriage visible through impact particles.
-5. **Change**  Thin central dust and stagger fading impact plumes by material.
+5. **Change**  ~~Thin central dust and stagger fading impact plumes by material.~~
 
 ### W087
 
@@ -889,7 +892,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Break its outline with angular fracture planes and cooled faces.
 3. **Surface and light**  Darken cooled basalt and keep molten light inside selected fractures.
 4. **In context**  Retain recognizable size and approach direction at flight speed.
-5. **Change**  Break the rounded basalt profile and interrupt its glowing seams.
+5. **Change**  ~~Break the rounded basalt profile and interrupt its glowing seams.~~
 
 ### W088
 
@@ -899,7 +902,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Favor a pitted dense core with a narrow heated leading face.
 3. **Surface and light**  Use muted iron and mineral pits with brief heat along the leading edge.
 4. **In context**  Distinguish the incoming meteor from both the walker and bright sand.
-5. **Change**  Shape a pitted Kharon meteor with a locally heated leading edge.
+5. **Change**  ~~Shape a pitted Kharon meteor with a locally heated leading edge.~~
 
 ### W089
 
@@ -909,7 +912,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Layer a narrow hot sheath with broken, expanding turbulent trails.
 3. **Surface and light**  Separate hot transparent gas from a cooler, lower density outer trail.
 4. **In context**  Follow the actual tangent and retain reduced intensity when requested.
-5. **Change**  Break up the solid fire skirt into a hot sheath and cooling trail.
+5. **Change**  ~~Break up the solid fire skirt into a hot sheath and cooling trail.~~
 
 ### W090
 
@@ -919,7 +922,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Build a broken dark bowl with a raised directional ejecta lip.
 3. **Surface and light**  Use dark contact shadow beneath lighter displaced sand or cooled basalt.
 4. **In context**  Anchor the scar to the sampled terrain and fade at the same time.
-5. **Change**  Replace radial stars with an irregular dark crater and raised ejecta rim.
+5. **Change**  ~~Replace radial stars with an irregular dark crater and raised ejecta rim.~~
 
 ### W091
 
@@ -929,7 +932,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Vary angular shards and separate heavy ejecta from fine windborne dust.
 3. **Surface and light**  Darken larger chips and scatter light through sparse dust at the edges.
 4. **In context**  Keep ballistic falloff and reduced particle counts intact.
-5. **Change**  Separate angular hot fragments from expanding, cooler impact dust.
+5. **Change**  ~~Separate angular hot fragments from expanding, cooler impact dust.~~
 
 ### W092
 
@@ -939,7 +942,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Spread small sand fans from loaded shoe edges.
 3. **Surface and light**  Shade the dense contact edge and let finer dust scatter amber light.
 4. **In context**  Synchronize disturbed sand with each planted foot and preserve the ram strike.
-5. **Change**  Emit short windblown sand fans from loaded pile driver shoes.
+5. **Change**  ~~Emit short windblown sand fans from loaded pile driver shoes.~~
 
 ### W093
 
@@ -949,7 +952,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Set a cast shadow and dashed amber perimeter beneath the drop.
 3. **Surface and light**  Scatter ice flakes over a blue gray footprint with amber accents.
 4. **In context**  Retain two seconds of warning and the visible radius until impact.
-5. **Change**  Ground the dashed ice warning in frost debris and verify its full interval.
+5. **Change**  ~~Ground the dashed ice warning in frost debris and verify its full interval.~~
 
 ### W094
 
@@ -959,4 +962,4 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Cast a warmer broken debris patch under the shared danger radius.
 3. **Surface and light**  Scatter warm dust and chipped masonry over the shadowed sand.
 4. **In context**  Retain the shared warning interval and visibility until impact or destruction.
-5. **Change**  Verify the dashed debris warning beneath a falling Kharon keystone.
+5. **Change**  ~~Verify the dashed debris warning beneath a falling Kharon keystone.~~
