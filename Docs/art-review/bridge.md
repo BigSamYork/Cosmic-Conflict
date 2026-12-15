@@ -1,6 +1,6 @@
 # Cockpits and displays
 
-[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 83 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 86 / 94 completed
 
 Pilot views, equipment overlays, glass, displays, menus, controls and identity artwork.
 
@@ -10,7 +10,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 
 **Revised frames**
 
-[Briefing](views/after-bridge-briefing.jpg) · [C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C021](views/after-bridge-C021.jpg) · [C022 C023](views/after-bridge-C022-C023.jpg) · [C024](views/after-bridge-C024.jpg) · [C025 C026](views/after-bridge-C025-C026.jpg) · [C027 C028](views/after-bridge-C027-C028.jpg) · [C029 C031](views/after-bridge-C029-C031.jpg) · [C032](views/after-bridge-C032.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg) · [Flight](views/after-bridge-flight.jpg) · [Guidance](views/after-bridge-guidance.jpg) · [Notice](views/after-bridge-notice.jpg) · [Pause](views/after-bridge-pause.jpg) · [Save](views/after-bridge-save.jpg)
+[Briefing](views/after-bridge-briefing.jpg) · [C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C021](views/after-bridge-C021.jpg) · [C022 C023](views/after-bridge-C022-C023.jpg) · [C024](views/after-bridge-C024.jpg) · [C025 C026](views/after-bridge-C025-C026.jpg) · [C027 C028](views/after-bridge-C027-C028.jpg) · [C029 C031](views/after-bridge-C029-C031.jpg) · [C032](views/after-bridge-C032.jpg) · [C071](views/after-bridge-C071.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg) · [Flight](views/after-bridge-flight.jpg) · [Guidance](views/after-bridge-guidance.jpg) · [Navigation](views/after-bridge-navigation.jpg) · [Notice](views/after-bridge-notice.jpg) · [Observation](views/after-bridge-observation.jpg) · [Pause](views/after-bridge-pause.jpg) · [Save](views/after-bridge-save.jpg)
 
 ## Implementation and checks
 
@@ -22,6 +22,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 - [Avionics checks](../../current_dev/tests/test_pilot_avionics_render.gd) cover projected readouts, long objectives, ten gauge channels, 28 contacts, power loss and recovery. All five trim masks passed the source transparency check. The revised stripes leave the instrument headers clear.
 - [Flight display checks](../../current_dev/tests/test_flight_hud_render.gd) exercised 420 extra layouts including simulated touch and inset screens on desktop. The capture sets show guidance against bright ground, low light and live impact flashes on both renderers.
 - The front screens were checked with and without an automatic save, a 40-character name, passive and two-choice notices, and the beginning, middle and end of the credits. The comparison keeps the revised scenery in both columns and fits the old menu backing to its contents where it collapsed on repeated visits. The revised interface handles those visits directly.
+- [Eight editable medals](../../Art/Campaign%20honors.blend) supply the full and compact rank views. In each renderer, each resolution retained all 72 raised marks and the 56 gaps between them across the two display sizes. [The dossier test](../../current_dev/tests/test_campaign_completion.gd) also checks atlas gutters and countable pins at small sizes.
 
 ## Five rounds
 
@@ -633,7 +634,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Reserve consistent planet space beside sector, environment, distress and action rows.
 3. **Surface and light**  Keep sector tint on landmarks and headings, with neutral bright rescue text.
 4. **In context**  Check all six choices, completed sectors, long distress names and replay status together.
-5. **Change**  Align sector entries and keep distress text, completion and action states visibly separate.
+5. **Change**  ~~Align sector entries and keep distress text, completion and action states visibly separate.~~
 
 ### C062
 
@@ -703,7 +704,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Keep a compact camera selector at the edge and fit the footer to its text.
 3. **Surface and light**  Use restrained dark backing with a brighter active camera and legible pan instructions.
 4. **In context**  Verify overview, repairs, traffic and player views during manual panning and tab changes.
-5. **Change**  Back the observation captions and distinguish all four camera choices against moving scenery.
+5. **Change**  ~~Back the observation captions and distinguish all four camera choices against moving scenery.~~
 
 ### C069
 
@@ -733,7 +734,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Hang a raised medallion from folded ribbon legs and seat rank marks beneath it.
 3. **Surface and light**  Model relief with dark enamel recesses, brushed gold bevels and directional highlights.
 4. **In context**  Preserve star and rank differentiation at full and compact dossier sizes.
-5. **Change**  Shade a struck metal medal and folded ribbon with visibly distinct rank marks.
+5. **Change**  ~~Shade a struck metal medal and folded ribbon with visibly distinct rank marks.~~
 
 ### C072
 
