@@ -237,15 +237,6 @@ static func side_bracket() -> IndustrialArt:
 	kit.rod(Vector3(6.27, 5.93, 0), Vector3(6.27, 6.49, 0), 0.871, IRON, STEEL, 16)
 	return kit
 
-static func dish_swivel() -> IndustrialArt:
-	var kit := IndustrialArt.new()
-	kit.rod(Vector3.DOWN * 2.86, Vector3.DOWN * 2.47, 0.88, DARK, FRAME, 18)
-	kit.rod(Vector3(-0.88, -2.64, -0.75), Vector3(0.88, -2.64, -0.75), 0.35, IRON)
-	kit.rail(Vector3(0, -2.64, -0.97), Vector3(0, -2.64, 0), Vector2(0.45, 0.49), SILVER)
-	for x: float in [-1.8, 1.8]:
-		kit.rod(Vector3(x, -0.12, -0.8), Vector3(0, 0, -1.04), 0.137, IRON)
-	return kit
-
 static func clinic_stand() -> IndustrialArt:
 	var kit := IndustrialArt.new()
 	kit.box(Vector3(0, -0.087, 0), Vector3(2.09, 0.17, 0.89), IRON, 0.032)

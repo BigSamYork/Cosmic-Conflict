@@ -56,29 +56,13 @@ static func egg_ship(variant: int = 0, distant: bool = false) -> Node3D:
 static func rover() -> Node3D:
 	return SurfaceRig.model("field_rover")
 
+const FieldBurst := preload("res://scripts/field_burst.gd")
+
 static func acid_plume() -> Node3D:
-	var cached: Node3D = VectorArt.cached_model("xylo_acid_plume")
-	if cached != null:
-		return cached
-	var batch := GeometryBatch.new()
-	for i in range(14):
-		var angle: float = i * 2.4
-		var top := Vector3(cos(angle) * 2.6, 8 + i % 4 * 1.8, sin(angle) * 2.6)
-		batch.limb(Vector3(cos(angle) * 1.5, 0, sin(angle) * 1.5), top, 0.15, 0.03, ACID, 5)
-		batch.ellipsoid(top, Vector3(0.22, 0.45, 0.22), ACID, 4, 6)
-	return VectorArt.remember_model("xylo_acid_plume", batch.build())
+	return FieldBurst.new(FieldBurst.Medium.ACID)
 
 static func spore_plume() -> Node3D:
-	var cached: Node3D = VectorArt.cached_model("xylo_spore_plume")
-	if cached != null:
-		return cached
-	var batch := GeometryBatch.new()
-	for i in range(20):
-		var angle: float = i * 2.4
-		var at := Vector3(cos(angle) * 3.8, 2 + i % 5 * 2.5, sin(angle) * 3.8)
-		batch.ellipsoid(at, Vector3(0.25, 0.25, 0.25), LEAF, 4, 6)
-		batch.line(at + Vector3.LEFT * 0.8, at + Vector3.RIGHT * 0.8, LEAF.darkened(0.3))
-	return VectorArt.remember_model("xylo_spore_plume", batch.build())
+	return FieldBurst.new(FieldBurst.Medium.SPORES)
 
 static func sensor() -> Node3D:
 	var cached: Node3D = VectorArt.cached_model("xylo_sensor")

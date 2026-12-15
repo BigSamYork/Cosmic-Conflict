@@ -114,6 +114,11 @@ func write(text: String) -> void:
 		for i in range(1, words.size()):
 			var left := font.get_string_size(" ".join(words.slice(0, i)), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			var right := font.get_string_size(" ".join(words.slice(i)), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-			span = minf(span, maxf(left, right) + 3.0)
+			span = minf(span, maxf(left, right) + size * 0.52)
 	caption.anchor_right = caption.anchor_left + span / maxf(1.0, area.x)
 	caption.text = text
+	# The label rounds word boundaries and bears trailing spaces differently
+	# from the font measurement. Check the shaped result before displaying it.
+	while span < width and caption.get_line_count() > 2:
+		span = minf(width, span + size * 0.5)
+		caption.anchor_right = caption.anchor_left + span / maxf(1.0, area.x)

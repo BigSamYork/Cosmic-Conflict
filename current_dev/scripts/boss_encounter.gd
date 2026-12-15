@@ -7,6 +7,7 @@ signal special_hit(attack_name: String, damage: float)
 const BossAttack := preload("res://scripts/boss_attack.gd")
 const PURSUIT_START := 480.0
 const PURSUIT_TIME_CONSTANT := 9.0
+const BossFooting := preload("res://scripts/boss_footing.gd")
 var rage_stage := 0
 var aggression := 0.0
 var last_armor := -1
@@ -87,26 +88,33 @@ func _ready() -> void:
 		model = CryoArt.hydra() if orbital else CryoArt.bore_mech()
 	else:
 		model = EncounterArt.battleship() if orbital else EncounterArt.siege_runner()
+	var has_gear := not orbital and sector in BossFooting.RUNNING_GEAR
+	if has_gear:
+		BossFooting.articulate(model)
 	add_child(model)
 	if sector == "xylo" and not orbital:
 		for side in [-1.0, 1.0]:
 			var leg: Node3D = XyloArt.goliath_leg()
 			leg.position = Vector3(side * 7.5, -2, -3)
 			leg.scale.x = side
+			BossFooting.articulate(leg)
 			model.add_child(leg)
 			bio_legs.append(leg)
 	elif sector == "thalassa" and not orbital:
 		for side in [-1.0, 1.0]:
 			for fore in [-1.0, 1.0]:
 				var leg := FleetArt.model("tempest_leg", "ground")
-				leg.position = Vector3(side * 12.1, -0.75, -11.4 if fore > 0 else 10.5)
+				leg.position = Vector3(side * 15.8, -0.75, -12.82 if fore > 0 else 5.23)
 				leg.scale = Vector3(side, 1, fore)
+				BossFooting.articulate(leg)
 				model.add_child(leg)
 				tempest_legs.append(leg)
 	if sector == "vespera" and not orbital:
-		for i in range(3):
+		# Two lower races and a high crown leave the central module clear
+		# throughout the tilt of both outer rings.
+		for height: float in [5.6, 9.3, 22.97]:
 			var ring: Node3D = VesperaArt.core_ring()
-			ring.position = Vector3(0, 6 + i * 7, -4)
+			ring.position = Vector3(0, height, -4)
 			model.add_child(ring)
 			core_rings.append(ring)
 	if sector == "cryo" and not orbital:
@@ -129,6 +137,12 @@ func _ready() -> void:
 	collider.shape = hull.mesh.get_meta("pilot_hull")
 	collider.transform = hull.transform
 	body.add_child(collider)
+	if has_gear:
+		for i in [1, 2]:
+			var gear := model.get_child(i) as MeshInstance3D
+			var shoe := CollisionShape3D.new()
+			shoe.shape = gear.mesh.get_meta(&"pilot_hull")
+			body.add_child(shoe)
 	add_child(body)
 	var mounts: Array = ORBITAL_MOUNTS[sector] if orbital else GROUND_MOUNTS[sector]
 	for side in [-1.0, 1.0]:
@@ -349,16 +363,9 @@ func _animate_drive(delta: float) -> void:
 	for i in range(collectors.size()):
 		collectors[i].rotation.y = drive_phase * (0.8 if i == 0 else -0.8)
 		collectors[i].rotation.z = sin(drive_phase * 0.42) * 0.16 + attack_brace * (0.30 if i == 0 else -0.30)
-	for i in range(bio_legs.size()):
-		var side := -1.0 if i == 0 else 1.0
-		var stride := sin(drive_phase * 2.4 + i * PI) * (0.18 + aggression * 0.035)
-		var spread := side * (0.20 * attack_brace + 0.035 * aggression)
-		bio_legs[i].basis = Basis.from_euler(Vector3(stride, 0, spread)).scaled_local(Vector3(side, 1, 1))
-	for i in range(tempest_legs.size()):
-		var stride := sin(drive_phase * 1.7) * (1.0 if i == 0 or i == 3 else -1.0)
-		var mirror := Vector3(-1 if i < 2 else 1, 1, -1 if i % 2 == 0 else 1)
-		var spread := mirror.x * (attack_brace * 0.11 + float(parts[int(i >= 2)].destroyed) * 0.12)
-		tempest_legs[i].basis = Basis.from_euler(Vector3(stride * 0.09, 0, spread)).scaled_local(mirror)
+	if not pursuing and not (bio_legs.is_empty() and tempest_legs.is_empty()):
+		var preview := Transform3D(Basis.IDENTITY, Vector3.UP * 9.5)
+		_step_legs(preview, drive_phase * 5.0)
 	if drill != null:
 		drill.rotation.z = fposmod(drive_phase * 2.8, TAU)
 		drill.position.z = 14.0 - attack_brace * 2.8
@@ -821,6 +828,14 @@ func _update_pursuit() -> void:
 		var flooded_side := int(parts[1].destroyed) - int(parts[0].destroyed)
 		rotate_object_local(Vector3.FORWARD, flooded_side * 0.095)
 	rotate_object_local(Vector3.RIGHT, attack_brace * (0.12 if sector == "xylo" else 0.045))
+	if not orbital and death_time < 0.0 and sector in BossFooting.RUNNING_GEAR:
+		BossFooting.suspension(model, body, sector, ground_course.affine_inverse() * global_transform)
+	elif death_time < 0.0 and not (bio_legs.is_empty() and tempest_legs.is_empty()):
+		_step_legs(ground_course.affine_inverse() * global_transform, distance)
+
+func _step_legs(pose: Transform3D, distance: float) -> void:
+	var marine := not tempest_legs.is_empty()
+	BossFooting.stride(tempest_legs if marine else bio_legs, pose, distance, attack_brace, marine, ocean_age)
 
 func begin_destruction() -> void:
 	if death_time >= 0.0:

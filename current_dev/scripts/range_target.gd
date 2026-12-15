@@ -9,6 +9,8 @@ var destroyed: bool = false
 var phase: float = 0.0
 var guided_lockable: bool = true
 var ground_pilot: Camera3D
+var training_flyby := false
+var trainer: Node3D
 const SCAR_SHADER := preload("res://shaders/impact_scar.gdshader")
 var scar_slot := 0
 var scar_surface: MeshInstance3D
@@ -114,6 +116,12 @@ func _ready() -> void:
 	var hull := create_model()
 	add_child(hull)
 	FleetArt.add_pilot_hull(hull)
+	if training_flyby:
+		trainer = hull
+		# The bank belongs to the artwork. Keep the pilot collision shell
+		# and the targeting box in the original course frame throughout.
+		for body: StaticBody3D in hull.find_children("*", "StaticBody3D", true, false):
+			body.reparent(self)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(6.4, 2.1, 5.5)
@@ -132,6 +140,23 @@ func animate(time: float) -> void:
 			if absf(up.dot(direction)) > 0.999:
 				up = direction.cross(global_basis.x).normalized()
 			global_basis = Basis.looking_at(direction, up)
+	if trainer != null:
+		_bank_trainer(time)
+
+func _bank_trainer(time: float) -> void:
+	# Differentiate the actual rail offsets. Carry a small amount of lead
+	# in the direction of travel and bank into the lateral acceleration.
+	var frame := FlightState.rail_frame(travel).basis
+	var x := time * 0.9 + phase
+	var y := time * 1.2 + phase
+	var velocity := frame * Vector3(1.3 * 0.9 * cos(x), 0.45 * 1.2 * cos(y), 0.0)
+	var lateral := frame.x * (-1.3 * 0.9 * 0.9 * sin(x))
+	var direction := -basis.z
+	var up := frame.y if absf(direction.dot(frame.y)) < 0.999 else frame.x
+	var level := Basis.looking_at(direction, up)
+	var lead := (direction + velocity * 0.058 - level.y * 0.026).normalized()
+	var roll := atan2(lateral.dot(level.x), 4.28)
+	trainer.basis = basis.inverse() * Basis.looking_at(lead, level.y) * Basis(Vector3.FORWARD, roll)
 
 func _animate_rail(time: float) -> void:
 	transform = FlightState.rail_frame(travel)

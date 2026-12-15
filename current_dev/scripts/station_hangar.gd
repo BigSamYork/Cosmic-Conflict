@@ -168,7 +168,6 @@ func _scanner(mount: Node3D, id: String, pivot: Vector3, ratio: float) -> Node3D
 	scanner.scale = Vector3.ONE * ratio
 	scanner.position = pivot
 	mount.add_child(scanner)
-	StageArt.fitting(scanner, "dish_swivel", Fittings.dish_swivel)
 	return scanner
 
 func add_clinic_reeds() -> void:

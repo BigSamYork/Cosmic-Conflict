@@ -571,12 +571,6 @@ func show_market(state: CampaignState, error: String = "") -> void:
 	right_col.add_theme_constant_override("separation", 6)
 	body.add_child(right_col)
 
-	var catalog_items: Array[String] = [
-		"rook", "hawk", "titan", "bastion",
-		"primary", "secondary", "swarm", "emp",
-		"shield", "armor", "cooling", "countermeasures",
-		"tractor", "headlight", "ammo", "flare_reload"
-	]
 	var categories: Dictionary = {
 		"rook": "STARSHIP", "hawk": "STARSHIP", "titan": "BATTLESHIP", "bastion": "BATTLESHIP",
 		"primary": "PRIMARY", "secondary": "ORDNANCE", "swarm": "ORDNANCE", "emp": "ORDNANCE",
@@ -613,7 +607,7 @@ func show_market(state: CampaignState, error: String = "") -> void:
 	grid.add_theme_constant_override("v_separation", 8)
 	right_col.add_child(grid)
 
-	for item: String in catalog_items:
+	for item: String in MarketIcon.ITEMS:
 		var parked := state.parked_ships.has(item)
 		var fitted: bool = item == state.ship or (item == "secondary" and state.secondary) or (item == "tractor" and state.tractor) or (item == "headlight" and state.headlight) or (item == "swarm" and state.swarm_launcher) or (item == "emp" and state.emp_launcher) or (item == "countermeasures" and state.countermeasures)
 		var maximum: bool = (item == "primary" and state.primary_level >= 2) or (item == "shield" and state.shield_level >= 2) or (item == "cooling" and state.heat_sink_level >= 2) or (item == "armor" and state.hull_armor_level >= 2)
@@ -1190,121 +1184,42 @@ func show_debug(god_mode: bool, zero_heat: bool = false, infinite_ammo: bool = f
 		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_add_button(stack, "CLOSE DEBUG PANEL", func() -> void: debug_action.emit("close"))
 
-class SectorIcon extends Control:
-	var sector: String = "ignis"
-	func _draw() -> void:
-		if size.x > 0 and size.y > 0:
-			var sc := minf(size.x / 82.0, size.y / 92.0)
-			draw_set_transform(size * 0.5 - Vector2(41, 46) * sc, 0.0, Vector2.ONE * sc)
-		var tint: Color = SectorCatalog.ACCENTS[sector]
-		var center := Vector2(41, 46)
-		draw_circle(center, 32, tint.darkened(0.78))
-		draw_arc(center, 33, 0, TAU, 48, tint, 2, true)
-		for offset in [-17.0, 0.0, 17.0]:
-			var width: float = sqrt(32 * 32 - offset * offset)
-			draw_line(center + Vector2(-width, offset), center + Vector2(width, offset), tint.darkened(0.3), 1, true)
-		for curve in [-0.5, 0.5]:
-			var points := PackedVector2Array()
-			for i in range(25):
-				var angle: float = PI * i / 24
-				points.append(center + Vector2(sin(angle) * 32 * curve, cos(angle) * 32))
-			draw_polyline(points, tint.darkened(0.2), 1, true)
-		if sector == "cryo":
-			draw_colored_polygon(PackedVector2Array([center + Vector2(-18, -22), center + Vector2(0, -32), center + Vector2(18, -22), center + Vector2(5, -17), center + Vector2(-8, -20)]), tint)
+class CataloguePortrait extends Control:
+	const TILE := 256
 
-class MarketIcon extends Control:
-	var kind: String = "rook"
+	func _init() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func draw_tile(texture: Texture2D, index: int) -> void:
+		if index < 0:
+			return
+		var columns := floori(float(texture.get_width()) / TILE)
+		var cell := Vector2(index % columns, floori(float(index) / columns))
+		var square := Vector2.ONE * minf(size.x, size.y)
+		draw_texture_rect_region(texture, Rect2((size - square) * 0.5, square),
+			Rect2(cell * TILE, Vector2.ONE * TILE))
+
+class SectorIcon extends CataloguePortrait:
+	const WORLDS := preload("res://assets/catalogue/sectors.png")
+	var sector := "ignis"
+
 	func _draw() -> void:
-		if size.x > 0 and size.y > 0:
-			var sc := minf(size.x / 78.0, size.y / 96.0)
-			draw_set_transform(size * 0.5 - Vector2(39, 48) * sc, 0.0, Vector2.ONE * sc)
-		var center := Vector2(39, 48)
-		var points: PackedVector2Array
-		if kind == "titan":
-			# X-wing quad-outrigger Starfury silhouette
-			for side in [-1.0, 1.0]:
-				for tier_y in [-1.0, 1.0]:
-					var p0 := center + Vector2(side * 7.0, tier_y * 6.0)
-					var p1 := center + Vector2(side * 26.0, tier_y * 22.0)
-					draw_line(p0, p1, Color("#ffa65c"), 3.5, true)
-					draw_rect(Rect2(p1 + Vector2(-4.5, -9.0), Vector2(9.0, 18.0)), Color("#263c48"))
-					draw_rect(Rect2(p1 + Vector2(-4.5, -9.0), Vector2(9.0, 18.0)), Color("#70e2e7"), false, 2.0)
-			var pod := PackedVector2Array([
-				center + Vector2(0, -28), center + Vector2(8, -16), center + Vector2(9, 18),
-				center + Vector2(0, 25), center + Vector2(-9, 18), center + Vector2(-8, -16)
-			])
-			draw_colored_polygon(pod, Color("#1c323e"))
-			pod.append(pod[0])
-			draw_polyline(pod, Color("#70e2e7"), 2.0, true)
-			return
-		elif kind == "bastion":
-			var tint := Color("#d3b3ef")
-			draw_rect(Rect2(center + Vector2(-14, -34), Vector2(28, 68)), Color("#263c48"))
-			draw_rect(Rect2(center + Vector2(-14, -34), Vector2(28, 68)), tint, false, 2)
-			for side in [-1, 1]:
-				draw_rect(Rect2(center + Vector2(side * 25 - 6, -17), Vector2(12, 47)), tint, false, 2)
-				for i in range(3):
-					draw_line(center + Vector2(side * 13, -20 + i * 18), center + Vector2(side * 29, -20 + i * 18), Color("#ffa65c"), 3)
-			draw_arc(center, 30, 0, TAU, 24, tint, 1.5, true)
-			return
-		elif kind == "armor":
-			for i in range(3):
-				draw_rect(Rect2(center + Vector2(-24 + i * 6, -23 + i * 8), Vector2(36, 34)), Color("#263c48"))
-				draw_rect(Rect2(center + Vector2(-24 + i * 6, -23 + i * 8), Vector2(36, 34)), Color("#ffa65c"), false, 2)
-			return
-		elif kind == "shield":
-			points = PackedVector2Array([Vector2(-24, -23), Vector2(24, -23), Vector2(20, 7), Vector2(0, 30), Vector2(-20, 7)])
-		elif kind == "primary":
-			for i in range(3):
-				draw_line(center + Vector2(-23, -16 + i * 16), center + Vector2(24, -16 + i * 16), Color("#ffa65c"), 3, true)
-			return
-		elif kind == "cooling":
-			for i in range(5):
-				var x: float = center.x - 24 + i * 12
-				draw_rect(Rect2(x, center.y - 27, 5, 54), Color("#70e2e7"))
-			draw_line(center + Vector2(-30, 0), center + Vector2(30, 0), Color("#ffa65c"), 2)
-			return
-		elif kind == "headlight":
-			var cone := PackedVector2Array([center + Vector2(-24, -8), center + Vector2(28, -28), center + Vector2(28, 28), center + Vector2(-24, 8)])
-			draw_colored_polygon(cone, Color("#70e2e7", 0.25))
-			draw_line(center + Vector2(-24, -8), center + Vector2(28, -28), Color("#70e2e7"), 2, true)
-			draw_line(center + Vector2(-24, 8), center + Vector2(28, 28), Color("#70e2e7"), 2, true)
-			draw_circle(center + Vector2(-22, 0), 9, Color("#ffa65c"))
-			return
-		elif kind == "tractor":
-			for radius in [12.0, 21.0, 30.0]:
-				draw_arc(center, radius, PI * 0.25, PI * 1.75, 20, Color("#70e2e7"), 2, true)
-			draw_circle(center + Vector2(23, 0), 5, Color("#ffa65c"))
-			return
-		elif kind == "swarm":
-			for i in range(3):
-				var x: float = center.x - 20 + i * 20
-				draw_line(Vector2(x, center.y + 23), Vector2(x, center.y - 20), Color("#ffa65c"), 3)
-				draw_polyline(PackedVector2Array([Vector2(x - 6, center.y - 13), Vector2(x, center.y - 24), Vector2(x + 6, center.y - 13)]), Color("#70e2e7"), 2, true)
-			return
-		elif kind == "emp":
-			for radius in [10.0, 20.0, 30.0]:
-				draw_arc(center, radius, 0, TAU, 32, Color("#70e2e7"), 2, true)
-			return
-		elif kind in ["countermeasures", "flare_reload"]:
-			for i in range(3):
-				var at: Vector2 = center + Vector2((i - 1) * 21, -absf(i - 1) * 12)
-				draw_line(at + Vector2(-7, 0), at + Vector2(7, 0), Color("#ffa65c"), 2)
-				draw_line(at + Vector2(0, -7), at + Vector2(0, 7), Color("#ffa65c"), 2)
-				draw_line(at, center + Vector2((i - 1) * 9, 28), Color("#70e2e7"), 2)
-			return
-		elif kind == "secondary" or kind == "ammo":
-			points = PackedVector2Array([Vector2(0, -30), Vector2(11, -12), Vector2(11, 15), Vector2(20, 27), Vector2(-20, 27), Vector2(-11, 15), Vector2(-11, -12)])
-		else:
-			points = PackedVector2Array([Vector2(0, -28), Vector2(30, 25), Vector2(8, 15), Vector2(0, 29), Vector2(-8, 15), Vector2(-30, 25)])
-			if kind == "hawk":
-				for i in range(points.size()):
-					points[i].y *= 0.65
-		for i in range(points.size()):
-			points[i] += center
-		draw_colored_polygon(points, Color("#172c37"))
-		points.append(points[0])
-		draw_polyline(points, Color("#70e2e7"), 2, true)
+		draw_tile(WORLDS, SectorCatalog.AVAILABLE.find(sector))
+
+class MarketIcon extends CataloguePortrait:
+	const MARKET := preload("res://assets/catalogue/market.png")
+	# Row order in the market and the source atlas produced by render_catalogue.gd.
+	const ITEMS: Array[String] = [
+		"rook", "hawk", "titan", "bastion",
+		"primary", "secondary", "swarm", "emp",
+		"shield", "armor", "cooling", "countermeasures",
+		"tractor", "headlight", "ammo", "flare_reload"
+	]
+	var kind := "rook"
+
+	func _draw() -> void:
+		draw_tile(MARKET, ITEMS.find(kind))
 
 func _add_settings(stack: VBoxContainer) -> void:
 	var row := HBoxContainer.new()

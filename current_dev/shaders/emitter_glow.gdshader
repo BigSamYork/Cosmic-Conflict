@@ -31,6 +31,10 @@ void vertex() {
 	if (seated) {
 		// A billboard through a tilted aperture cuts off half the emission.
 		// Keep this flare in the plane of its lens, even while traversing.
+		// At grazing angles the aperture has almost no projected area.
+		vec3 normal = normalize(MODELVIEW_MATRIX[2].xyz);
+		float grazing = abs(dot(normal, source / max(0.001, length(source))));
+		coupling *= smoothstep(0.035, 0.31, grazing);
 		source += normalize(MODELVIEW_MATRIX[0].xyz) * offset.x
 			+ normalize(MODELVIEW_MATRIX[1].xyz) * offset.y;
 	} else {

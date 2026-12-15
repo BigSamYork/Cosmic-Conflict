@@ -59,6 +59,34 @@ func _save_shot(vp: Viewport, filename: String) -> void:
 	if img != null:
 		img.save_png(screenshot_dir.path_join(filename))
 
+func _check_portraits(menu: Control, atlas: Texture2D, keys: Array[String]) -> void:
+	var shown: Array[String] = []
+	for node in menu.find_children("*", "Control", true, false):
+		if node is FlightHUD.MarketIcon:
+			shown.append(node.kind)
+		elif node is FlightHUD.SectorIcon:
+			shown.append(node.sector)
+	check(shown == keys, "All catalogue portraits are in the expected card order")
+	var source := Image.new()
+	var path := atlas.resource_path
+	var decoded := source.load_png_from_buffer(FileAccess.get_file_as_bytes(path))
+	var tile := FlightHUD.CataloguePortrait.TILE
+	var columns := floori(float(source.get_width()) / tile)
+	if decoded != OK or columns == 0 or source.get_size().x * source.get_size().y != keys.size() * tile * tile:
+		check(false, "Catalogue atlas has one square tile per item in " + path)
+		return
+	var unique := {}
+	var gutter := Rect2i(4, 4, tile - 8, tile - 8)
+	for i in keys.size():
+		var cell := Vector2i(i % columns, floori(float(i) / columns))
+		var icon := source.get_region(Rect2i(cell * tile, Vector2i.ONE * tile))
+		var used := icon.get_used_rect()
+		check(used.size.x > tile * 0.5 and used.size.y > tile * 0.5 and gutter.encloses(used),
+			"Catalogue portrait fills its slot with no bleed into adjacent cards for " + keys[i])
+		icon.resize(36, 36, Image.INTERPOLATE_LANCZOS)
+		unique[hash(icon.get_data())] = true
+	check(unique.size() == keys.size(), "Each item has distinctive artwork in " + path)
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size()):
@@ -316,6 +344,7 @@ func _run() -> void:
 			if not game.get_viewport().get_visible_rect().encloses((card as Control).get_global_rect()):
 				all_cards_visible = false
 	check(all_cards_visible, "Every single one of the 16 store cards is fully visible on screen without scrolling")
+	_check_portraits(game.hud.menu, FlightHUD.MarketIcon.MARKET, FlightHUD.MarketIcon.ITEMS)
 
 	var market_btn := _find_button_by_text(game.hud.menu, "ASTRA MARKET")
 	var stats_btn := _find_button_by_text(game.hud.menu, "STATS")
@@ -332,6 +361,7 @@ func _run() -> void:
 		"Stats screen shows pilot performance assessment and Tour vs. Career mission statistics")
 	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()),
 		"Docked Stats screen fits wholly inside 1920x1080")
+	_check_portraits(game.hud.menu, FlightHUD.SectorIcon.WORLDS, SectorCatalog.AVAILABLE)
 	await _save_shot(game.get_viewport(), "06_astra_station_stats_screen.png")
 
 	# Click HANGAR button and verify upper-right navigation bar + live cranes, robots & flight traffic

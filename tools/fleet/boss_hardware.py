@@ -29,7 +29,7 @@ class Hardware(Airframe):
         for i in range(start, len(self.vertices)):
             u, _, v = self.vertices[i]
             d = ((u - x)**2 + (v - z)**2) / radius**2
-            gain = .045 + .955 * max(0, 1-d)**2
+            gain = .045 + .955 * max(0, 1 - d)**2
             if hot:
                 # Amber glass and firebrick absorb blue more strongly than red.
                 self.light_levels[i] = (gain**.42, gain**1.39, gain**3.51)

@@ -5,6 +5,8 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled;
 uniform vec4 exhaust_color = vec4(1.0, 0.17, 0.025, 1.0);
 uniform float flight_age = 0.0;
 uniform int style = 0;
+uniform bool compact = false;
+uniform float power = 1.0;
 varying flat vec3 sample_data;
 
 void vertex() {
@@ -26,14 +28,19 @@ void vertex() {
 	if (style == 2) {
 		width *= 0.63;
 	}
+	if (compact) {
+		// Skirmisher ports produce a short, confined thrust cone. Keep
+		// adjacent optical samples overlapping as the stream pinches off.
+		width *= mix(1.0, 0.19, smoothstep(0.0, 0.97, t));
+	}
 	float radius = width * scale;
 	vec2 q = UV * 2.0 - 1.0;
-	float half_length = radius + projected * (style == 2 ? 0.39 : 0.58);
+	float half_length = radius + projected * (style == 2 && !compact ? 0.39 : 0.58);
 	p.xy += q.x * across * radius + q.y * along * half_length;
 	float end_on = abs(normalize(axis).z);
 	float density = 1.0 / (1.0 + 2.3 * pow(end_on, 5.0));
 	density *= smoothstep(0.4, 2.4, -p.z) * (0.35 + 0.65 * smoothstep(0.0, 0.07, flight_age));
-	sample_data = vec3(t, seed, density);
+	sample_data = vec3(t, seed, density * power);
 	POSITION = PROJECTION_MATRIX * vec4(p, 1.0);
 }
 

@@ -10,6 +10,8 @@ from flight_geometry import Airframe
 class Organism(Airframe):
     """Keep every tissue in the low, non-metallic part of the finish atlas."""
 
+    organic = True
+
     def __init__(self, name):
         super().__init__(name, "hive")
         self.pigments = {}

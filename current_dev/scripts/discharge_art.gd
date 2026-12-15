@@ -2,7 +2,7 @@ extends RefCounted
 
 # The visual segments run from local zero to -Z. Collision and timing are
 # owned by the caller. Only the centreline is clipped by the renderer.
-enum Shape { BEAM, GUIDE, TRAIL, TRACER, TETHER }
+enum Shape { BEAM, GUIDE, TRAIL, TRACER, TETHER, GATE, PILOT }
 enum Spectrum { HEAT, FROST, PRISM, ACID, ION, SOLAR }
 enum Wave { EMP, MINERAL, REACTOR }
 
@@ -14,6 +14,7 @@ const SPECTRA := {
 }
 
 static var segment_mesh: Mesh
+static var gate_mesh: Mesh
 static var source_mesh: QuadMesh
 static var wave_mesh: SphereMesh
 static var dust_mesh: MultiMesh
@@ -55,6 +56,22 @@ static func channel(tint: Color, radius: float, shape := Shape.BEAM, spectrum :=
 		lobe.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 1))
 		result.add_child(lobe)
 	return result
+
+# All eleven lanes share one transform and one draw per bank. The
+# propagation shader reconstructs each emitter from its local Y offset.
+static func gate_bank(tint: Color, radius: float, pilot: bool) -> MeshInstance3D:
+	if gate_mesh == null:
+		var points := PackedVector3Array()
+		for i in 11:
+			var start := Vector3.UP * (-8.0 + 2.0 * i)
+			points.append(start)
+			points.append(start + Vector3.FORWARD)
+		var rows := VectorArt.lines(points, Color.WHITE)
+		gate_mesh = rows.mesh
+		rows.free()
+	var bank := channel(tint, radius, Shape.PILOT if pilot else Shape.GATE)
+	bank.mesh = gate_mesh
+	return bank
 
 static func glow(tint: Color, radius: float, flare := 0.0, axial := false, seated := false) -> MeshInstance3D:
 	if source_mesh == null:
@@ -129,11 +146,10 @@ static func charge(pair: Node3D, fraction: float) -> void:
 
 static func drive(surface: GeometryInstance3D, age: float, intensity: float) -> void:
 	var material := surface.material_override as ShaderMaterial
-	if material != null and (material.shader == LIGHT or material.shader == BEAM):
-		material.set_shader_parameter(&"exposure", Vector2(age, intensity))
+	if material.shader == PrimaryArt.SHADER:
+		PrimaryArt.fade(surface, material.get_shader_parameter(&"level"), intensity)
 	else:
-		# Primary bolts share the current quality preset.
-		surface.set_instance_shader_parameter(&"exposure", Vector2(age, intensity))
+		material.set_shader_parameter(&"exposure", Vector2(age, intensity))
 
 static func drive_beam(beam: GeometryInstance3D, age: float, intensity: float) -> void:
 	drive(beam, age, intensity)

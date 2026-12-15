@@ -19,6 +19,7 @@ const CRATERS := [
 static var _centers: Dictionary[int, PackedVector3Array] = {}
 static var _rim_cutoffs := PackedFloat64Array()
 static var _profiles := {}
+static var _impact_profiles := {}
 static var _shards := {}
 static var _strata := FastNoiseLite.new()
 
@@ -144,6 +145,20 @@ static func create(variant: int, tint: Color, distant := false, icy := false, ki
 	for mesh: ArrayMesh in _profiles[shape]:
 		_add_surface(result, mesh, material)
 	return VectorArt.remember_model(key, result)
+
+# A descending rock has one thermal material across both its exposed
+# fracture crests and weathered shell. Reuse the same contiguous topology.
+static func impact_mesh(variant: int) -> ArrayMesh:
+	var shape := Vector3i(variant, 0, VectorArt.graphics_quality)
+	if not _impact_profiles.has(shape):
+		if not _profiles.has(shape):
+			_profiles[shape] = _profile(variant, false, shape.z)
+		var skin: ArrayMesh = _profiles[shape][0]
+		var crest: ArrayMesh = _profiles[shape][1]
+		var indices: PackedInt32Array = skin.get_meta(&"fragment_indices").duplicate()
+		indices.append_array(crest.get_meta(&"fragment_indices"))
+		_impact_profiles[shape] = _stone_mesh(skin.surface_get_arrays(0), indices)
+	return _impact_profiles[shape]
 
 static func material_for(variant: int, tint: Color, icy: bool, kind: int, fading := false) -> ShaderMaterial:
 	var material := ShaderMaterial.new()

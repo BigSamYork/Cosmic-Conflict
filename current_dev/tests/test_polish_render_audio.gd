@@ -243,6 +243,23 @@ func verify_cabin_signal(game: Node3D) -> void:
 	await capture(game, "inside-trace")
 	game._process(1.0)
 	check(not signal_fx.visible and not signal_fx.player.playing and game.music.interruption_gain == 1, "Canopy clears and the normal music mix returns")
+	signal_fx.intercept("ignis_ground_arrival", 0.52, false)
+	var prior := 0.15
+	var continuous := true
+	for tick in 37:
+		signal_fx.advance(1.0 / 60.0, false)
+		var zoom: float = signal_fx.ink.get_shader_parameter("approach")
+		continuous = continuous and zoom >= prior and zoom - prior < 0.056
+		prior = zoom
+	check(continuous and prior > 0.93 and prior < 0.96, "The shutter approaches smoothly through both mechanical catches")
+	signal_fx.advance(0.08, false)
+	await capture(game, "relay-shutter")
+	var age_on_hold: float = signal_fx.age
+	signal_fx.advance(0.31, true)
+	check(not signal_fx.visible and signal_fx.age == age_on_hold, "Pausing leaves the aperture and its clock together")
+	signal_fx.advance(0.31, false)
+	signal_fx.cancel()
+	check(not signal_fx.visible and not signal_fx.running and signal_fx.score_gain == 1, "Cancellation clears the lens and restores the music")
 
 func finish_recording(player: AudioStreamPlayer) -> void:
 	if player.playing:

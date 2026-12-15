@@ -119,7 +119,7 @@ static func model(id: String, folder: String = "fleet") -> Node3D:
 	# Reserve the limited GLES instance buffer for meshes that actually need
 	# independent state (cloaking, breathing, damage, landing and navigation).
 	var shell := id in ["bio_titan", "bio_titan_sealed", "titan_leg", "leviathan", "leviathan_sealed",
-			"boss_organ_body", "boss_spore", "boss_membrane"]
+			"boss_organ_body", "boss_spore", "boss_membrane", "boss_heart"]
 	if id in ["mount_xylo", "spitter", "insect"]:
 		hull.material_override = limb
 	elif id in ["hive_flight_leg", "living_spore_round"]:

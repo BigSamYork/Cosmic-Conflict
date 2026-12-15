@@ -5,9 +5,11 @@ enum Style { JET, FROST, SPORE }
 const Discharge := preload("res://scripts/discharge_art.gd")
 static var sprites: MultiMesh
 var emission := ShaderMaterial.new()
+var compact := false
 
 # Local zero is the emitting surface. Positive Z is the downstream axis.
-func mount(body: Node3D, tint: Color, style := Style.JET) -> void:
+func mount(body: Node3D, tint: Color, style := Style.JET, confined := false) -> void:
+	compact = confined
 	emission.shader = preload("res://shaders/engine_wake.gdshader")
 	if sprites == null:
 		sprites = MultiMesh.new()
@@ -25,9 +27,12 @@ func mount(body: Node3D, tint: Color, style := Style.JET) -> void:
 	body.add_child(self)
 	emission.set_shader_parameter(&"exhaust_color", Discharge.linear(tint))
 	emission.set_shader_parameter(&"style", style)
+	emission.set_shader_parameter(&"compact", compact)
 	visible = not PrimaryArt.reduced
 
-func advance(age: float) -> void:
+func advance(age: float, power := 1.0) -> void:
 	visible = not PrimaryArt.reduced
 	if visible:
 		emission.set_shader_parameter(&"flight_age", age)
+		if compact:
+			emission.set_shader_parameter(&"power", power)

@@ -54,7 +54,7 @@ func verify_effects() -> void:
 			active_pixels += int(active.get_pixel(x, y).v > 0.5)
 		for x in range(928, 992):
 			center_pixels += int(active.get_pixel(x, y).v > 0.1)
-	check(active_pixels > warning_pixels * 1.25, "Active gate beams are visibly fuller than their dashed warning (%d vs %d pixels)" % [active_pixels, warning_pixels])
+	check(active_pixels > warning_pixels * 1.25, "Active gate beams are visibly fuller than their pulsing warning (%d vs %d pixels)" % [active_pixels, warning_pixels])
 	check(center_pixels == 0, "The rendered gate leaves a genuinely empty central flight opening")
 	gate.queue_free()
 	await process_frame

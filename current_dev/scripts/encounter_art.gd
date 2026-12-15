@@ -1,6 +1,7 @@
 class_name EncounterArt
 extends RefCounted
 
+const FieldBurst := preload("res://scripts/field_burst.gd")
 const HULL := Color("#829aa4")
 const TRIM := Color("#536b77")
 const GOLD := Color("#d49c60")
@@ -12,21 +13,7 @@ static func warm_cache() -> void:
 		model.free()
 
 static func heat_plume() -> Node3D:
-	var cached: Node3D = VectorArt.cached_model("ignis_heat_plume")
-	if cached != null:
-		return cached
-	var batch := GeometryBatch.new()
-	for blade in range(8):
-		var angle: float = blade * TAU / 8
-		for section in range(6):
-			var a: float = section / 6.0
-			var b: float = (section + 1) / 6.0
-			var start := Vector3(cos(angle) * (0.7 + (1 - a) * 1.5), a, sin(angle) * (0.7 + (1 - a) * 1.5))
-			var end := Vector3(cos(angle + 0.18 * sin(section + blade)) * (0.7 + (1 - b) * 1.5), b, sin(angle + 0.18 * sin(section + blade)) * (0.7 + (1 - b) * 1.5))
-			var edge := Vector3(-sin(angle), 0, cos(angle)) * (0.45 - a * 0.3)
-			batch.surface(PackedVector3Array([start - edge, start + edge, end + edge * 0.6, end - edge * 0.6]), PackedInt32Array([0, 1, 2, 0, 2, 3]), Color("#d84c25") if blade % 2 == 0 else Color("#ff9d38"))
-			batch.line(start, end, Color("#ffd986"))
-	return VectorArt.remember_model("ignis_heat_plume", batch.build())
+	return FieldBurst.new(FieldBurst.Medium.FIRE)
 
 static func thermal_emitter() -> Node3D:
 	return FleetArt.model("boss_thermal_lens")
@@ -40,9 +27,11 @@ static func pirate_skirmisher() -> Node3D:
 static func radar_dish(biological: bool = false) -> Node3D:
 	return FleetArt.model("sensory_fan" if biological else "survey_dish", "ground")
 
-static func radar_mast(height: float, biological: bool) -> Node3D:
+static func radar_mast(height: float, biological: bool, foot := 0.0) -> Node3D:
 	var mast := FleetArt.model("sensory_stalk" if biological else "radar_pedestal", "ground")
-	mast.scale.y = (height - 2.35) / 8.0
+	mast.position.y = foot
+	# Keep the cap under the rotating collar, even on the longer boss masts.
+	mast.scale.y = (height - 1.95 - foot) / 8.68 if biological else (height - 2.35 - foot) / 8.0
 	return mast
 
 static func missile_turret() -> Node3D:

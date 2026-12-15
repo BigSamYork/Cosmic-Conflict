@@ -18,22 +18,7 @@ mat2 turn(float a) {
 	return mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)));
 }
 
-float hash(vec3 p) {
-	p = fract(p * vec3(0.1031, 0.1030, 0.0973));
-	p += dot(p, p.yxz + 33.33);
-	return fract((p.x + p.y) * p.z);
-}
-
-float tissue(vec3 p) {
-	vec3 cell = floor(p);
-	vec3 f = fract(p);
-	f *= f * (3.0 - 2.0 * f);
-	vec4 base = vec4(hash(cell), hash(cell + vec3(0, 1, 0)), hash(cell + vec3(0, 0, 1)), hash(cell + vec3(0, 1, 1)));
-	cell.x += 1.0;
-	vec4 next = vec4(hash(cell), hash(cell + vec3(0, 1, 0)), hash(cell + vec3(0, 0, 1)), hash(cell + vec3(0, 1, 1)));
-	vec4 x = mix(base, next, f.x);
-	return mix(mix(x.x, x.y, f.y), mix(x.z, x.w, f.y), f.z);
-}
+#include "canopy_tissue.gdshaderinc"
 
 void vertex() {
 	skin_position = VERTEX;
@@ -41,7 +26,7 @@ void vertex() {
 	float flank = sign(VERTEX.x);
 	float tension = jaw.y - jaw.z;
 	float pad = 0.0;
-	float brace = smoothstep(0.58,1.39,abs(VERTEX.x));
+	float brace = smoothstep(0.27,1.58,abs(VERTEX.x));
 	float radius = length((VERTEX.xy-vec2(0,0.05))/vec2(1.0,1.65));
 	tooth = 0.0;
 	sucker = 0.0;
@@ -53,28 +38,30 @@ void vertex() {
 		vec4 pose = legs[clamp(int(row)+(flank>0.0?4:0),0,7)];
 		float shoulder = smoothstep(0.0,0.28,u);
 		float wrist = smoothstep(0.27,0.58,u);
-		pad = smoothstep(0.49,0.74,u);
+		pad = mix(smoothstep(0.075,0.755,u),smoothstep(0.35,0.744,u),0.32);
 		sucker = smoothstep(0.71,0.97,u);
 		vec2 elbow = vec2(flank*(1.08+0.027*row),0.06);
 		vec2 root = vec2(flank*0.75,0.0);
 		mat2 bend = turn(flank * wrist * (pose.x*1.54 - pose.w*1.23));
 		mat2 fold = turn(-flank * shoulder * (pose.x*1.36 + pose.w*0.73));
+		// The model is sculpted in its sealed position, with every bent
+		// cross-section normal to its own tendon. Lift it to fold the limb.
+		VERTEX.z -= pad*0.37*(1.0-pose.y*(1.0-pose.w));
 		VERTEX.xz = elbow + bend*(VERTEX.xz-elbow);
 		VERTEX.xz = root + fold*(VERTEX.xz-root);
 		NORMAL.xz = fold*bend*NORMAL.xz;
-		float load = shoulder*(1.0-pad);
-		VERTEX += load*pose.z*vec3(-flank*0.099,0.153,-0.21);
+		float load = sin(PI*clamp(u/0.77,0.0,1.0));
+		VERTEX += load*load*pose.z*vec3(-flank*0.071,0.128,-0.123);
 		VERTEX.y += shoulder*(1.5-row)*(pose.x*0.22+pose.w*0.31);
-		VERTEX.z += pad*0.37*pose.y*(1.0-pose.w);
 		brace = mix(brace,1.0,pad);
 	} else if (tag > 0.56 && tag < 0.76) {
 		float section = smoothstep(0.60,0.74,tag);
 		float wave = sin(grip_age*4.8 - 4.1*section);
-		float flick = activity*(0.25*wave + 0.47*compression + 0.18*tension);
-		mat2 curl = turn(smoothstep(0.60,0.66,tag)*wide_grip*1.04+section*flick);
+		float flick = activity*(0.18*wave + 0.39*compression + 0.14*tension);
+		mat2 curl = turn(smoothstep(0.60,0.66,tag)*wide_grip*0.69+section*flick);
 		vec2 pivot = vec2(0.0,-1.08);
 		VERTEX.xy = pivot + curl*(VERTEX.xy-pivot);
-		VERTEX.z += section*(0.17+0.13*wave*activity);
+		VERTEX.z += section*(0.22+0.094*wave*activity);
 		NORMAL.xy = curl*NORMAL.xy;
 	} else if (tag > 0.77) {
 		tooth = clamp((tag-0.8)/0.17,0.0,1.0);
@@ -110,52 +97,55 @@ void fragment() {
 	float angle = atan(axis.y,axis.x+0.00001);
 	float r = length(axis);
 	float mottle = tissue(p*5.2);
-	float grain = tissue(p*71.0);
-	float flow = tissue(vec3(p.x*5.0,p.y*12.0,p.z*7.0)+mottle);
-	float capillary = tissue(p*vec3(9,16,13)+flow*2.0);
-	float vein = 1.0-smoothstep(0.01,0.076,abs(capillary-0.51));
-	float grooves = sin(28.0*angle + r*4.0 + flow*3.2);
-	float striae = pow(0.5+0.5*grooves,6.0);
-	float underside = smoothstep(-0.08,0.32,p.z);
-	float mouth = (1.0-smoothstep(0.24,0.51,r))*underside;
-	// Cool, oil-dark skin thins to warm flesh at the throat. All pigment
-	// and the capillary network run through the webbing in rest space.
-	vec3 skin = mix(vec3(0.014,0.017,0.036),vec3(0.155,0.066,0.088),mottle);
-	skin = mix(skin,vec3(0.35,0.137,0.091),0.49*underside);
-	skin *= 0.36+0.66*flow+0.37*grain+0.23*striae;
-	skin *= 1.0-0.43*smoothstep(0.69,0.87,grain);
-	// A compression band follows each actual contact surface.
-	skin = mix(skin,vec3(0.41,0.139,0.102),0.78*sin(sucker*PI));
-	skin *= 1.0-0.68*smoothstep(0.61,0.98,sucker);
-	skin *= mix(vec3(1.0),vec3(0.45,0.22,0.34),vein*0.57);
-	float throat = smoothstep(0.105,0.31,r);
-	vec3 lining = mix(vec3(0.006,0.0007,0.003),vec3(0.39,0.042,0.047),throat);
-	lining *= 0.47+0.55*flow+0.24*grooves;
-	skin = mix(skin,lining,mouth);
-	float enamel = smoothstep(0.11,0.91,tooth);
-	skin = mix(skin,vec3(0.92,0.63,0.38),enamel);
-	// Capillaries light in sequence as the feeding wave travels outward.
-	float blood = pow(0.5+0.5*cos(grip_age*4.8-r*8.0+p.y*1.9),4.0);
-	float vascular = smoothstep(0.32,0.61,r)*(1.0-smoothstep(1.38,1.72,r));
-	float branch = smoothstep(0.47,0.77,flow)*(0.13+0.87*vein);
-	vec3 emission = mix(vec3(0.014,0.47,0.39),vec3(0.86,0.11,0.026),jaw.y);
-	emission *= vascular*branch*(0.39+blood*1.69);
+	float flow = tissue(p*vec3(5.0,11.5,7.0)+mottle);
+	float capillary = tissue(p*vec3(12,18,15)+flow*2.0);
+	float grain = tissue(p*97.0+flow);
+	float detail = 1.0-smoothstep(0.006,0.025,length(fwidth(p)));
+	float vein = 1.0-smoothstep(0.007,0.053,abs(capillary-0.51));
+	float pleat = 0.5+0.5*sin(32.0*angle+9.0*r+flow*4.4);
+	float ridge = pow(pleat,5.0)*smoothstep(0.09,0.29,r);
+	float underside = smoothstep(-0.075,0.31,p.z);
+	float mouth = (1.0-smoothstep(0.24,0.49,r))*underside;
+	float tooth_tip = smoothstep(0.12,0.89,tooth);
+	float throat = smoothstep(0.084,0.34,r);
+	float rim = sin(sucker*PI);
+
+	// Baked occlusion at the arm roots and palate. A pressure wave drains
+	// colour from the stretched membranes, leaving darker branching vessels.
+	float occlusion = clamp(2.73*COLOR.r,0.42,1.0);
+	float pulse = pow(0.5+0.5*cos(grip_age*4.8-r*8.0+p.y*1.9),3.0);
+	float blood = smoothstep(0.16,0.55,r)*(0.29+0.71*flow);
+	vec3 skin = mix(vec3(0.025,0.017,0.033),vec3(0.248,0.076,0.066),mottle);
+	skin = mix(skin,vec3(0.29,0.098,0.064),0.49*underside);
+	skin *= 0.73+0.51*flow+0.29*(grain-0.5)*detail+0.139*ridge;
+	skin *= mix(vec3(1.0),vec3(0.47,0.27,0.46),blood*vein*(0.26+pulse*0.47));
+	skin.r += blood*(0.038*pulse+0.035*jaw.y);
+	skin = mix(skin,vec3(0.376,0.143,0.086),0.71*rim);
+	skin *= 1.0-0.67*smoothstep(0.69,0.98,sucker);
+	vec3 lining = mix(vec3(0.008,0.0009,0.002),vec3(0.338,0.048,0.049),throat);
+	skin = mix(skin,lining*(0.55+0.52*flow+0.18*pleat),mouth);
+	skin = mix(skin,vec3(0.73,0.487,0.268)*(0.54+flow*0.61+0.25*tooth_tip),tooth_tip);
+
+	// Deformation changes the facet normal at the glass. Blend it into the
+	// smoother mantle, then add microscopic pores and raised wet folds.
 	vec3 n = normalize(NORMAL);
 	if (dot(n,VIEW)<0.0) { n = -n; }
-	// Let the highlights follow the stretching membrane and flattened pads.
-	vec3 facet = normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
-	n = normalize(mix(n,dot(facet,VIEW)<0.0 ? -facet : facet,0.33));
+	vec3 facet = cross(dFdx(VERTEX),dFdy(VERTEX));
+	facet *= inversesqrt(max(dot(facet,facet),1e-18));
+	n = normalize(mix(n,dot(facet,VIEW)<0.0 ? -facet : facet,0.29+0.41*rim));
+	float relief = 0.0028*flow+0.00086*ridge+(0.0012*grain+0.00045*vein)*detail;
+	n = skin_normal(VERTEX, n, relief*0.35);
 	vec3 key = normalize(vec3(-0.48,0.69,0.61));
-	float film = tissue(p*vec3(34,5,16)+vec3(0,grip_age*0.26,0));
-	vec3 polish = normalize(n+0.107*vec3(film-0.5,grain-0.5,0.0));
-	vec3 reflection = reflect(-normalize(VIEW),polish);
-	float strip = exp(-41.0*abs(reflection.y-0.51+reflection.x*0.22))*smoothstep(-0.4,0.28,reflection.z);
-	float edge = pow(1.0-clamp(dot(polish,normalize(VIEW)),0.0,1.0),3.6);
-	float wet = pow(max(0.0,dot(polish,normalize(key+VIEW))),43.0)*(0.4+0.74*film);
-	vec3 color = skin*(0.26+0.96*max(0.0,dot(n,key)));
-	float backlight = pow(max(0.0,dot(n,normalize(vec3(0.82,-0.42,0.33)))),3.0);
-	color += skin*vec3(1.38,0.28,0.21)*backlight;
-	color += (vec3(0.98,0.79,0.65)*wet*0.62+vec3(0.36,0.77,0.91)*(strip*0.43+edge*0.24))*smoothstep(0.09,0.31,r);
-	color += emission + enamel*vec3(0.18,0.087,0.041);
+	vec3 reflection = reflect(-VIEW,n);
+	float strip = exp(-28.0*abs(reflection.y-0.51+reflection.x*0.22))*smoothstep(-0.4,0.28,reflection.z);
+	float edge = pow(1.0-clamp(dot(n,VIEW),0.0,1.0),3.7);
+	float film = min(1.0,0.26*flow+0.18*underside+0.34*mouth+0.49*rim+0.43*tooth_tip);
+	float wet = pow(max(0.0,dot(n,normalize(key+VIEW))),mix(29.0,87.0,film));
+	vec3 color = skin*(0.28+0.94*max(0.0,dot(n,key)));
+	float scatter = pow(max(0.0,dot(n,normalize(vec3(0.82,-0.42,0.33)))),3.0);
+	color += skin*vec3(0.95,0.37,0.24)*scatter*(1.0-0.69*mouth);
+	vec3 highlight = vec3(0.91,0.84,0.76)*wet*0.45+vec3(0.56,0.74,0.79)*(strip*0.22+edge*0.19);
+	color += highlight*(0.22+film)*smoothstep(0.073,0.31,r);
+	color *= occlusion;
 	ALBEDO = OUTPUT_IS_SRGB ? pow(color,vec3(1.0/2.2)) : color;
 }

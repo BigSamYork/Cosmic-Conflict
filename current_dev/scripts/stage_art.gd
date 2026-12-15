@@ -88,21 +88,37 @@ static func robot_arm(parent: Node3D, raised: bool, tool := false) -> Node3D:
 	arm.rod(Vector3.RIGHT * 0.125, Vector3.RIGHT * 0.164, 0.115, amber, IndustrialArt.PAINT, 16)
 	arm.rod(Vector3.ZERO, elbow, 0.11, IndustrialArt.ALLOY, IndustrialArt.STEEL, 12, 0.078)
 	arm.rod(elbow - Vector3.RIGHT * 0.118, elbow + Vector3.RIGHT * 0.118, 0.116, IndustrialArt.IRON)
-	arm.rod(elbow, wrist, 0.10, amber, IndustrialArt.PAINT, 12, 0.069)
-	arm.rod(wrist - hand_axis * 0.075, wrist + hand_axis * 0.05, 0.077, IndustrialArt.SEAL)
-	arm.cable([Vector3(-0.03, 0, 0), elbow + Vector3(0.1, -0.112, 0.042), elbow + Vector3(0.094, 0, -0.10), wrist], 0.022)
-	arm.oval(wrist + hand_axis * 0.09, Vector3(0.098, 0.060, 0.106), IndustrialArt.IRON, IndustrialArt.STEEL, IndustrialArt._frame(hand_axis))
-	for i in 4:
-		var finger := wrist + hand_axis * 0.14 + Vector3.RIGHT * (i - 1.5) * 0.044
-		var knuckle := finger + hand_axis * (0.072 - 0.004 * absf(i - 1.0))
-		arm.rod(finger, knuckle, 0.022, IndustrialArt.ALLOY)
-		arm.rod(knuckle, knuckle + hand_axis * 0.051 + Vector3.FORWARD * 0.022, 0.019, IndustrialArt.IRON)
-	arm.rod(wrist - Vector3(0.05, 0, 0), wrist + hand_axis * 0.17 - Vector3(0.11, 0, 0.05), 0.033, IndustrialArt.IRON)
-	if tool:
-		arm.rod(wrist + hand_axis * 0.11, wrist + hand_axis * 0.37, 0.048, IndustrialArt.ALLOY)
-		arm.rod(wrist + hand_axis * 0.36, wrist + hand_axis * 0.49, 0.034, Color("#a67550"), IndustrialArt.STEEL, 10, 0.014)
-		shoulder.set_meta("tip", wrist + hand_axis * 0.49)
+	arm.cable([Vector3(-0.03, 0, 0), elbow + Vector3(0.1, -0.112, 0.042), elbow + Vector3(0.094, 0, -0.10)], 0.022)
 	shoulder.add_child(arm.instance())
+
+	var forearm := Node3D.new()
+	forearm.name = "Forearm"
+	forearm.position = elbow
+	shoulder.add_child(forearm)
+	var span := wrist - elbow
+	var cuff := IndustrialArt.new()
+	cuff.rod(Vector3.ZERO, span, 0.10, amber, IndustrialArt.PAINT, 12, 0.069)
+	cuff.rod(span - hand_axis * 0.075, span + hand_axis * 0.05, 0.077, IndustrialArt.SEAL)
+	cuff.cable([Vector3(0.094, 0, -0.046), span * 0.56 + Vector3(0.101, 0, 0), span], 0.022)
+	forearm.add_child(cuff.instance())
+
+	var palm := Node3D.new()
+	palm.name = "Palm"
+	palm.position = span
+	forearm.add_child(palm)
+	var grip := IndustrialArt.new()
+	grip.oval(hand_axis * 0.09, Vector3(0.098, 0.060, 0.106), IndustrialArt.IRON, IndustrialArt.STEEL, IndustrialArt._frame(hand_axis))
+	for i in 4:
+		var finger := hand_axis * 0.14 + Vector3.RIGHT * (i - 1.5) * 0.044
+		var knuckle := finger + hand_axis * (0.072 - 0.004 * absf(i - 1.0))
+		grip.rod(finger, knuckle, 0.022, IndustrialArt.ALLOY)
+		grip.rod(knuckle, knuckle + hand_axis * 0.051 + Vector3.FORWARD * 0.022, 0.019, IndustrialArt.IRON)
+	grip.rod(Vector3.LEFT * 0.05, hand_axis * 0.17 - Vector3(0.11, 0, 0.05), 0.033, IndustrialArt.IRON)
+	if tool:
+		grip.rod(hand_axis * 0.11, hand_axis * 0.37, 0.048, IndustrialArt.ALLOY)
+		grip.rod(hand_axis * 0.36, hand_axis * 0.49, 0.034, Color("#a67550"), IndustrialArt.STEEL, 10, 0.014)
+		shoulder.set_meta("tip", wrist + hand_axis * 0.49)
+	palm.add_child(grip.instance())
 	return shoulder
 
 static func planter() -> IndustrialArt:

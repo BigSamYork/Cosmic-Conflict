@@ -77,7 +77,7 @@ static func hoop(radius: float, rim: float, jackpot: bool) -> Node3D:
 			art.box(at, Vector3(0.316, 0.315, 0.459), Color("#287151"), 0.035, mount)
 			for side: float in [-1.0, 1.0]:
 				var p := at + side * Vector3.BACK * 0.23
-				art.rod(p, p + side * Vector3.BACK * 0.027, 0.115, GASKET, Art.FRAME, 12)
+				art.rod(p - side * Vector3.BACK * 0.011, p + side * Vector3.BACK * 0.027, 0.115, GASKET, Art.FRAME, 12)
 				art.rod(p + side * Vector3.BACK * 0.024, p + side * Vector3.BACK * 0.043,
 					0.087, AMBER if jackpot else SERVICE, Art.LIGHT, 12, 0.074)
 		else:

@@ -263,6 +263,14 @@ func _run() -> void:
 	for cue_idx in range(CompletionSequence.CUES.size()):
 		var shot_name := String(CompletionSequence.CUES[cue_idx]["shot"])
 		comp._update_frame(1.1)
+		var line: String = CompletionSequence.CUES[cue_idx]["text"]
+		var lines_ok := " ".join(comp.caption_pages) == line
+		for page in comp.caption_pages:
+			comp.get_node("Overlay").write(page)
+			lines_ok = lines_ok and (comp.get_node("Overlay/Caption") as Label).get_line_count() <= 2
+		if comp.caption_page >= 0:
+			comp.get_node("Overlay").write(comp.caption_pages[comp.caption_page])
+		check(lines_ok, "Complete caption fits in at most two rows for each page of " + shot_name)
 		if not seen_shots.has(shot_name):
 			seen_shots.append(shot_name)
 			await _save_shot(root, "v22_07_completion_%s.png" % shot_name)
@@ -270,12 +278,62 @@ func _run() -> void:
 			comp._next_cue()
 	check(seen_shots == ["armada", "flyby", "touchdown", "promenade"],
 		"Photorealistic completion sequence stages all four happy-ending shots: " + str(seen_shots))
+	check_reunion(comp.stage)
+	comp.hull.stop()
+	comp.score.stop()
+	await create_timer(0.16).timeout
 	comp.free()
 	VectorArt.set_graphics_quality(1)
 	await process_frame
 
 	print("FLEET_HANGAR_COMPLETION_FAILURES=", failures)
 	quit(failures)
+
+func check_reunion(stage: CompletionStage) -> void:
+	var plates := FleetArt.mesh_for("landing_gear", "ground").get_aabb()
+	for id: String in CampaignState.SHIPS:
+		stage.player_hull = id
+		stage.stage("armada")
+		var visible := stage.wingmen.size() == 6
+		var ships: Array[Node3D] = [stage.flagship, stage.hero_ship]
+		ships.append_array(stage.wingmen)
+		for tick in 24:
+			if tick > 0:
+				stage.advance(11.18 / 23.0)
+			for ship in ships:
+				visible = visible and stage.camera.is_position_in_frustum(ship.global_position)
+		check(visible, "All six convoys and the escort are framed for both cues with " + id)
+		stage.stage("flyby")
+		stage.advance(6.09)
+		check(stage.hero_ship.position.z > -140 and stage.camera.position.z > -140 and stage.wingmen.size() == 3,
+			"The honor flight stays outside the terminal on the last frame with " + id)
+		stage.stage("touchdown")
+		var last := INF
+		var clearance_ok := true
+		var hull_box := FleetArt.mesh_for(id).get_aabb()
+		for tick in 67:
+			if tick > 0:
+				stage.advance(0.1)
+			var tread := stage.landing_gear.global_transform * plates
+			var body := stage.hero_ship.global_transform * hull_box
+			clearance_ok = clearance_ok and tread.position.y >= -0.001 and tread.position.y <= last + 0.001
+			clearance_ok = clearance_ok and body.position.y > 0 and body.end.z < stage.dock_guest.position.z - 1.0
+			last = tread.position.y
+		check(clearance_ok and absf(last) < 0.001, id + " settles on its gear and stays behind the pedestrian line")
+		check(stage.palm.get_parent() == stage.forearm and stage.forearm.get_parent() == stage.humanoid_wave_arm
+				and stage.humanoid_wave_arm.get_parent() == stage.humanoid_greeter,
+				"Greeter hand, forearm and shoulder stay linked")
+	stage.stage("promenade")
+	check(stage.set_pieces.has_node("PressureGlazing"), "The gallery has a glazed outer wall")
+	var positions := PackedVector3Array()
+	for ship in stage.promenade_ships:
+		positions.append(ship.position)
+	stage.advance(7.89)
+	for i in positions.size():
+		var ship := stage.promenade_ships[i]
+		var direction := (ship.position - positions[i]).normalized()
+		check(direction.dot(-ship.basis.z.normalized()) > 0.999 and ship.position.z < -30,
+			"Flypast follows the nose and stays outside the glass")
 
 func check(condition: bool, description: String) -> void:
 	if condition:

@@ -68,6 +68,16 @@ func run() -> void:
 		drone.collision_layer = 0
 	var target: RangeTarget = game.targets[0]
 	game.camera.position = Vector3(22, 17, -60)
+	var course := FlightState.rail_frame(target.travel)
+	var trainer_shell := target.find_children("*", "StaticBody3D", true, false)[0] as StaticBody3D
+	for sign_x: float in [-1.0, 1.0]:
+		var at := (sign_x * PI * 0.5 - target.phase) / 0.9
+		target.animate(at)
+		var model_up := target.trainer.global_basis.y
+		var pos := course * Vector3(target.lane.x + sign_x * 1.3, target.lane.y + sin(at * 1.2 + target.phase) * 0.45, 0)
+		check(target.global_position.is_equal_approx(pos) and trainer_shell.global_transform.is_equal_approx(target.global_transform),
+			"Training bank preserves both the scheduled position and pilot collision frame")
+		check(model_up.dot(course.basis.x) * sign_x < -0.12, "Training wings bank inward at each turn")
 	target.animate(1.2)
 	check((-target.global_basis.z).dot(target.global_position.direction_to(game.camera.global_position)) > 0.999, "Ground range ship points its bow at the displaced cockpit")
 	var interceptor := EnemyFighter.new()

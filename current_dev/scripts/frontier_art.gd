@@ -56,18 +56,18 @@ static func floor_point(x: float, travel: float, sector: String = "thalassa", br
 		# Crescent dunes rise from the margins of the dry transport channel.
 		# The curved crest has a long stoss slope and a shorter, steeper slip face.
 		var shoulder := maxf(0, absf(x) - 16)
+		if branching:
+			# Let dunes rise from the nearer channel. Multiplying the full
+			# outer dune height by a narrow falloff made a cliff where the
+			# walker steps off the branch. Keep the first 20 m clear.
+			var branch := GroundRoute.lateral_offset(travel)
+			var bank := maxf(0.0, absf(x - branch) - 20.0)
+			shoulder = lerpf(shoulder, minf(shoulder, bank), smoothstep(0.0, 15.0, branch))
 		var arc := 1.48 * sin(travel * 0.024 + x * 0.011) + 0.51 * sin(travel * 0.049 - x * 0.021)
 		var phase := x * 0.093 + travel * 0.024 + arc
 		var ridge := 0.5 + 0.5 * sin(phase + 0.53 * sin(phase - 0.4))
 		var dune_height := minf(9.0, shoulder * 0.20) * smoothstep(0.0, 25.0, shoulder)
 		rise = shoulder * (0.098 + 0.032 * sin(travel * 0.013 - x * 0.008)) + dune_height * ridge
-		if branching:
-			# The side route includes installations 14 metres off its centre.
-			# Grade the cut beyond their footings through the first row of
-			# non-playable banks, also on the coarse twenty-metre mesh.
-			var branch := GroundRoute.lateral_offset(travel)
-			var bank := smoothstep(20.0, 35.0, absf(x - branch))
-			rise *= lerpf(1.0, bank, smoothstep(0.0, 15.0, branch))
 	return Vector3(FlightState.rail_point(travel).x + x, -1 + rise, -travel)
 
 static func horizon(sector: String) -> Node3D:

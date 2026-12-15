@@ -70,7 +70,7 @@ def _sealed_patch(skin, center, radius, planes):
     return skin
 
 
-def carve_chest(skin, center, radius, sealed=False):
+def carve_chest(skin, center, radius, sealed=False, *, orbital=False):
     """Cut through all overlapping armor and tissue up to the pericardial floor.
 
     center is the heart origin in Blender space. The pilot looks along +Y.
@@ -80,7 +80,7 @@ def carve_chest(skin, center, radius, sealed=False):
     cx, cy, cz = center
     span = radius * (1.42 if sealed else 1.0)
     width, height = 0.57 * span, 0.77 * span
-    sides = 20
+    sides = 36 if orbital else 20
     angles = [tau * i / sides for i in range(sides)]
     rim = [Vector((cx + width * cos(a), cy, cz + height * sin(a))) for a in angles]
     floor = cy + radius * 0.74
@@ -157,7 +157,7 @@ def carve_chest(skin, center, radius, sealed=False):
     skin.rows([throat, back], "lining", caps=False)
     skin.face(range(len(skin.vertices) - sides, len(skin.vertices)), "lining", False)
     # Upper and lower ribs still cross the window after the protective scute tears away.
-    for level, dip in [(0.43, -0.14), (-0.53, 0.08)]:
+    for level, dip in [(0.43, -0.122 if orbital else -0.14), (-0.53, 0.08)]:
         path, thickness = [], []
         span = radius * 0.66
         start = armor_depth(cx - span, cz + radius * (level - 0.05))
@@ -167,9 +167,22 @@ def carve_chest(skin, center, radius, sealed=False):
             arch = sin(t * pi)
             x = cx + span * (2 * t - 1)
             z = cz + radius * (level + dip * arch + (t - 0.5) * 0.10)
-            y = start * (1 - t) + end * t + radius * (0.15 - 0.33 * arch)
+            inset = 0.15 - 0.33 * arch
+            girth = 0.045 + 0.042 * arch
+            if orbital:
+                # The diving carrier banks across the approach path. Bring
+                # the arc closer to its flatter chest, turning both roots in
+                # beneath the fascia before they can emerge outside the lip.
+                inset = 0.24 - 0.384 * arch
+                girth = 0.043 + 0.037 * arch
+            else:
+                # Bury the two roots under the angled ventral scutes.
+                # The exposed central arc retains its original clearance.
+                inset += 0.41 * (1 - arch) ** 2
+                girth -= 0.021 * (1 - arch) ** 3
+            y = start * (1 - t) + end * t + radius * inset
             path.append((x, y, z))
-            thickness.append(radius * (0.045 + 0.042 * arch))
+            thickness.append(radius * girth)
         rows = []
         for j, point in enumerate(path):
             axis = (Vector(path[min(j + 1, 14)]) - Vector(path[max(j - 1, 0)])).normalized()

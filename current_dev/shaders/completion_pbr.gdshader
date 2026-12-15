@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
-uniform sampler2D deck_pbr_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D deck_pbr_tex : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float reflection_strength : hint_range(0.0, 1.0) = 0.55;
 uniform float tile_size = 0.0;
 uniform float ring_angle = 0.0;
@@ -48,7 +48,8 @@ void fragment() {
 		float joint = max(groove.x, groove.y);
 		float ramp = tile_size > 1.5 ? 1.0 : 0.0;
 		vec3 stone = mix(vec3(0.164, 0.180, 0.183), vec3(0.097, 0.110, 0.119), ramp);
-		float height = 0.0024 * wear.r + 0.0018 * wear.b - 0.008 * joint;
+		float weathering = texture(deck_pbr_tex, tile * 0.064 + 0.25).a;
+		float height = 0.0018 * wear.r + 0.0011 * wear.b - 0.005 * joint;
 		// Normal perturbation in the plane of the floor, independent of camera roll.
 		vec2 dx = dFdx(local_position.xz);
 		vec2 dy = dFdy(local_position.xz);
@@ -57,9 +58,9 @@ void fragment() {
 				* vec2(1.0, -1.0) * sign(area) / max(abs(area), 0.000001);
 		slope = clamp(slope, vec2(-0.18), vec2(0.18)) * axes.y;
 		NORMAL = normalize(normal - mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, slope.y));
-		ALBEDO = stone * (0.79 + 0.31 * wear.r + 0.12 * wear.b) * (1.0 - 0.69 * joint);
+		ALBEDO = stone * (0.73 + 0.24 * wear.r + 0.12 * wear.b + 0.27 * weathering) * (1.0 - 0.69 * joint);
 		METALLIC = 0.055;
-		ROUGHNESS = clamp(0.53 + 0.17 * ramp - 0.30 * wear.g + 0.28 * joint, 0.24, 0.88);
+		ROUGHNESS = clamp(0.49 + 0.19 * ramp + 0.16 * weathering - 0.26 * wear.g + 0.28 * joint, 0.24, 0.88);
 		SPECULAR = 0.39;
 	} else {
 		// Paint, bare alloy, dark elastomer and laminated viewports. The

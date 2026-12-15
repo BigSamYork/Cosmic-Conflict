@@ -14,7 +14,7 @@ void scenery_finish(vec3 p, vec3 n, vec3 eye, vec3 tint, vec2 finish,
     float vein = 0.5;
     float grit = 0.5;
     if (graphics_tier > 0.5) {
-        vec3 axis = finish.y > 0.245 && finish.y < 0.315
+        vec3 axis = finish.y > 0.245 && finish.y < 0.342
             ? vec3(4.1, 0.47, 4.1) : vec3(0.84, 2.7, 0.78);
         vein = surface_grain(p * axis + mass * 1.7);
         if (detail > 0.01) {
@@ -80,6 +80,20 @@ void scenery_finish(vec3 p, vec3 n, vec3 eye, vec3 tint, vec2 finish,
         pigment *= 0.78 + 0.28 * thin + 0.19 * grit;
         roughness = mix(0.68, leaf ? 0.40 : 0.32, thin);
         specular = 0.21;
+        if (finish.y < 0.342) {
+            // Bundled fibres run up the stipe and stain towards the roots.
+            float fibre = smoothstep(0.41, 0.70, vein + 0.208 * (grit - 0.5));
+            pigment *= mix(vec3(0.68, 0.60, 0.55), vec3(1.13, 1.06, 1.03), fibre);
+            roughness = 0.77;
+        } else if (finish.y > 0.37 && !leaf) {
+            float glow = (0.25 + 0.54 * back + 0.24 * rim) * thin;
+            scatter += tint * vec3(0.98, 0.63, 0.31) * glow;
+            roughness = 0.53 - 0.17 * vein;
+        } else if (!leaf && graphics_tier > 0.5) {
+            float bloom = smoothstep(0.69, 0.83, grit + 0.29 * (mass - 0.5));
+            pigment *= mix(vec3(1.0), vec3(1.41, 1.31, 1.13), bloom * detail);
+            roughness = min(0.92, roughness + bloom * 0.21);
+        }
     }
     vec3 bounced = mix(vec3(0.20, 0.17, 0.15), vec3(0.42, 0.47, 0.52), sky);
     vec3 lit = (pigment * (bounced + vec3(0.72, 0.68, 0.63) * light) + scatter) * sector_ambient;

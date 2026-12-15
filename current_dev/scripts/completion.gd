@@ -96,6 +96,7 @@ func _ready() -> void:
 
 	reduced = quality == 0
 	stage.reduced = reduced
+	stage.sun_light.shadow_enabled = quality > 0
 	stage.player_hull = pending_ship
 	stage.player_primary = pending_primary
 	VectorArt.set_graphics_quality(quality)
@@ -104,8 +105,8 @@ func _ready() -> void:
 	if env != null:
 		env.glow_enabled = not reduced
 		if quality >= 2:
-			env.glow_intensity = 1.32
-			env.glow_bloom = 0.20
+			env.glow_intensity = 0.58
+			env.glow_bloom = 0.019
 
 	var vp := get_viewport()
 	if vp != null:

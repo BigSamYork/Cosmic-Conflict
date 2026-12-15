@@ -13,7 +13,7 @@ UP = Vector((0, 0, 1))
 X = Vector((1, 0, 0))
 Y = Vector((0, 1, 0))
 NATURAL = {"basalt": 0.055, "sandstone": 0.115, "plaster": 0.15, "ice": 0.205,
-           "bark": 0.28, "skin": 0.355, "leaf": 0.425}
+           "bark": 0.28, "stipe": 0.331, "skin": 0.355, "membrane": 0.378, "leaf": 0.425}
 
 
 def mark(s, start, material, end=None):

@@ -98,6 +98,9 @@ static func floor_slab(parent: Node3D, center: Vector3, size: Vector2, texture: 
 	var block := BoxMesh.new()
 	block.size = Vector3(size.x, 0.8, size.y)
 	slab.mesh = block
+	# This is the receiving plane. Casting a second copy of its surface
+	# produces a moving shadow pattern across the tile at oblique angles.
+	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	slab.material_override = finish(texture, 0.6, pitch)
 	slab.position = center - Vector3.UP * 0.4
 	parent.add_child(slab)

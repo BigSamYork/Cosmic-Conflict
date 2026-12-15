@@ -106,16 +106,16 @@ def traffic():
                    joints=(2, 3, 4, 6), ends=("frame", "seal"))
     # The centre service hatch and two approach cameras sit inside a
     # common bumper. The dark rebate preserves the rounded pressure shell.
-    s.loft([(3.348,.189,.145,0), (3.392,.174,.133,0),
-            (3.401,.139,.101,0), (3.388,.114,.078,0)],
-           ["frame", "alloy", "seal"], at=(0,0,-.203), profile=OCTAGON,
-           ends=("frame","undercoat"))
+    s.loft([(3.348, .189, .145, 0), (3.392, .174, .133, 0),
+            (3.401, .139, .101, 0), (3.388, .114, .078, 0)],
+           ["frame", "alloy", "seal"], at=(0, 0, -.203), profile=OCTAGON,
+           ends=("frame", "undercoat"))
     for side in SIDES:
-        s.loft([(3.344,.151,.121,0), (3.388,.143,.099,0),
-                (3.401,.129,.079,0), (3.384,.104,.062,0)],
-               ["frame", "undercoat", "steel"], at=(side*.342,0,-.203),
+        s.loft([(3.344, .151, .121, 0), (3.388, .143, .099, 0),
+                (3.401, .129, .079, 0), (3.384, .104, .062, 0)],
+               ["frame", "undercoat", "steel"], at=(side * .342, 0, -.203),
                profile=OCTAGON, ends=("frame", "glass"))
-        s.block((side*.358,3.385,-.217),(.062,.012,.017), "alloy")
+        s.block((side * .358, 3.385, -.217), (.062, .012, .017), "alloy")
     # The bays are openings in the passenger belt. The wall and glass
     # use one loft with inset jambs on either side of each window.
     level = [(-2.912, .826, .355, .421), (-2.061, 1.212, .656, .507)]

@@ -5,7 +5,7 @@ render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, fog_disabled;
 uniform int level;
 uniform float width;
 uniform float halo;
-instance uniform vec2 exposure = vec2(0.0, 1.0);
+uniform float exposure = 1.0;
 varying vec3 px;
 varying flat vec2 profile;
 
@@ -63,7 +63,7 @@ void fragment() {
 		light = vec3(1.08, 1.25, 1.50) * core + vec3(0.008, 0.085, 0.25) * blue * halo;
 		light *= 1.0 - smoothstep(0.88, 1.0, t);
 	}
-	light *= exposure.y * profile.y;
+	light *= exposure * profile.y;
 	// Keep coloured plasma visible over a sunlit canopy. The opaque core
 	// carries its own hue and only the surrounding gas scatters through.
 	float energy = clamp(max(max(light.r, light.g), light.b), 0.0, 1.0);

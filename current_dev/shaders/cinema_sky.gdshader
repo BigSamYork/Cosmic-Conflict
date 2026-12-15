@@ -20,15 +20,51 @@ vec3 orbital_sky(vec3 ray, vec2 uv) {
 	return color;
 }
 
+vec3 dawn_sky(vec3 ray, vec2 uv, vec3 sun) {
+	// At low angles the short wavelengths are scattered out of the sun's
+	// direct path. Keep this warm layer thin below the blue overhead sky.
+	float h = ray.y + 0.031;
+	float cd = clamp(dot(ray, sun), 0.0, 1.0);
+	float a = length(ray - sun);
+	float band = exp(-abs(h) * 10.8);
+	vec3 blue = mix(vec3(0.008, 0.020, 0.053), vec3(0.106, 0.203, 0.322), exp(-max(h, 0.0) * 4.8));
+	vec3 rim = mix(vec3(0.554, 0.366, 0.305), vec3(1.68, 0.39, 0.068), pow(cd, 11.0));
+	vec3 color = mix(blue, rim, band);
+	color += texture(panorama, uv).rgb * vec3(0.142, 0.107, 0.14);
+
+	// High streaks and a low, more densely packed bank. Offset the shadow
+	// sample toward the light for a thin bright edge on the darker clouds.
+	vec2 q = vec2(uv.x * 0.89, 0.31 + h * 0.76);
+	vec3 cirrus = texture(weather_map, q).rgb;
+	float veil = smoothstep(0.37, 0.76, 0.59 * cirrus.r + 0.41 * cirrus.g);
+	vec2 low_uv = vec2(uv.x * 1.3, 0.575 + h * 1.92 + cirrus.g * 0.019);
+	vec3 clouds = texture(weather_map, low_uv).rgb;
+	float front = 0.58 * clouds.g + 0.42 * clouds.r;
+	float occlusion = smoothstep(0.374, 0.671, front) * exp(-abs(h - 0.059) * 9.6);
+	float slope = front - dot(texture(weather_map, low_uv + vec2(0.0004, -0.0022)).rg, vec2(0.42, 0.58));
+	vec3 mist = mix(vec3(0.213, 0.178, 0.225), vec3(0.913, 0.334, 0.125), exp(-abs(h - 0.069) * 6.7));
+	color = mix(color, mist, veil * 0.46);
+	vec3 deck = mix(vec3(0.053, 0.044, 0.059), mist, clamp(0.183 + slope * 2.13, 0.0, 1.0));
+	color = mix(color, deck, occlusion * 0.89);
+
+	float disc = 1.0 - smoothstep(0.0086, 0.0108, a);
+	float corona = 0.0012 / (a * a + 0.00078) + 0.085 * pow(cd, 23.0);
+	color += vec3(1.00, 0.53, 0.18) * (corona + disc * 12.0) * exp(-1.62 * occlusion);
+	vec3 lower = vec3(0.023, 0.037, 0.061) + vec3(0.087, 0.06, 0.053) * clouds.r;
+	float glint = pow(max(0.0, dot(ray.xz, sun.xz)), 99.0) * clouds.g;
+	lower += vec3(0.92, 0.26, 0.083) * glint;
+	return mix(color, lower, 1.0 - smoothstep(-0.007, 0.028, h));
+}
+
 vec3 aerial_sky(vec3 ray, vec2 uv, vec3 sun) {
-	bool dawn = elevation == 3;
+	if (elevation == 3) { return dawn_sky(ray, uv, sun); }
 	bool high = elevation == 2;
 	float altitude = ray.y + (high ? 0.23 : 0.038);
 	float front = max(dot(sun, ray), 0.0);
 	float sun_haze = pow(front, 5.0);
 	float low = exp(-abs(altitude) * (high ? 16.0 : 5.1));
 	vec3 zenith = high ? vec3(0.0017, 0.0065, 0.019) : vec3(0.063, 0.122, 0.211);
-	vec3 sunset = dawn ? vec3(1.98, 0.766, 0.236) : vec3(0.932, 0.556, 0.288);
+	vec3 sunset = vec3(0.932, 0.556, 0.288);
 	vec3 horizon = mix(vec3(0.244, 0.373, 0.50), sunset, sun_haze);
 	vec3 color = mix(zenith, horizon, low);
 	vec3 reference = texture(panorama, uv).rgb;

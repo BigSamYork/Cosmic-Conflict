@@ -22,10 +22,83 @@ func run() -> void:
 			verify_breach_mounts(sector, orbital)
 			await verify_aim_points(sector, orbital)
 		await verify_tower(sector)
+		verify_wreck_seams(sector)
+		if sector in BossEncounter.BossFooting.RUNNING_GEAR:
+			verify_suspension(sector)
+		elif sector in ["thalassa", "xylo"]:
+			verify_stride(sector)
 	verify_turret()
 	await process_frame
 	print("SIEGE_TACTICS_FAILURES=", failures)
 	quit(failures)
+
+func verify_suspension(sector: String) -> void:
+	var boss := BossEncounter.new()
+	boss.sector = sector
+	root.add_child(boss)
+	var ends: Vector3 = BossEncounter.BossFooting.RUNNING_GEAR[sector]
+	var initial_tier := VectorArt.graphics_quality
+	var course := Transform3D(Basis.from_euler(Vector3(0.2, 0.7, -0.35)), Vector3(84, -12, 310))
+	boss.configure_pursuit(Transform3D.IDENTITY, 4060, course)
+	boss.aggression = 2.0
+	for tier in 3:
+		VectorArt.set_graphics_quality(tier)
+		for step in 24:
+			boss.age = step * 4.913
+			boss.attack_brace = sin(boss.age * 1.41)
+			boss._update_pursuit()
+			for side in 2:
+				var gear := boss.model.get_child(side + 1) as MeshInstance3D
+				var shoe := boss.body.get_child(side + 1) as CollisionShape3D
+				var follows := gear.global_transform.is_equal_approx(shoe.global_transform)
+				check(follows and shoe.shape == gear.mesh.get_meta(&"pilot_hull"), "Collision follows the running gear")
+				var frame := course.affine_inverse() * gear.global_transform
+				check(frame.basis.get_scale().is_equal_approx(Vector3.ONE), "Banking preserves wheel and shoe shape")
+				for z: float in [ends.y, ends.z]:
+					var sole := frame * Vector3(-ends.x if side == 0 else ends.x, -10.62, z)
+					var face := GroundArt.surface_plane(sole, sector, false)
+					var depth := GroundArt.surface_height(sole, face) - sole.y
+					check(depth > 0.0 and depth < 0.14, "Front and back bear lightly on the rendered road")
+	VectorArt.set_graphics_quality(initial_tier)
+	boss.free()
+
+func verify_stride(sector: String) -> void:
+	const Footing := BossEncounter.BossFooting
+	var boss := BossEncounter.new()
+	boss.sector = sector
+	root.add_child(boss)
+	var marine := sector == "thalassa"
+	var limbs := boss.tempest_legs if marine else boss.bio_legs
+	var knee := Footing.MARINE_KNEE if marine else Footing.TITAN_KNEE
+	var sole := Footing.MARINE_SOLE if marine else Footing.TITAN_SOLE
+	var ankle := sole + Vector3.UP * (Footing.MARINE_HEIGHT if marine else Footing.TITAN_HEIGHT)
+	var states := Vector2i.ZERO
+	var course := Transform3D(Basis.from_euler(Vector3(-0.24, -0.42, 0.31)), Vector3(-314, 29, 14))
+	boss.configure_pursuit(Transform3D.IDENTITY, 3500, course)
+	for step in 90:
+		boss.age = 29.45 + step / 60.0
+		boss.ocean_age = boss.age
+		boss.aggression = 2.0
+		boss.attack_brace = sin(boss.age * 2.7)
+		boss.parts[0].destroyed = marine and step > 44
+		boss._update_pursuit()
+		for leg: Node3D in limbs:
+			var thigh := leg.get_child(0) as MeshInstance3D
+			var shin := leg.get_child(1) as MeshInstance3D
+			var shoe := leg.get_child(2) as MeshInstance3D
+			check((thigh.transform * knee).distance_to(shin.transform * knee) < 0.001, "Knee remains seated")
+			check((shoe.transform * ankle).distance_to(shin.transform * ankle) < 0.001, "Ankle remains seated")
+			var point := course.affine_inverse() * (shoe.global_transform * sole)
+			var anchor: Vector3 = leg.get_meta(&"foot_plant")
+			var surface := FrontierArt.sea_frame(anchor, boss.ocean_age) if marine else Transform3D(
+					Basis.IDENTITY, Vector3(anchor.x, -1.0, anchor.z))
+			var planted := surface.origin - surface.basis.y * (0.385 if marine else 0.095)
+			if point.distance_to(planted) < 0.005:
+				states.x += 1
+			elif point.y > planted.y + 0.8:
+				states.y += 1
+	check(states.x >= 40 and states.y >= 24, "Both stance and recovery occur during the short approach")
+	boss.free()
 
 func verify_aim_points(sector: String, orbital: bool) -> void:
 	var boss := BossEncounter.new()
@@ -247,6 +320,31 @@ func verify_tower(sector: String) -> void:
 		tower.reset()
 		await physics_frame
 	tower.free()
+
+func verify_wreck_seams(sector: String) -> void:
+	var previous: Dictionary[Vector3, bool] = {}
+	for band in 3:
+		var mesh := FleetArt.mesh_for("wreck_%s_%d" % [sector, band], "ground")
+		var points: PackedVector3Array = mesh.get_meta("fragment_vertices")
+		var uv: PackedVector2Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var current: Dictionary[Vector3, bool] = {}
+		var powered := false
+		for i in points.size():
+			current[points[i]] = true
+			powered = powered or uv[i].x > 0.7
+		check(not powered, "%s band %d loses power on separation" % [sector, band])
+		if band > 0:
+			var shared := 0
+			var low := INF
+			var high := -INF
+			for p: Vector3 in current:
+				if previous.has(p):
+					shared += 1
+					low = minf(low, p.y)
+					high = maxf(high, p.y)
+			check(shared >= 8 and high-low > 0.1 and low < DestructibleTower.JOINTS[band] and high > DestructibleTower.JOINTS[band],
+				"%s band %d shares a torn rim with its neighbor" % [sector, band])
+		previous = current
 
 func verify_turret() -> void:
 	var gun := BossTurret.new()

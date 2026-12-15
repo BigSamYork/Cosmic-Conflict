@@ -6,6 +6,7 @@ const JAM_RANGE: float = 700.0
 const ROTATION_SPEED: float = 0.75
 var biological := false
 var dish: Node3D
+var sector := "ignis"
 
 func _ready() -> void:
 	collision_layer = 2
@@ -13,11 +14,21 @@ func _ready() -> void:
 	armor = 5
 	transform = FlightState.rail_frame(travel)
 	position = VectorArt.ground_point(lane.x, travel) + Vector3.UP * 1.5
-	add_child(EncounterArt.radar_mast(11.0, biological))
+	if sector in ["vespera", "xylo", "thalassa", "kharon"]:
+		position.y = 0.5
+	var plate := Vector2(1.81, 1.81) if biological else Vector2(2.36, 2.29)
+	var grade := GroundArt.footing_heights(transform, sector, plate)
+	var foot := clampf(grade.y + 0.22, -1.69, 2.65)
+	if sector == "thalassa":
+		foot = 0.0
+	add_child(EncounterArt.radar_mast(11.0, biological, foot))
 	dish = EncounterArt.radar_dish(biological)
 	dish.position.y = 11
 	add_child(dish)
 	FleetArt.add_pilot_hull(self)
+	var base := GroundArt.foundation(self, sector, plate, grade, foot)
+	if base != null:
+		FleetArt.add_pilot_hull(base)
 	var collider := CollisionShape3D.new()
 	var shape := SphereShape3D.new()
 	shape.radius = 5.0

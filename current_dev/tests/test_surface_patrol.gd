@@ -17,6 +17,7 @@ func run() -> void:
 	verify_fork_display()
 	verify_reeds()
 	verify_late_transfer()
+	verify_convoy()
 	for job in SurfacePatrol.Job.values():
 		verify_job(job)
 	for missing_hull in [0.0, 20.0]:
@@ -135,6 +136,24 @@ func begin(job: int) -> void:
 	flight.distance = SurfacePatrol.MARKS[0] - 140.0
 	patrol.advance(0.016, Vector3.ZERO, Vector3.ZERO, campaign, flight, route)
 
+func verify_convoy() -> void:
+	var convoy := preload("res://scripts/rescue_convoy.gd").new()
+	root.add_child(convoy)
+	convoy.configure("thalassa")
+	convoy.advance(0.34, FlightState.rail_frame(420), true)
+	var lead := convoy.boat.to_global(convoy.Service.WINCH)
+	var tail := convoy.section.to_global(convoy.Service.HITCH)
+	var line := convoy.cable.get_child(0) as MeshInstance3D
+	var vertices: PackedVector3Array = line.mesh.get_meta("fragment_vertices")
+	var at_lead := false
+	var at_tail := false
+	for v in vertices:
+		var pos := line.to_global(v)
+		at_lead = at_lead or pos.distance_to(lead) < 0.12
+		at_tail = at_tail or pos.distance_to(tail) < 0.12
+	check(at_lead and at_tail, "The tow line reaches both sockets in a turn, including the enlarged trailer")
+	convoy.free()
+
 func verify_rescue(id: String, right_lane: bool, miss: bool) -> void:
 	var run := preload("res://scripts/rescue_run.gd").new()
 	root.add_child(run)
@@ -158,6 +177,15 @@ func verify_rescue(id: String, right_lane: bool, miss: bool) -> void:
 		if not outcome.is_empty(): break
 		if i == 380 and (id in ["cryo", "thalassa"] or (id == "kharon" and not right_lane)):
 			check(is_instance_valid(run.wing_light) and run.in_formation == (not miss), "The visible wing station requires deliberate alignment on " + id)
+			var toward := run.port.global_position.direction_to(run.wing_light.to_global(Vector3.BACK * 2.6))
+			check(run.port.is_visible_in_tree() and toward.dot(-run.port.global_basis.z) > 0.99,
+				"The mounted approach light faces arriving pilots on " + id)
+		if i == 230 and is_instance_valid(run.walker_effect):
+			var normal := GroundArt.surface_plane(run.cargo.position, "kharon", true)
+			var floor_y := GroundArt.surface_height(run.cargo.position, normal)
+			var clearance := (GroundRoute.frame(run.ENTRY).affine_inverse() * run.cargo.position).z
+			check(absf(run.cargo.position.y - floor_y) < 0.01 and clearance > 16.0,
+				"The relay meets the service platform outside the walker's lane")
 		if not miss and is_instance_valid(run.battery):
 			run.battery.receive_hit(run.battery.armor)
 		if not miss and is_instance_valid(run.walker_effect):
@@ -183,17 +211,22 @@ func verify_boarding(scenario: String) -> void:
 	var cursor := scene.ENTRY - 515
 	var result := ""
 	var groups: Array[int] = []
+	var matched := true
 	while cursor < scene.EXIT + 100:
 		var offset := Vector3.RIGHT * 12 if scenario == "miss" else Vector3.ZERO
 		var previous := FlightState.rail_frame(cursor).origin + offset
 		cursor += 5
 		var pilot_pos := FlightState.rail_frame(cursor).origin + offset
+		pilot.global_transform = FlightState.rail_frame(cursor)
 		var done := scene.advance(cursor, previous, pilot_pos, route, int(scenario == "fire" and cursor > scene.ENTRY + 22))
+		for i in scene.flares.size():
+			matched = matched and scene.lenses[i].visible == scene.flares[i].visible
 		if scene.beat > 0:
 			var lit := scene.flares.filter(func(f: Label3D) -> bool: return f.visible).size()
 			if groups.is_empty() or groups[-1] != lit: groups.append(lit)
 		if not done.is_empty(): result = done
 	check(groups == [3, 2, 1, 0], scenario + ": three flares go dark one at a time")
+	check(matched, "Each numbered group extinguishes only its own terminal lens")
 	check(heard.slice(0, 3) == ["clearance", "refusal", "handoff"], scenario + ": attendants receive the channel before boarding")
 	check(result == ("quiet" if scenario == "quiet" else "covered") and heard.count("divert") == int(scenario != "quiet"), scenario + ": quiet lane or covered ramp resolves exactly once")
 	var save := CampaignState.new()
@@ -224,9 +257,21 @@ func verify_job(job: int) -> void:
 	var d := patrol.station_distance
 	var side := patrol.lane_sign
 	var before := campaign.credits
+	check(not patrol.fittings.lamps.is_empty() and patrol.fittings.is_visible_in_tree(),
+		"A physical service light marks " + SurfacePatrol.LABELS[job])
+	if patrol.carrier == null:
+		var shell := patrol.fittings.get_child(-1) as MeshInstance3D
+		var points: PackedVector3Array = shell.mesh.get_meta("fragment_vertices")
+		var minimum := INF
+		for point in points:
+			minimum = minf(minimum, Vector2(point.x, point.y).length())
+		check(minimum > 3.35, "Service equipment clears the swept opening for " + SurfacePatrol.LABELS[job])
 	match job:
 		SurfacePatrol.Job.SLALOM:
 			cross_gate(d, side)
+			var first := patrol.fittings.basis.x
+			patrol.advance(0.016, pilot.position, pilot.position, campaign, flight, route)
+			check(first.dot(patrol.fittings.basis.x) < -0.999, "The slalom lamps move to the approaching side")
 			cross_gate(d + 74.0, -side)
 			var final_gate := patrol._pose(d + 148.0, side, route)
 			flight.distance = d + 168.0
@@ -240,7 +285,12 @@ func verify_job(job: int) -> void:
 				check(is_equal_approx(flight.hull, flight.max_hull), "A repair transfer respects the hull maximum")
 		SurfacePatrol.Job.COURIER, SurfacePatrol.Job.CEASEFIRE, SurfacePatrol.Job.INTERCEPT:
 			cross_gate(d, side)
+			patrol.advance(0.016, pilot.position, pilot.position, campaign, flight, route)
+			if job == SurfacePatrol.Job.COURIER:
+				check(not patrol.fittings.is_visible_in_tree(), "Freight collection removes the complete brace and lamp")
 			if job == SurfacePatrol.Job.INTERCEPT:
+				check(not patrol.fittings.lamps[0].visible and patrol.fittings.lamps[1].visible,
+					"An inset green lens replaces the amber bounty entrance")
 				flight.interceptions += 1
 			cross_gate(d + 185.0, -side if job == SurfacePatrol.Job.COURIER else side)
 		SurfacePatrol.Job.SURVEY:
@@ -257,6 +307,7 @@ func verify_job(job: int) -> void:
 				check(is_equal_approx(flight.shields, shields - 12), "Restart transfers twelve shield units")
 			elif job == SurfacePatrol.Job.COOLANT:
 				check(flight.heat == 0 and flight.overheat_remaining == 0, "Coolant brings overheated guns back online")
+	check(not patrol.fittings.is_visible_in_tree(), "Service lights clear on resolution for " + SurfacePatrol.LABELS[job])
 	check(patrol.current < 0 and campaign.credits == before and campaign.combat_score == SurfacePatrol.REWARDS[job] * 10, "Contract score and wallet settle correctly for " + SurfacePatrol.LABELS[job])
 	patrol.free()
 

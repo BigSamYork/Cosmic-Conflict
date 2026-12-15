@@ -583,6 +583,7 @@ func _build_world(training: bool = true) -> void:
 	for i in range(33 if training else 40):
 		var target: RangeTarget = RangeTarget.new() if training else EnemyFighter.new()
 		target.ground_pilot = camera
+		target.training_flyby = training
 		target.travel = 130.0 + float(i) * 91.0
 		target.lane = Vector2(float(i % 3 - 1) * 4.4, float(i % 4) * 0.9 + 0.8)
 		target.phase = float(i) * 1.7
@@ -602,6 +603,7 @@ func _build_world(training: bool = true) -> void:
 			for i in range(8):
 				var ice: FallingIce = RuinFall.new() if sector == "kharon" else FallingIce.new()
 				ice.travel = 560 + i * 390
+				ice.branching = ground_branch != null
 				ice.lane.x = -8.0 if i % 2 == 0 else 8.0
 				ice.landed.connect(func(chunk: FallingIce) -> void:
 					_spawn_breakup(chunk, true)
@@ -615,13 +617,12 @@ func _build_world(training: bool = true) -> void:
 				targets.append(ice)
 		for i in range(5):
 			var dish := RadarDish.new()
+			dish.sector = sector
 			dish.biological = sector == "xylo"
 			dish.travel = 620.0 + i * 700.0
 			dish.lane.x = -23.0 if i % 2 == 0 else 23.0
 			dish.phase = i * 1.3
 			world.add_child(dish)
-			if sector in ["vespera", "xylo", "thalassa", "kharon"]:
-				dish.position.y = 0.5
 			targets.append(dish)
 		for i in range(8):
 			if sector in ["vespera", "xylo", "thalassa", "kharon"]:
@@ -629,6 +630,7 @@ func _build_world(training: bool = true) -> void:
 			if icy:
 				var frost := FrostField.new()
 				frost.phase = i * 1.1
+				frost.terrain_mounted = true
 				frost.position = VectorArt.ground_point(-6.5 if i % 2 == 0 else 6.5, 450 + i * 410)
 				world.add_child(frost)
 				frost_fields.append(frost)
@@ -3038,6 +3040,8 @@ func _advance_ocean(delta: float) -> void:
 	ocean_material.set_shader_parameter("wave_time", ocean_age)
 	for turret in turrets:
 		turret.ride_swell(ocean_age)
+	if ground_branch != null:
+		ground_branch.ride_swell(ocean_age)
 	for child in get_children():
 		if child is WorldEnvironment:
 			child.environment.sky.sky_material.set_shader_parameter("weather_time", ocean_age)

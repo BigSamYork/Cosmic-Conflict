@@ -33,6 +33,7 @@ func run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	background = root.get_texture().get_image().get_pixel(0, 0)
+	await check_primary_cache()
 	for reduced in [false, true]:
 		VectorArt.set_graphics_quality(0 if reduced else 1)
 		PrimaryArt.set_reduced_effects(reduced)
@@ -47,6 +48,32 @@ func run() -> void:
 	print("BEAM_VIEWS=%d MAX_COVERAGE=%.3f" % [frames, worst_coverage])
 	print("COMBAT_OPTICS_RENDER_FAILURES=", failures)
 	quit(failures)
+
+func check_primary_cache() -> void:
+	# Under GL Compatibility a burst can outlive its 256 per-instance
+	# parameter blocks before queue_free drains at the end of the frame.
+	var shots := Node3D.new()
+	root.add_child(shots)
+	var light := preload("res://scripts/discharge_art.gd")
+	for i in 288:
+		var trace := PrimaryArt.segment(i % 3)
+		shots.add_child(trace)
+		trace.position = Vector3(0, 0, 6.0)
+		if i % 3 == 0:
+			light.drive(trace, 0.5, 0.42)
+	await process_frame
+	for reduced in [true, false]:
+		PrimaryArt.set_reduced_effects(reduced)
+		for i in shots.get_child_count():
+			var material := shots.get_child(i).material_override as ShaderMaterial
+			var gain: float = material.get_shader_parameter(&"exposure")
+			var halo: float = material.get_shader_parameter(&"halo")
+			var expected := 0.42 if i % 3 == 0 else 1.0
+			if absf(gain - expected) > 0.002 or not is_equal_approx(halo, 0.12 if reduced else 1.0):
+				failures += 1
+				push_error("Primary fire lost independent fading or current effects quality")
+				break
+	shots.free()
 
 func check_mounts(reduced: bool) -> void:
 	var pod := PlayerTorpedo.new()

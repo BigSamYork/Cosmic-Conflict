@@ -11,9 +11,11 @@ uniform vec2 exposure = vec2(0.0, 1.0);
 varying vec4 path;
 varying float extent;
 varying flat float visibility;
+varying flat float lane;
 
 void vertex() {
-	vec3 start = MODELVIEW_MATRIX[3].xyz;
+	lane = shape >= 5 ? VERTEX.y : 0.0;
+	vec3 start = MODELVIEW_MATRIX[3].xyz + lane * MODELVIEW_MATRIX[1].xyz;
 	vec3 end = start - MODELVIEW_MATRIX[2].xyz;
 	float reach = length(end - start);
 	float cut = shape < 2 ? -2.0 : -0.38;
@@ -29,7 +31,7 @@ void vertex() {
 	float along = mix(head, tail, UV.x);
 	vec3 p = mix(start, end, along);
 	float pixels = max(-p.z, 0.1) / max(VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1].y), 0.001);
-	float minimum = shape == 0 ? 11.5 : (shape == 1 ? 8.5 : 6.0);
+	float minimum = shape == 0 ? 11.5 : (shape == 1 || shape >= 5 ? 8.5 : 6.0);
 	float width = clamp(radius, minimum * pixels, 78.0 * pixels);
 	p.xy += across * UV.y * width;
 	// Interpolate signed separation in metres, then normalize per pixel.
@@ -40,7 +42,7 @@ void vertex() {
 }
 
 void fragment() {
-	float elapsed = exposure.x;
+	float elapsed = exposure.x + lane * 0.061;
 	float longitudinal = path.w;
 	float field = 0.54 * sin(longitudinal * 1.13 - elapsed * 7.4)
 		+ 0.30 * sin(longitudinal * 2.93 - elapsed * 15.2)
@@ -73,9 +75,28 @@ void fragment() {
 		proximity = smoothstep(0.38, 1.7, path.z);
 		edge = 1.0 - smoothstep(0.985, 1.0, path.x);
 	}
+	if (shape >= 5) {
+		// Keep source light throughout the warning. Bursts propagate from
+		// the optics towards the corridor and fall away before its edge.
+		proximity = smoothstep(0.38, 1.86, path.z);
+		float falloff = smoothstep(0.93, 1.0, path.x);
+		edge = 1.0 - falloff;
+		width = (1.0 - 0.54 * falloff) * (1.0 + 0.31 * exp(-2.4 * longitudinal));
+		if (shape == 6) {
+			float burst = 0.5 + 0.5 * cos(2.12 * longitudinal - elapsed * 18.0 + 0.18 * field);
+			float pulse = mix(burst * burst * burst, 0.26, smoothstep(0.4, 1.2, stride));
+			density *= 0.105 + 0.55 * pulse + 0.29 * exp(-longitudinal * 2.2);
+			width *= 0.86;
+		}
+	}
 	float r = abs(across) / width;
 	float core = exp(-r * r * 79.0);
 	float corona = exp(-r * r * (9.2 + field * 2.8));
+	if (shape >= 5) {
+		core = exp(-r * r * (shape == 5 ? 32.0 : 49.0));
+		float scatter = 0.86 + field * 0.21;
+		corona = exp(-r * r * (4.1 + field * 1.34)) * scatter * (1.3 + 1.41 * exp(-longitudinal * 1.6));
+	}
 	if (shape == 2) {
 		float fluid = 0.5 + 0.5 * sin(longitudinal * 7.6 - elapsed * 17.0 + across * 4.0 + 2.1 * field);
 		core *= 0.46;
@@ -93,7 +114,7 @@ void fragment() {
 		core *= 0.19 + 0.18 * flow;
 		corona *= 1.16 + 0.48 * flow;
 	}
-	vec3 hot = mix(hue.rgb, vec3(1.0), (shape == 1 ? 0.10 : 0.66) * core);
+	vec3 hot = mix(hue.rgb, vec3(1.0), (shape == 1 || shape == 6 ? 0.10 : (shape == 5 ? 0.38 : 0.66)) * core);
 	vec3 cold = hue.rgb;
 	if (spectrum == 2) {
 		cold = mix(cold, vec3(0.11, 0.41, 1.0), smoothstep(-0.2, 0.2, across));

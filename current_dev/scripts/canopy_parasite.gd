@@ -51,7 +51,7 @@ func launch(camera: Camera3D, at: Vector3, tilt: float, reduced: bool) -> void:
 	add_child(body)
 	add_child(toe_prints)
 	var pad := QuadMesh.new()
-	pad.size = Vector2(0.34, 0.38)
+	pad.size = Vector2(0.334, 0.318)
 	film.shader = preload("res://shaders/canopy_contact.gdshader")
 	pad.material = film
 	# The eight toe centres come from the ventral mesh in build_walkers.py.
@@ -59,6 +59,7 @@ func launch(camera: Camera3D, at: Vector3, tilt: float, reduced: bool) -> void:
 		for j in range(4):
 			var toe := MeshInstance3D.new()
 			toe.mesh = pad
+			toe.set_instance_shader_parameter(&"pad_index", float(toe_prints.get_child_count()))
 			toe.position = Vector3(side * (1.49 + 0.13*cos(j)), 1.07 - 0.77*j, PAD_PLANE + 0.004)
 			if lean < 0.0:
 				# The close latch braces the outer feet across the upper windshield.
@@ -197,8 +198,8 @@ func _pose_legs(t: float, reach: float, release: float, strain: float) -> void:
 			curl *= 0.3
 		legs[i] = Vector4(fold, planted, push, curl)
 		var seal := toe_prints.get_child(i) as MeshInstance3D
-		seal.visible = planted > 0.12
-		seal.scale = Vector3.ONE * (0.52 + 0.48 * planted + 0.12 * push)
+		seal.visible = planted > 0.82
+		seal.scale = Vector3.ONE * (0.52 + 0.48 * planted + 0.057 * push * (1.0-curl))
 	skin.set_shader_parameter(&"legs", legs)
 
 func _lobe_motion(t: float, side: float) -> Vector3:

@@ -15,6 +15,12 @@ func run() -> void:
 		for vertex in vertices:
 			bound = maxf(bound, vertex.length())
 		check(bound < 1.25 and vertices.size() > 500, "Cratered variant %d stays inside its collision envelope" % variant)
+		if variant in [0, 2, 6]:
+			var skin: PackedInt32Array = hull.mesh.get_meta(&"fragment_indices").duplicate()
+			var crest: PackedInt32Array = model.get_child(1).mesh.get_meta(&"fragment_indices")
+			var entering := AsteroidArt.impact_mesh(variant)
+			check(hull.mesh.get_meta(&"fragment_indices") == skin and entering.get_meta(&"fragment_indices") == skin + crest,
+				"Entry variant %d joins the crest without changing the breakup mesh" % variant)
 		check(watertight(model, vertices), "Variant %d has continuous ridges and no loose rim edges" % variant)
 		var center: Vector3 = AsteroidArt.crater_center(0, variant)
 		var tangent: Vector3 = center.cross(Vector3.UP).normalized()

@@ -281,6 +281,19 @@ void fragment() {
             flash = mix(1.0, 0.36 + 0.87 * smoothstep(0.68, 0.96, cycle), min(pulse_strength, 1.0));
         }
         color = (paint * (0.87 + 0.36 * facing) + vec3(0.083) * pow(facing, 7.0)) * flash;
+#ifdef SCENERY_FINISH
+        if (abs(gate_motion.y) > 0.5) {
+            // Sweep the focal plane through the eleven real slits. The
+            // outboard service lights only show the low-level return.
+            float along = mod(local_position.y + 9.0, 2.0) - 1.0 - gate_motion.x;
+            float across = local_position.z;
+            float energized = smoothstep(0.072, 0.24, max(paint.r, max(paint.g, paint.b)));
+            float focus = exp(-along * along * 68.0 - across * across * 139.0) * energized;
+            float inside = smoothstep(0.84, 0.928, local_position.x * gate_motion.y);
+            float transmission = 0.19 + inside * (0.12 + focus * 1.86);
+            color *= transmission;
+        }
+#endif
         paint *= 0.15;
     } else {
         color *= sector_ambient;

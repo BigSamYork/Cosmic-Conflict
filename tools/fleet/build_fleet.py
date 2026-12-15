@@ -12,7 +12,6 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from cardiac_socket import carve_chest
 
 ROOT = Path.cwd()
 OUTPUT = ROOT / "current_dev/assets/fleet"
@@ -206,459 +205,11 @@ class Skin:
             True,
         )
 
-    def wing(self, side, stations, finish="paint", marking=True):
-        """Cambered foil. Stations contain span, leading edge, trailing edge, height, thickness."""
-
-        def point(u, c, top=True, lift=0):
-            x, lead, trail, z, thick = interpolate(stations, u)
-            bulge = max(0, sin(pi * c)) ** 0.62
-            return (
-                side * x,
-                mix(lead, trail, c),
-                z + thick * ((0.12 + 0.88 * bulge) if top else -(0.12 + 0.55 * bulge)) + lift,
-            )
-
-        cols = 10
-        rows = []
-        for i in range(2 * len(stations) - 1):
-            u = i / (2 * len(stations) - 2)
-            rows.append(
-                [point(u, j / cols) for j in range(cols + 1)]
-                + [point(u, j / cols, False) for j in range(cols, -1, -1)]
-            )
-        self.rows(rows, finish, reverse=side < 0)
-        if marking:
-            for u0, u1, mat in [
-                (0.57, 0.73, "stripe"),
-                (0.755, 0.78, "ceramic"),
-                (0.84, 0.852, "frame"),
-            ]:
-                self.patch(
-                    lambda u, c: point(u, c, lift=0.009 * max(s[4] for s in stations) + 0.003),
-                    [u0, (u0 + u1) / 2, u1],
-                    [j / cols for j in range(1, 10)],
-                    mat,
-                    side < 0,
-                )
-            for frac in [0.26, 0.49, 0.82]:
-                self.patch(
-                    lambda u, c: point(u, c, lift=0.005),
-                    [frac, frac + 0.009],
-                    [j / cols for j in range(2, 10)],
-                    "frame",
-                    side < 0,
-                )
-        return point
-
-    def engine(self, at, r, length, finish="paint"):
-        """Bell, recessed ion disk, heat shields, intake, and external expansion rings."""
-        x, y, z = at
-
-        def radial(t, k, a):
-            return (x + r * k * cos(a), y + t * length, z + r * k * sin(a))
-
-        def lathe(profile, mat):
-            self.rows(
-                [[radial(t, k, tau * j / 28) for j in range(28)] for t, k in profile],
-                mat,
-                reverse=True,
-            )
-
-        lathe(
-            [(-0.51, 0.72), (-0.39, 0.85), (-0.29, 0.96), (0.13, 1), (0.39, 0.86), (0.5, 0.58)],
-            "frame",
-        )
-        for t in [-0.34, -0.23, 0.10, 0.37]:
-            lathe(
-                [(t - 0.026, 0.89), (t - 0.017, 1.01), (t + 0.017, 1.01), (t + 0.024, 0.9)], "steel"
-            )
-        for j in range(10):
-            a = tau * j / 10
-            self.rows(
-                [
-                    [radial(t, k, a + v) for v in [0.01, 0.1, 0.31, 0.48, 0.54]]
-                    for t, k in [(-0.19, 0.96), (-0.16, 1.04), (0.27, 1.02), (0.32, 0.92)]
-                ],
-                finish,
-                False,
-                False,
-                True,
-            )
-        lathe([(-0.525, 0.72), (-0.56, 0.75), (-0.566, 0.62), (-0.50, 0.52)], "copper")
-        lathe([(-0.505, 0.53), (-0.509, 0.44)], "light")
-        lathe([(-0.511, 0.31), (-0.516, 0.25)], "seam")
-        lathe([(-0.518, 0.22), (-0.524, 0.135)], "ceramic")
-        lathe([(0.505, 0.56), (0.512, 0.43)], "seam")
-        # Turbine spinner, overlapping inlet vanes and external coolant pipes.
-        for j in range(9):
-            a = tau * j / 9
-            self.rows(
-                [
-                    [radial(0.518, 0.17, a), radial(0.518, 0.17, a + 0.41)],
-                    [radial(0.517, 0.49, a + 0.37), radial(0.519, 0.49, a + 0.49)],
-                ],
-                "steel",
-                False,
-                False,
-            )
-        self.pod((x, y + length * 0.522, z), (r * 0.17, length * 0.040, r * 0.17), "copper", 6, 14)
-        for j in [1, 4, 6, 9]:
-            a = tau * j / 10
-            self.tube(
-                [
-                    radial(t, k, a)
-                    for t, k in [(-0.28, 1.0), (-0.20, 1.09), (0.17, 1.09), (0.24, 1.00)]
-                ],
-                [r * 0.055] * 4,
-                "copper" if j % 2 else "frame",
-                7,
-            )
-        tail = y - length * 0.52
-        start = len(self.vertices)
-        for row, t in enumerate([0, 0.30, 0.63, 0.96, 1.55]):
-            for j in range(20):
-                self.jet_coordinates[start + row * 20 + j] = t / 1.55
-        # Several nested shock cells keep the exhaust luminous from side and stern views.
-        self.rows(
-            [
-                [
-                    (x + r * k * cos(tau * j / 20), tail - r * t, z + r * k * sin(tau * j / 20))
-                    for j in range(20)
-                ]
-                for t, k in [(0, 0.48), (0.30, 0.45), (0.63, 0.27), (0.96, 0.29), (1.55, 0.018)]
-            ],
-            "jet",
-        )
-        for j in range(6):
-            a = j * pi / 3
-            self.tube(
-                [radial(0.514, 0.12, a), radial(0.514, 0.49, a + 0.24)],
-                [r * 0.037, r * 0.022],
-                "steel",
-                6,
-            )
-
-    def canopy(self, x, y, z, w, l, h):
-        self.pod((x, y, z), (w * 1.09, l * 1.03, h * 0.89), "frame")
-        self.pod((x, y, z + 0.04 * h), (w, l, h), "glass", 14, 28)
-        for fore in [-0.62, 0.22]:
-            rr = (1 - fore**2) ** 0.5
-            path = [
-                (
-                    x + w * rr * cos(pi * j / 14) * 1.016,
-                    y + l * fore,
-                    z + h * (0.04 + rr * sin(pi * j / 14) * 1.025),
-                )
-                for j in range(15)
-            ]
-            self.tube(path, [w * 0.039] * 15, "steel", 6)
-
-    def fin(self, side, x, y, z, width, height, lean):
-        self.wing(
-            side,
-            [
-                (x, y + 0.55 * width, y - 0.46 * width, z, 0.08 * width),
-                (
-                    x + lean * 0.55,
-                    y + 0.03 * width,
-                    y - 0.55 * width,
-                    z + height * 0.66,
-                    0.055 * width,
-                ),
-                (x + lean, y - 0.34 * width, y - 0.58 * width, z + height, 0.025 * width),
-            ],
-            "paint",
-            False,
-        )
-
-    def registry(self, side, wing, bars=3):
-        # A squadron flash and small serial strokes on the inboard wing.
-        # Stenciled numerals follow the camber, with gaps around the removable panels.
-        digits = {
-            "rook": "03",
-            "hawk": "07",
-            "strike": "21",
-            "delta": "46",
-            "engine_scout": "31",
-            "pirate": "52",
-            "range": "18",
-            "tide": "24",
-            "tide_heavy": "29",
-        }
-        segments = {
-            "0": "abcdef",
-            "1": "bc",
-            "2": "abdeg",
-            "3": "abcdg",
-            "4": "bcfg",
-            "5": "acdfg",
-            "6": "acdefg",
-            "7": "abc",
-            "8": "abcdefg",
-            "9": "abcdfg",
-        }
-        strokes = {
-            "a": (0.12, 0, 0.86, 0.12),
-            "b": (0.80, 0.12, 0.96, 0.47),
-            "c": (0.80, 0.54, 0.96, 0.89),
-            "d": (0.12, 0.88, 0.86, 1),
-            "e": (0.02, 0.54, 0.18, 0.89),
-            "f": (0.02, 0.12, 0.18, 0.47),
-            "g": (0.12, 0.44, 0.86, 0.56),
-        }
-        for index, digit in enumerate(digits.get(self.name, "")):
-            for seg in segments[digit]:
-                x1, y1, x2, y2 = strokes[seg]
-                u = 0.27 + index * 0.115
-                self.patch(
-                    lambda a, c: wing(a, c, lift=0.021),
-                    [u + x1 * 0.092, u + x2 * 0.092],
-                    [0.22 + y1 * 0.46, 0.22 + y2 * 0.46],
-                    "frame" if self.name in ("rook", "strike") else "ceramic",
-                    side < 0,
-                )
-        for j in range(bars):
-            self.patch(
-                lambda u, c: wing(u, c, lift=0.018),
-                [0.28 + j * 0.028, 0.294 + j * 0.028],
-                [0.75, 0.83, 0.89 if j == 0 else 0.86],
-                "ceramic",
-                side < 0,
-            )
-
-    def vent(self, at, w, l):
-        x, y, z = at
-        self.pod((x, y, z), (w, l, 0.11 * w), "seam", 6, 16)
-        for j in range(5):
-            dy = (j - 2) * l * 0.29
-            span = w * (0.75 - 0.065 * abs(j - 2))
-            self.tube(
-                [
-                    (x - span, y + dy - 0.05 * l, z + 0.10 * w),
-                    (x + span, y + dy + 0.05 * l, z + 0.10 * w),
-                ],
-                [w * 0.045] * 2,
-                "steel",
-                6,
-            )
-
-
-def keel(s, at, w, l, h, blunt=0.13, finish="paint"):
-    sections = [
-        (-1, 0.62, 0.58, 0),
-        (-0.82, 0.91, 0.84, 0.03),
-        (-0.42, 1, 1, 0.06),
-        (0.02, 0.95, 0.97, 0.08),
-        (0.46, 0.74, 0.78, 0.03),
-        (0.78, 0.44, 0.47, -0.04),
-        (1, blunt, 0.18, -0.12),
-    ]
-    surface = s.shell(at, [(y * l, a * w, b * h, r * h) for y, a, b, r in sections], finish)
-    # Spine inlays, contrasting shoulder panels and service hatches follow the loft.
-    for side in SIDES:
-        shoulder = pi / 2 + side * 0.69
-        s.applique(surface, 0.35, 0.68, shoulder - 0.17, shoulder + 0.17, "stripe", h * 0.061)
-        s.applique(surface, 0.71, 0.81, shoulder - 0.17, shoulder + 0.17, "steel", h * 0.061)
-        s.applique(surface, 0.18, 0.31, shoulder - 0.25, shoulder + 0.23, "seam", h * 0.061)
-        for j in range(4):
-            t = 0.19 + 0.031 * j
-            s.applique(surface, t, t + 0.012, shoulder - 0.22, shoulder + 0.20, "steel", h * 0.078)
-        s.applique(
-            surface, 0.49, 0.63, shoulder + side * 0.31, shoulder + side * 0.35, "light", h * 0.061
-        )
-    s.applique(surface, 0.76, 0.98, 1.51, 1.63, "frame", h * 0.059)
-    return surface
-
-
-
-def command_ship(name, livery, kind):
-    s = Skin(name, livery)
-    siege = kind == "siege"
-    half_l = 16 if siege else 38
-    half_w = 15
-    height = 5.5 if siege else 6.0
-    keel(s, (0, 3, 0), half_w, half_l, height, 0.60)
-    for side in SIDES:
-        if kind == "cruiser":
-            keel(s, (side * 8, 27, 0.1), 6.9, 28, 5.4, 0.15)
-        if kind == "ark":
-            keel(s, (side * 25, 4, -0.5), 7, 33, 6.3, 0.34)
-            for j in range(6):
-                fore = -23 + j * 10
-                s.wing(
-                    side,
-                    [
-                        (17, fore + 6, fore - 4, 1, 2.1),
-                        (30, fore + 3, fore - 4, 3, 1.7),
-                        (48, fore - 3, fore - 6, 5, 0.69),
-                    ],
-                    "ceramic",
-                    False,
-                )
-        if kind == "nyx":
-            s.wing(
-                side,
-                [
-                    (10, 30, -21, 0, 3.6),
-                    (23, 33, -29, 5.1, 2.7),
-                    (40, 34, -8, 9, 2.2),
-                    (60, 29, 19, 13, 1.3),
-                ],
-                "paint",
-            )
-        for row in range(2 if siege else 3):
-            # These saddles sit directly beneath the game's independently destructible turrets.
-            if siege:
-                x, y, z = [(19, -14, 10), (30, 4, 8)][row]
-            else:
-                x, y, z = 22 + 16 * row, -27 + 22 * row, 9 + 4 * row
-            s.wing(
-                side,
-                [
-                    (11, y + 7, y - 5, 3, 1.8),
-                    (x * 0.8, y + 4, y - 4, z * 0.72, 1.2),
-                    (x, y + 3, y - 3, z - 2, 0.73),
-                ],
-                "frame",
-                False,
-            )
-            s.pod((side * x, y, z - 2.5), (4.4, 4.9, 1.95), "paint", 8, 18)
-            if kind == "hydra":
-                keel(s, (side * x, y + 2, z - 5.7), 5.8, 11.5, 3.7, 0.51)
-                s.engine((side * x, y - 6, z - 5.6), 2.9, 9.4)
-                for j in range(4):
-                    s.vent((side * x, y - 3 + j * 2.4, z - 2.1), 3.1, 0.88)
-            if kind == "sovereign":
-                # Canted crystalline pinnacles behind each weapons platform.
-                p = (side * x, y + 4, z - 5)
-                s.tube(
-                    [p, (side * (x + 1), y + 4, z + 5), (side * (x + 3), y + 6, z + 14 + row * 3)],
-                    [4.5, 3.9, 0.16],
-                    "stripe",
-                    6,
-                )
-                s.tube(
-                    [(side * x, y + 2, z + 1), (side * (x + 2), y + 4, z + 10 + row * 2)],
-                    [0.62, 0.08],
-                    "light",
-                    6,
-                )
-            if kind in ("cruiser", "siege"):
-                for d in [-2.3, 2.3]:
-                    s.tube(
-                        [(side * 12, y + d, 3), (side * x, y + d, z - 2)], [0.75, 0.55], "copper", 8
-                    )
-        # Sponsons, segmented side armor and window ribbons.
-        for j in range(8):
-            fore = half_l * (-0.70 + j * 0.19)
-            x = side * half_w * (0.92 - 0.24 * max(0, fore / half_l))
-            keel(s, (x, fore, -0.7), 2.1, half_l * 0.104, 2.25, 0.65, "paint")
-            for m in range(3):
-                s.pod(
-                    (x + side * 2.02, fore + (m - 1) * half_l * 0.039, -0.30),
-                    (0.10, half_l * 0.012, 0.28),
-                    "light",
-                    4,
-                    8,
-                )
-        s.engine(
-            (side * (22 if siege else 12), -half_l * 0.68, -0.3),
-            2.35 if siege else 3.05,
-            half_l * 0.54,
-        )
-        s.vent((side * 6.5, -half_l * 0.40, height * 0.90), 2.5, half_l * 0.20)
-    if kind == "nyx":
-        keel(s, (0, 7, 4), 8.2, 24, 5.5, 0.14, "frame")
-        s.canopy(0, 1, 8, 4, 7, 1.5)
-    elif kind == "sovereign":
-        for i in range(3):
-            s.tube(
-                [(0, 13 + i * 1.4, 4 + i * 5), (0, 14 + i * 1.4, 12 + i * 5)],
-                [6.2 - i * 1.7, 4.8 - i * 1.7],
-                "paint",
-                5,
-            )
-        s.pod((0, 17, 22), (2.2, 2.8, 4), "light")
-    else:
-        cy = 2 if siege else -2
-        for i in range(3):
-            keel(
-                s,
-                (0, cy + i * 1.25, height + i * 2.5),
-                9.2 - i * 2.0,
-                half_l * (0.52 - i * 0.10),
-                2.5 - i * 0.3,
-                0.6,
-                "frame" if i == 1 else "paint",
-            )
-        bridge = s.shell(
-            (0, cy + 2.6, height + 6.0),
-            [(-4.3, 4.2, 1.15, 0), (-2.7, 5.7, 1.65, 0), (2.8, 5.2, 1.51, 0), (4.6, 3.8, 1.16, 0)],
-            "frame",
-            False,
-            power=0.40,
-        )
-        for j in range(12):
-            a = tau * j / 12
-            s.applique(bridge, 0.21, 0.86, a + 0.04, a + 0.36, "light" if j % 4 else "glass", 0.08)
-        keel(s, (0, cy + 2.6, height + 7.48), 4.6, 4.9, 0.45, 0.60, "paint")
-        for x in [-3, 1.8]:
-            s.tube(
-                [(x, cy - 1, height + 7), (x, cy - 1, height + 13 - abs(x))],
-                [0.35, 0.09],
-                "steel",
-                8,
-            )
-            s.pod((x, cy - 1, height + 13 - abs(x)), (0.27, 0.27, 0.31), "red", 5, 8)
-    return s
-
-
-def leviathan(name):
-    s = Skin(name, "hive")
-    s.pod((0, -9, 0), (17.3, 19.2, 14.5), "glass", 18, 32)
-    for i in range(6):
-        at = (sin(i * 0.36) * 18, 18 + i * 14, 10 + i * 7)
-        r = 13 - i * 1.3
-        s.pod(at, (r, 12, 11 - i), "paint", 12, 24)
-        for side in SIDES:
-            x, y, z = at
-            s.tube(
-                [
-                    (x + side * r * 0.8, y - 5, z + 1),
-                    (x + side * r * 1.13, y + 3, z + 5),
-                    (x + side * r * 1.37, y + 7, z + 8),
-                ],
-                [1.75, 1.1, 0.10],
-                "stripe",
-                12,
-            )
-    for side in SIDES:
-        for i in range(3):
-            x, y, z = side * (22 + 16 * i), -27 + 22 * i, 9 + 4 * i
-            s.tube(
-                [(side * 6, y + 5, 0), (x * 0.7, y + 2, z - 5), (x, y, z - 2)],
-                [4.8, 2.9, 2.1],
-                "paint",
-            )
-            s.pod((x, y, z - 2), (5, 5, 2.1), "stripe")
-        for j in range(5):
-            x = side * (4 + j * 2)
-            s.pod((x, -23 + j * 0.8, 6 - j * 0.8), (1.35, 2.4, 1.28), "light")
-        s.tube(
-            [
-                (side * 9, -17, -4),
-                (side * 15, -24, -9),
-                (side * 13, -32, -12),
-                (side * 10, -36, -11),
-            ],
-            [3, 1.6, 0.81, 0.12],
-            "stripe",
-        )
-    return carve_chest(s, (4, -23.3, -4), 4.3, sealed=name == "leviathan_sealed")
-
 
 def all_ships():
+    from capital_ships import capitals
     from command_fleet import convoy
+    from living_carrier import carriers
     from organic_flight import eggs, swarm
     from patrol_fleet import patrol
     from pilot_ships import players
@@ -668,29 +219,18 @@ def all_ships():
     yield from convoy()
     yield from patrol()
     yield from regional()
-    for name, livery, kind in [
-        ("siege", "rescue", "siege"),
-        ("cruiser", "gunmetal", "cruiser"),
-        ("hydra", "cryo", "hydra"),
-        ("nyx", "nyx", "nyx"),
-        ("ark", "tide", "ark"),
-        ("sovereign", "desert", "sovereign"),
-    ]:
-        yield command_ship(name, livery, kind)
-
-    yield leviathan("leviathan")
-    yield leviathan("leviathan_sealed")
+    yield from capitals()
+    yield from carriers()
     yield from swarm()
     yield from eggs()
-
 
 def linear_color(hexcode):
     rgb = [int(hexcode[i : i + 2], 16) / 255 for i in (0, 2, 4)]
     return tuple(c / 12.92 if c < 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb) + (1,)
 
 
-def author_material(kind, hexcode):
-    name = kind.title() + " / " + hexcode
+def author_material(kind, hexcode, organic=False):
+    name = ("Chitin / " if organic else "") + kind.title() + " / " + hexcode
     mat = bpy.data.materials.get(name)
     if mat:
         return mat
@@ -702,6 +242,9 @@ def author_material(kind, hexcode):
     shader.inputs["Base Color"].default_value = color
     shader.inputs["Metallic"].default_value = 0.72 if kind in ("copper", "steel", "frame") else 0.32
     shader.inputs["Roughness"].default_value = 0.14 if kind == "glass" else 0.34
+    if organic:
+        shader.inputs["Metallic"].default_value = 0.0
+        shader.inputs["Roughness"].default_value = 0.48
     if FINISH[kind] > 0.70:
         shader.inputs["Emission Color"].default_value = color
         shader.inputs["Emission Strength"].default_value = 2.4
@@ -763,6 +306,11 @@ def bake(s, scene, game_material, output=OUTPUT, shape_keys=None, *, occlusion=F
             key = obj.shape_key_add(name=name)
             for index, vertex in enumerate(key.data):
                 vertex.co = deform(vertex.co.copy(), index)
+    mesh.polygons.foreach_set("use_smooth", s.smooth)
+    if hasattr(s, "custom_normals"):
+        # The split normal layer may reallocate corner attributes. Create it
+        # before retaining any references to the paint or UV data.
+        mesh.normals_split_custom_set_from_vertices(s.custom_normals)
     # The runtime gets a single surface. Color is the paint swatch and UV.x
     # identifies the finish, including glazing and animated ion emitters.
     paint = mesh.color_attributes.new(name="Livery", type="BYTE_COLOR", domain="CORNER")
@@ -774,8 +322,7 @@ def bake(s, scene, game_material, output=OUTPUT, shape_keys=None, *, occlusion=F
     samples, coords = array("f"), array("f")
     pigments = getattr(s, "pigments", {})
     light_levels = getattr(s, "light_levels", {})
-    for polygon, kind, smooth in zip(mesh.polygons, s.finishes, s.smooth):
-        polygon.use_smooth = smooth
+    for polygon, kind in zip(mesh.polygons, s.finishes):
         # Chromatic variation across a growing membrane shares the same
         # material tag as the underlying tissue, even across a moving joint.
         if kind == "light" and light_levels:
@@ -801,8 +348,6 @@ def bake(s, scene, game_material, output=OUTPUT, shape_keys=None, *, occlusion=F
                 coords.extend((FINISH[kind], 1 - s.pose_coordinates.get(vertex, 0.5)))
         else:
             coords.extend((FINISH[kind], 0.5) * polygon.loop_total)
-    if hasattr(s, "custom_normals"):
-        mesh.normals_split_custom_set_from_vertices(s.custom_normals)
     if occlusion:
         contact_shade(s, mesh, samples)
     paint.data.foreach_set("color", samples)
@@ -825,7 +370,7 @@ def bake(s, scene, game_material, output=OUTPUT, shape_keys=None, *, occlusion=F
     mesh.materials.clear()
     slots = list(dict.fromkeys(s.finishes))
     for kind in slots:
-        mesh.materials.append(author_material(kind, s.palette[kind]))
+        mesh.materials.append(author_material(kind, s.palette[kind], getattr(s, "organic", False)))
     mesh.polygons.foreach_set("material_index", [slots.index(k) for k in s.finishes])
     return obj
 
@@ -842,14 +387,16 @@ def flight_material():
 
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    scene = bpy.data.scenes.new("Cosmic Conflict Fleet")
-    bpy.context.window.scene = scene
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
     game_material = flight_material()
     # Build on the origin, export at gameplay scale, then arrange the editable lineup.
     positions = []
     for s in all_ships():
         obj = bake(s, scene, game_material, occlusion=True)
         positions.append(obj)
+    # The native library title belongs to the lineup, not each GLB.
+    scene.name = "Cosmic Conflict Fleet"
     # Keep the native library in real units with room to inspect each vessel.
     small = [obj for obj in positions if max(obj.dimensions) < 35 and obj.name != "leviathan_sealed"]
     large = [obj for obj in positions if max(obj.dimensions) >= 35 and obj.name != "leviathan_sealed"]
@@ -863,17 +410,18 @@ def main():
     sealed.hide_viewport = True
     sealed.hide_render = True
     bpy.ops.object.select_all(action="DESELECT")
-    scene.display.shading.color_type = "MATERIAL"
+    scene.display.shading.color_type = "VERTEX"
     for screen in bpy.data.screens:
         for area in screen.areas:
             if area.type == "VIEW_3D":
-                area.spaces.active.shading.color_type = "MATERIAL"
-                area.spaces.active.overlay.show_floor = False
+                area.spaces.active.shading.color_type = "VERTEX"
+                area.spaces.active.overlay.show_overlays = False
+                area.spaces.active.region_3d.view_rotation = Vector((.32, .64, 1)).to_track_quat("Z", "Y")
                 area.spaces.active.region_3d.view_location = (32, -20, 0)
-                area.spaces.active.region_3d.view_distance = 85
-    # Write only this scene and its dependencies into the source library.
-    bpy.data.libraries.write(
-        str(ROOT / "Art/Cosmic Conflict Fleet.blend"), {scene}, fake_user=True, compress=True
+                area.spaces.active.region_3d.view_distance = 108
+    bpy.context.preferences.filepaths.save_version = 0
+    bpy.ops.wm.save_as_mainfile(
+        filepath=str(ROOT / "Art/Cosmic Conflict Fleet.blend"), compress=True
     )
     print(
         "FLEET_OK",

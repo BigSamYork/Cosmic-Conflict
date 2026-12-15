@@ -72,6 +72,58 @@ static func surface_plane(at: Vector3, sector: String, branching: bool) -> Plane
 static func surface_height(at: Vector3, face: Plane) -> float:
 	return (face.d - face.normal.x * at.x - face.normal.z * at.z) / face.normal.y
 
+static func footing_heights(pose: Transform3D, sector: String, half_extents: Vector2) -> Vector2:
+	# Use the installation's own vertical axis, including the small rise of a
+	# rail frame. A rectangular footing can cross several terrain triangles.
+	var span := Vector2(INF, -INF)
+	var local := pose.affine_inverse()
+	for x: float in [-half_extents.x, 0.0, half_extents.x]:
+		for z: float in [-half_extents.y, 0.0, half_extents.y]:
+			var p := pose * Vector3(x, 0, z)
+			p.y = surface_height(p, surface_plane(p, sector, true))
+			var y := (local * p).y
+			span = Vector2(minf(span.x, y), maxf(span.y, y))
+	return span
+
+static func foundation(parent: Node3D, sector: String, half_extents: Vector2,
+		heights: Vector2, top: float) -> MeshInstance3D:
+	# Retain the authored pivot locations. The foundation fills the distance
+	# to the terrain and stays in place when the structure above it breaks.
+	var marine := sector == "thalassa"
+	var pose := parent.transform
+	if not marine:
+		var p := pose.origin
+		var plane := surface_plane(p, sector, true)
+		p.y = surface_height(p, plane)
+		var foot := pose.affine_inverse() * p
+		StageArt.ground_contact(parent, foot, pose.basis.inverse() * plane.normal, half_extents * 2.05, 0.73)
+	var low := heights.x - (2.47 if marine else 0.22)
+	if heights.x >= top - 0.02 or sector == "xylo":
+		return null
+	var kit := IndustrialArt.new()
+	var dark := Color("#34454a") if marine else Color("#373f45")
+	var steel := Color("#536169") if marine else Color("#62676b")
+	var cap := Vector3(half_extents.x, 0.0, half_extents.y)
+	var height := top - low
+	var depth := minf(height, 0.43)
+	kit.box(Vector3.UP * (top - depth * 0.5), cap * 2.07 + Vector3.UP * depth, steel, 0.074)
+	if height > depth:
+		var axis := Vector3.UP
+		var r := minf(half_extents.x, half_extents.y)
+		kit.rod(axis * low, axis * (top - depth * 0.65), r * 0.94, dark, IndustrialArt.FRAME, 12, r * 0.81)
+		if height > 0.91:
+			kit.rod(axis * (top - 0.86), axis * (top - 0.37), r * 0.89, steel, IndustrialArt.STEEL, 12, r * 1.03)
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					var spur := cap * Vector3(sx, 0.0, sz)
+					var toe := spur * 0.64 + axis * low
+					kit.rail(toe, spur * 0.88 + axis * (top - 0.32), Vector2(0.34, 0.39), dark)
+					kit.rail(toe, spur * 0.48 + axis * (top - 0.62), Vector2(0.23, 0.24), steel)
+	var base := kit.instance()
+	base.name = "Foundation"
+	parent.add_child(base)
+	return base
+
 static func seat_piers(pose: Transform3D, radius: float, sector: String, branching: bool) -> Transform3D:
 	# The two ends stand on separate terrain triangles. Sink the higher
 	# pier into the slope to keep the opening upright and both ends planted.

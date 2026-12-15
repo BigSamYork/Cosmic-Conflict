@@ -1,9 +1,16 @@
 extends Node3D
 
 ## Render-only civilians: they are never offered to weapon locks or combat AI.
+const Service := preload("res://scripts/service_art.gd")
+const Tags := preload("res://scripts/flight_tags.gd")
+const ROLES := {"ignis":"foundry", "cryo":"ward", "xylo":"clinic", "thalassa":"tow"}
+const NAMES := {"xylo":"CLINIC BOAT", "thalassa":"AEGIS-4 / MAINTENANCE TOW",
+	"ignis":"FOUNDRY TUG", "cryo":"WARD TRANSPORT"}
 var boat: Node3D
 var section: Node3D
-var label := Label3D.new()
+var label: Label3D
+var clinic_lamp: Node3D
+var cable: Node3D
 var outside := 0.0
 var sector := ""
 const ESCORT_OFFSET := Vector2(-1.8, 0.5)
@@ -16,25 +23,49 @@ var escorted := false
 func configure(destination: String) -> void:
 	sector = destination
 	boat = FleetArt.model("traffic")
+	Service.attach(boat, ROLES[sector])
 	add_child(boat)
+	if sector == "xylo":
+		clinic_lamp = Service.beacon(Service.CLINIC_PORT, Vector3(0.47, 0.023, 0.88), 0.273)
+		boat.add_child(clinic_lamp)
+		clinic_lamp.hide()
 	if sector == "thalassa":
 		section = FleetArt.model("traffic")
+		section.get_child(0).set_instance_shader_parameter(&"parked", true)
+		Service.attach(section, "trailer")
 		section.scale *= 1.5
 		section.position = Vector3(0, -1.5, 23)
 		add_child(section)
-		add_child(VectorArt.lines(PackedVector3Array([Vector3.BACK * 4, Vector3.BACK * 18]), VectorArt.AMBER))
-	label.font_size = 34
-	label.pixel_size = 0.036
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = Color("#99f8ce")
-	label.position.y = 5
-	label.text = {"xylo":"CLINIC BOAT", "thalassa":"AEGIS-4 / MAINTENANCE TOW", "ignis":"FOUNDRY TUG", "cryo":"WARD TRANSPORT"}[sector]
+		# Both endpoints are defined on their own fittings. Transform the
+		# trailer's connection through its actual scale and vertical offset.
+		cable = Service.tow_line(boat.transform * Service.WINCH, section.transform * Service.HITCH)
+		add_child(cable)
+	label = Tags.make(NAMES[sector])
 	add_child(label)
 
 func advance(delta: float, pilot: Transform3D, detour: bool) -> void:
 	outside = move_toward(outside, 1 if detour else 0, delta * 0.35)
 	global_transform = pilot.translated_local(Vector3(-20 - 26 * outside, 4 + 8 * outside, -69))
-	if detour: label.text = "CLINIC BOAT / OUTSIDE PASSAGE"
+	label.text = "CLINIC BOAT / OUTSIDE PASSAGE" if detour and sector == "xylo" else NAMES[sector]
+	_identifier()
+
+func _identifier() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var occupied := Rect2()
+	if wing_light != null and wing_light.visible:
+		occupied = Tags.guide(camera, wing_light.global_position, ESCORT_RADIUS)
+	if section != null and camera != null:
+		# The trailer is 23 metres closer and magnifies faster than the
+		# winch. Project its outer deck corners so the caption clears both.
+		for x: float in [-2.46, 2.46]:
+			for z: float in [-2.23, 2.23]:
+				var corner := section.to_global(Vector3(x, 2.53, z))
+				if camera.is_position_behind(corner):
+					continue
+				var point := camera.unproject_position(corner)
+				var edge := Rect2(point - Vector2(2, 4), Vector2(4, 96))
+				occupied = occupied.merge(edge) if occupied.has_area() else edge
+	Tags.place(label, Vector3.UP * (3.56 if section != null else 2.67), 69.0, occupied, section == null)
 
 # Guide alongside the clinic without requiring the pilot to fly into the
 # outer swarm. The light marks a safe offset from the moving flight path.
@@ -44,13 +75,20 @@ func escort(delta: float, frame: Transform3D, flight: FlightState, clear_view: b
 	if not clear_view or flight.elapsed < 20.0 or flight.duration - flight.elapsed < ESCORT_DURATION - formation_time:
 		if wing_light != null:
 			wing_light.hide()
+		clinic_lamp.hide()
+		_identifier()
 		formation_time = 0
 		return false
 	if wing_light == null:
 		wing_light = Marker3D.new()
 		add_child(wing_light)
 	wing_light.show()
+	clinic_lamp.show()
+	var signal_age := flight.elapsed
+	var flash := pow(0.5 + 0.5 * sin(signal_age * 4.71), 2.0)
+	Service.pulse(clinic_lamp, signal_age, 0.69 + 1.21 * flash)
 	wing_light.global_transform = frame.translated_local(Vector3(ESCORT_OFFSET.x, ESCORT_OFFSET.y, -12))
+	_identifier()
 	if flight.offset.distance_to(ESCORT_OFFSET) > ESCORT_RADIUS:
 		formation_time = 0
 		return false
@@ -59,4 +97,6 @@ func escort(delta: float, frame: Transform3D, flight: FlightState, clear_view: b
 		return false
 	escorted = true
 	wing_light.hide()
+	clinic_lamp.hide()
+	_identifier()
 	return true

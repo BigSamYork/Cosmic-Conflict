@@ -135,6 +135,10 @@ void fragment() {
 	} else if (!glacial) {
 		paint = mix(paint, paint * (0.64 + 0.77 * seam_color.rgb), 0.32);
 	}
+#ifdef ENTRY_HEAT
+	vec3 radius = normalize(mat3(MODEL_MATRIX) * local);
+	atmospheric_stone(local, radius, n, ore, grain, seam, cavity, paint, glow, rough);
+#endif
 	vec3 ambient = mix(vec3(0.047,0.041,0.039), vec3(0.126,0.146,0.183), n.y * 0.5 + 0.5);
 	vec3 color = paint * (ambient + vec3(1.15,1.08,0.99) * sunlight) * buried;
 	color += vec3(0.84,0.93,1.0) * pow(gloss, 22.0) * (1.0 - rough) * 0.16 * cavity;

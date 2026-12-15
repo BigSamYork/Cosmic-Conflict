@@ -40,8 +40,9 @@ def windows(s, center, tangent, length, n, height=1.1, *, occupied=0.20, trim="s
         beam(s, p - u * (length/2 + 0.1), p + u * (length/2 + 0.1), 0.42, 0.13, trim, bevel=0)
 
 
-def entry(s, center, width=2.5, height=2.87, frame="steel", lamp=True):
-    """Recessed double doors under an overhung lintel facing -Y."""
+def entry(s, center, width=2.5, height=2.87, frame="steel", lamp=True, *, rear=False):
+    """Recessed double doors under an overhung lintel facing -Y or +Y."""
+    start = len(s.vertices)
     x, y, bottom = center
     mid = bottom + height * 0.5
     plate(s, (x, y, mid), (width + 0.4, 0.78, height), "seam")
@@ -55,6 +56,8 @@ def entry(s, center, width=2.5, height=2.87, frame="steel", lamp=True):
     plate(s, (x, y - 0.39, bottom), (width + 0.84, 1.53, 0.20), "frame")
     if lamp:
         plate(s, (x, y - 0.73, bottom + height - 0.2), (width * 0.67, 0.16, 0.095), "light")
+    if rear:
+        s.vertices[start:] = [(2*x-u, 2*y-v, z) for u, v, z in s.vertices[start:]]
 
 
 def hall(s, x, y, z, radius, length, height, *, roof="paint", frame="stripe", lit=True):
@@ -729,6 +732,10 @@ def sea_deck(s, width, depth):
                 "frame", plated=False, power=0.56, sectors=18)
         for side in SIDES:
             y = side * depth * 0.31
+            # Moored on piles. Through the deepest trough the collar can
+            # emerge but each column still reaches below the moving water.
+            turn(s, (x, y, 0), UP, [(-6.17, 1.196), (-3.14, 1.107),
+                                     (-2.78, 1.203), (-2.32, 1.241)], "alloy", 12)
             sleeve(s, (x, y, 1.61), UP, 1.09, 4.38, "paint", 16)
             sleeve(s, (x, y, 0.58), UP, 1.26, 0.54, "copper", 16)
             sleeve(s, (x, y, 3.16), UP, 1.36, 0.74, "alloy", 16)
