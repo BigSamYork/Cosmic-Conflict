@@ -10,13 +10,14 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 
 **Revised frames**
 
-[F001 F007](views/after-fleet-F001-F007.jpg) · [F008 F014](views/after-fleet-F008-F014.jpg) · [F015 F021](views/after-fleet-F015-F021.jpg) · [F022 F028](views/after-fleet-F022-F028.jpg) · [F029 F035](views/after-fleet-F029-F035.jpg) · [F036 F042](views/after-fleet-F036-F042.jpg) · [F043 F049](views/after-fleet-F043-F049.jpg) · [F050 F056](views/after-fleet-F050-F056.jpg) · [F057 F063](views/after-fleet-F057-F063.jpg) · [F064 F070](views/after-fleet-F064-F070.jpg) · [F071 F076](views/after-fleet-F071-F076.jpg)
+[F001 F007](views/after-fleet-F001-F007.jpg) · [F008 F014](views/after-fleet-F008-F014.jpg) · [F015 F021](views/after-fleet-F015-F021.jpg) · [F022 F028](views/after-fleet-F022-F028.jpg) · [F029 F035](views/after-fleet-F029-F035.jpg) · [F036 F042](views/after-fleet-F036-F042.jpg) · [F043 F049](views/after-fleet-F043-F049.jpg) · [F050 F056](views/after-fleet-F050-F056.jpg) · [F057 F063](views/after-fleet-F057-F063.jpg) · [F064 F070](views/after-fleet-F064-F070.jpg) · [F071 F076](views/after-fleet-F071-F076.jpg) · [Nurse](views/after-fleet-nurse.jpg)
 
 ## Implementation and checks
 
 - Each row in the comparison sheets shows the original and revised meshes from two camera positions. The sheets use the in-game lighting and material paths. All 74 meshes have an editable source in one of the [four Blender libraries](../../Art).
 - Blender 4.5.3 reopened all 74 source objects. Rebuilding preserved the geometry and color arrays. The import check covered 764,122 triangles and found one surface per GLB, a consistent finish within each triangle and no metal or glazing tags on the 20 organic parts.
 - The assembled cardiac seal was sampled across 240 poses and viewpoints. The [boss render test](../../current_dev/tests/test_boss_render.gd) checks closed and exposed states in the game. The closed shell hid the heart from all three test positions.
+- The brood nurse now travels head first when it joins the escort flight. [The Xylo check](../../current_dev/tests/test_xylo.gd) verifies its heading and shield placement. The colony flyby uses the original local axis.
 
 ## Five rounds
 

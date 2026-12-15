@@ -1,6 +1,6 @@
 # Cockpits and displays
 
-[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 86 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 92 / 94 completed
 
 Pilot views, equipment overlays, glass, displays, menus, controls and identity artwork.
 
@@ -10,7 +10,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 
 **Revised frames**
 
-[Briefing](views/after-bridge-briefing.jpg) · [C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C021](views/after-bridge-C021.jpg) · [C022 C023](views/after-bridge-C022-C023.jpg) · [C024](views/after-bridge-C024.jpg) · [C025 C026](views/after-bridge-C025-C026.jpg) · [C027 C028](views/after-bridge-C027-C028.jpg) · [C029 C031](views/after-bridge-C029-C031.jpg) · [C032](views/after-bridge-C032.jpg) · [C071](views/after-bridge-C071.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg) · [Flight](views/after-bridge-flight.jpg) · [Guidance](views/after-bridge-guidance.jpg) · [Navigation](views/after-bridge-navigation.jpg) · [Notice](views/after-bridge-notice.jpg) · [Observation](views/after-bridge-observation.jpg) · [Pause](views/after-bridge-pause.jpg) · [Save](views/after-bridge-save.jpg)
+[Briefing](views/after-bridge-briefing.jpg) · [C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C021](views/after-bridge-C021.jpg) · [C022 C023](views/after-bridge-C022-C023.jpg) · [C024](views/after-bridge-C024.jpg) · [C025 C026](views/after-bridge-C025-C026.jpg) · [C027 C028](views/after-bridge-C027-C028.jpg) · [C029 C031](views/after-bridge-C029-C031.jpg) · [C032](views/after-bridge-C032.jpg) · [C071](views/after-bridge-C071.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg) · [Flight](views/after-bridge-flight.jpg) · [Guidance](views/after-bridge-guidance.jpg) · [Inventory](views/after-bridge-inventory.jpg) · [Ledger](views/after-bridge-ledger.jpg) · [Market](views/after-bridge-market.jpg) · [Navigation](views/after-bridge-navigation.jpg) · [Notice](views/after-bridge-notice.jpg) · [Observation](views/after-bridge-observation.jpg) · [Pause](views/after-bridge-pause.jpg) · [Preview Gl](views/after-bridge-preview-gl.jpg) · [Preview Mobile](views/after-bridge-preview-mobile.jpg) · [Save](views/after-bridge-save.jpg)
 
 ## Implementation and checks
 
@@ -23,6 +23,8 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 - [Flight display checks](../../current_dev/tests/test_flight_hud_render.gd) exercised 420 extra layouts including simulated touch and inset screens on desktop. The capture sets show guidance against bright ground, low light and live impact flashes on both renderers.
 - The front screens were checked with and without an automatic save, a 40-character name, passive and two-choice notices, and the beginning, middle and end of the credits. The comparison keeps the revised scenery in both columns and fits the old menu backing to its contents where it collapsed on repeated visits. The revised interface handles those visits directly.
 - [Eight editable medals](../../Art/Campaign%20honors.blend) supply the full and compact rank views. In each renderer, each resolution retained all 72 raised marks and the 56 gaps between them across the two display sizes. [The dossier test](../../current_dev/tests/test_campaign_completion.gd) also checks atlas gutters and countable pins at small sizes.
+- [Console layout checks](../../current_dev/tests/test_console_layout.gd) reproduced six clipped distress messages before the log was changed. They now check the full text, repeated menu bounds, camera controls, the 40-character name and all 15 hull and upgrade combinations. Each rendered preview is measured against a transparent margin before it is placed on the studio background.
+- The market keeps 16 items in the same fixed grid. The inventory includes the full launcher and parked ship names. Both the market and pause show shared capacity beside the active choice. The log and historical records use a common order for 23 measurements.
 
 ## Five rounds
 
@@ -644,7 +646,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Give the balance and active destination separate aligned areas beside persistent navigation.
 3. **Surface and light**  Use a clear active rim and a restrained amber balance display.
 4. **In context**  Check the same tab order across market, statistics and the floating hangar header.
-5. **Change**  Clarify station tab selection and separate the balance readout from destination controls.
+5. **Change**  ~~Clarify station tab selection and separate the balance readout from destination controls.~~
 
 ### C063
 
@@ -654,7 +656,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align title, specification and price baselines on the fixed four-column catalogue.
 3. **Surface and light**  Use subdued surface borders and emphasize availability, current equipment and price by value.
 4. **In context**  Retain the single-screen grid with full, parked, unaffordable and upgraded states represented.
-5. **Change**  Align catalogue text and distinguish owned, parked, unavailable and purchasable items across all sixteen cards.
+5. **Change**  ~~Align catalogue text and distinguish owned, parked, unavailable and purchasable items across all sixteen cards.~~
 
 ### C064
 
@@ -664,7 +666,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Frame each hull around its centre and leave room for the outer equipment.
 3. **Surface and light**  Use a soft studio gradient and restrained rim light to reveal underside and silhouette.
 4. **In context**  Check all five hulls and three equipment levels within the small market viewport.
-5. **Change**  Fit the preview against a graded backdrop without clipping wide wings or mounted upgrades.
+5. **Change**  ~~Fit the preview against a graded backdrop without clipping wide wings or mounted upgrades.~~
 
 ### C065
 
@@ -674,7 +676,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align capacities and loadout values in separate columns with room for multiple names.
 3. **Surface and light**  Use bright digits and muted descriptors against a uniform instrument surface.
 4. **In context**  Preserve empty hangar, full inventory, multiple parked hulls and long launcher names.
-5. **Change**  Group ship vitals and inventory and preserve readable summaries for fully equipped fleets.
+5. **Change**  ~~Group ship vitals and inventory and preserve readable summaries for fully equipped fleets.~~
 
 ### C066
 
@@ -684,7 +686,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Associate the selected equipment and remaining capacity with the same control face.
 3. **Surface and light**  Use a distinct selection edge and subdued empty or unavailable state.
 4. **In context**  Check both compact market and full pause layouts with all secondary types.
-5. **Change**  Distinguish the active secondary selection from empty and unavailable loadout states.
+5. **Change**  ~~Distinguish the active secondary selection from empty and unavailable loadout states.~~
 
 ### C067
 
@@ -694,7 +696,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align metric values, sector results and coaching text within clearly separated regions.
 3. **Surface and light**  Use neutral number columns and limited colour along progress tracks and sector marks.
 4. **In context**  Retain all tour and career figures, maximum progress and wrapped sector outcomes.
-5. **Change**  Improve ledger alignment and distinguish tour progress, lifetime figures and evacuation outcomes.
+5. **Change**  ~~Improve ledger alignment and distinguish tour progress, lifetime figures and evacuation outcomes.~~
 
 ### C068
 
