@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 65 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 67 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -1318,7 +1318,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Shape cab glazing and a roof fairing, then recess doors and frame the bogies.
 3. **Surface and light**  Break up the uniform body with smoked glazing and dark running gear.
 4. **In context**  Preserve the exact striking nose position while the car tumbles.
-5. **Change**  Frame the cab, recessed doors and running gear on the tumbling carriage.
+5. **Change**  ~~Frame the cab, recessed doors and running gear on the tumbling carriage.~~
 
 ### G132
 
@@ -1328,7 +1328,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Split the tips into asymmetric ledges and uneven sloping facets.
 3. **Surface and light**  Use pale exposed fracture planes over a cooler core.
 4. **In context**  Keep the early surface flex and timed upward thrust clear.
-5. **Change**  Shape asymmetric blue ice slabs with uneven pale fracture ledges.
+5. **Change**  ~~Shape asymmetric blue ice slabs with uneven pale fracture ledges.~~
 
 ### G133
 

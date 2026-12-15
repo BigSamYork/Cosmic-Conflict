@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 41 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 51 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -258,7 +258,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Seat the drives in load-bearing side beams beneath a low armoured deck.
 3. **Surface and light**  Darken the machinery below faded burnt-orange plating and blackened drive recesses.
 4. **In context**  Retain all four turret lines of sight as the runner banks during pursuit.
-5. **Change**  Bridge both floating drives to the low orange deck and verify all four turret seats.
+5. **Change**  ~~Bridge both floating drives to the low orange deck and verify all four turret seats.~~
 
 ### F026
 
@@ -338,7 +338,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Fit the bands to a pressure vessel and cradle it against the rear collar.
 3. **Surface and light**  Shade the pressure shell beneath matte straps and weather the copper tap.
 4. **In context**  Keep the paired pods recognisable on both the walking and orbital variants.
-5. **Change**  Fit the retaining bands and cradle to the teal vessel and seat its copper fitting.
+5. **Change**  ~~Fit the retaining bands and cradle to the teal vessel and seat its copper fitting.~~
 
 ### F034
 
@@ -348,7 +348,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Wrap sloped windows around a raised bridge with an enclosed lower support.
 3. **Surface and light**  Trade flat cyan squares for smoked panes with thin, illuminated interior sills.
 4. **In context**  Preserve the window line above the moving legs at pursuit range.
-5. **Change**  Wrap smoked windows and recessed light sills around a sloped, enclosed bridge.
+5. **Change**  ~~Wrap smoked windows and recessed light sills around a sloped, enclosed bridge.~~
 
 ### F035
 
@@ -358,7 +358,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Recess the contacts in ribbed, protected bays backed by a mounting plate.
 3. **Surface and light**  Separate glazed amber contacts, oxidised metal and a recessed charcoal dielectric base.
 4. **In context**  Ensure the first relay is visually distinct from its still-locked partner.
-5. **Change**  Seat the amber contacts in dark, divided bays on a reinforced backplate.
+5. **Change**  ~~Seat the amber contacts in dark, divided bays on a reinforced backplate.~~
 
 ### F036
 
@@ -368,7 +368,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Anchor the insulators with a supporting backplane and capped terminals.
 3. **Surface and light**  Use off-white ceramic skirts, copper cores and narrow luminous collars below the caps.
 4. **In context**  Keep the posts distinct against both magenta clouds and the desert sky.
-5. **Change**  Mount ceramic insulators in a common backplane with copper stems and capped light collars.
+5. **Change**  ~~Mount ceramic insulators in a common backplane with copper stems and capped light collars.~~
 
 ### F037
 
@@ -388,7 +388,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Seat both vessels in a contoured manifold with top and bottom clamps.
 3. **Surface and light**  Use cold blue vessels, gunmetal fittings and small, luminous level indicators.
 4. **In context**  Keep both cylinders visible at a distance on the crawler and carrier.
-5. **Change**  Clamp the paired blue tanks into a fitted manifold with narrow illuminated level gauges.
+5. **Change**  ~~Clamp the paired blue tanks into a fitted manifold with narrow illuminated level gauges.~~
 
 ### F039
 
@@ -428,7 +428,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Give the blades depth and overlap around a recessed rotating hub.
 3. **Surface and light**  Keep amber light behind the turbine and use graded copper faces on the blades.
 4. **In context**  Preserve counter-rotation and the yellow cue through the approach and destruction.
-5. **Change**  Shape overlapping copper blades over a recessed amber rotor and verify balanced counter-rotation.
+5. **Change**  ~~Shape overlapping copper blades over a recessed amber rotor and verify balanced counter-rotation.~~
 
 ### F043
 
@@ -448,7 +448,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Set thin vanes deep between fitted side headers and an enclosed rear case.
 3. **Surface and light**  Let warm light seep between heat-stained copper vanes, with cooler steel at the ends.
 4. **In context**  Keep alternating dark gaps readable from the pilot’s approach.
-5. **Change**  Set recessed copper vanes between contoured headers with narrow bands of light.
+5. **Change**  ~~Set recessed copper vanes between contoured headers with narrow bands of light.~~
 
 ### F045
 
@@ -468,7 +468,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Recess convex lenses into individual, fixed openings on the launcher face.
 3. **Surface and light**  Reserve tintable emission for inset red glass and darken its surrounding bezel.
 4. **In context**  Hold six contact points throughout the brightening cue and recoil.
-5. **Change**  Seat six tintable lenses in fixed bezels and verify alignment throughout the warning.
+5. **Change**  ~~Seat six tintable lenses in fixed bezels and verify alignment throughout the warning.~~
 
 ### F047
 
@@ -478,7 +478,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Wrap the six recessed apertures in a single faceted case with a pivot collar.
 3. **Surface and light**  Separate a matte blue-black shell, rubbed metal lips and deeply shaded openings.
 4. **In context**  Keep the case free to rotate and preserve the six visible launch cues.
-5. **Change**  Replace protruding cylinders with a chamfered case around six recessed sockets on a shared pivot.
+5. **Change**  ~~Replace protruding cylinders with a chamfered case around six recessed sockets on a shared pivot.~~
 
 ### F048
 

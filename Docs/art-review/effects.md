@@ -10,7 +10,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 
 **Revised frames**
 
-[Ejection](views/after-effects-ejection.jpg)
+[Charge](views/after-effects-charge.jpg) · [Contact](views/after-effects-contact.jpg) · [Ejection](views/after-effects-ejection.jpg) · [Shields](views/after-effects-shields.jpg) · [Sightline](views/after-effects-sightline.jpg)
 
 ## Implementation and checks
 
