@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 135 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 146 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -10,7 +10,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 
 **Revised frames**
 
-[G001 G007](views/after-ground-G001-G007.jpg) · [G008 G014](views/after-ground-G008-G014.jpg) · [G015 G021](views/after-ground-G015-G021.jpg) · [G022 G028](views/after-ground-G022-G028.jpg) · [G029 G035](views/after-ground-G029-G035.jpg) · [G036 G042](views/after-ground-G036-G042.jpg) · [G043 G049](views/after-ground-G043-G049.jpg) · [G050 G056](views/after-ground-G050-G056.jpg) · [G057 G063](views/after-ground-G057-G063.jpg) · [G064 G070](views/after-ground-G064-G070.jpg) · [G071 G077](views/after-ground-G071-G077.jpg) · [G078 G084](views/after-ground-G078-G084.jpg) · [G085 G091](views/after-ground-G085-G091.jpg) · [G092 G098](views/after-ground-G092-G098.jpg) · [G099 G105](views/after-ground-G099-G105.jpg) · [G106 G112](views/after-ground-G106-G112.jpg) · [G113 G142](views/after-ground-G113-G142.jpg) · [G143 G146](views/after-ground-G143-G146.jpg)
+[G001 G007](views/after-ground-G001-G007.jpg) · [G008 G014](views/after-ground-G008-G014.jpg) · [G015 G021](views/after-ground-G015-G021.jpg) · [G022 G028](views/after-ground-G022-G028.jpg) · [G029 G035](views/after-ground-G029-G035.jpg) · [G036 G042](views/after-ground-G036-G042.jpg) · [G043 G049](views/after-ground-G043-G049.jpg) · [G050 G056](views/after-ground-G050-G056.jpg) · [G057 G063](views/after-ground-G057-G063.jpg) · [G064 G070](views/after-ground-G064-G070.jpg) · [G071 G077](views/after-ground-G071-G077.jpg) · [G078 G084](views/after-ground-G078-G084.jpg) · [G085 G091](views/after-ground-G085-G091.jpg) · [G092 G098](views/after-ground-G092-G098.jpg) · [G099 G105](views/after-ground-G099-G105.jpg) · [G106 G112](views/after-ground-G106-G112.jpg) · [G113 G142](views/after-ground-G113-G142.jpg) · [G143 G146](views/after-ground-G143-G146.jpg) · [Mauler](views/after-ground-mauler.jpg) · [Pursuit](views/after-ground-pursuit.jpg) · [Serpent](views/after-ground-serpent.jpg) · [Wing](views/after-ground-wing.jpg)
 
 ## Implementation and checks
 
@@ -20,6 +20,8 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 - The Cryo and Kharon hulls use rigid links aligned with the terrain, with each corresponding hit surface moved alongside the visual part. The contact sweep covered 289,872 points per renderer. [Siege tests](../../current_dev/tests/test_siege_tactics.gd) include the rolling course and all three quality settings.
 - The Tempest assembly maintained link contact to within 4 μm over 168,000 extreme leg poses. Goliath’s closed chest blocked all 28,350 samples through the seam. The open chest cleared all 450 central rays.
 - The parasite skin has 52,768 triangles in one closed surface. [Xylo](../../current_dev/tests/test_xylo.gd) checks all eight suction lips against their wet impressions on the canopy.
+- The mauler’s mesh contact checks cover 112 poses. All four paws rest within 1 cm of the floor in the grounded pose. [Serpent checks](../../current_dev/tests/test_burrow_serpent.gd) exercise the continuous skin, jaw attachments and tooth clearance. The burrow renders here are isolated from the ground to expose the buried portion.
+- The [pursuit contact study](../../current_dev/tests/test_siege_tactics.gd) pairs each hull with its shadow on the actual slope or waves. Turning the course, increasing clearance and leaving the surface are covered separately.
 
 ## Five rounds
 
@@ -1191,7 +1193,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Groom directional locks over shaped musculature and trim around joints and face.
 3. **Surface and light**  Darken underfur, vary guard hair tone and cool the snow-facing tips.
 4. **In context**  Keep the coat clear of the eyes and claws during the lunge.
-5. **Change**  Regroom all ten coat regions to reveal the anatomy beneath finer locks.
+5. **Change**  ~~Regroom all ten coat regions to reveal the anatomy beneath finer locks.~~
 
 ### G118
 
@@ -1201,7 +1203,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Shape eye sockets, taper the muzzle and tie hooked claws into the paw.
 3. **Surface and light**  Use softer fur transitions, damp dark leather, ivory teeth and smaller amber irises.
 4. **In context**  Check crouch, roar, raised-arm pose and contact without changing strike timing.
-5. **Change**  Rebuild the muzzle, eye sockets and claw attachments around the animated jaw and paws.
+5. **Change**  ~~Rebuild the muzzle, eye sockets and claw attachments around the animated jaw and paws.~~
 
 ### G119
 
@@ -1211,7 +1213,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Bridge the joint with overlapping scales and vary finger girth and hook profiles.
 3. **Surface and light**  Break up the horn bands and distinguish thin webbing from dense flesh.
 4. **In context**  Keep all five hooks joined through search, closure and throwing poses.
-5. **Change**  Blend the wing joint and sculpt varied hooked digits around the grasp.
+5. **Change**  ~~Blend the wing joint and sculpt varied hooked digits around the grasp.~~
 
 ### G120
 
@@ -1221,7 +1223,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Lengthen the muzzle, deepen the throat and vary successive armor sections.
 3. **Surface and light**  Warm the flexible gums and darken the jaw pockets behind the enamel.
 4. **In context**  Preserve both eye anchors and continuous neck overlap during rise and fall.
-5. **Change**  Shape a longer jaw, deeper palate and graduated overlapping neck armor.
+5. **Change**  ~~Shape a longer jaw, deeper palate and graduated overlapping neck armor.~~
 
 ### G121
 
@@ -1231,7 +1233,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Vary the broken shelf, undercut the opening and expose fibrous roots.
 3. **Surface and light**  Use damp earth, fresh pale root ends and deep inner occlusion.
 4. **In context**  Maintain the terrain aperture and keep roots clear of the rising spine.
-5. **Change**  Replace the regular rim with exposed roots and an uneven torn peat shelf.
+5. **Change**  ~~Replace the regular rim with exposed roots and an uneven torn peat shelf.~~
 
 ### G122
 
@@ -1241,7 +1243,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Fit the existing scale map more finely around the snout and throat.
 3. **Surface and light**  Vary triplanar spacing by tissue region and strengthen relief in grazing light.
 4. **In context**  Filter fine scales as the head recedes and prevent shimmer on bends.
-5. **Change**  Map finer scales across the head and retain broad, shaded body plates.
+5. **Change**  ~~Map finer scales across the head and retain broad, shaded body plates.~~
 
 ### G123
 
@@ -1291,7 +1293,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Follow the ribs and creases with distinct zones of thickness.
 3. **Surface and light**  Scatter backlight through thin wing tissue and roughen the scale plates.
 4. **In context**  Keep the folded wing readable against the dark swamp sky.
-5. **Change**  Separate backlit membrane, matte hide and striated horn by surface response.
+5. **Change**  ~~Separate backlit membrane, matte hide and striated horn by surface response.~~
 
 ### G128
 
@@ -1301,7 +1303,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Tighten the palm and adjust the projected digit shapes near contact.
 3. **Surface and light**  Spread soft light at altitude and deepen the closest contact areas.
 4. **In context**  Preserve the warning shadow during approach with reduced effects enabled.
-5. **Change**  Vary the digit silhouette and penumbra as the claw closes.
+5. **Change**  ~~Vary the digit silhouette and penumbra as the claw closes.~~
 
 ### G129
 
@@ -1311,7 +1313,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Split the visible tips into individual finer strands over a dense undercoat.
 3. **Surface and light**  Use root occlusion, strand-aligned sheen and restrained frost at grazing angles.
 4. **In context**  Keep fur roots pinned and prevent distant strand shimmer during the leap.
-5. **Change**  Shade dense roots under fine, frost-tipped strands that move with the coat.
+5. **Change**  ~~Shade dense roots under fine, frost-tipped strands that move with the coat.~~
 
 ### G130
 
@@ -1321,7 +1323,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Model recesses around scales, throat and the iris edge.
 3. **Surface and light**  Replace broad emission with iris depth, wet catchlights and a localized charge.
 4. **In context**  Keep the pupil contraction and charge warning distinct at combat range.
-5. **Change**  Set the iris and pupil beneath a wet highlight with a focused charge cue.
+5. **Change**  ~~Set the iris and pupil beneath a wet highlight with a focused charge cue.~~
 
 ### G131
 
@@ -1391,7 +1393,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Project a soft footprint under each moving ground boss.
 3. **Surface and light**  Soften the shadow farther from the ground and shade the center most.
 4. **In context**  Follow the course and sea surface, with no footprint in orbit.
-5. **Change**  Project a terrain-following underbody shadow for all six ground pursuits.
+5. **Change**  ~~Project a terrain-following underbody shadow for all six ground pursuits.~~
 
 ### G138
 

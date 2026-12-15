@@ -1,6 +1,6 @@
 # Planets and atmosphere
 
-[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 36 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 62 / 94 completed
 
 Orbital views, approach, six surface environments, water, weather, terrain and natural hazards.
 
@@ -10,7 +10,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 
 **Revised frames**
 
-[Horizon](views/after-world-horizon.jpg) · [Orbit](views/after-world-orbit.jpg)
+[Clouds](views/after-world-clouds.jpg) · [Haze](views/after-world-haze.jpg) · [Horizon](views/after-world-horizon.jpg) · [Lightning](views/after-world-lightning.jpg) · [Ocean](views/after-world-ocean.jpg) · [Orbit](views/after-world-orbit.jpg) · [Reflections](views/after-world-reflections.jpg) · [Satellites](views/after-world-satellites.jpg)
 
 ## Implementation and checks
 
@@ -21,6 +21,10 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 - [Thermal hazard checks](../../current_dev/tests/test_thermal_hazards.gd) follow the terrain at the eight Ignis vents. Warning edges sit 3.7–5.2 cm above the sampled surface, with a raised crater lip and the outer apron buried into the ground.
 - Frost, corrosive spray and spore eruptions were checked through their warning and discharge phases. The railcar now tips onto measured wheel and sill vertices. [Frontier tests](../../current_dev/tests/test_frontier_hazard.gd) cover contact on slopes and reduced particle counts.
 - The falling-ice and keystone warnings follow the actual overhead shape. [Release checks](../../current_dev/tests/test_release_polish.gd) cover destruction and landing across 16 sloped sites. Shoe dust follows the measured distance to the terrain.
+- For each of the six skies we turned through a full circle in orbit and again below the clouds on both renderers. After 48 steps, the largest mean channel difference from the first view, sampled at 64 × 36, was 0.000006 or less on a scale of zero to one. [Sky tests](../../current_dev/tests/test_planet_arrival_render.gd) check solar diameter, occlusion and the shadow across Cryo’s ring.
+- Transit streaks follow a seeded 3D star field. The camera looks along the travel axis, with less exposure around the reticle. Two layers of plasma drift over the edges of the glass and fade as the air cools.
+- The sea compares the same low and high views before and after replacing the foam, mineral field and reflection filter. At the final descent handoff 1 of 41,616 pixels on Mobile and none on Compatibility exceeded a combined RGB difference of 0.025 in the isolated Low water test.
+- [Storm tests](../../current_dev/tests/test_storm_render.gd) track the channel and water contact together. The warning follows the same moving surface as the strike. The brightest return lights both the cloud and the rippled reflection.
 
 ## Five rounds
 
@@ -32,7 +36,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Separate a near black orbital field from atmospheric scattering.
 3. **Surface and light**  Deepen the zenith and blend the horizon color with atmospheric depth.
 4. **In context**  Hide terrestrial glow in orbit and avoid seams during rolls.
-5. **Change**  Separate orbital darkness from sector haze and check all six turns.
+5. **Change**  ~~Separate orbital darkness from sector haze and check all six turns.~~
 
 ### W002
 
@@ -42,7 +46,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Distribute dim stars into faint clouds around fewer clearly resolved anchors.
 3. **Surface and light**  Use restrained cool and warm star colors with a brightness distribution.
 4. **In context**  Stabilize tiny cores across resolution changes and exact orbital handoffs.
-5. **Change**  Filter star cores and scatter subtle dim clusters around brighter stars.
+5. **Change**  ~~Filter star cores and scatter subtle dim clusters around brighter stars.~~
 
 ### W003
 
@@ -52,7 +56,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Break the band into overlapping dust lanes of unequal widths.
 3. **Surface and light**  Let dense dust absorb the faint backlight in broken patches.
 4. **In context**  Maintain directional continuity around the sky seam in long turns.
-5. **Change**  Replace the regular ribbon with broad, shadowed irregular dust lanes.
+5. **Change**  ~~Replace the regular ribbon with broad, shadowed irregular dust lanes.~~
 
 ### W004
 
@@ -72,7 +76,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Scale the disc by destination and taper its limb into the sky.
 3. **Surface and light**  Use a pale hot center with gentle limb darkening and local haze.
 4. **In context**  Keep the disc recognizable through the existing daylight cycle.
-5. **Change**  Vary solar size and edge brightness, checking cloud occlusion from orbit and ground.
+5. **Change**  ~~Vary solar size and edge brightness, checking cloud occlusion from orbit and ground.~~
 
 ### W006
 
@@ -82,7 +86,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Vary crater clusters and broad surface basins across exposed hemispheres.
 3. **Surface and light**  Shade irregular crater rims and darken floors away from the sun.
 4. **In context**  Keep apparent phase and crater placement stable during orbital turns.
-5. **Change**  Replace the repeated crater pair with varied basins and directional relief.
+5. **Change**  ~~Replace the repeated crater pair with varied basins and directional relief.~~
 
 ### W007
 
@@ -92,7 +96,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Carry broken windblown ash layers across part of the disc.
 3. **Surface and light**  Tint the sun through red mineral dust with hot silver cloud edges.
 4. **In context**  Keep ash motion gradual and cool the horizon after sunset.
-5. **Change**  Layer scorched ash banks with irregular solar attenuation.
+5. **Change**  ~~Layer scorched ash banks with irregular solar attenuation.~~
 
 ### W008
 
@@ -102,7 +106,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Separate folded narrow rays from a soft broad emission band.
 3. **Surface and light**  Vary green and violet intensity along lightly scattered vertical folds.
 4. **In context**  Preserve the moon silhouette through slow curtain drift.
-5. **Change**  Build broken auroral folds on an independent arc above Cryo.
+5. **Change**  ~~Build broken auroral folds on an independent arc above Cryo.~~
 
 ### W009
 
@@ -112,7 +116,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Split the annulus into thin translucent bands and wider gaps.
 3. **Surface and light**  Reduce rim saturation and cast a soft sphere shadow across the far band.
 4. **In context**  Maintain correct front and rear ordering at every viewing angle.
-5. **Change**  Shade shadowed, partly transparent ice rings against varied lunar ice.
+5. **Change**  ~~Shade shadowed, partly transparent ice rings against varied lunar ice.~~
 
 ### W010
 
@@ -122,7 +126,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Vary low cloud illumination with clustered districts and rain.
 3. **Surface and light**  Scatter warmer district light below cool, dark rain clouds.
 4. **In context**  Hold a low light floor so skyline gaps stay legible at night.
-5. **Change**  Modulate rain haze with uneven pools of reflected city light.
+5. **Change**  ~~Modulate rain haze with uneven pools of reflected city light.~~
 
 ### W011
 
@@ -132,7 +136,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Distort cloud belts around storms and subdivide the ring's dense bands.
 3. **Surface and light**  Deepen ring shadows and interrupt broad belts with smaller turbulent eddies.
 4. **In context**  Preserve orbital silhouette during the turn and fade the giant before landing.
-5. **Change**  Model storm broken cloud belts and finer shadowed planetary rings.
+5. **Change**  ~~Model storm broken cloud belts and finer shadowed planetary rings.~~
 
 ### W012
 
@@ -142,7 +146,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Layer a humid pale opening above a lower canopy mist.
 3. **Surface and light**  Scatter pale blue light above muted green canopy humidity.
 4. **In context**  Retain mist depth at night without hiding incoming biological targets.
-5. **Change**  Layer pale sky breaks over low, desaturated forest mist.
+5. **Change**  ~~Layer pale sky breaks over low, desaturated forest mist.~~
 
 ### W013
 
@@ -152,7 +156,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Overlap uneven low scud and a broader turbulent anvil.
 3. **Surface and light**  Model darker cloud bases and diffuse silver openings around the sun.
 4. **In context**  Coordinate cloud motion with reflections and transient lightning.
-5. **Change**  Build a layered squall with uneven gaps and directional storm light.
+5. **Change**  ~~Build a layered squall with uneven gaps and directional storm light.~~
 
 ### W014
 
@@ -162,7 +166,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Concentrate drifting dust below a clearer high sky.
 3. **Surface and light**  Use golden scattering near the ground with cooler light above.
 4. **In context**  Preserve sun and dune separation through dusk and Low haze.
-5. **Change**  Concentrate windblown amber dust near the desert horizon.
+5. **Change**  ~~Concentrate windblown amber dust near the desert horizon.~~
 
 ### W015
 
@@ -172,7 +176,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Make a fine dusty annulus with a few denser, uneven lanes.
 3. **Surface and light**  Attenuate light through dense ring lanes and scatter it around thin edges.
 4. **In context**  Keep ring visibility at oblique angles without fine line shimmer.
-5. **Change**  Break the golden hoops into a translucent graded dust ring.
+5. **Change**  ~~Break the golden hoops into a translucent graded dust ring.~~
 
 ### W016
 
@@ -182,7 +186,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Taper streaks toward distant stars and vary their projected lengths.
 3. **Surface and light**  Shift cyan wires toward whiter cores and softly tinted trailing light.
 4. **In context**  Hold the three second transit and preserve clear central vision.
-5. **Change**  Taper varied luminous star streaks and verify the exit alignment.
+5. **Change**  ~~Taper varied luminous star streaks and verify the exit alignment.~~
 
 ### W017
 
@@ -292,7 +296,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Stagger narrow streamers around a turbulent, tapered compression front.
 3. **Surface and light**  Grade a narrow hot core through cooler irregular transparent fringes.
 4. **In context**  Keep the view center clear and respect reduced effects.
-5. **Change**  Break symmetrical streaks into layered streamers around the canopy edges.
+5. **Change**  ~~Break symmetrical streaks into layered streamers around the canopy edges.~~
 
 ### W028
 
@@ -602,7 +606,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Separate clustered bubbles from longer surface ripples and broad density.
 3. **Surface and light**  Separate micro ripple gradients from muted foam and broad deposit data.
 4. **In context**  Preserve channel ranges used by ice, mud, streets and sand.
-5. **Change**  Rebuild wave detail with irregular froth clusters and mip safe gradients.
+5. **Change**  ~~Rebuild wave detail with irregular froth clusters and mip safe gradients.~~
 
 ### W059
 
@@ -612,7 +616,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Use shallow submerged mineral patches around existing offshore footprints.
 3. **Surface and light**  Attenuate blue green mineral tones under the dark overlying sea.
 4. **In context**  Keep shoals faint beneath moving waves and clear of distant water.
-5. **Change**  Replace diamond tread with submerged mineral patches around rig shallows.
+5. **Change**  ~~Replace diamond tread with submerged mineral patches around rig shallows.~~
 
 ### W060
 
@@ -632,7 +636,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Blend distant roughness into the hazy storm horizon.
 3. **Surface and light**  Retain some low frequency wave relief even without fine normal detail.
 4. **In context**  Avoid a smooth blue smear on Low or a seam at distance.
-5. **Change**  Give Low water broad ripples and blend far waves into storm haze.
+5. **Change**  ~~Give Low water broad ripples and blend far waves into storm haze.~~
 
 ### W062
 
@@ -642,7 +646,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Tie reflected cloud structure to storm direction and wave slope.
 3. **Surface and light**  Darken troughs, transmit muted crest light and vary reflected cloud density.
 4. **In context**  Keep highlights coherent as the pilot rolls and changes altitude.
-5. **Change**  Align reflected storm shading with the sky and balance wave transmission.
+5. **Change**  ~~Align reflected storm shading with the sky and balance wave transmission.~~
 
 ### W063
 
@@ -652,7 +656,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Concentrate broken whitecaps on steep crests and structure wash.
 3. **Surface and light**  Mix diffuse blue gray bubbles with sparse white crests and dark holes.
 4. **In context**  Fade tiny bubbles with distance while retaining broad wake motion.
-5. **Change**  Confine broken foam to crest compression and offshore wash.
+5. **Change**  ~~Confine broken foam to crest compression and offshore wash.~~
 
 ### W064
 
@@ -662,7 +666,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Draw thin irregular films with broken edges around platform footprints.
 3. **Surface and light**  Use muted interference colors over a dark, smoother surface.
 4. **In context**  Restrict visible sheen to close grazing views near structures.
-5. **Change**  Thin and fragment rainbow slicks around offshore platforms.
+5. **Change**  ~~Thin and fragment rainbow slicks around offshore platforms.~~
 
 ### W065
 
@@ -672,7 +676,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Let roughness and edge confidence soften distant reflected structures.
 3. **Surface and light**  Reduce brightness on rough crests while preserving sheltered reflections.
 4. **In context**  Keep the existing screen trace budget and safe compatibility depth path.
-5. **Change**  Soften reflection edges by angle, roughness and screen coverage.
+5. **Change**  ~~Soften reflection edges by angle, roughness and screen coverage.~~
 
 ### W066
 
@@ -682,7 +686,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Carry broad storm shading through the curved sea handoff.
 3. **Surface and light**  Match wave tint and fog to the active ocean surface.
 4. **In context**  Preserve depth fade and curvature through the last descent frames.
-5. **Change**  Blend distant storm water colors continuously into active wave relief.
+5. **Change**  ~~Blend distant storm water colors continuously into active wave relief.~~
 
 ### W067
 
@@ -692,7 +696,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Taper branching leaders around a brighter, narrower return stroke.
 3. **Surface and light**  Center a brief white filament inside a softer blue corona.
 4. **In context**  Keep the leader path, collision time and fixed strike endpoint.
-5. **Change**  Shade a narrow return stroke with weaker tapering branches.
+5. **Change**  ~~Shade a narrow return stroke with weaker tapering branches.~~
 
 ### W068
 
@@ -702,7 +706,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Connect localized cloud bloom to wave broken reflections along the strike.
 3. **Surface and light**  Scatter cool light outward from the cloud origin into a narrow reflected patch.
 4. **In context**  Synchronize the two pulses with existing events and respect reduced effects.
-5. **Change**  Blend local cloud illumination with a matching broken reflection below.
+5. **Change**  ~~Blend local cloud illumination with a matching broken reflection below.~~
 
 ### W069
 

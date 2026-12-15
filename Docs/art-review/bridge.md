@@ -1,6 +1,6 @@
 # Cockpits and displays
 
-[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 37 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 51 / 94 completed
 
 Pilot views, equipment overlays, glass, displays, menus, controls and identity artwork.
 
@@ -10,13 +10,15 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 
 **Revised frames**
 
-[C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg)
+[C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg)
 
 ## Implementation and checks
 
 - The six cockpit frames and their controls are fitted to the game’s projection corners. The [pilot station library](../../Art/Pilot%20stations.blend) contains nine editable collections. The revised foredecks use the pilot meshes, fitted bow assemblies and contact shading.
 - [Equipment checks](../../current_dev/tests/test_gun_art.gd) cover 90 aperture and rotor positions, all 50 mounted emitters across 15 loadouts, both shoulder plates on ten enemy hulls and the exhausts on five player hulls. Both renderers also passed the canopy parasite alignment test with the new upper arch.
 - The [catalogue](../../current_dev/assets/catalogue) uses two mipmapped sheets with transparent margins. The 22 portraits were checked at 36, 58 and 82 pixels across eight menu states on both renderers. [Store tests](../../current_dev/tests/test_graphics_shields_store.gd) check order, separation and margin clearance. Repeated Vulkan generation produced byte-identical PNGs.
+- [Canopy tests](../../current_dev/tests/test_cockpit_composite.gd) check pressure bows, fracture coverage, smoke and vent roots on five hulls. The comparison isolates the effects by using the same revised cockpit on both sides. Both renderers also passed the pause, sway, reduced effects and panel clearance checks.
+- The application emblem and flight insignia use the same Hawk silhouette. Seven sizes from 16 through 256 pixels were inspected against both light and dark backgrounds. Touch faces leave the instrument text visible while preserving the original hit areas.
 
 ## Five rounds
 
@@ -168,7 +170,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Give smoke broad curling lobes, flame channels tapered streaks and sparks sparse fine grains.
 3. **Surface and light**  Separate broad density from sharp edge breakup and intermittent hot flecks.
 4. **In context**  Check that mip filtering preserves slow billows without repeating the same sparks.
-5. **Change**  Separate curling density, tapered flame detail and sparse sparks in the packed texture.
+5. **Change**  ~~Separate curling density, tapered flame detail and sparse sparks in the packed texture.~~
 
 ### C016
 
@@ -178,7 +180,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Break the fields into sparse chips, directional abrasion and fine laminated fracture textures.
 3. **Surface and light**  Limit bright grains to chip edges and keep intact glass close to transparent.
 4. **In context**  Preserve clean sight lines as damage grows and fine marks move below pixel scale.
-5. **Change**  Replace stone-like noise with sparse chips, scratches and fine directional fracture detail.
+5. **Change**  ~~Replace stone-like noise with sparse chips, scratches and fine directional fracture detail.~~
 
 ### C017
 
@@ -188,7 +190,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Vary impact radius and branch length, clipping each fracture against the fitted glazing.
 3. **Surface and light**  Use a dim inner shadow and intermittent bright refraction along exposed facets.
 4. **In context**  Keep progression, avoid flicker and confine rim dents to each ship’s actual frame.
-5. **Change**  Break up radial webs and confine refracting cracks and dents to their respective surfaces.
+5. **Change**  ~~Break up radial webs and confine refracting cracks and dents to their respective surfaces.~~
 
 ### C018
 
@@ -198,7 +200,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Seat unequal drifting plumes at real sill vents with broadening upper edges.
 3. **Surface and light**  Mix dense, softly lit cores into thin ash-grey wisps with local fire bounce.
 4. **In context**  Follow flight sway, freeze on pause and reduce motion without hiding moderate damage.
-5. **Change**  Move uneven rolling smoke to sill vents and verify sway, pause and reduced motion.
+5. **Change**  ~~Move uneven rolling smoke to sill vents and verify sway, pause and reduced motion.~~
 
 ### C019
 
@@ -208,7 +210,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Split each flame into unequal tongues rooted in a damaged vent opening.
 3. **Surface and light**  Reserve a small hot base and warm spill for nearby metal and smoke.
 4. **In context**  Keep severe damage readable through roll and leave subtitles and instruments unobscured.
-5. **Change**  Break up the flames at damaged openings and reflect their glow on nearby metal.
+5. **Change**  ~~Break up the flames at damaged openings and reflect their glow on nearby metal.~~
 
 ### C020
 
@@ -218,7 +220,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Start short sparks at the vent lip and release individual embers into the updraft.
 3. **Surface and light**  Carry a short white flash into cooling amber flecks without bleaching the smoke.
 4. **In context**  Disable spark bursts on reduced effects and freeze their phase when paused.
-5. **Change**  Separate short electrical bursts from fading airborne embers and suppress both under reduced effects.
+5. **Change**  ~~Separate short electrical bursts from fading airborne embers and suppress both under reduced effects.~~
 
 ### C021
 
@@ -448,7 +450,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Reduce the filled area, mark the travel limit and shape a distinct movable thumb cap.
 3. **Surface and light**  Use a low-opacity recessed track and an edge-lit thumb indicator.
 4. **In context**  Keep full steering travel and the original safe-area touch radius during simultaneous aiming.
-5. **Change**  Render a translucent travel ring and directional thumb cap without shrinking the stick target.
+5. **Change**  ~~Render a translucent travel ring and directional thumb cap without shrinking the stick target.~~
 
 ### C044
 
@@ -458,7 +460,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Confine the pressed indication to a rim around a clear central label.
 3. **Surface and light**  Retain an amber contact edge and dim the steady background.
 4. **In context**  Check sustained firing with simultaneous steering and canceled touches in the safe area.
-5. **Change**  Replace full-disc flashes with a lit pressure rim and steady FIRE label.
+5. **Change**  ~~Replace full-disc flashes with a lit pressure rim and steady FIRE label.~~
 
 ### C045
 
@@ -468,7 +470,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Keep their hit areas generous and shift or trim visible key faces away from instrument text.
 3. **Surface and light**  Use narrow legends on darkened centres and a distinct pressed border.
 4. **In context**  Retain independent single presses and cancellation while another finger holds FIRE.
-5. **Change**  Keep both secondary legends and pressure rings clear of the starboard display.
+5. **Change**  ~~Keep both secondary legends and pressure rings clear of the starboard display.~~
 
 ### C046
 
@@ -478,7 +480,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Offset visible legends outside the glass and reduce the filled portion of each key.
 3. **Surface and light**  Outline the active rim while keeping the instrument beneath readable.
 4. **In context**  Verify both touch targets remain independent of the stick at full deflection.
-5. **Change**  Protect port instrument text from ROLL and DASH while retaining full touch areas.
+5. **Change**  ~~Protect port instrument text from ROLL and DASH while retaining full touch areas.~~
 
 ### C047
 
@@ -488,7 +490,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Seat a compact legend beside the heading within the safe upper margin.
 3. **Surface and light**  Give the pause label a subdued backing and clear press response.
 4. **In context**  Retain the safe-area hit radius across aspect ratios and release touches when leaving flight.
-5. **Change**  Fit a compact PAUSE face beside the sector readout without shrinking the target.
+5. **Change**  ~~Fit a compact PAUSE face beside the sector readout without shrinking the target.~~
 
 ### C048
 
@@ -498,7 +500,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Tie the split wings and central point together as a compact spacecraft insignia.
 3. **Surface and light**  Use broad amber and cool alloy facets with a restrained rim over dark enamel.
 4. **In context**  Keep the main silhouette legible at small launcher sizes without relying on thin interior strokes.
-5. **Change**  Give the application insignia dimensional facets and a clear miniature spacecraft silhouette.
+5. **Change**  ~~Give the application insignia dimensional facets and a clear miniature spacecraft silhouette.~~
 
 ### C049
 
@@ -508,7 +510,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Reuse the same outer silhouette, central inset and spacing as the vector source.
 3. **Surface and light**  Keep the strongest amber boundary and dark centre at small pixel sizes.
 4. **In context**  Check each embedded resolution against dark and light desktop backgrounds.
-5. **Change**  Regenerate the Windows icon from the revised insignia and inspect its smallest sizes.
+5. **Change**  ~~Regenerate the Windows icon from the revised insignia and inspect its smallest sizes.~~
 
 ### C050
 
@@ -518,7 +520,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Use the same compact insignia beside title, sector and version information.
 3. **Surface and light**  Set bright title text over a subdued backing independent of the sky.
 4. **In context**  Keep the title visible against pale cockpit corners and moving hangar lights.
-5. **Change**  Align the HUD insignia with the application icon and improve header contrast over scenery.
+5. **Change**  ~~Align the HUD insignia with the application icon and improve header contrast over scenery.~~
 
 ### C051
 
