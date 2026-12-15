@@ -41,6 +41,10 @@ LIVERIES = {
     "industrial_yellow": ("d69234", "455c6b", "7ceeff", "1a3c4d"),
     "robotics_alloy": ("5c7485", "eba03f", "76f2ff", "16394a"),
     "promenade_ivory": ("cfd8de", "d99a4e", "9ef6ff", "1e485c"),
+    "aegis_colony": ("dae2e7", "ea8c38", "84f4ff", "153e52"),
+    "blockade_obsidian": ("384350", "c94438", "ff5a48", "182838"),
+    "jump_gate_alloy": ("8596a4", "e09b42", "72f5ff", "163a4d"),
+    "launch_bunker_alloy": ("465664", "e2963b", "86f4ff", "183848"),
 }
 COMMON = {
     "frame": "36434c",
@@ -794,6 +798,192 @@ def build_promenade_dome() -> None:
     print(f"Built astra_promenade_dome.glb: {v_cnt} verts, {f_cnt} tris")
 
 
+def build_usv_aegis_colony_ship() -> None:
+    """USV Aegis-4 Deep-Space Colony Transport for Intro Shot 1 ('aegis')."""
+    asm = FreeCADAssembly("usv_aegis_colony_ship", "aegis_colony")
+
+    # 1. Forward Command Dome, Habitat Centrifuge Ring & Comms Array (z = -17.5..-8.5)
+    bow_dome = make_loft_sections(
+        [
+            oct_section(0.0, 0.2, -17.6, 1.35, 1.15, 0.55),
+            oct_section(0.0, 0.25, -14.8, 2.65, 2.25, 0.55),
+            oct_section(0.0, 0.20, -10.8, 2.45, 2.15, 0.55),
+        ]
+    )
+    asm.add(bow_dome, "paint", 0.10)
+    asm.add(make_centered_box(3.25, 0.45, 0.65, 0.0, 1.45, -15.6), "glass", 0.06)
+    # Illuminated auxiliary life-support viewport windows (still holding power!)
+    for wy in (-0.35, 0.45):
+        asm.add_mirrored_x(make_centered_box(0.14, 0.26, 2.85, 2.52, wy, -13.0), "light", 0.06)
+
+    # Toroidal habitat gravity ring & 4 radial transfer spokes around z = -11.8
+    hab_torus = Part.makeTorus(5.85, 0.88, Vector(0, 0.15, -11.8), Vector(0, 0, 1))
+    asm.add(hab_torus, "paint", 0.12)
+    for spoke_deg in (0, 90, 180, 270):
+        ang = math.radians(spoke_deg)
+        sx = math.cos(ang) * 5.4
+        sy = 0.15 + math.sin(ang) * 5.4
+        asm.add(make_cyl_between((0.0, 0.15, -11.8), (sx, sy, -11.8), 0.36), "frame", 0.08)
+        # Warm rescue stripe & auxiliary battery beacon on each ring quadrant
+        asm.add(make_centered_box(0.85, 0.85, 0.45, sx * 1.06, sy * 1.02, -11.8), "stripe", 0.08)
+    for win_deg in range(15, 360, 30):
+        ang = math.radians(win_deg)
+        wx = math.cos(ang) * 6.68
+        wy = 0.15 + math.sin(ang) * 6.68
+        asm.add(Part.makeSphere(0.16, Vector(wx, wy, -11.8)), "light", 0.05)
+
+    # Forward multi-dish deep-space transponder & emergency carrier-wave mast
+    asm.add(make_cyl_z(0.55, 1.85, 0.0, 0.2, -19.4), "steel", 0.06)
+    asm.add(make_cone_z(0.12, 1.15, 0.55, 0.0, 0.2, -19.95), "ceramic", 0.05)
+    asm.add(Part.makeSphere(0.22, Vector(0.0, 0.2, -20.25)), "light", 0.04)
+
+    # 2. Central Structural Keel Truss & 6 Cylindrical Colony Habitat Pods (z = -9.5..+9.5)
+    asm.add(make_cyl_z(1.45, 20.5, 0.0, 0.1, -10.5), "frame", 0.12)
+    for gx, gy in ((2.1, 1.75), (2.1, -1.55)):
+        asm.add_mirrored_x(make_centered_box(0.36, 0.36, 19.6, gx, gy, -0.4), "steel", 0.10)
+
+    for pod_i in range(3):
+        pz = -6.8 + pod_i * 6.2
+        asm.add_mirrored_x(make_cyl_z(1.85, 5.10, 4.45, -0.35, pz - 2.55), "paint", 0.10)
+        # Hemispherical pressure bulkheads, steel tension bands & copper cryo pipes
+        asm.add_mirrored_x(Part.makeSphere(1.82, Vector(4.45, -0.35, pz - 2.45)), "ceramic", 0.10)
+        asm.add_mirrored_x(Part.makeSphere(1.82, Vector(4.45, -0.35, pz + 2.45)), "ceramic", 0.10)
+        for band_z in (pz - 1.3, pz + 1.3):
+            asm.add_mirrored_x(make_cyl_z(1.94, 0.28, 4.45, -0.35, band_z), "stripe" if pod_i == 1 else "steel", 0.08)
+        asm.add_mirrored_x(make_cyl_between((1.4, -0.1, pz), (3.2, -0.35, pz), 0.42), "frame", 0.08)
+        asm.add_mirrored_x(make_cyl_z(0.18, 5.4, 3.15, 0.95, pz - 2.7), "copper", 0.06)
+
+    # Cantilevered Thermal Radiator & Solar Aux-Power Arrays (port & starboard)
+    for bank_z in (-3.6, 4.2):
+        asm.add_mirrored_x(make_cyl_between((2.2, 0.6, bank_z), (11.8, 0.9, bank_z), 0.28), "steel", 0.08)
+        asm.add_mirrored_x(make_centered_box(6.4, 0.14, 4.8, 9.2, 0.95, bank_z), "seam", 0.10)
+        for fin_k in range(8):
+            fz = bank_z - 2.1 + fin_k * 0.60
+            asm.add_mirrored_x(make_centered_box(6.1, 0.24, 0.08, 9.2, 1.08, fz), "steel", 0.08)
+
+    # 3. Aft Engineering Section (disabled main reactor bells cold, amber aux beacons lit)
+    aft_block = make_loft_sections(
+        [
+            oct_section(0.0, 0.1, 9.8, 2.95, 2.55, 0.58),
+            oct_section(0.0, 0.1, 14.8, 3.45, 2.85, 0.58),
+        ]
+    )
+    asm.add(aft_block, "frame", 0.12)
+    for ex, ey in ((1.45, 0.95), (1.45, -0.85)):
+        asm.add_mirrored_x(make_cone_z(0.95, 1.28, 2.4, ex, ey, 14.8), "steel", 0.08)
+        asm.add_mirrored_x(make_cyl_z(0.75, 0.15, ex, ey, 17.1), "seam", 0.08)
+    asm.add(make_centered_box(0.32, 0.48, 0.85, 3.55, 1.2, 12.6), "green", 0.06)
+    asm.add(make_centered_box(0.32, 0.48, 0.85, -3.55, 1.2, 12.6), "red", 0.06)
+
+    v_cnt, f_cnt = asm.export_glb(FLEET_OUT / "usv_aegis_colony_ship.glb")
+    print(f"Built usv_aegis_colony_ship.glb: {v_cnt} verts, {f_cnt} tris")
+
+
+def build_blockade_dreadnought() -> None:
+    """Hostile Spinal-Railgun Blockade Cruiser for Intro Shot 2 ('blockade')."""
+    asm = FreeCADAssembly("blockade_dreadnought", "blockade_obsidian")
+
+    # 1. Twin Over-Under Spinal Electromagnetic Railgun Booms (z = -24.0..-6.0)
+    for rail_y in (1.35, -1.25):
+        asm.add_mirrored_x(make_centered_box(1.15, 0.95, 18.5, 1.45, rail_y, -14.8), "paint", 0.12)
+        asm.add_mirrored_x(make_centered_box(0.28, 0.42, 19.2, 1.45, rail_y, -15.2), "steel", 0.10)
+    # 8 glowing crimson toroidal magnetic accelerator coils around the spinal railgun slot!
+    for coil_i in range(8):
+        cz = -22.2 + coil_i * 2.15
+        ring = make_centered_box(4.25, 3.65, 0.36, 0.0, 0.05, cz).cut(
+            make_centered_box(2.15, 1.65, 0.60, 0.0, 0.05, cz)
+        )
+        asm.add(ring, "frame", 0.08)
+        asm.add_mirrored_x(make_centered_box(0.18, 2.65, 0.22, 1.98, 0.05, cz), "red", 0.06)
+
+    # 2. Broad Wedge-Armored Dreadnought Hull & Casemate Broadsides (z = -8.5..+16.5)
+    main_hull = make_loft_sections(
+        [
+            oct_section(0.0, 0.1, -8.8, 4.2, 3.1, 0.52),
+            oct_section(0.0, 0.2, 1.5, 8.6, 4.4, 0.48),
+            oct_section(0.0, 0.2, 11.5, 9.2, 4.6, 0.50),
+            oct_section(0.0, 0.1, 17.5, 7.4, 3.9, 0.55),
+        ]
+    )
+    asm.add(main_hull, "paint", 0.16)
+    asm.add_mirrored_x(make_centered_box(0.55, 2.2, 16.5, 8.75, 0.2, 5.5), "stripe", 0.12)
+
+    # Armored Command Citadel & Crimson Sensor Visor + Heavy Broadside Rail Turrets
+    citadel = make_loft_sections(
+        [
+            oct_section(0.0, 4.3, -1.5, 3.2, 1.1, 0.6),
+            oct_section(0.0, 6.2, 1.8, 2.4, 1.2, 0.6),
+            oct_section(0.0, 6.0, 6.8, 2.1, 1.0, 0.6),
+        ]
+    )
+    asm.add(citadel, "frame", 0.10)
+    asm.add(make_centered_box(3.4, 0.36, 0.45, 0.0, 6.55, 0.2), "red", 0.06)
+    for tz in (-2.5, 3.5, 9.5):
+        asm.add_mirrored_x(Part.makeCylinder(1.05, 0.75, Vector(5.8, 3.8, tz), Vector(0, 1, 0)), "frame", 0.08)
+        asm.add_mirrored_x(make_cyl_z(0.18, 2.8, 5.55, 4.35, tz - 2.9), "steel", 0.06)
+        asm.add_mirrored_x(make_cyl_z(0.18, 2.8, 6.05, 4.35, tz - 2.9), "steel", 0.06)
+
+    # 6-Bell Heavy Fusion Drive Bank (z = +17.2..+20.5)
+    for ex in (1.8, 4.6):
+        for ey in (1.2, -1.1):
+            asm.add_mirrored_x(make_cone_z(1.05, 1.38, 2.6, ex, ey, 17.2), "frame", 0.08)
+            asm.add_mirrored_x(make_cyl_z(0.88, 0.12, ex, ey, 19.75), "red", 0.08)
+
+    v_cnt, f_cnt = asm.export_glb(FLEET_OUT / "blockade_dreadnought.glb")
+    print(f"Built blockade_dreadnought.glb: {v_cnt} verts, {f_cnt} tris")
+
+
+def build_orbital_jump_gate() -> None:
+    """Precision Orbital Jump-Corridor Ring Gate for Intro Shot 2 ('blockade')."""
+    asm = FreeCADAssembly("orbital_jump_gate", "jump_gate_alloy")
+
+    asm.add(Part.makeTorus(18.0, 1.15, Vector(0, 0, 0), Vector(0, 0, 1)), "paint", 0.22)
+    asm.add(Part.makeTorus(16.6, 0.38, Vector(0, 0, 0), Vector(0, 0, 1)), "light", 0.18)
+    for i in range(8):
+        ang = i * math.tau / 8.0
+        cx = math.cos(ang) * 18.0
+        cy = math.sin(ang) * 18.0
+        ix = math.cos(ang) * 14.2
+        iy = math.sin(ang) * 14.2
+        ox = math.cos(ang) * 22.8
+        oy = math.sin(ang) * 22.8
+        asm.add(make_cyl_between((cx, cy, 0.0), (ix, iy, 0.0), 0.52), "frame", 0.10)
+        asm.add(Part.makeSphere(0.62, Vector(ix, iy, 0.0)), "light", 0.08)
+        if i % 2 == 0:
+            asm.add(make_cyl_between((cx, cy, 0.0), (ox, oy, 0.0), 0.44), "stripe", 0.10)
+
+    v_cnt, f_cnt = asm.export_glb(GROUND_OUT / "orbital_jump_gate.glb")
+    print(f"Built orbital_jump_gate.glb: {v_cnt} verts, {f_cnt} tris")
+
+
+def build_astra_launch_catapult() -> None:
+    """Armored Surface Launch Bunker, EM Catapult Rails & Fueling Towers for Shots 3 & 4."""
+    asm = FreeCADAssembly("astra_launch_catapult", "launch_bunker_alloy")
+
+    # Side armored blast-deflector revetment walls & catwalks (x = ±19.5, z = -54..+32)
+    asm.add_mirrored_x(make_centered_box(3.8, 9.5, 88.0, 21.5, 0.8, -11.0), "paint", 0.25)
+    asm.add_mirrored_x(make_centered_box(4.2, 0.65, 88.0, 19.8, 5.6, -11.0), "stripe", 0.20)
+    # 5 arched overhead steel hangar blast ribs framing the skyward launch chute!
+    for rib_z in (22.0, 4.0, -14.0, -32.0, -50.0):
+        asm.add_mirrored_x(make_cyl_between((19.5, 5.6, rib_z), (14.5, 14.2, rib_z), 0.55), "frame", 0.12)
+        asm.add_mirrored_x(make_centered_box(1.4, 0.55, 1.8, 15.2, 13.4, rib_z), "light", 0.10)
+
+    # Twin Heavy Electromagnetic Catapult Guide Rails + 16 Copper Induction Stators
+    asm.add_mirrored_x(make_centered_box(0.95, 1.15, 84.0, 6.4, -3.15, -10.0), "steel", 0.16)
+    for st_i in range(16):
+        sz = 26.0 - st_i * 4.8
+        asm.add_mirrored_x(make_centered_box(1.45, 0.85, 1.35, 6.4, -2.95, sz), "copper", 0.08)
+        asm.add_mirrored_x(make_centered_box(0.36, 0.22, 0.95, 7.15, -2.55, sz), "light", 0.06)
+
+    # Umbilical service towers flanking the cruiser berth
+    for tz in (6.0, -12.0):
+        asm.add_mirrored_x(make_centered_box(1.6, 10.5, 1.8, 13.8, 1.2, tz), "frame", 0.12)
+        asm.add_mirrored_x(make_cyl_between((13.2, 4.8, tz), (8.2, 2.4, tz), 0.24), "copper", 0.08)
+
+    v_cnt, f_cnt = asm.export_glb(GROUND_OUT / "astra_launch_catapult.glb")
+    print(f"Built astra_launch_catapult.glb: {v_cnt} verts, {f_cnt} tris")
+
+
 def main() -> None:
     print("Running FreeCAD", App.Version()[:3], "asset builder...")
     build_aegis_titan()
@@ -803,7 +993,11 @@ def main() -> None:
     build_hangar_tracked_robot()
     build_hangar_humanoid_bot()
     build_promenade_dome()
-    print("All 7 FreeCAD .glb assets built successfully!")
+    build_usv_aegis_colony_ship()
+    build_blockade_dreadnought()
+    build_orbital_jump_gate()
+    build_astra_launch_catapult()
+    print("All 11 FreeCAD .glb assets built successfully!")
 
 
 if __name__ == "__main__":

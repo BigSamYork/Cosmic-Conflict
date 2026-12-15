@@ -572,7 +572,7 @@ func verify_transitions() -> void:
 			game._finish_phase()
 		else:
 			game._begin_sequence(id)
-		var durations: Dictionary = {"ground_victory": DestructionEffect.DURATION, "ascent": 6, "orbital_victory": 1, "belt_transfer": 14, "belt_climb": 10, "station_approach": 4, "docking": 4}
+		var durations: Dictionary = {"ground_victory": DestructionEffect.DURATION, "ascent": 6, "orbital_victory": 1, "belt_transfer": 14, "belt_climb": 10, "station_approach": 8, "docking": 8}
 		check(game.director.transition_duration == durations[id], "Actual autopilot director uses the exact requested duration for " + id)
 		var elapsed: float = 0
 		var saw_fracture := false

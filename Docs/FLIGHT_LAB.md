@@ -1,4 +1,4 @@
-# Cosmic Conflict - Player Guide (v1.0.22)
+# Cosmic Conflict - Player Guide (v1.0.23)
 
 Six complete planetary loops are playable: Ignis Prime, Cryo-Vex, Vespera-9,
 Xylo-Mire, Thalassa Reach and Kharon Dunes. Completing a tour awards a campaign rank and original medal,
@@ -7,7 +7,9 @@ The 75-second training range is non-lethal. Practice freely for 55 seconds,
 then try to intercept a missile with live weapon heat. Use short bursts or
 press **V** on desktop to let the governor manage cooling.
 
-## Latest release highlights (v1.0.19 – v1.0.22)
+## Latest release highlights (v1.0.19 – v1.0.23)
+
+- **Photorealistic FreeCAD 26.3 + GIMP 3.2.8 Intro Sequence, Expanded Debug Menu & Hangar/Docking Refinements (`v1.0.23`):** Rebuilt the *Two Knocks Home* opening prologue with ACES-tonemapped PBR lighting, GIMP orbital/stratospheric sky panoramas, and four new FreeCAD 26.3 sets (`USV Aegis-4` rotating-ring colony ship, twin-railgun blockade dreadnought & Cherenkov jump gates, wet-apron electromagnetic launch catapult bay, and `UESS Vanguard` stratospheric ascent). Added Debug Menu (`` ` ``) buttons to equip all five flyable ships, unlock all ships to the hangar, and launch the Ending Completion Sequence. Upgraded the Astra Hangar with widened 1-to-1 centered repair platforms (`>= 4.18 m` deck margin), off-screen aft-bay takeoffs, persistent non-disappearing landed arrivals, **mouse-wheel zoom**, and a `2×`-slower Astra Station docking approach (`16 s`).
 
 - **FreeCAD 26.3 X-Wing Aegis Titan, Intro Command Cruiser & Clean Fleet Finish:** Rebuilt the **Aegis Titan** in FreeCAD 26.3 as a Newtonian X-wing quad-nacelle heavy gunship with a matching multi-pane octagonal interior canopy, redesigned the intro sequence pilot ship as the industrial **Command Cruiser (`UESS Vanguard`)**, and kept intro, station-berthed, and clean patrol ships free of battle damage while preserving blaster scars on combat-damaged hulls and active repair slips.
 - **Photorealistic Happy-Ending Completion Sequence (*Dawn Over Astra*):** Completing all six worlds launches a four-shot photorealistic celebration built with FreeCAD 26.3 architecture and GIMP 3.2.8 sunrise/terrazzo PBR maps (reunited six-convoy armada, honor flyby, Hangar Bay 04 reunion with two warm knocks on the boarding ladder, and the sunlit Observation Promenade Dome—also replayable anytime from the Tour Complete screen).

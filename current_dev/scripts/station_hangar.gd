@@ -5,11 +5,13 @@ const SCAR_SHADER := preload("res://shaders/impact_scar.gdshader")
 const OIL_SHADER := preload("res://shaders/oil_slick.gdshader")
 const PLUME_SHADER := preload("res://shaders/engine_plume.gdshader")
 const OIL_TEX := preload("res://assets/textures/hangar_oil_pool.png")
+# Item 10 & Platform Alignment: 4 repair slips per side (8 total), centered 1-to-1 on the
+# widened 24.4m x 30.4m steel platforms in astra_terminal.glb (y = exact top deck surface!).
 const REPAIR_SLIPS := [
-	{"pos": Vector3(34.5, -8.8, 188.0), "hull": "escort", "scale": 1.32, "cut": 1.65, "roll": 0.20, "yaw": 0.24, "weld": true},
-	{"pos": Vector3(33.5, -8.0, 136.0), "hull": "strike", "scale": 1.55, "cut": 1.45, "roll": -0.22, "yaw": -0.28, "weld": true},
-	{"pos": Vector3(34.5, -7.2, 84.0), "hull": "delta", "scale": 1.50, "cut": 1.25, "roll": 0.18, "yaw": 0.22, "weld": false},
-	{"pos": Vector3(33.5, -7.2, 34.0), "hull": "escort", "scale": 1.28, "cut": 1.55, "roll": -0.22, "yaw": 0.28, "weld": true},
+	{"pos": Vector3(38.5, -8.80, 188.0), "hull": "escort", "scale": 1.32, "cut": 1.65, "roll": 0.14, "yaw": 0.22, "weld": true},
+	{"pos": Vector3(37.5, -8.00, 136.0), "hull": "strike", "scale": 1.55, "cut": 1.45, "roll": -0.15, "yaw": -0.24, "weld": true},
+	{"pos": Vector3(38.5, -7.20, 84.0), "hull": "delta", "scale": 1.50, "cut": 1.25, "roll": 0.14, "yaw": 0.20, "weld": false},
+	{"pos": Vector3(37.5, -7.20, 34.0), "hull": "escort", "scale": 1.28, "cut": 1.55, "roll": -0.15, "yaw": 0.24, "weld": true},
 ]
 
 var parked_ships: Array[Node3D] = []
@@ -37,6 +39,7 @@ var player_berth_ship: Node3D
 var player_berth_key: String = ""
 var player_berth_half_extents := Vector3.ZERO
 var docked_view_active: bool = false
+var docked_session_start: float = 0.0
 var age: float = 0.0
 static var reduced_effects: bool = false
 static var graphics_quality: int = 1
@@ -277,13 +280,16 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	slip.position = Vector3(side * bay_pos.x, bay_pos.y, bay_pos.z)
 	add_child(slip)
 
-	# 1. Broken & battle-damaged ship up on hydraulic repair jacks
+	# 1. Broken & battle-damaged ship seated centered & flush on the 24.4m x 30.4m platform top deck (y_local = 0.0)
 	var hull_scale: float = float(spec.get("scale", 1.0))
+	var gear_bottom_y: float = FleetArt.mesh_for("landing_gear", "ground").get_aabb().position.y
+	var hull_bottom_y: float = meshes[0].get_aabb().position.y
+	var seat_y: float = -minf(gear_bottom_y, hull_bottom_y) * hull_scale + 0.08
 	var craft := Node3D.new()
 	craft.name = "DamagedShip_%s_%d" % [hull_id, repair_ships.size()]
-	craft.position = Vector3(0, 2.35, -0.8)
+	craft.position = Vector3(0.0, seat_y, 0.0)
 	craft.scale = Vector3.ONE * hull_scale
-	craft.rotation = Vector3(0.06 if idx % 2 == 0 else -0.04, side * float(spec["yaw"]), side * float(spec["roll"]))
+	craft.rotation = Vector3(0.04 if idx % 2 == 0 else -0.03, side * float(spec["yaw"]), side * float(spec["roll"]))
 	var body_inst := MeshInstance3D.new()
 	body_inst.mesh = meshes[0]
 	body_inst.material_override = FleetArt.hull_material
@@ -305,11 +311,11 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	slip.add_child(craft)
 	repair_ships.append(craft)
 
-	# 2. Severed wing / nacelle section resting aft on an inboard deck repair dolly (z = +7.2)
+	# 2. Severed wing / nacelle section resting flush on an inboard deck repair dolly (y_local = 0.0..0.56, z = +7.2)
 	if meshes[1].get_surface_count() > 0:
 		var dolly := GeometryBatch.new()
 		var dolly_x := -side * 5.0
-		dolly.box(Vector3(dolly_x, -0.65, 7.2), Vector3(4.2, 0.55, 5.2), Color("#2d3c47"), Color("#f0aa48"))
+		dolly.box(Vector3(dolly_x, 0.28, 7.2), Vector3(4.2, 0.56, 5.2), Color("#2d3c47"), Color("#f0aa48"))
 		slip.add_child(dolly.build())
 		var severed := MeshInstance3D.new()
 		severed.mesh = meshes[1]
@@ -317,21 +323,22 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 		severed.set_instance_shader_parameter(&"parked", true)
 		severed.set_instance_shader_parameter(&"weathered", true)
 		severed.scale = Vector3.ONE * hull_scale
-		severed.position = Vector3(dolly_x - cut_side * cut_x * hull_scale, 0.05, 7.2)
-		severed.rotation = Vector3(0.10, 0.35 * side, -0.22 * cut_side)
+		var wing_min_y := meshes[1].get_aabb().position.y * hull_scale
+		severed.position = Vector3(dolly_x - cut_side * cut_x * hull_scale, 0.62 - minf(0.0, wing_min_y), 7.2)
+		severed.rotation = Vector3(0.06, 0.30 * side, -0.14 * cut_side)
 		severed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		slip.add_child(severed)
 
-	# 3. Outboard work stand (z = -4.2) + FreeCAD pantograph hydraulic scissor lift (z = +3.2)
+	# 3. Outboard work stand (z = -4.2) + FreeCAD pantograph hydraulic scissor lift (z = +3.2), both flush on y_local = 0.0!
 	var scaffold := GeometryBatch.new()
-	var sc_x := side * 7.8
-	scaffold.box(Vector3(sc_x, 1.4, -4.2), Vector3(2.2, 4.8, 5.6), Color("#324452"), Color("#638294"))
-	scaffold.box(Vector3(sc_x, 3.9, -4.2), Vector3(2.8, 0.25, 6.0), Color("#e69c45"))
+	var sc_x := side * 7.2
+	scaffold.box(Vector3(sc_x, 2.4, -4.2), Vector3(2.2, 4.8, 5.6), Color("#324452"), Color("#638294"))
+	scaffold.box(Vector3(sc_x, 4.85, -4.2), Vector3(2.8, 0.25, 6.0), Color("#e69c45"))
 	slip.add_child(scaffold.build())
 
 	var s_lift := FleetArt.model("hangar_scissor_lift", "ground")
 	s_lift.name = "ScissorLift"
-	s_lift.position = Vector3(side * 7.8, -0.92, 3.2)
+	s_lift.position = Vector3(side * 7.2, 0.0, 3.2)
 	slip.add_child(s_lift)
 	scissor_lifts.append({"node": s_lift, "phase": idx * 1.3 + (0.9 if side > 0 else 0.0)})
 
@@ -360,7 +367,7 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 func _build_repair_crew(slip: Node3D, side: float, idx: int, cut_side: float) -> void:
 	var bot_root := FleetArt.model("hangar_tracked_robot", "ground")
 	var work_x: float = -side * 5.6
-	bot_root.position = Vector3(work_x, -0.92, -3.4)
+	bot_root.position = Vector3(work_x, 0.0, -3.4)
 	slip.add_child(bot_root)
 
 	var turret := Node3D.new()
@@ -403,7 +410,7 @@ func _build_repair_crew(slip: Node3D, side: float, idx: int, cut_side: float) ->
 	if side < 0.0 and idx == 3 and humanoid_robot == null:
 		humanoid_robot = FleetArt.model("hangar_humanoid_bot", "ground")
 		humanoid_robot.name = "HumanoidRepairBot"
-		humanoid_robot.position = Vector3(4.4, -0.90, 1.8)
+		humanoid_robot.position = Vector3(4.4, 0.0, 1.8)
 		humanoid_robot.rotation.y = PI * 0.58
 		slip.add_child(humanoid_robot)
 
@@ -620,16 +627,22 @@ static func create_glowing_exhaust_plume(nozzles: Array[Vector3], length: float,
 	return holder
 
 func _build_flight_traffic() -> void:
+	# Outbound ships enter from the enclosed aft hangar staging bay (z = -152m, completely off-screen
+	# behind the camera) and fly out into deep space (z = +840m).
+	# Inbound ships glide in from deep space (z = +580..+720m), touch down on dedicated port pads,
+	# power down their engines, and STAY PARKED permanently (never disappearing after landing!).
 	var specs := [
-		{"mode": "launch", "hull": "strike", "lane_x": 6.2, "pad_z": 46.0, "period": 22.0, "offset": 3.5},
-		{"mode": "dock", "hull": "delta", "lane_x": -6.2, "pad_z": 74.0, "period": 24.0, "offset": 9.0},
-		{"mode": "launch", "hull": "light", "lane_x": 6.2, "pad_z": 108.0, "period": 22.0, "offset": 14.5},
-		{"mode": "dock", "hull": "escort", "lane_x": -6.2, "pad_z": 142.0, "period": 24.0, "offset": 21.0},
+		{"mode": "launch", "hull": "strike", "lane_x": 7.2, "pad_z": 46.0, "period": 24.0, "offset": 2.0},
+		{"mode": "dock", "hull": "delta", "lane_x": -6.8, "pad_z": 72.0, "period": 24.0, "offset": 0.0},
+		{"mode": "launch", "hull": "light", "lane_x": 7.2, "pad_z": 108.0, "period": 24.0, "offset": 14.0},
+		{"mode": "dock", "hull": "escort", "lane_x": -6.8, "pad_z": 134.0, "period": 24.0, "offset": 8.5},
 	]
+	var gear_min_y: float = FleetArt.mesh_for("landing_gear", "ground").get_aabb().position.y
 	for i in range(specs.size()):
 		var sp: Dictionary = specs[i]
+		var hull_name := String(sp["hull"])
 		var craft: Node3D
-		match String(sp["hull"]):
+		match hull_name:
 			"strike": craft = EncounterArt.strike_fighter()
 			"delta": craft = EncounterArt.delta_fighter()
 			"escort": craft = EncounterArt.escort_gunship()
@@ -639,6 +652,7 @@ func _build_flight_traffic() -> void:
 			FleetArt.set_pristine(craft, true)
 		var gear := FleetArt.model("landing_gear", "ground")
 		craft.add_child(gear)
+		var deck_y: float = -20.2 - gear_min_y
 
 		var plume_root := Node3D.new()
 		craft.add_child(plume_root)
@@ -679,8 +693,10 @@ func _build_flight_traffic() -> void:
 			"mode": sp["mode"],
 			"lane_x": float(sp["lane_x"]),
 			"pad_z": float(sp["pad_z"]),
+			"deck_y": deck_y,
 			"period": float(sp["period"]),
-			"offset": float(sp["offset"])
+			"offset": float(sp["offset"]),
+			"landed": false
 		})
 
 static func hangar_scale_for(ship_id: String) -> float:
@@ -691,7 +707,12 @@ static func hangar_scale_for(ship_id: String) -> float:
 	return 1.0
 
 func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0) -> void:
+	var became_active := active and not docked_view_active
 	docked_view_active = active
+	if became_active:
+		docked_session_start = age
+		for entry in traffic_ships:
+			entry["landed"] = false
 	for entry in traffic_ships:
 		var n: Node3D = entry["node"]
 		n.visible = active
@@ -742,58 +763,75 @@ func _advance_traffic() -> void:
 		var glow_light: OmniLight3D = entry["glow_light"]
 		var lane_x: float = entry["lane_x"]
 		var pad_z: float = entry["pad_z"]
-		var period: float = entry["period"]
-		var t: float = fposmod(age + float(entry["offset"]), period) / period
+		var deck_y: float = entry["deck_y"]
 		if entry["mode"] == "launch":
-			if t < 0.16:
-				var warm := t / 0.16
-				craft.position = Vector3(lane_x, -20.2, pad_z)
-				craft.rotation = Vector3(0.0, PI, 0.0)
-				gear.visible = true
-				plume.visible = warm > 0.35
-				plume.scale = Vector3(1.0, 1.0, 0.4 + 0.6 * warm)
-			elif t < 0.32:
-				var u := smoothstep(0.0, 1.0, (t - 0.16) / 0.16)
-				craft.position = Vector3(lane_x, lerpf(-20.2, -5.5, u), pad_z + u * 8.0)
-				craft.rotation = Vector3(lerpf(0.0, -0.04, u), PI, sin(u * PI) * 0.05)
-				gear.visible = u < 0.65
-				plume.visible = true
-				plume.scale = Vector3(1.0, 1.0, 0.95 + 0.45 * u)
-			else:
-				var u := (t - 0.32) / 0.68
-				var accel := u * u
-				var z_now := lerpf(pad_z + 8.0, 385.0, accel)
-				var outside := smoothstep(235.0, 340.0, z_now)
-				craft.position = Vector3(lane_x + outside * 26.0, -5.5 + outside * 28.0, z_now)
-				craft.rotation = Vector3(-0.04 - outside * 0.16, PI - outside * 0.18, -outside * 0.42)
+			# Continuous launch from deep inside the enclosed aft hangar bay (z = -152m, behind camera!)
+			# out into deep space (z = +840m, beyond far horizon) — zero on-screen pop-in!
+			var period: float = entry["period"]
+			var t: float = fposmod(age - docked_session_start + float(entry["offset"]), period) / period
+			if t < 0.36:
+				# Glide forward from aft staging bay (z = -152 -> +56) along upper starboard transit lane (y = +6.2,
+				# >9.5m above even a 3x Aegis Titan!), descending to y = -5.5 only after clearing z > +28m!
+				var u := t / 0.36
+				var z_now := lerpf(-152.0, 56.0, u)
+				var descend := smoothstep(28.0, 56.0, z_now)
+				var y_now := lerpf(6.2, -5.5, descend)
+				craft.position = Vector3(lane_x, y_now, z_now)
+				craft.rotation = Vector3(0.08 * sin(descend * PI), PI, 0.0)
 				gear.visible = false
 				plume.visible = true
-				plume.scale = Vector3(1.18, 1.18, 1.45 + 0.35 * sin(age * 24.0))
+				plume.scale = Vector3(0.85, 0.85, 0.72 + 0.38 * descend)
+			else:
+				# Full afterburner catapult acceleration down the starboard launch lane & out into deep space (z -> +840m)!
+				var u := (t - 0.36) / 0.64
+				var accel := u * (0.35 + 0.65 * u)
+				var z_now := lerpf(56.0, 840.0, accel)
+				var outside := smoothstep(235.0, 380.0, z_now)
+				craft.position = Vector3(lane_x + outside * 34.0, -5.5 + outside * 36.0, z_now)
+				craft.rotation = Vector3(-0.04 - outside * 0.16, PI - outside * 0.18, -outside * 0.42)
+				gear.visible = false
+				plume.visible = z_now < 780.0
+				plume.scale = Vector3(1.18, 1.18, 1.48 + 0.35 * sin(age * 24.0))
 		else:
-			if t < 0.56:
-				var u := t / 0.56
+			# Inbound docking ship arrives from deep space (z = +620m), flares onto its port landing pad,
+			# shuts down engines, and STAYS PARKED PERMANENTLY (never disappearing after landing!).
+			var local_t: float = (age - docked_session_start) - float(entry["offset"])
+			if local_t < 0.0:
+				# Waiting far out in deep space on approach vector before entering portal
+				craft.position = Vector3(lane_x - 24.0, 22.0, 620.0 - local_t * 18.0)
+				craft.rotation = Vector3(-0.06, -0.18, 0.32)
+				gear.visible = false
+				plume.visible = false
+			elif local_t < 11.5:
+				var u := local_t / 11.5
 				var ease_in := 1.0 - pow(1.0 - u, 1.85)
-				var z_now := lerpf(375.0, pad_z + 24.0, ease_in)
-				var outside := smoothstep(235.0, 350.0, z_now)
-				craft.position = Vector3(lane_x - outside * 22.0, -4.2 + outside * 22.0, z_now)
-				craft.rotation = Vector3(lerpf(-0.06, 0.08, u), -outside * 0.20, outside * 0.36)
-				gear.visible = u > 0.78
+				var z_now := lerpf(620.0, pad_z + 24.0, ease_in)
+				var outside := smoothstep(235.0, 380.0, z_now)
+				craft.position = Vector3(lane_x - outside * 24.0, -4.2 + outside * 26.0, z_now)
+				craft.rotation = Vector3(lerpf(-0.06, 0.08, u), -outside * 0.18, outside * 0.34)
+				gear.visible = u > 0.76
 				plume.visible = true
 				plume.scale = Vector3(0.9, 0.9, 0.85 * (1.0 - 0.30 * u))
-			elif t < 0.82:
-				var u := smoothstep(0.0, 1.0, (t - 0.56) / 0.26)
-				craft.position = Vector3(lane_x, lerpf(-4.2, -17.8, u), lerpf(pad_z + 24.0, pad_z, u))
+			elif local_t < 16.0:
+				var u := smoothstep(0.0, 1.0, (local_t - 11.5) / 4.5)
+				craft.position = Vector3(lane_x, lerpf(-4.2, deck_y + 1.2, u), lerpf(pad_z + 24.0, pad_z, u))
 				craft.rotation = Vector3(lerpf(0.10, 0.02, u), 0.0, sin(u * PI) * 0.04)
 				gear.visible = true
 				plume.visible = true
-				plume.scale = Vector3(0.75, 0.75, 0.55 * (1.0 - 0.45 * u))
-			else:
-				var u := smoothstep(0.0, 1.0, (t - 0.82) / 0.18)
-				craft.position = Vector3(lane_x, lerpf(-17.8, -20.2, u), pad_z)
+				plume.scale = Vector3(0.75, 0.75, 0.55 * (1.0 - 0.50 * u))
+			elif local_t < 18.5:
+				var u := smoothstep(0.0, 1.0, (local_t - 16.0) / 2.5)
+				craft.position = Vector3(lane_x, lerpf(deck_y + 1.2, deck_y, u), pad_z)
 				craft.rotation = Vector3(lerpf(0.02, 0.0, u), 0.0, 0.0)
 				gear.visible = true
-				plume.visible = u < 0.45
-				plume.scale = Vector3(0.5, 0.5, 0.3)
+				plume.visible = u < 0.35
+				plume.scale = Vector3(0.45, 0.45, 0.25 * (1.0 - u))
+			else:
+				entry["landed"] = true
+				craft.position = Vector3(lane_x, deck_y, pad_z)
+				craft.rotation = Vector3.ZERO
+				gear.visible = true
+				plume.visible = false
 		glow_light.visible = graphics_quality >= 2 and plume.visible
 		glow_light.light_energy = 2.6 * plume.scale.z
 
@@ -814,24 +852,36 @@ func check_motion_clearances() -> Dictionary:
 		for tr in traffic_ships:
 			var ship_node: Node3D = tr["node"]
 			if ship_node.visible:
-				min_hook_clearance = minf(min_hook_clearance, load_pos.distance_to(ship_node.position) - 6.5)
+				min_hook_clearance = minf(min_hook_clearance, load_pos.distance_to(ship_node.position) - 5.5)
 		if player_berth_ship != null and player_berth_ship.visible:
 			min_hook_clearance = minf(min_hook_clearance, (load_pos.y - 1.6) - (player_berth_ship.position.y + player_berth_half_extents.y))
 
 	var min_berth_traffic_gap := INF
 	var min_bay_wingtip_gap := INF
 	if player_berth_ship != null and player_berth_ship.visible:
+		# Repair platforms start at |x| = 36.5 - 13.0 = 23.5m
 		min_bay_wingtip_gap = 23.5 - player_berth_half_extents.x
-		var berth_front_z := player_berth_ship.position.z + player_berth_half_extents.z
+		var berth_top_y := player_berth_ship.position.y + player_berth_half_extents.y
 		for tr in traffic_ships:
 			var ship_node: Node3D = tr["node"]
 			if ship_node.visible:
-				min_berth_traffic_gap = minf(min_berth_traffic_gap, (ship_node.position.z - 6.0) - berth_front_z)
+				var dy_sep := (ship_node.position.y - 1.5) - berth_top_y
+				var dz_sep := absf(ship_node.position.z - player_berth_ship.position.z) - (player_berth_half_extents.z + 6.0)
+				min_berth_traffic_gap = minf(min_berth_traffic_gap, maxf(dy_sep, dz_sep))
 
 	var min_robot_clearance := INF
+	var min_platform_margin := INF
+	for broken in repair_ships:
+		# Usable platform top deck is 27.4m x 34.4m (half-extents 13.7m x 17.2m)
+		var hull_mesh := (broken.get_child(0) as MeshInstance3D).mesh
+		var half_b := hull_mesh.get_aabb().size * (0.5 * broken.scale.x)
+		min_platform_margin = minf(min_platform_margin, 13.7 - (absf(broken.position.x) + half_b.x))
+		min_platform_margin = minf(min_platform_margin, 17.2 - (absf(broken.position.z) + half_b.z))
 	for bot in repair_robots:
 		var r_node: Node3D = bot["root"]
 		min_robot_clearance = minf(min_robot_clearance, (7.2 - 2.6) - (r_node.position.z + 1.4))
+		min_platform_margin = minf(min_platform_margin, 13.7 - (absf(r_node.position.x) + 1.4))
+		min_platform_margin = minf(min_platform_margin, 17.2 - (absf(r_node.position.z) + 1.5))
 		if humanoid_robot != null and bot["slip"] == humanoid_robot.get_parent():
 			min_robot_clearance = minf(min_robot_clearance, r_node.position.distance_to(humanoid_robot.position) - 1.8)
 
@@ -840,7 +890,8 @@ func check_motion_clearances() -> Dictionary:
 		"min_hook_clearance": min_hook_clearance,
 		"min_berth_traffic_gap": min_berth_traffic_gap,
 		"min_bay_wingtip_gap": min_bay_wingtip_gap,
-		"min_robot_clearance": min_robot_clearance
+		"min_robot_clearance": min_robot_clearance,
+		"min_platform_margin": min_platform_margin
 	}
 
 func advance(delta: float) -> void:

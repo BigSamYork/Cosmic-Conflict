@@ -174,6 +174,7 @@ var campaign: CampaignState
 var hangar_observation: bool = false
 var hangar_cam_preset: int = 0
 var hangar_look_offset := Vector2.ZERO
+var hangar_zoom_fov: float = 75.0
 var store := CampaignStore.new()
 var normal_save_path: String = "user://campaign.json"
 var is_campaign: bool = false
@@ -859,6 +860,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_step_graphics_quality(-1, false)
 	elif event.is_action_pressed("graphics_up") and mode != Mode.NAMED_GAMES:
 		_step_graphics_quality(1, false)
+	elif mode == Mode.MARKET and hangar_observation and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		var step := -5.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 5.0
+		hangar_zoom_fov = clampf(hangar_zoom_fov + step, 18.0, 96.0)
+		_apply_hangar_camera()
 	elif mode == Mode.MARKET and hangar_observation and event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT)) != 0:
 		hangar_look_offset.x = clampf(hangar_look_offset.x - event.relative.x * 0.0045, -1.35, 1.35)
 		hangar_look_offset.y = clampf(hangar_look_offset.y - event.relative.y * 0.0038, -0.75, 0.75)
@@ -2758,6 +2763,8 @@ func _apply_settings() -> void:
 func _clear_stage(preserve_boss_radio := false) -> void:
 	if hangar_observation:
 		hangar_observation = false
+		hangar_zoom_fov = 75.0
+		camera.fov = 75.0
 		$CockpitArtworkLayer.show()
 	interference.cancel()
 	if cabin_hazards != null:
@@ -3544,11 +3551,11 @@ func _begin_sequence(kind: String) -> void:
 			hud.objective = "PULLING UP OUT OF THE BELT / ASTRA STATION AHEAD"
 		"station_approach":
 			end = station.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, 85))
-			director.begin_transition(end, duration, FlightDirector.ASTEROID_SPEED, 18.0)
+			director.begin_transition(end, duration, FlightDirector.ASTEROID_SPEED, 9.0)
 			hud.objective = "DOCKING CLEARANCE RECEIVED / ALIGNING WITH BAY"
 		"docking":
 			end = station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -12))
-			director.begin_transition(end, duration, 18.0, 0.0, false)
+			director.begin_transition(end, duration, 9.0, 0.0, false)
 			hud.objective = "AUTODOCK ENGAGED / TURNING INTO THE DEPARTURE BERTH"
 
 func _advance_sequence(delta: float) -> void:
@@ -3858,9 +3865,11 @@ func _on_hangar_view_toggled(active: bool) -> void:
 	hangar_observation = active and mode == Mode.MARKET
 	if hangar_observation:
 		$CockpitArtworkLayer.hide()
-		camera.far = maxf(VectorArt.VIEW_DISTANCE, 750.0)
+		camera.far = maxf(VectorArt.VIEW_DISTANCE, 900.0)
 		_apply_hangar_camera()
 	else:
+		hangar_zoom_fov = 75.0
+		camera.fov = 75.0
 		$CockpitArtworkLayer.show()
 		if station != null and mode == Mode.MARKET:
 			camera.global_transform = station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -12))
@@ -3874,6 +3883,7 @@ func _select_hangar_camera(preset: int) -> void:
 func _apply_hangar_camera() -> void:
 	if station == null:
 		return
+	camera.fov = hangar_zoom_fov
 	if hangar_cam_preset == 1 and station is StationHangar:
 		camera.global_transform = (station as StationHangar).get_crane_load_camera_transform(hangar_look_offset)
 		return
@@ -4107,18 +4117,21 @@ func _launch_selected(next: CampaignState, from_market: bool) -> void:
 func _toggle_debug() -> void:
 	if mode == Mode.DEBUG:
 		_debug_action("close")
-	elif mode in [Mode.FLIGHT, Mode.PAUSE, Mode.MARKET, Mode.TITLE]:
+	elif mode in [Mode.FLIGHT, Mode.PAUSE, Mode.MARKET, Mode.TITLE, Mode.CAMPAIGN_COMPLETE]:
 		debug_previous = mode
 		mode = Mode.DEBUG
 		_set_pointer(false)
 		sound.pause_sounds(true)
 		computer_voice.pause_speech(true)
-		hud.show_debug(god_mode, zero_heat, infinite_ammo, one_hit_kill)
+		var cur_ship := campaign.ship if (is_campaign and campaign != null) else cockpit_skin
+		hud.show_debug(god_mode, zero_heat, infinite_ammo, one_hit_kill, cur_ship)
 
 func _debug_action(action: String) -> void:
 	if action == "close":
 		if debug_previous == Mode.MARKET:
 			_show_market()
+		elif debug_previous == Mode.CAMPAIGN_COMPLETE:
+			_show_campaign_result()
 		elif debug_previous == Mode.FLIGHT:
 			mode = Mode.PAUSE
 			resume_flight()
@@ -4128,7 +4141,18 @@ func _debug_action(action: String) -> void:
 		else:
 			show_title()
 		return
-	var known: bool = action in ["reset_credits", "refill", "max", "god", "zero_heat", "infinite_ammo", "one_hit", "kill_boss", "rook", "hawk"]
+	if action == "play_completion":
+		var ship_id := campaign.ship if (campaign != null and not campaign.ship.is_empty()) else (cockpit_skin if not cockpit_skin.is_empty() else "titan")
+		var prim_lvl := campaign.primary_level if campaign != null else gun_level_displayed
+		var tour_num := campaign.tour if campaign != null else 1
+		var return_docked := is_campaign and debug_previous in [Mode.MARKET, Mode.CAMPAIGN_COMPLETE]
+		sound.stop_all()
+		computer_voice.stop_speech(true)
+		CompletionSequence.launch_for_campaign(ship_id, prim_lvl, tour_num, return_docked)
+		get_tree().change_scene_to_file("res://completion.tscn")
+		return
+	var ship_select: bool = CampaignState.SHIPS.has(action)
+	var known: bool = ship_select or action in ["reset_credits", "refill", "max", "god", "zero_heat", "infinite_ammo", "one_hit", "kill_boss", "all_ships"]
 	var sector_warp: bool = action.begins_with("sector:") and SectorCatalog.AVAILABLE.has(action.trim_prefix("sector:"))
 	if not known and not sector_warp and not (action.begins_with("phase:") and CampaignState.PHASES.has(action.trim_prefix("phase:"))):
 		hud.show_message("UNKNOWN DEVELOPER ACTION")
@@ -4150,14 +4174,19 @@ func _debug_action(action: String) -> void:
 	var next_infinite_ammo: bool = not infinite_ammo if action == "infinite_ammo" else infinite_ammo
 	var next_one_hit: bool = not one_hit_kill if action == "one_hit" else one_hit_kill
 	next.assisted = true
-	if next.ship.is_empty() and (sector_warp or action in ["max", "refill"] or (action.begins_with("phase:") and action != "phase:market")):
+	if next.ship.is_empty() and (sector_warp or action in ["max", "refill", "all_ships"] or (action.begins_with("phase:") and action != "phase:market")):
 		next.parked_ships.erase("rook")
 		next.ship = "rook"
-	if action in ["rook", "hawk"]:
+	if ship_select:
 		next.parked_ships.erase(action)
-		if next.ship != action and next.ship not in ["", "emergency"]: next.parked_ships.append(next.ship)
+		if next.ship != action and next.ship not in ["", "emergency"] and not next.parked_ships.has(next.ship):
+			next.parked_ships.append(next.ship)
 		next.ship = action
 		next.ammo = mini(next.ammo, int(CampaignState.SHIPS[next.ship]["ammo"]))
+	elif action == "all_ships":
+		for hull_id: String in ["rook", "hawk", "titan", "bastion"]:
+			if hull_id != next.ship and not next.parked_ships.has(hull_id):
+				next.parked_ships.append(hull_id)
 	if action == "reset_credits":
 		next.credits = 0
 	elif action in ["max", "refill"]:
@@ -4174,7 +4203,7 @@ func _debug_action(action: String) -> void:
 			next.countermeasures = true
 		if next.countermeasures:
 			next.flares = CampaignState.FLARE_CAPACITY
-	if new_debug_mission or sector_warp or action in ["rook", "hawk", "refill", "max"]:
+	if new_debug_mission or sector_warp or ship_select or action in ["all_ships", "refill", "max"]:
 		next.hull = next.hull_capacity()
 		next.shields = next.shield_capacity()
 	if action.begins_with("phase:"):
@@ -4215,7 +4244,7 @@ func _debug_action(action: String) -> void:
 		flight.zero_heat = zero_heat
 		_apply_settings()
 		mode = Mode.DEBUG
-		hud.show_debug(god_mode, zero_heat, infinite_ammo, one_hit_kill)
+		hud.show_debug(god_mode, zero_heat, infinite_ammo, one_hit_kill, campaign.ship)
 
 func _parse_automation() -> void:
 	var reduced: bool = false

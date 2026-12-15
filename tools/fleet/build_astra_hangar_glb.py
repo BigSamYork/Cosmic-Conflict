@@ -281,14 +281,13 @@ def build_expanded_terminal() -> SkinBuilder:
         plate(s, (0.0, -50.0, -29.2), (176.0, 404.0, 6.5), "frame")
         plate(s, (0.0, -2.0, 45.2), (176.0, 304.0, 6.5), "frame")
 
-        # Active Repair Cradles & Drydock Platforms along the landing approach (Godot Z = +192 down to +20)
-        # Note: Blender Y = -Z_godot, Blender Z = +Y_godot
+        # 4 widened Active Repair Cradles & Drydock Platforms per side (8 total, aligned 1-to-1 with StationHangar.REPAIR_SLIPS)
+        # Note: Blender Y = -Z_godot, Blender Z = +Y_godot; top deck surface sits at bh + 0.82
         repair_pads = [
-            (38.0, -192.0, -11.2, 22.0, 28.0),
-            (33.0, -146.0, -10.2, 20.0, 26.0),
-            (39.0, -102.0, -9.2, 22.0, 28.0),
-            (31.0, -58.0, -9.2, 19.0, 25.0),
-            (36.0, -20.0, -9.2, 21.0, 26.0),
+            (38.5, -188.0, -9.62, 29.0, 36.0),
+            (37.5, -136.0, -8.82, 29.0, 36.0),
+            (38.5, -84.0, -8.02, 29.0, 36.0),
+            (37.5, -34.0, -8.02, 29.0, 36.0),
         ]
         for bx, by, bh, bw, bl in repair_pads:
             plate(s, (side * bx, by, bh), (bw, bl, 1.25), "steel")
@@ -325,14 +324,14 @@ def build_expanded_terminal() -> SkinBuilder:
                 8,
             )
 
-        # Aft Reserve Parking Platforms (preserving EncounterArt.PARKING_BAYS at Z_godot = -45, -55, -72 + deeper -108)
+        # Aft Reserve Parking Platforms (widened so 16m escort gunships sit 100% inside with generous margin)
         for x_p, y_p, h_p in [(22.0, 45.0, -8.9), (38.0, 55.0, -8.9), (22.0, 72.0, 2.1), (38.0, 72.0, 2.1), (56.0, 98.0, -6.5), (56.0, 35.0, 6.5)]:
-            plate(s, (side * x_p, y_p, h_p), (16.5, 24.5, 1.1), "steel")
-            plate(s, (side * x_p, y_p, h_p + 0.56), (15.2, 23.0, 0.24), "frame")
+            plate(s, (side * x_p, y_p, h_p), (19.5, 28.5, 1.1), "steel")
+            plate(s, (side * x_p, y_p, h_p + 0.56), (18.2, 27.0, 0.24), "frame")
             for edge in (-1, 1):
-                pipe(s, [(side * x_p + edge * 7.4, y_p - 10.8, h_p + 0.74), (side * x_p + edge * 7.4, y_p + 10.8, h_p + 0.74)], 0.11, "light", 6)
-                for z_s in (-7.0, 7.0):
-                    pipe(s, [(side * x_p + edge * 6.2, y_p + z_s, -25.5), (side * x_p + edge * 6.2, y_p + z_s, h_p - 0.32)], 0.38, "steel")
+                pipe(s, [(side * x_p + edge * 8.6, y_p - 12.6, h_p + 0.74), (side * x_p + edge * 8.6, y_p + 12.6, h_p + 0.74)], 0.11, "light", 6)
+                for z_s in (-8.5, 8.5):
+                    pipe(s, [(side * x_p + edge * 7.2, y_p + z_s, -25.5), (side * x_p + edge * 7.2, y_p + z_s, h_p - 0.32)], 0.38, "steel")
 
         # Exterior solar arrays along the widened outer station flanks
         for j in range(8):

@@ -930,7 +930,7 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 			hangar_camera_selected.emit(preset_idx))
 		cam_btn.custom_minimum_size = Vector2(0, 26)
 		cam_btn.add_theme_font_size_override("font_size", 12)
-	_add_label(cam_row, " · Drag Mouse / WASD to Pan", 12, MUTED)
+	_add_label(cam_row, " · Drag / WASD Pan · Wheel Zoom", 12, MUTED)
 
 func show_named_games(names: PackedStringArray, can_save: bool, status: String, save: Callable, load_slot: Callable, back: Callable) -> void:
 	mode = "named_games"
@@ -1123,28 +1123,71 @@ func _add_secondary_selector(stack: VBoxContainer, state: CampaignState, compact
 	selector.select(weapons.find(state.selected_secondary))
 	selector.item_selected.connect(func(index: int) -> void: secondary_selected.emit(weapons[index]))
 
-func show_debug(god_mode: bool, zero_heat: bool = false, infinite_ammo: bool = false, one_hit: bool = false) -> void:
+func show_debug(god_mode: bool, zero_heat: bool = false, infinite_ammo: bool = false, one_hit: bool = false, active_ship: String = "") -> void:
 	mode = "debug"
-	var stack: VBoxContainer = _menu_stack(860)
-	_add_label(stack, "DEVELOPER TESTING / ASSISTED RUN", 27, AMBER)
-	_add_label(stack, "Training jumps use a separate test save.\nCampaign cheats mark the current operation as assisted.  [+] Grant 1,000 credits.", 20, MUTED)
+	var stack: VBoxContainer = _menu_stack(1180.0, 134.0, 110.0, 18, 8)
+	_add_label(stack, "DEVELOPER TESTING / ASSISTED RUN", 26, AMBER)
+	_add_label(stack, "Training jumps use a separate test save. Campaign cheats mark the current operation as assisted.  [+] Grant 1,000 CR.", 17, MUTED)
+
 	var sectors := HBoxContainer.new()
+	sectors.add_theme_constant_override("separation", 8)
 	stack.add_child(sectors)
 	for id in SectorCatalog.AVAILABLE:
 		var destination: String = id
 		_add_button(sectors, "TEST: " + SectorCatalog.name_for(id).to_upper(), func() -> void: debug_action.emit("sector:" + destination))
+
+	_add_label(stack, "SELECT STARSHIP HULL  //  ALL FLYABLE SHIPS", 15, CYAN)
+	var ships_grid := GridContainer.new()
+	ships_grid.name = "DebugShipSelectorGrid"
+	ships_grid.columns = 3
+	ships_grid.add_theme_constant_override("h_separation", 10)
+	ships_grid.add_theme_constant_override("v_separation", 6)
+	stack.add_child(ships_grid)
+	var ship_entries := [
+		["rook", "EQUIP ROOK SCOUT"],
+		["hawk", "EQUIP VECTOR HAWK"],
+		["titan", "EQUIP AEGIS TITAN"],
+		["bastion", "EQUIP NOVA BASTION"],
+		["emergency", "EQUIP RESCUE SKIFF"],
+		["all_ships", "UNLOCK ALL SHIPS TO HANGAR"],
+	]
+	for s_entry in ship_entries:
+		var s_id: String = s_entry[0]
+		var s_label: String = s_entry[1] + ("  [ACTIVE]" if active_ship == s_id else "")
+		var s_btn := _add_button(ships_grid, s_label, func() -> void: debug_action.emit(s_id))
+		s_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	_add_label(stack, "COMBAT TOGGLES & CINEMATIC SEQUENCES", 15, CYAN)
 	var actions := GridContainer.new()
-	actions.columns = 2
+	actions.columns = 3
+	actions.add_theme_constant_override("h_separation", 10)
+	actions.add_theme_constant_override("v_separation", 6)
 	stack.add_child(actions)
-	for entry in [["reset_credits", "RESET WALLET TO ZERO"], ["refill", "REFILL HULL / SHIELDS / ALL AMMO"], ["max", "MAX EQUIPMENT"], ["god", "GOD MODE: " + ("ON" if god_mode else "OFF")], ["zero_heat", "ZERO HEAT: " + ("ON" if zero_heat else "OFF")], ["infinite_ammo", "INFINITE ORDNANCE: " + ("ON" if infinite_ammo else "OFF")], ["one_hit", "ONE-HIT EXPOSED TARGETS: " + ("ON" if one_hit else "OFF")], ["kill_boss", "DEFEAT CURRENT BOSS"], ["rook", "EQUIP ROOK"], ["hawk", "EQUIP HAWK"]]:
+	for entry in [
+		["reset_credits", "RESET WALLET TO ZERO"],
+		["refill", "REFILL HULL / SHIELDS / AMMO"],
+		["max", "MAX EQUIPMENT"],
+		["god", "GOD MODE: " + ("ON" if god_mode else "OFF")],
+		["zero_heat", "ZERO HEAT: " + ("ON" if zero_heat else "OFF")],
+		["infinite_ammo", "INFINITE ORDNANCE: " + ("ON" if infinite_ammo else "OFF")],
+		["one_hit", "ONE-HIT EXPOSED TARGETS: " + ("ON" if one_hit else "OFF")],
+		["kill_boss", "DEFEAT CURRENT BOSS"],
+		["play_completion", "PLAY ENDING COMPLETION SEQUENCE"],
+	]:
 		var action: String = entry[0]
-		_add_button(actions, entry[1], func() -> void: debug_action.emit(action))
+		var btn := _add_button(actions, entry[1], func() -> void: debug_action.emit(action))
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	_add_label(stack, "PHASE WARP", 15, CYAN)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 6)
 	stack.add_child(grid)
 	for phase: String in CampaignState.PHASES:
 		var destination: String = phase
-		_add_button(grid, "JUMP: " + phase.to_upper(), func() -> void: debug_action.emit("phase:" + destination))
+		var p_btn := _add_button(grid, "JUMP: " + phase.to_upper(), func() -> void: debug_action.emit("phase:" + destination))
+		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_add_button(stack, "CLOSE DEBUG PANEL", func() -> void: debug_action.emit("close"))
 
 class SectorIcon extends Control:

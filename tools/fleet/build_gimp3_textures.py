@@ -452,11 +452,127 @@ def build_oil_and_completion_maps():
     save_rgba_via_gimp(RUNTIME_TEX / "completion_deck_pbr.png", w, h, bytes(rgba_deck))
 
 
+def build_intro_photoreal_maps():
+    pw, ph = 1024, 512
+    mw_macro = solid_noise_gray(pw, ph, 7101, 6, 3.5, 2.8, turbulent=False, tileable=True)
+    mw_dust = solid_noise_gray(pw, ph, 7102, 10, 9.0, 6.5, turbulent=True, tileable=True)
+    stars = solid_noise_gray(pw, ph, 7103, 12, 16.0, 16.0, turbulent=False, tileable=True)
+
+    # 1. Intro High-Orbit Deep-Space & Milky Way Panorama (1024x512 RGBA)
+    rgba_orbit = bytearray(pw * ph * 4)
+    rng = random.Random(20261215)
+    for y in range(ph):
+        v = y / float(ph - 1)
+        limb_glow = math.exp(-(((v - 0.80) / 0.055) ** 2))
+        planet_mask = 1.0 / (1.0 + math.exp(-(v - 0.82) * 60.0))
+        for x in range(pw):
+            u = x / float(pw - 1)
+            idx = y * pw + x
+            nm = mw_macro[idx] / 255.0
+            nd = mw_dust[idx] / 255.0
+            # Diagonal galactic Milky Way band + dark dust lane
+            band_d = (v - (0.36 + 0.16 * math.sin(u * math.tau))) / 0.18
+            galactic = math.exp(-(band_d * band_d)) * max(0.0, nm * 0.85 - nd * 0.42)
+
+            sun_dx = (u - 0.22) * 2.4
+            sun_dy = (v - 0.34) * 2.4
+            sun_r2 = sun_dx * sun_dx + sun_dy * sun_dy
+            sun_core = math.exp(-sun_r2 * 95.0)
+            sun_halo = math.exp(-sun_r2 * 8.5)
+
+            r = 0.008 + 0.12 * galactic + 0.18 * limb_glow + 1.25 * sun_core + 0.28 * sun_halo
+            g = 0.013 + 0.19 * galactic + 0.52 * limb_glow + 1.22 * sun_core + 0.32 * sun_halo
+            b = 0.026 + 0.30 * galactic + 0.88 * limb_glow + 1.18 * sun_core + 0.38 * sun_halo
+
+            if planet_mask > 0.01:
+                cyclone = max(0.0, min(1.0, (nm * 0.58 + (1.0 - nd) * 0.55 - 0.28) * 1.4))
+                terminator = max(0.06, min(1.0, 0.95 - abs(u - 0.28) * 1.65))
+                pr = (0.04 + 0.68 * cyclone) * terminator
+                pg = (0.18 + 0.66 * cyclone) * terminator
+                pb = (0.36 + 0.58 * cyclone) * terminator
+                r = r * (1.0 - planet_mask) + pr * planet_mask
+                g = g * (1.0 - planet_mask) + pg * planet_mask
+                b = b * (1.0 - planet_mask) + pb * planet_mask
+            elif stars[idx] > 234 and rng.random() < 0.36:
+                st = (stars[idx] - 234) / 21.0
+                r += 0.90 * st
+                g += 0.94 * st
+                b += 1.00 * st
+
+            j = idx * 4
+            rgba_orbit[j] = int(max(0.0, min(1.0, r)) * 255.0)
+            rgba_orbit[j + 1] = int(max(0.0, min(1.0, g)) * 255.0)
+            rgba_orbit[j + 2] = int(max(0.0, min(1.0, b)) * 255.0)
+            rgba_orbit[j + 3] = 255
+    save_rgba_via_gimp(RUNTIME_TEX / "intro_orbit_panorama.png", pw, ph, bytes(rgba_orbit))
+
+    # 2. Intro Pre-Dawn Stratospheric Launch & Ascent Panorama (1024x512 RGBA)
+    rgba_ascent = bytearray(pw * ph * 4)
+    for y in range(ph):
+        v = y / float(ph - 1)
+        horizon = math.exp(-(((v - 0.56) / 0.11) ** 2))
+        cobalt_air = math.exp(-(((v - 0.46) / 0.12) ** 2))
+        clouds_below = 1.0 / (1.0 + math.exp(-(v - 0.58) * 32.0))
+        zenith = max(0.0, min(1.0, (0.48 - v) / 0.45))
+        for x in range(pw):
+            u = x / float(pw - 1)
+            idx = y * pw + x
+            nm = mw_macro[idx] / 255.0
+            nd = mw_dust[idx] / 255.0
+            dawn_focus = math.exp(-(((u - 0.48) / 0.28) ** 2))
+
+            r = 0.012 + 0.05 * cobalt_air + 0.92 * horizon * (0.35 + 0.65 * dawn_focus)
+            g = 0.020 + 0.22 * cobalt_air + 0.42 * horizon * (0.30 + 0.70 * dawn_focus)
+            b = 0.048 + 0.52 * cobalt_air + 0.22 * horizon
+
+            if clouds_below > 0.01:
+                deck = max(0.0, min(1.0, nm * 0.65 + nd * 0.45 - 0.22))
+                cr = 0.05 + 0.38 * deck * dawn_focus
+                cg = 0.05 + 0.19 * deck * dawn_focus
+                cb = 0.08 + 0.14 * deck
+                r = r * (1.0 - clouds_below) + cr * clouds_below
+                g = g * (1.0 - clouds_below) + cg * clouds_below
+                b = b * (1.0 - clouds_below) + cb * clouds_below
+            elif zenith > 0.2 and stars[idx] > 236 and rng.random() < 0.30:
+                st = ((stars[idx] - 236) / 19.0) * zenith
+                r += 0.88 * st
+                g += 0.92 * st
+                b += 1.00 * st
+
+            j = idx * 4
+            rgba_ascent[j] = int(max(0.0, min(1.0, r)) * 255.0)
+            rgba_ascent[j + 1] = int(max(0.0, min(1.0, g)) * 255.0)
+            rgba_ascent[j + 2] = int(max(0.0, min(1.0, b)) * 255.0)
+            rgba_ascent[j + 3] = 255
+    save_rgba_via_gimp(RUNTIME_TEX / "intro_ascent_panorama.png", pw, ph, bytes(rgba_ascent))
+
+    # 3. Intro Wet-Brushed Spaceport Concrete & Anodized Steel Apron PBR Map (512x512 seamless)
+    w, h = 512, 512
+    conc_grain = solid_noise_gray(w, h, 7201, 9, 15.0, 15.0, turbulent=False, tileable=True)
+    damp_sheen = solid_noise_gray(w, h, 7202, 6, 4.2, 4.2, turbulent=True, tileable=True)
+    wear_noise = solid_noise_gray(w, h, 7203, 8, 8.0, 8.0, turbulent=True, tileable=True)
+    rgba_apron = bytearray(w * h * 4)
+    for y in range(h):
+        sy = min(y % 128, 128 - (y % 128))
+        for x in range(w):
+            sx = min(x % 128, 128 - (x % 128))
+            idx = y * w + x
+            slab_joint = min(1.0, min(sx, sy) / 3.5)
+            j = idx * 4
+            rgba_apron[j] = conc_grain[idx]
+            rgba_apron[j + 1] = damp_sheen[idx]
+            rgba_apron[j + 2] = int(slab_joint * 255.0)
+            rgba_apron[j + 3] = wear_noise[idx]
+    save_rgba_via_gimp(RUNTIME_TEX / "intro_apron_pbr.png", w, h, bytes(rgba_apron))
+
+
 if not (WORK_TEX / "cockpit_grime.png").exists():
     build_cockpit_base_maps()
 if not (RUNTIME_TEX / "hull_blaster_scars.png").exists():
     build_hull_grime_and_blasters()
 if not (RUNTIME_TEX / "cabin_smoke_fire.png").exists():
     build_canopy_and_cabin_maps()
-build_oil_and_completion_maps()
+if not (RUNTIME_TEX / "hangar_oil_pool.png").exists():
+    build_oil_and_completion_maps()
+build_intro_photoreal_maps()
 print("ALL GIMP 3.2.8 TEXTURES GENERATED SUCCESSFULLY!")
