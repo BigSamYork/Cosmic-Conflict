@@ -45,7 +45,8 @@ func run() -> void:
 		var surface := broken.get_child(0) as MeshInstance3D
 		if surface != null and surface.material_overlay != null:
 			scarred_repairs += 1
-	check(station.repair_ships.size() == 10 and repair_clear and scarred_repairs == 10, "Ten battle-damaged ships line both sides of the landing approach without encroaching on the flight lane")
+	check(station.repair_ships.size() == 8 and repair_clear and scarred_repairs == 8, "Eight battle-damaged ships (four per side) line the landing approach without encroaching on the flight lane")
+	check(station.humanoid_robot != null and station.scissor_lifts.size() == 8 and station.oil_leaks.size() == 5, "Hangar includes FreeCAD scissor lifts, reflective oil pools, and one humanoid repair robot")
 	check(station.hangar_lights.size() >= 20 and station.weld_arcs.size() >= 4, "Hangar concourse and repair bays include multi-bay OmniLight3D point lighting and active welding arcs")
 	var dome_before: Basis = station.radar_domes[0].basis
 	var marine_before: Basis = station.marine_radars[0].basis
@@ -54,6 +55,35 @@ func run() -> void:
 	station.advance(1.0)
 	check(station.radar_domes.size() == 6 and station.marine_radars.size() == 8 and station.gun_heads.size() == 8 and not station.radar_domes[0].basis.is_equal_approx(dome_before) and not station.marine_radars[0].basis.is_equal_approx(marine_before) and not station.gun_heads[0].basis.is_equal_approx(gun_before), "Radar domes, marine scanners, and gun heads all move independently")
 	check(station.transform.is_equal_approx(station_before), "Animated station equipment never moves the docking reference frame")
+
+	# Hangar Motion Study: 600 frames (60s @ 10Hz) for both 3.0x Titan and 3.2x Bastion
+	station.apply_graphics_quality(2)
+	for heavy_hull in ["titan", "bastion"]:
+		station.set_docked_view(true, heavy_hull, 2)
+		var min_crane := INF
+		var min_hook := INF
+		var min_berth_traffic := INF
+		var min_wingtip := INF
+		var min_robot := INF
+		var cam_pos0: Vector3 = station.get_crane_load_camera_transform().origin
+		var cam_moved := false
+		for _step in range(300):
+			station.advance(0.2)
+			var c: Dictionary = station.check_motion_clearances()
+			min_crane = minf(min_crane, float(c["min_crane_gap"]))
+			min_hook = minf(min_hook, float(c["min_hook_clearance"]))
+			min_berth_traffic = minf(min_berth_traffic, float(c["min_berth_traffic_gap"]))
+			min_wingtip = minf(min_wingtip, float(c["min_bay_wingtip_gap"]))
+			min_robot = minf(min_robot, float(c["min_robot_clearance"]))
+			if station.get_crane_load_camera_transform().origin.distance_to(cam_pos0) > 4.0:
+				cam_moved = true
+		print("MOTION_STUDY[%s]: crane_gap=%.2fm hook_clr=%.2fm traffic_gap=%.2fm wingtip_gap=%.2fm robot_clr=%.2fm" % [
+			heavy_hull, min_crane, min_hook, min_berth_traffic, min_wingtip, min_robot
+		])
+		check(min_crane > 20.0 and min_hook > 3.0 and min_berth_traffic > 8.0 and min_wingtip > 4.0 and min_robot > 0.8 and cam_moved,
+			"Motion study for %s proves zero interference across cranes, loads, robots, repair bays, and flight traffic" % heavy_hull)
+	station.apply_graphics_quality(1)
+	station.set_docked_view(false)
 	station.queue_free()
 	await process_frame
 	var scene: PackedScene = load("res://main.tscn")

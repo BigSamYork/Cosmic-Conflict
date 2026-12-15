@@ -1,7 +1,7 @@
 class_name AsteroidArt
 extends RefCounted
 
-const VARIANTS: int = 3
+const VARIANTS: int = 8
 const GIANT_VARIANTS: Array[int] = [3, 4]
 const CRATERS := [
 	Vector3(0.3, 0.6, 0.75), Vector3(-0.65, -0.2, 0.8),
@@ -53,9 +53,24 @@ static func point(direction: Vector3, variant: int) -> Vector3:
 	elif variant == 4:
 		axes = Vector3(1.2, 0.58, 0.67)
 		radial *= 0.74 + 0.26 * absf(normal.x)
+	elif variant == 5:
+		# Contact-binary peanut asteroid: pinched waist with twin bulbous cratered lobes
+		axes = Vector3(1.18, 0.68, 0.72)
+		radial *= 0.66 + 0.36 * normal.x * normal.x
+	elif variant == 6:
+		# Angular sheared monolith / octahedral rocky shard
+		axes = Vector3(0.88, 1.14, 0.78)
+		var facet := maxf(absf(normal.x), maxf(absf(normal.y), absf(normal.z)))
+		radial *= 0.84 + 0.16 * facet
+	elif variant == 7:
+		# Flattened oblate discoid / saucer boulder with equatorial ridge
+		axes = Vector3(1.12, 0.48, 1.08)
+		radial += 0.05 * (1.0 - absf(normal.y))
 	var result: Vector3 = normal * radial * axes
 	if variant == 4:
 		result.z += 0.12 * sin(normal.x * 2.8)
+	elif variant == 5:
+		result.y += 0.08 * sin(normal.x * 2.4)
 	return result
 
 static func crater_center(index: int, variant: int) -> Vector3:

@@ -33,21 +33,25 @@ void fragment() {
 	float alpha = (0.05 + 0.36 * fresnel + 0.28 * aft_rim + 0.06 * bow_cap + 0.03 * pulse) * aft_fade;
 
 	if (graphics_tier > 1.5) {
-		// High graphics: animated hexagonal plasma lattice, traveling harmonic ripples & chromatic Fresnel sheen.
-		vec2 hex_uv = vec2(UV.x * 18.0, axial * 11.0);
+		// High graphics: gossamer-transparent plasma veil so the enemy hull stays clearly visible,
+		// accented with delicate hexagonal filaments & chromatic Fresnel rim sheen.
+		vec2 hex_uv = vec2(UV.x * 16.0, axial * 8.0);
 		float hex = hex_grid(hex_uv);
-		float wave = pow(0.5 + 0.5 * sin(TIME * 5.2 - axial * 14.0 + cos(UV.x * TAU * 3.0) * 0.8), 3.0);
-		vec3 high_tint = mix(vec3(0.24, 0.84, 1.0), vec3(0.62, 0.54, 1.0), fresnel * 0.52);
-		col = mix(col, high_tint * 1.32, clamp(hex * 0.58 + wave * 0.32, 0.0, 1.0));
-		col += vec3(0.48, 0.92, 1.0) * (aft_rim * 0.52 + fresnel * wave * 0.32);
-		alpha += (hex * (0.08 + 0.14 * wave) + wave * 0.05) * aft_fade;
+		float wave = pow(0.5 + 0.5 * sin(TIME * 5.2 - axial * 12.0 + cos(UV.x * TAU * 3.0) * 0.8), 3.0);
+		vec3 high_tint = mix(vec3(0.26, 0.86, 1.0), vec3(0.64, 0.56, 1.0), fresnel * 0.50);
+		col = mix(col, high_tint * 1.25, clamp(hex * 0.52 + wave * 0.28, 0.0, 1.0));
+		col += vec3(0.48, 0.92, 1.0) * (aft_rim * 0.42 + fresnel * wave * 0.24);
+		alpha = (0.016 + 0.14 * fresnel + 0.13 * aft_rim + 0.022 * bow_cap + hex * (0.028 + 0.045 * wave)) * aft_fade;
 	}
 
 	if (hit_flash > 0.001) {
-		col = mix(col, vec3(0.52, 0.93, 1.0) * 1.38, hit_flash * 0.78);
-		alpha = clamp(alpha + hit_flash * (0.22 + 0.24 * fresnel), 0.0, 0.82);
+		float flash_alpha = graphics_tier > 1.5 ? 0.14 : 0.22;
+		float max_alpha = graphics_tier > 1.5 ? 0.48 : 0.82;
+		col = mix(col, vec3(0.52, 0.93, 1.0) * 1.38, hit_flash * 0.72);
+		alpha = clamp(alpha + hit_flash * (flash_alpha + 0.18 * fresnel), 0.0, max_alpha);
 	}
 
+	float cap_alpha = graphics_tier > 1.5 ? 0.34 : 0.86;
 	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
-	ALPHA = clamp(alpha, 0.0, 0.88);
+	ALPHA = clamp(alpha, 0.0, hit_flash > 0.001 ? 0.82 : cap_alpha);
 }

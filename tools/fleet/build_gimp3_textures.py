@@ -326,8 +326,137 @@ def build_canopy_and_cabin_maps():
     save_rgba_via_gimp(RUNTIME_TEX / "cabin_smoke_fire.png", w, h, bytes(rgba_sf))
 
 
+def build_oil_and_completion_maps():
+    # 1. Hangar Leaking Oil Pool Map (512x512 RGBA)
+    # R: spreading organic oil body; G: turbulent thin-film iridescence thickness;
+    # B: surface tension meniscus & floor micro-grain; A: smooth puddle alpha mask
+    w, h = 512, 512
+    lobe_noise = solid_noise_gray(w, h, 5101, 5, 3.6, 3.6, turbulent=False, tileable=False)
+    film_swirl = solid_noise_gray(w, h, 5102, 8, 6.5, 6.5, turbulent=True, tileable=True)
+    micro_grain = solid_noise_gray(w, h, 5103, 10, 15.0, 15.0, turbulent=False, tileable=True)
+
+    rgba_oil = bytearray(w * h * 4)
+    cx, cy = w * 0.5, h * 0.5
+    for y in range(h):
+        dy = (y - cy) / (h * 0.44)
+        for x in range(w):
+            dx = (x - cx) / (w * 0.44)
+            idx = y * w + x
+            ang = math.atan2(dy, dx)
+            # Multi-lobed viscous spreading puddle contour
+            lobe = (
+                1.0
+                + 0.14 * math.sin(ang * 3.0 + 0.7)
+                + 0.09 * math.cos(ang * 5.0 - 1.1)
+                + 0.18 * ((lobe_noise[idx] / 255.0) - 0.5)
+            )
+            r_norm = math.sqrt(dx * dx + dy * dy) / max(0.35, lobe)
+            # Smooth meniscus edge at r_norm = 0.88..0.98
+            alpha = max(0.0, min(1.0, (0.97 - r_norm) / 0.11))
+            alpha = alpha * alpha * (3.0 - 2.0 * alpha)
+            meniscus = math.exp(-(((r_norm - 0.89) / 0.055) ** 2)) * (1.0 if r_norm < 0.99 else 0.0)
+            depth = max(0.0, min(1.0, (1.0 - r_norm * 0.82) * alpha))
+
+            j = idx * 4
+            rgba_oil[j] = int(depth * 255.0)
+            rgba_oil[j + 1] = film_swirl[idx]
+            rgba_oil[j + 2] = int(max(0.0, min(1.0, meniscus * 0.72 + (micro_grain[idx] / 255.0) * 0.28)) * 255.0)
+            rgba_oil[j + 3] = max(1, int(alpha * 255.0)) if r_norm < 1.02 else 0
+    save_rgba_via_gimp(
+        RUNTIME_TEX / "hangar_oil_pool.png",
+        w,
+        h,
+        bytes(rgba_oil),
+        post_filters=[("gegl:gaussian-blur", {"std_dev_x": 0.85, "std_dev_y": 0.85})],
+    )
+
+    # 2. Photorealistic Completion Sequence Dawn Nebula & Planetary Limb Panorama (1024x512 RGBA)
+    pw, ph = 1024, 512
+    neb_macro = solid_noise_gray(pw, ph, 6101, 6, 3.2, 2.4, turbulent=False, tileable=True)
+    neb_fine = solid_noise_gray(pw, ph, 6102, 10, 8.5, 5.5, turbulent=True, tileable=True)
+    star_seed = solid_noise_gray(pw, ph, 6103, 12, 16.0, 16.0, turbulent=False, tileable=True)
+
+    rgba_dawn = bytearray(pw * ph * 4)
+    rng = random.Random(20261214)
+    for y in range(ph):
+        v = y / float(ph - 1)  # 0 = zenith space, 1 = sunlit planetary limb
+        horizon_glow = math.exp(-(((v - 0.74) / 0.14) ** 2))
+        atmo_band = math.exp(-(((v - 0.68) / 0.065) ** 2))
+        upper_space = max(0.0, min(1.0, (0.68 - v) / 0.58))
+        planet_disc = 1.0 / (1.0 + math.exp(-(v - 0.76) * 55.0))
+        for x in range(pw):
+            u = x / float(pw - 1)
+            idx = y * pw + x
+            sun_dx = (u - 0.52) * 2.15
+            sun_dy = (v - 0.70) * 2.65
+            sun_r2 = sun_dx * sun_dx + sun_dy * sun_dy
+            sun_core = math.exp(-sun_r2 * 52.0)
+            sun_aureole = math.exp(-sun_r2 * 5.8)
+
+            nm = neb_macro[idx] / 255.0
+            nf = neb_fine[idx] / 255.0
+            wisp = max(0.0, nm * 0.72 + (1.0 - nf) * 0.42 - 0.36) * upper_space
+
+            # Deep space indigo -> turquoise Rayleigh limb -> warm golden sunrise -> sunlit cloud deck
+            r = 0.015 + 0.14 * wisp + 0.98 * horizon_glow * (0.45 + 0.55 * sun_aureole) + 0.22 * atmo_band
+            g = 0.024 + 0.30 * wisp + 0.68 * horizon_glow * (0.38 + 0.62 * sun_aureole) + 0.58 * atmo_band
+            b = 0.052 + 0.44 * wisp + 0.34 * horizon_glow + 0.86 * atmo_band
+
+            # Sunlit home-sector ocean & cloud swirls below the curved limb
+            if planet_disc > 0.01:
+                cloud = max(0.0, min(1.0, (nm * 0.62 + nf * 0.58 - 0.32) * 1.45))
+                lit = max(0.18, min(1.0, 1.12 - abs(u - 0.52) * 1.35))
+                pr = (0.09 + 0.78 * cloud) * lit + 0.25 * sun_aureole
+                pg = (0.25 + 0.68 * cloud) * lit + 0.18 * sun_aureole
+                pb = (0.44 + 0.52 * cloud) * lit + 0.10 * sun_aureole
+                r = r * (1.0 - planet_disc) + pr * planet_disc
+                g = g * (1.0 - planet_disc) + pg * planet_disc
+                b = b * (1.0 - planet_disc) + pb * planet_disc
+
+            # Crisp stars in upper space
+            if upper_space > 0.15 and star_seed[idx] > 236 and rng.random() < 0.32:
+                br = ((star_seed[idx] - 236) / 19.0) * upper_space
+                r += 0.95 * br
+                g += 0.96 * br
+                b += 1.00 * br
+
+            # Brilliant sunrise core
+            r += 1.25 * sun_core + 0.45 * sun_aureole
+            g += 1.12 * sun_core + 0.32 * sun_aureole
+            b += 0.90 * sun_core + 0.16 * sun_aureole
+
+            j = idx * 4
+            rgba_dawn[j] = int(max(0.0, min(1.0, r)) * 255.0)
+            rgba_dawn[j + 1] = int(max(0.0, min(1.0, g)) * 255.0)
+            rgba_dawn[j + 2] = int(max(0.0, min(1.0, b)) * 255.0)
+            rgba_dawn[j + 3] = 255
+    save_rgba_via_gimp(RUNTIME_TEX / "completion_dawn_panorama.png", pw, ph, bytes(rgba_dawn))
+
+    # 3. Completion Promenade Architectural Terrazzo & Brushed Alloy PBR Map (512x512 seamless)
+    # R: brushed metal/stone micro-grain; G: specular polish variation; B: tile bevel height; A: subtle patina
+    brushed = solid_noise_gray(w, h, 6201, 7, 14.0, 3.0, turbulent=False, tileable=True)
+    polish = solid_noise_gray(w, h, 6202, 6, 5.0, 5.0, turbulent=False, tileable=True)
+    patina = solid_noise_gray(w, h, 6203, 8, 9.0, 9.0, turbulent=True, tileable=True)
+    rgba_deck = bytearray(w * h * 4)
+    for y in range(h):
+        ty = min(y % 128, 128 - (y % 128))
+        for x in range(w):
+            tx = min(x % 128, 128 - (x % 128))
+            idx = y * w + x
+            groove = min(1.0, min(tx, ty) / 4.0)
+            j = idx * 4
+            rgba_deck[j] = brushed[idx]
+            rgba_deck[j + 1] = polish[idx]
+            rgba_deck[j + 2] = int(groove * 255.0)
+            rgba_deck[j + 3] = patina[idx]
+    save_rgba_via_gimp(RUNTIME_TEX / "completion_deck_pbr.png", w, h, bytes(rgba_deck))
+
+
 if not (WORK_TEX / "cockpit_grime.png").exists():
     build_cockpit_base_maps()
-build_hull_grime_and_blasters()
-build_canopy_and_cabin_maps()
+if not (RUNTIME_TEX / "hull_blaster_scars.png").exists():
+    build_hull_grime_and_blasters()
+if not (RUNTIME_TEX / "cabin_smoke_fire.png").exists():
+    build_canopy_and_cabin_maps()
+build_oil_and_completion_maps()
 print("ALL GIMP 3.2.8 TEXTURES GENERATED SUCCESSFULLY!")

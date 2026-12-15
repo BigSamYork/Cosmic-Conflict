@@ -1,0 +1,199 @@
+extends SceneTree
+
+const MainScene: PackedScene = preload("res://main.tscn")
+const OpeningStageScript := preload("res://scripts/opening_stage.gd")
+const CompletionScene: PackedScene = preload("res://completion.tscn")
+
+var failures: int = 0
+var screenshot_dir: String = ""
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+func _save_shot(vp: Viewport, filename: String) -> void:
+	if screenshot_dir.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var img := vp.get_texture().get_image()
+	if img != null:
+		img.save_png(screenshot_dir.path_join(filename))
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	for i in range(args.size()):
+		if args[i] == "--screenshots" and i + 1 < args.size():
+			screenshot_dir = args[i + 1]
+			DirAccess.make_dir_recursive_absolute(screenshot_dir)
+
+	root.size = Vector2i(1920, 1080)
+	DisplayServer.window_set_size(Vector2i(1920, 1080))
+
+	# Item 1: FreeCAD Aegis Titan X-wing Starfury geometry + matching octagonal interior canopy
+	var titan_mesh: Mesh = FleetArt.mesh_for("titan", "fleet")
+	var titan_aabb := titan_mesh.get_aabb()
+	check(titan_aabb.size.x > 9.5 and titan_aabb.size.y > 3.8 and titan_mesh.get_faces().size() / 3 > 15000,
+		"FreeCAD Aegis Titan features wide X-wing quad-nacelle geometry (size %s, %d tris)" % [str(titan_aabb.size), titan_mesh.get_faces().size() / 3])
+	var titan_cockpit := Image.new()
+	titan_cockpit.load_png_from_buffer(FileAccess.get_file_as_bytes("res://assets/cockpits/titan.png"))
+	# Verify central octagonal window (688,350) is clear while faceted octagonal mullions at (~391, 365) and (~436, 94) are opaque
+	check(titan_cockpit.get_pixel(688, 350).a == 0.0 and titan_cockpit.get_pixel(391, 365).a > 0.85 and titan_cockpit.get_pixel(436, 94).a > 0.85,
+		"Titan interior cockpit matches exterior faceted multi-pane octagonal canopy struts")
+
+	# Items 2 & 3: Intro sequence ships have zero battle damage (pristine) & departure/answer uses FreeCAD intro_cruiser
+	VectorArt.set_graphics_quality(2)
+	var intro_stage := OpeningStageScript.new()
+	root.add_child(intro_stage)
+	await process_frame
+	for shot_id in ["aegis", "blockade", "departure", "answer"]:
+		intro_stage.stage(shot_id)
+		var all_pristine := true
+		for node in intro_stage.set_pieces.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi != null and mi.material_override == FleetArt.hull_material:
+				var param: Variant = mi.get_instance_shader_parameter(&"hull_detail_transform")
+				if not (param is Vector4 and (param as Vector4).w < 0.0):
+					all_pristine = false
+		check(all_pristine, "All ships in intro shot '%s' have damage disabled (pristine)" % shot_id)
+		if shot_id == "departure":
+			var subj_mesh := (intro_stage.subject.get_child(0) as MeshInstance3D).mesh
+			check(subj_mesh == FleetArt.mesh_for("intro_cruiser", "fleet"),
+				"Intro sequence pilot ship uses the new FreeCAD Command Cruiser (intro_cruiser.glb)")
+			await _save_shot(root, "v22_01_intro_cruiser_departure_pristine.png")
+		elif shot_id == "answer":
+			intro_stage.advance(1.4)
+			await _save_shot(root, "v22_02_intro_cruiser_ascent_high_exhaust.png")
+	intro_stage.free()
+	await process_frame
+
+	# Items 5, 6, 7: Off-screen dogfight spawns, more shielded ships (1/3 wide & transparent on High), 8 asteroid variants & wide sizes
+	var m_world := MissionWorld.new()
+	root.add_child(m_world)
+	var arbitrary_pilot := Transform3D(Basis.from_euler(Vector3(0.28, -1.15, 0.12)), Vector3(140.0, -35.0, 290.0))
+	m_world.build("orbit", arbitrary_pilot, "thalassa")
+	var second_pilot := Transform3D(Basis.from_euler(Vector3(-0.34, 2.05, -0.18)), Vector3(-80.0, 52.0, -410.0))
+	m_world.spawn_wave(second_pilot)
+	var shielded_count := 0
+	var all_offscreen := true
+	for i in range(m_world.targets.size()):
+		var f := m_world.targets[i] as EnemyFighter
+		if f == null:
+			continue
+		if f.has_directional_shield():
+			shielded_count += 1
+		var ref_frame := arbitrary_pilot if i < 3 else second_pilot
+		var rel: Vector3 = ref_frame.affine_inverse() * f.spawn_position
+		# Forward is -Z in camera space; rel.z > 0 means behind the camera plane (completely off-screen!)
+		if rel.z <= 0.0:
+			all_offscreen = false
+	check(all_offscreen, "Every dogfight wave spawns behind the pilot camera plane (never teleporting in front)")
+	check(shielded_count >= 5, "Majority of dogfight ships (%d of 6 across 2 waves) carry directional shields" % shielded_count)
+	m_world.free()
+
+	var belt_world := MissionWorld.new()
+	root.add_child(belt_world)
+	belt_world.build("asteroids", Transform3D.IDENTITY, "ignis")
+	var seen_variants := {}
+	var min_r := INF
+	var max_r := 0.0
+	for t in belt_world.targets:
+		var rock := t as Asteroid
+		if rock != null:
+			seen_variants[rock.variant] = true
+			min_r = minf(min_r, rock.radius)
+			max_r = maxf(max_r, rock.radius)
+	check(seen_variants.size() == 8 and min_r <= 2.5 and max_r >= 13.0,
+		"Asteroid field uses all %d distinct rock shapes and wide radii (%.1fm to %.1fm)" % [seen_variants.size(), min_r, max_r])
+	belt_world.free()
+	await process_frame
+
+	# Items 1, 4, 9, 10, 11, 12 in Main Game (Titan cockpit + High Hangar 3x Battleships + Oil + Glowing Exhaust + Crane Cam)
+	var game: Node3D = MainScene.instantiate()
+	game.automated_session = true
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	var save_path := "user://test_v1022_%d.json" % Time.get_ticks_usec()
+	game.store = CampaignStore.new(save_path)
+	game._change_setting("graphics_quality", 2)
+
+	game.campaign = CampaignState.new()
+	game.campaign.ship = "titan"
+	game.campaign.primary_level = 2
+	game.campaign.hull = game.campaign.hull_capacity()
+	game.campaign.shields = game.campaign.shield_capacity()
+	game.campaign.sector = "thalassa"
+	game.campaign.phase = "ground"
+	game.is_campaign = true
+	await game._load_phase()
+	game.resume_flight()
+	await process_frame
+	await _save_shot(game.get_viewport(), "v22_03_titan_octagonal_cockpit_flight.png")
+
+	# Dock at Astra Hangar on High graphics with 3.0x Aegis Titan!
+	game._clear_stage()
+	game.station = null
+	game.hud.station_tab = "hangar"
+	game.hangar_cam_preset = 3 # [4] MY SHIP -> giant 3.0x Aegis Titan between repair bays!
+	game._show_market()
+	var st := game.station as StationHangar
+	st.advance(3.6)
+	game._apply_hangar_camera()
+	await process_frame
+	check(st.player_berth_ship != null and is_equal_approx(st.player_berth_ship.scale.x, 3.0) and st.player_berth_half_extents.x * 2.0 > 28.0,
+		"Aegis Titan in hangar is scaled 3.0x (>28m span) and fits between the repair slips")
+	check(st.oil_leaks.size() == 5 and (st.oil_leaks[0]["holder"] as Node3D).visible and ((st.traffic_ships[0]["glow_plume"] as Node3D).visible),
+		"High hangar enables reflective leaking oil pools and volumetric glowing departure exhausts")
+	await _save_shot(game.get_viewport(), "v22_04_hangar_3x_starfury_titan_and_oil.png")
+
+	# Switch to Crane Load Cam [2]
+	game._select_hangar_camera(1)
+	st.advance(1.8)
+	game._apply_hangar_camera()
+	await _save_shot(game.get_viewport(), "v22_05_hangar_crane_load_mounted_cam.png")
+
+	# Also verify 3.2x Nova Bastion in hangar
+	game.campaign.ship = "bastion"
+	game.hangar_cam_preset = 3
+	game._show_market()
+	check(st.player_berth_ship != null and is_equal_approx(st.player_berth_ship.scale.x, 3.2),
+		"Nova Bastion in hangar is scaled 3.2x between the repair slips")
+	await _save_shot(game.get_viewport(), "v22_06_hangar_3x_nova_bastion.png")
+
+	if FileAccess.file_exists(save_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
+	game.sound.stop_all()
+	game.queue_free()
+	await process_frame
+
+	# Item 8: Photorealistic Happy-Ending Completion Sequence (all 4 shots!)
+	CompletionSequence.launch_for_campaign("titan", 2, 1, false)
+	var comp: CompletionSequence = CompletionScene.instantiate()
+	root.add_child(comp)
+	await process_frame
+	comp.set_process(false)
+	var seen_shots: Array[String] = []
+	for cue_idx in range(CompletionSequence.CUES.size()):
+		var shot_name := String(CompletionSequence.CUES[cue_idx]["shot"])
+		comp._update_frame(1.1)
+		if not seen_shots.has(shot_name):
+			seen_shots.append(shot_name)
+			await _save_shot(root, "v22_07_completion_%s.png" % shot_name)
+		if cue_idx < CompletionSequence.CUES.size() - 1:
+			comp._next_cue()
+	check(seen_shots == ["armada", "flyby", "touchdown", "promenade"],
+		"Photorealistic completion sequence stages all four happy-ending shots: " + str(seen_shots))
+	comp.free()
+	VectorArt.set_graphics_quality(1)
+	await process_frame
+
+	print("FLEET_HANGAR_COMPLETION_FAILURES=", failures)
+	quit(failures)
+
+func check(condition: bool, description: String) -> void:
+	if condition:
+		print("PASS: ", description)
+	else:
+		push_error("FAIL: " + description)
+		failures += 1

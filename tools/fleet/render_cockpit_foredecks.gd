@@ -7,7 +7,7 @@ extends SceneTree
 const STATIONS := {
 	"rook": [Vector3(0, 1.00, -0.35), Vector3(0, 0.68, -0.74), Vector3(0.76, 0.63, 1.11)],
 	"hawk": [Vector3(0, 0.90, -0.50), Vector3(0, 0.47, -0.80), Vector3(0.56, 0.52, 1.73)],
-	"titan": [Vector3(0, 1.78, 1.48), Vector3(0, 1.29, 1.49), Vector3(0.97, 0.60, 1.18)],
+	"titan": [Vector3(0, 0.96, -2.15), Vector3(0, 1.08, -2.75), Vector3(1.05, 0.78, 1.15)],
 	"bastion": [Vector3(0, 1.53, 1.16), Vector3(0, 1.18, 1.23), Vector3(1.26, 0.55, 0.98)],
 	"emergency": [Vector3(-0.69, 1.00, -0.28), Vector3(-0.69, 0.51, -0.86), Vector3(0.67, 0.57, 0.92)],
 }

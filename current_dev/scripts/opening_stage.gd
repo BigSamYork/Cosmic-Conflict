@@ -7,8 +7,8 @@ const LOCATIONS := {
 	"cryo": "Cryo-Vex  ·  Sub-Surface Habitat",
 	"vespera": "Vespera-9  ·  Transit Hub",
 	"kharon": "Kharon  ·  Relay Station",
-	"departure": "Astra Surface Base  ·  Hangar 04",
-	"answer": "UESS Rook  ·  Ascent Vector",
+	"departure": "Astra Surface Base  ·  Cruiser Berth 04",
+	"answer": "UESS Vanguard  ·  Ascent Vector",
 }
 const FEEDS := ["ignis", "cryo", "vespera", "kharon"]
 const SKY_MIX := {"cryo": "icy_mix", "vespera": "city_mix", "kharon": "desert_mix"}
@@ -102,6 +102,7 @@ func stage(id: String) -> void:
 
 func _model(id: String, folder: String, at: Vector3, span: float, yaw: float = 0) -> Node3D:
 	var model := FrontierArt.player_ship(id) if folder == "fleet" and CampaignState.SHIPS.has(id) else FleetArt.model(id, folder)
+	FleetArt.set_pristine(model, true)
 	var size := FleetArt.mesh_for(id, folder).get_aabb().size
 	model.scale = Vector3.ONE * span / size[size.max_axis_index()]
 	model.rotation.y = yaw
@@ -282,22 +283,29 @@ func _hardline_station() -> void:
 
 func _hangar(launch: bool) -> void:
 	_model("astra_terminal", "ground", Vector3(-26, -5, -53), 122, -0.55)
-	_model("cargo_gantry", "ground", Vector3(-11, -4, -9), 22, -0.2)
+	_model("cargo_gantry", "ground", Vector3(-15, -3, -9), 26, -0.2)
 	var rails := GeometryBatch.new()
-	rails.box(Vector3(0, -3.9, -13), Vector3(46, 0.9, 83), Color("#344754"), Color("#202e38"))
+	rails.box(Vector3(0, -4.6, -13), Vector3(52, 0.9, 88), Color("#344754"), Color("#202e38"))
 	for side in [-1.0, 1.0]:
-		rails.box(Vector3(side * 2.6, -2.4, -9), Vector3(0.66, 0.65, 79), Color("#66aaa9"), Color("#313e49"))
+		rails.box(Vector3(side * 6.2, -3.2, -9), Vector3(0.75, 0.72, 82), Color("#66aaa9"), Color("#313e49"))
 		for i in 16:
-			rails.box(Vector3(side * 3.1, -2.08, 25 - i * 4.8), Vector3(0.30, 0.1, 1.1), Color("#f0a35c"))
+			rails.box(Vector3(side * 6.8, -2.82, 26 - i * 4.9), Vector3(0.34, 0.12, 1.2), Color("#f0a35c"))
 	set_pieces.add_child(rails.build())
-	subject = _model("rook", "fleet", Vector3.ZERO, 16)
+	subject = _model("intro_cruiser", "fleet", Vector3(0, 0.8, -2.0), 30.0)
+	if launch and VectorArt.graphics_quality >= 2:
+		var cruiser_plume := StationHangar.create_glowing_exhaust_plume(
+			[Vector3(-1.95, 1.42, 18.2), Vector3(1.95, 1.42, 18.2), Vector3(-1.95, -1.32, 18.2), Vector3(1.95, -1.32, 18.2)],
+			11.5,
+			2.4
+		)
+		subject.add_child(cruiser_plume)
 	if not launch:
 		_park(subject)
 		for side in [-1.0, 1.0]:
-			_vent(Vector3(side * 2.3, 0, 6))
-	from = Vector3(7.5, 1.6, 12) if not launch else Vector3(-11, 3, 18)
-	to = Vector3(20, 5.5, 25) if not launch else Vector3(-6, 4, 18)
-	focus = Vector3(1, 0, -1)
+			_vent(Vector3(side * 5.2, -1.2, 8.5))
+	from = Vector3(11.5, 2.6, 22.5) if not launch else Vector3(-16.5, 5.2, 27.5)
+	to = Vector3(23.5, 6.8, 31.5) if not launch else Vector3(-9.5, 6.4, 25.0)
+	focus = Vector3(0.5, 0.8, -2.0)
 
 func mount_holo_table(feeds: Array[SubViewport]) -> void:
 	# Begin on the same four images as the tactical display, then reveal the launch rails.

@@ -48,7 +48,7 @@ vec4 triplanar_sample(sampler2D tex, vec3 pos, vec3 weights, float scale, vec2 s
 void vertex() {
     hull_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
     model_normal = NORMAL;
-    local_position = VERTEX * hull_detail_transform.w + hull_detail_transform.xyz;
+    local_position = VERTEX * abs(hull_detail_transform.w) + hull_detail_transform.xyz;
     if (living_shell) {
         float breath = sin(TIME * 1.65 + VERTEX.y * 2.0 + float(INSTANCE_ID));
         VERTEX.xz *= 1.0 + 0.018 * breath * pulse_strength;
@@ -98,7 +98,8 @@ void fragment() {
     if (finish > 0.8 && nav_tint.a > 0.0) {
         paint = nav_tint.rgb * 1.85;
     }
-    if (weathered && !tissue && finish < 0.40) {
+    bool pristine_hull = hull_detail_transform.w < 0.0;
+    if (weathered && !pristine_hull && !tissue && finish < 0.40) {
         float deposit = surface_grain(local_position * vec3(2.6, 0.68, 2.6));
         float coarse = surface_grain(local_position * 0.75);
         polish *= 1.0 - 0.50 * deposit;
@@ -106,11 +107,11 @@ void fragment() {
         paint *= mix(1.0, 0.75 + 0.40 * deposit, detail);
     }
     // GIMP 3.2.8 hull dirt, hydraulic grease streaks, chipped paint & scorched blaster scars
-    // across all mechanical ships (both player fleet and enemy hulls).
+    // on battle-worn mechanical ships (skipped when pristine_hull is enabled).
     float scar_crater_glow = 0.0;
     float scar_rim_boost = 0.0;
     float bump_height = 0.0;
-    if (graphics_tier > 0.5 && !tissue && finish < 0.69 && glass < 0.5) {
+    if (graphics_tier > 0.5 && !pristine_hull && !tissue && finish < 0.69 && glass < 0.5) {
         vec3 tw = pow(abs(normalize(model_normal)), vec3(4.0));
         tw /= max(tw.x + tw.y + tw.z, 0.0001);
         float g_scale = terminal ? 0.026 : 0.165;

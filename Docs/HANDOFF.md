@@ -1,8 +1,8 @@
-# HANDOFF: Cosmic Conflict — v1.0.21 Graphics Tiers, Curved Shields, Single-Screen Astra Market, Stats & Live Hangar
+# HANDOFF: Cosmic Conflict — v1.0.22 FreeCAD Fleet, High-Detail Hangar Motion Study, 1/3 Shields & Photorealistic Completion
 
 Read this document first when resuming work, alongside [`README.md`](../README.md), [`Docs/FLIGHT_LAB.md`](FLIGHT_LAB.md), and [`Docs/INVESTIGATION_AND_ROADMAP.md`](INVESTIGATION_AND_ROADMAP.md).
 
-All **five user-requested features** for the `v1.0.21` milestone are **implemented, verified across all 34 automated test suites + exported `--smoke-test` + native OpenGL render suites with 0 errors, packaged into `CosmicConflict-1.0.21-Setup.exe` and `CosmicConflict-1.0.21-Windows-x64.zip`, and published as `v1.0.21` (`Latest`) on GitHub Releases**.
+All **twelve user-requested features** for `v1.0.22` (building on `v1.0.21`) are **implemented, verified across all 35 automated test suites + 600-frame Hangar Motion Study + exported `--smoke-test` + native OpenGL render suites with 0 errors, packaged into `CosmicConflict-1.0.22-Setup.exe` and `CosmicConflict-1.0.22-Windows-x64.zip`, and published as `v1.0.22` (`Latest`) on GitHub Releases**.
 
 ---
 
@@ -10,15 +10,31 @@ All **five user-requested features** for the `v1.0.21` milestone are **implement
 
 - **Repository:** `https://github.com/BigSamYork/Cosmic-Conflict`
 - **Local path:** `C:\temp\Cosmic_Conflict`
-- **Current verified release:** `v1.0.21` (`Cosmic Conflict 1.0.21`, marked `Latest` on GitHub Releases)
-  - `CosmicConflict-1.0.21-Setup.exe` (`132,490,090` bytes, SHA-256 `E51A1DBFB4603E3BFF6E3A6B5A44DBFD9817088D59E07D9DFEF0A689B5FECFFB`)
-  - `CosmicConflict-1.0.21-Windows-x64.zip` (`146,050,799` bytes, SHA-256 `AACCBE4E2F4217284BBC52AF0697934EB490C9F2670A4DCA20B595C486908AD3`)
+- **Current verified release:** `v1.0.22` (`Cosmic Conflict 1.0.22`, marked `Latest` on GitHub Releases)
+  - `CosmicConflict-1.0.22-Setup.exe` (`135,156,104` bytes, SHA-256 `397BD47858C28D30A521D5EE7F478340E45D84CD8D2B4C586F7C8DA8D8A1AD5A`)
+  - `CosmicConflict-1.0.22-Windows-x64.zip` (`148,813,259` bytes, SHA-256 `340214C05535C5BD11D2A45B2E4C0DE34DE6F2C7F51EA292194C1A6AA5ACA71C`)
 - **Pinned toolchain on this PC:**
   - Godot 4.7.2-stable console binary: `C:\temp\Cosmic_Conflict\.tools\godot\Godot_v4.7.2-stable_win64_console.exe`
+  - FreeCAD 26.3 Python CAD solid builder: `C:\Users\lakdu\AppData\Local\Programs\FreeCAD 26.3\bin\python.exe` (`tools/fleet/build_freecad_assets.py`)
+  - GIMP 3.2.8 console: `C:\Users\lakdu\AppData\Local\Programs\GIMP 3\bin\gimp-console-3.2.exe` (`tools/fleet/build_gimp3_textures.py`)
   - Inno Setup 6.7.3 compiler: `C:\Users\lakdu\AppData\Local\Programs\Inno Setup 6\ISCC.exe`
-  - GIMP 3.2.8 console (for any procedural/PBR texture generation): `C:\Users\lakdu\AppData\Local\Programs\GIMP 3\bin\gimp-console-3.2.exe`
-  - **Blender is NOT installed** on this PC (all `.glb` geometry tools in `tools/fleet/` are pure Python struct/glTF writers).
+  - **Blender is NOT installed** on this PC.
   - **`gh` CLI is NOT on `PATH`**; GitHub PRs and Releases use `git credential fill` + PowerShell `Invoke-RestMethod` against `https://api.github.com/repos/BigSamYork/Cosmic-Conflict/...` (authenticated as `BigSamYork`).
+
+---
+
+## 1B. Summary of `v1.0.22` Deliveries
+
+1. **FreeCAD 26.3 X-Wing Aegis Titan & Matching Octagonal Canopy (`tools/fleet/build_freecad_assets.py`, `build_cockpits_and_guns.py`, `render_cockpit_foredecks.gd`, `titan.glb`):** Rebuilt `Aegis Titan` (`19,430` tris, `10.28 m × 5.14 m × 8.56 m`) as an original Newtonian X-wing quad-nacelle heavy space superiority gunship inspired by hard-sci-fi quad-pod fighters, paired with a matching faceted multi-pane octagonal interior cockpit (`titan.png`) and baked 3D exterior foredeck (`foredecks/titan.png`).
+2. **Clean Undamaged Fleet Option & Intro Sequence (`hull_finish.gdshaderinc`, `fleet_art.gd`, `opening_stage.gd`):** Encoded `pristine_hull` in `hull_detail_transform.w < 0.0` (consuming 0 extra GLES3 instance uniform slots) so all ships in the Intro Sequence, Completion Sequence, Market/Title showcase, berthed player hull, and ~50% of patrol/hangar ships render crisp and undamaged while battle-worn hulls and repair bays keep full grime & blaster scars.
+3. **FreeCAD 26.3 Intro Command Cruiser (`intro_cruiser.glb`, `opening_stage.gd`):** Replaced the intro pilot ship in `departure` & `answer` with a `30 m`-span industrial modular Command Cruiser / Destroyer (`10,344` tris) featuring a recessed forward launch bay, CIC superstructure, spinal truss/radiators, point-defense turrets, and quad-bell fusion engines with volumetric glowing exhaust on `High`.
+4. **High-Detail Hangar Machinery, 8 Repair Bays, `3×` Battleships, Oil Pools, Glowing Exhaust, Crane Load Cam & Motion Study (`station_hangar.gd`, `oil_slick.gdshader`, `engine_plume.gdshader`):**
+   - Reduced repair ships to **8** (4 per side), upgraded arc-welding with HDR cores + parabolic golden slag showers, added FreeCAD `hangar_crane_trolley.glb`, `hangar_scissor_lift.glb`, `hangar_tracked_robot.glb`, and one articulated bipedal **`hangar_humanoid_bot.glb`** actively welding at Port Bay 3.
+   - Scaled **Aegis Titan (`3.0×`, `30.8 m` span)** and **Nova Bastion (`3.2×`)** in the central hangar berth right between the repair slips.
+   - Added GIMP 3.2.8 `hangar_oil_pool.png` + `oil_slick.gdshader` dripping iridescent floor oil pools and `engine_plume.gdshader` volumetric Mach-diamond departure exhausts on `High`, and mounted `[2] CRANE LOAD CAM` directly onto Crane 0's moving suspended payload.
+   - **600-Frame Hangar Motion Study (`test_radar_rocks_hangar.gd`):** Verified zero collisions across a full 60 s cycle (`crane_gap = 34.93 m`, `hook_clr = 16.32 m`, `traffic_gap = 21.62–23.16 m`, `wingtip_gap = 8.08–13.45 m`, `robot_clr = 1.85 m`).
+5. **Off-Screen Dogfight Spawns, Wide `1/3` Transparent Shields & 8-Variant Asteroids (`mission_world.gd`, `enemy_fighter.gd`, `enemy_shield.gdshader`, `asteroid_art.gd`):** All dogfight waves spawn strictly behind the camera plane (`rel.z > 0`); 5 of every 6 dogfight ships carry wide-standoff curved shields extending exact `1/3` (`33.3%`) around the bow (gossamer-transparent `alpha <= 0.34` on `High`); asteroid belts use 8 distinct rock shapes across radii from `2.3 m` to `26.0 m`.
+6. **Photorealistic Happy-Ending Completion Sequence (`completion.tscn`, `completion.gd`, `completion_stage.gd`, `completion_pbr.gdshader`, `astra_promenade_dome.glb`):** Triggered automatically upon completing all 6 levels (and replayable via `REPLAY COMPLETION SEQUENCE`), staging 4 ACES-tonemapped shots (`armada`, `flyby`, `touchdown`, `promenade`) with GIMP 3.2.8 golden dawn sky reflections and FreeCAD architecture.
 
 ---
 

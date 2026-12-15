@@ -2,7 +2,7 @@ class_name BeltBackdrop
 extends Node3D
 
 const BASE_ROCKS_PER_BATCH: int = 19
-const PERIPHERAL_ROCKS_PER_BATCH: int = 60
+const PERIPHERAL_ROCKS_PER_BATCH: int = 66
 const GIANT_SCALE: float = 5.0
 
 var rocks: Array[Dictionary] = []
@@ -23,7 +23,8 @@ func build(course: Transform3D, giant_periphery: bool = false, arrival: PackedVe
 	var peripheral_rng := RandomNumberGenerator.new()
 	peripheral_rng.seed = 72691
 	for section in range(9):
-		for variant in range(AsteroidArt.VARIANTS):
+		for batch_slot in range(3):
+			var variant: int = (section * 3 + batch_slot) % AsteroidArt.VARIANTS
 			var transforms: Array[Transform3D] = []
 			var axes := PackedVector3Array()
 			var speeds := PackedFloat32Array()
@@ -33,7 +34,7 @@ func build(course: Transform3D, giant_periphery: bool = false, arrival: PackedVe
 				var travel: float = section * 480.0 + source_rng.randf_range(0, 480)
 				var angle: float = source_rng.randf_range(0, TAU)
 				var distance: float = source_rng.randf_range(160, 340) if peripheral else source_rng.randf_range(FlightState.WIDE_HALF_WIDTH + 20, 160)
-				var radius: float = source_rng.randf_range(9.0, 20.0) if peripheral else source_rng.randf_range(4.0, 11.0)
+				var radius: float = source_rng.randf_range(9.2, 26.0) if peripheral else source_rng.randf_range(2.4, 13.8)
 				var at: Vector3 = FlightDirector.asteroid_point(travel) + Vector3(cos(angle) * distance, sin(angle) * distance * (0.65 if peripheral else 1.0), 0)
 				var rotation := Basis.from_euler(Vector3(source_rng.randf() * TAU, source_rng.randf() * TAU, source_rng.randf() * TAU)).scaled(Vector3.ONE * radius)
 				transforms.append(Transform3D(rotation, at))
@@ -59,7 +60,8 @@ func _build_cryo(course: Transform3D, transits: Array[PackedVector3Array]) -> vo
 	giant_rng.seed = 72691
 	for section in range(ceili(field_end / 480.0)):
 		var center: Vector3 = course * FlightDirector.asteroid_point(section * 480.0 + 240)
-		for variant in range(AsteroidArt.VARIANTS):
+		for batch_slot in range(3):
+			var variant: int = (section * 3 + batch_slot) % AsteroidArt.VARIANTS
 			var transforms: Array[Transform3D] = []
 			var axes := PackedVector3Array()
 			var speeds := PackedFloat32Array()
@@ -67,7 +69,7 @@ func _build_cryo(course: Transform3D, transits: Array[PackedVector3Array]) -> vo
 				var travel: float = section * 480.0 + rng.randf_range(0, 480)
 				var angle: float = rng.randf_range(0, TAU)
 				var distance: float = rng.randf_range(FlightState.WIDE_HALF_WIDTH + 20, 160)
-				var radius: float = rng.randf_range(4, 11)
+				var radius: float = rng.randf_range(2.6, 13.5)
 				var at: Vector3 = FlightDirector.asteroid_point(travel) + Vector3(cos(angle) * distance, sin(angle) * distance, 0)
 				var rotation := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)).scaled(Vector3.ONE * radius)
 				var velocity: Vector3 = AsteroidArt.tumble_velocity(8000 + rocks.size()) * 0.6

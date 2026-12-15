@@ -75,13 +75,20 @@ func build(next_phase: String, entry: Transform3D = Transform3D.IDENTITY, destin
 		if sector == "xylo":
 			_build_hive(entry, arrival)
 			return
+		const NEAR_RADII := [4.6, 2.3, 6.8, 3.2, 7.9, 2.7, 5.5, 3.9]
+		const OUTER_RADII := [11.8, 3.1, 9.4, 13.4, 4.4, 10.6, 12.6, 5.8]
 		for i in range(58):
 			var travel: float = 70 + i * 51.0
 			for slot in range(4):
 				var asteroid := Asteroid.new()
 				asteroid.travel = travel + (9 if slot % 2 == 1 else 0)
-				asteroid.radius = 5.0 + (i % 4) * 1.2
-				asteroid.variant = (i + slot) % AsteroidArt.VARIANTS
+				if i == 0 and slot == 0:
+					asteroid.radius = 4.6
+				elif slot < 2:
+					asteroid.radius = float(NEAR_RADII[(i * 3 + slot * 5) % NEAR_RADII.size()])
+				else:
+					asteroid.radius = float(OUTER_RADII[(i * 5 + slot * 3) % OUTER_RADII.size()])
+				asteroid.variant = (i * 3 + slot * 2) % AsteroidArt.VARIANTS
 				asteroid.near_pass = slot < 2
 				asteroid.phase = i * 1.7 + slot
 				asteroid.indestructible = slot < 2 and (i + (1 if slot == 1 else -1)) % 3 == 0
@@ -215,9 +222,12 @@ func spawn_wave(pilot: Transform3D) -> void:
 		fighter.winged = not fighter.delta_wing and (wave_index + i) % 2 == 1
 		fighter.heavy = i == 2
 		fighter.web_layer = i == 1 and wave_index % 2 == 1
+		fighter.shielded_escort = not fighter.heavy and not fighter.web_layer
 		fighter.phase = wave_index * 1.7 + i
 		fighter.spawn_frame = pilot
-		var angles: PackedFloat32Array = PackedFloat32Array([35.0, -100.0, 145.0]) if wave_index % 2 == 0 else PackedFloat32Array([-40.0, 105.0, -145.0])
+		# Spawn strictly behind the camera plane (|bearing| >= 96 deg -> local +Z > 0) so ships
+		# never pop or teleport into view in front of the pilot during dogfighting.
+		var angles: PackedFloat32Array = PackedFloat32Array([96.0, -114.0, 146.0]) if wave_index % 2 == 0 else PackedFloat32Array([-98.0, 116.0, -146.0])
 		var bearing: float = deg_to_rad(angles[i])
 		var distance: float = 85.0 + i * 18
 		fighter.spawn_position = pilot * Vector3(sin(bearing) * distance, (i - 1) * 16, -cos(bearing) * distance)

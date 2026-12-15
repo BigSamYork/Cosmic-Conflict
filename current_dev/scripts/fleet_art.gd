@@ -73,6 +73,20 @@ static func model(id: String, folder: String = "fleet") -> Node3D:
 	root.add_child(hull)
 	return root
 
+static func set_pristine(model_root: Node, clean: bool = true) -> void:
+	if model_root == null:
+		return
+	var surfaces: Array[Node] = model_root.find_children("*", "MeshInstance3D", true, false)
+	if model_root is MeshInstance3D:
+		surfaces.append(model_root)
+	var xform := Vector4(0.0, 0.0, 0.0, -1.0 if clean else 1.0)
+	for node in surfaces:
+		var mi := node as MeshInstance3D
+		if mi != null and mi.material_override == hull_material:
+			mi.set_instance_shader_parameter(&"hull_detail_transform", xform)
+			if clean:
+				mi.set_instance_shader_parameter(&"weathered", false)
+
 # Weapons keep their aiming envelopes. Pilot contact follows the rendered hull,
 # including its local scale, articulation, and orientation on a ground pass.
 static func add_pilot_hull(model_root: Node3D) -> void:
