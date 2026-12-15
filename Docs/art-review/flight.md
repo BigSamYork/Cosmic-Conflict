@@ -10,7 +10,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 
 **Revised frames**
 
-[Boulders](views/after-flight-boulders.jpg) · [Gates](views/after-flight-gates.jpg) · [Giants](views/after-flight-giants.jpg) · [Materials](views/after-flight-materials.jpg) · [Transport](views/after-flight-transport.jpg)
+[Boulders](views/after-flight-boulders.jpg) · [Formation](views/after-flight-formation.jpg) · [Gates](views/after-flight-gates.jpg) · [Giants](views/after-flight-giants.jpg) · [Materials](views/after-flight-materials.jpg) · [Transport](views/after-flight-transport.jpg)
 
 ## Implementation and checks
 
@@ -22,6 +22,7 @@ Rock fields, pickups, routes, gate effects, rescue traffic, patrols and optical 
 - The ten patrol jobs have separate service attachments and projected labels. Seventeen approaches were checked at four distances. The [range test](../../current_dev/tests/test_combat.gd) checks the trainer’s bank against its original path.
 - The pressure and shutter cues were sampled against the recorded sound envelopes. The [playback checks](../../current_dev/tests/test_polish_render_audio.gd) cover the catch, hold, pause and release.
 - For deployed units, [Vespera](../../current_dev/tests/test_vespera.gd) checks eight corners of each pod at six times. All 80 seeded launches held at least 0.68 m of structural clearance.
+- The foundry tug, ward transport and maintenance tow now turn into formation during the approach. [Orbital tests](../../current_dev/tests/test_orbital_arrival.gd) follow the same ships at 30, 45 and 120 Hz. At activation, with the instruments hidden and animated light phases held constant, zero pixels exceeded the 0.02 combined color threshold in the 1,560 × 490 comparison area on either renderer across all six sectors.
 
 ## Five rounds
 
