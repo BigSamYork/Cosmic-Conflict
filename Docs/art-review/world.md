@@ -1,6 +1,6 @@
 # Planets and atmosphere
 
-[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 62 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 69 / 94 completed
 
 Orbital views, approach, six surface environments, water, weather, terrain and natural hazards.
 
@@ -10,7 +10,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 
 **Revised frames**
 
-[Clouds](views/after-world-clouds.jpg) · [Haze](views/after-world-haze.jpg) · [Horizon](views/after-world-horizon.jpg) · [Lightning](views/after-world-lightning.jpg) · [Ocean](views/after-world-ocean.jpg) · [Orbit](views/after-world-orbit.jpg) · [Reflections](views/after-world-reflections.jpg) · [Satellites](views/after-world-satellites.jpg)
+[Clouds](views/after-world-clouds.jpg) · [Descent](views/after-world-descent.jpg) · [Handoff Inner](views/after-world-handoff-inner.jpg) · [Handoff Outer](views/after-world-handoff-outer.jpg) · [Haze](views/after-world-haze.jpg) · [Horizon](views/after-world-horizon.jpg) · [Lightning](views/after-world-lightning.jpg) · [Ocean](views/after-world-ocean.jpg) · [Orbit](views/after-world-orbit.jpg) · [Reflections](views/after-world-reflections.jpg) · [Satellites](views/after-world-satellites.jpg) · [Seating](views/after-world-seating.jpg) · [Skyline](views/after-world-skyline.jpg) · [Viaduct](views/after-world-viaduct.jpg)
 
 ## Implementation and checks
 
@@ -25,6 +25,9 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 - Transit streaks follow a seeded 3D star field. The camera looks along the travel axis, with less exposure around the reticle. Two layers of plasma drift over the edges of the glass and fade as the air cools.
 - The sea compares the same low and high views before and after replacing the foam, mineral field and reflection filter. At the final descent handoff 1 of 41,616 pixels on Mobile and none on Compatibility exceeded a combined RGB difference of 0.025 in the isolated Low water test.
 - [Storm tests](../../current_dev/tests/test_storm_render.gd) track the channel and water contact together. The warning follows the same moving surface as the strike. The brightest return lights both the cloud and the rippled reflection.
+- The cloud layer hides the change from globe to local geometry at 280 m. The same animated finishes now run across the handoff. The first integrated run of [the fixed-camera comparison](../../current_dev/tests/test_planet_arrival_render.gd) changed at most 166 of 166,500 samples per sector above a 0.04 channel difference on Mobile and Compatibility. The lighting phases can differ between separate launches.
+- Across 465 land tiles on three graphics settings, every tested footing met the ground. [Route checks](../../current_dev/tests/test_ground_routes.gd) also verify shared normals and unchanged collision along the new terrain extensions. Shadow geometry is drawn separately so the isolated plates can show its exact placement.
+- Vespera’s suspended beams and bridge piers clear the flight corridors. The geometry studies show 153 staggered towers and the 217 tree crowns of Xylo’s outer forest under a uniform sky to expose the silhouette.
 
 ## Five rounds
 
@@ -276,7 +279,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Blend distant terrain into the curved horizon with continuous depth cues.
 3. **Surface and light**  Ease far terrain toward the local atmospheric tint.
 4. **In context**  Keep the existing curvature geometry and avoid seams at ground handoff.
-5. **Change**  Blend distant curved terrain into haze without shifting matched ground vertices.
+5. **Change**  ~~Blend distant curved terrain into haze without shifting matched ground vertices.~~
 
 ### W026
 
@@ -286,7 +289,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Carry matching material regions across the coarse and nearby terrain.
 3. **Surface and light**  Match ground roughness, ambient shading and relief to the active terrain.
 4. **In context**  Preserve depth coverage at the transition across both renderers.
-5. **Change**  Match terrain shading across descent and verify the final frame handoff.
+5. **Change**  ~~Match terrain shading across descent and verify the final frame handoff.~~
 
 ### W027
 
@@ -406,7 +409,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Anchor broad masses with terrain conforming contact shadows.
 3. **Surface and light**  Darken the foundation contact and soften outward according to object size.
 4. **In context**  Respect branch surfaces, cached chunks, arrivals and submerged supports.
-5. **Change**  Project soft contact shading beneath planted structures and vegetation.
+5. **Change**  ~~Project soft contact shading beneath planted structures and vegetation.~~
 
 ### W039
 
@@ -516,7 +519,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Thicken decks, add underslung girders and support them outside the lane.
 3. **Surface and light**  Shade girder undersides and restrict light to inset running markers.
 4. **In context**  Keep carriage paths, branch clearance and existing flight corridors intact.
-5. **Change**  Build solid guideway sections and grounded supports outside traffic lanes.
+5. **Change**  ~~Build solid guideway sections and grounded supports outside traffic lanes.~~
 
 ### W050
 
@@ -526,7 +529,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Seat bridge decks on structural end supports with deeper side girders.
 3. **Surface and light**  Shade bearing joints and replace long neon outlines with inset lights.
 4. **In context**  Retain overhead flight clearance at the widest route split.
-5. **Change**  Anchor elevated bridge decks with end supports and shaded girders.
+5. **Change**  ~~Anchor elevated bridge decks with end supports and shaded girders.~~
 
 ### W051
 
@@ -536,7 +539,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Use unevenly spaced clusters and vary gaps across the skyline.
 3. **Surface and light**  Fade farther districts through cooler rain while preserving selective window clusters.
 4. **In context**  Watch for repeated building pairs or skyline gaps during approach.
-5. **Change**  Vary distant district spacing, heights and depth through wet haze.
+5. **Change**  ~~Vary distant district spacing, heights and depth through wet haze.~~
 
 ### W052
 
@@ -566,7 +569,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Cluster smaller trees against larger, mist softened canopy masses.
 3. **Surface and light**  Desaturate distant crowns within layered green mist.
 4. **In context**  Keep the skyline continuous when the pilot gains altitude.
-5. **Change**  Gather distant trees into uneven stands at varying depths.
+5. **Change**  ~~Gather distant trees into uneven stands at varying depths.~~
 
 ### W055
 
