@@ -1,6 +1,6 @@
 # Planets and atmosphere
 
-[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 91 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#planets-and-atmosphere) · 94 / 94 completed
 
 Orbital views, approach, six surface environments, water, weather, terrain and natural hazards.
 
@@ -10,7 +10,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 
 **Revised frames**
 
-[Banked](views/after-world-banked.jpg) · [Clouds](views/after-world-clouds.jpg) · [Descent](views/after-world-descent.jpg) · [Glacier](views/after-world-glacier.jpg) · [Handoff Inner](views/after-world-handoff-inner.jpg) · [Handoff Outer](views/after-world-handoff-outer.jpg) · [Haze](views/after-world-haze.jpg) · [Horizon](views/after-world-horizon.jpg) · [Lightning](views/after-world-lightning.jpg) · [Mist](views/after-world-mist.jpg) · [Ocean](views/after-world-ocean.jpg) · [Orbit](views/after-world-orbit.jpg) · [Precipitation](views/after-world-precipitation.jpg) · [Reflections](views/after-world-reflections.jpg) · [Sand](views/after-world-sand.jpg) · [Satellites](views/after-world-satellites.jpg) · [Seating](views/after-world-seating.jpg) · [Skyline](views/after-world-skyline.jpg) · [Viaduct](views/after-world-viaduct.jpg) · [Visibility](views/after-world-visibility.jpg)
+[Banked](views/after-world-banked.jpg) · [Clouds](views/after-world-clouds.jpg) · [Descent](views/after-world-descent.jpg) · [Glacier](views/after-world-glacier.jpg) · [Glare](views/after-world-glare.jpg) · [Handoff Inner](views/after-world-handoff-inner.jpg) · [Handoff Outer](views/after-world-handoff-outer.jpg) · [Haze](views/after-world-haze.jpg) · [Horizon](views/after-world-horizon.jpg) · [Lightning](views/after-world-lightning.jpg) · [Mist](views/after-world-mist.jpg) · [Ocean](views/after-world-ocean.jpg) · [Orbit](views/after-world-orbit.jpg) · [Precipitation](views/after-world-precipitation.jpg) · [Reflections](views/after-world-reflections.jpg) · [Sand](views/after-world-sand.jpg) · [Satellites](views/after-world-satellites.jpg) · [Seating](views/after-world-seating.jpg) · [Skyline](views/after-world-skyline.jpg) · [Viaduct](views/after-world-viaduct.jpg) · [Visibility](views/after-world-visibility.jpg)
 
 ## Implementation and checks
 
@@ -30,6 +30,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 - Vespera’s suspended beams and bridge piers clear the flight corridors. The geometry studies show 153 staggered towers and the 217 tree crowns of Xylo’s outer forest under a uniform sky to expose the silhouette.
 - [Weather tests](../../current_dev/tests/test_surface_weather_render.gd) bank the camera by 90° with time held still and compare the rotated square image to the level view. All six fields retained their position and orientation relative to the horizon on both renderers, moved with elapsed time and stopped on Reduced. The particle sheet magnifies isolated samples against a neutral field so tiny shapes can be inspected without the scenery.
 - The volcanic, glacial, city, marsh and desert surfaces use new detail maps. Regenerating individual maps produced the same bytes as a full build. The comparison pairs use matching camera positions on High and show the new sky, props and surface together.
+- On a second lighting pass, pure white clipping in the lower part of the tested Xylo image fell from 0.61% to zero. On Vespera it fell from 0.27% to 0.0004%. The last panel compares Low on Compatibility with High on Mobile.
 
 ## Five rounds
 
@@ -391,7 +392,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Separate large slope lighting from small material relief.
 3. **Surface and light**  Use directional occlusion and material roughness to moderate clipped snow and glossy rock.
 4. **In context**  Retain night terrain on Low and compatibility without overexposing High.
-5. **Change**  Balance terrain relief and grazing light across all graphics tiers.
+5. **Change**  ~~Balance terrain relief and grazing light across all graphics tiers.~~
 
 ### W037
 
@@ -401,7 +402,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Blend world scale deposits and slope aware projections without corkscrew distortion.
 3. **Surface and light**  Modulate roughness and albedo separately at broad and fine scales.
 4. **In context**  Filter distant detail with the pixel footprint and preserve streamed seams.
-5. **Change**  Limit projection stretch and break repeated tiling with filtered mineral deposits.
+5. **Change**  ~~Limit projection stretch and break repeated tiling with filtered mineral deposits.~~
 
 ### W038
 
@@ -511,7 +512,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 2. **Structure**  Break reflections at raised aggregate, seams and shallow puddle edges.
 3. **Surface and light**  Vary puddle gloss and tint reflected lights with nearby architecture.
 4. **In context**  Use grazing falloff to avoid streaks across the lane during rolls.
-5. **Change**  Break continuous street reflections into wet pockets with rough aggregate edges.
+5. **Change**  ~~Break continuous street reflections into wet pockets with rough aggregate edges.~~
 
 ### W049
 

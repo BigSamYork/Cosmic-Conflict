@@ -17,6 +17,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 - The escape study starts with two in-game views and follows the Hawk on a neutral background. The 110-frame sequence per renderer covers five hulls, both effect settings and eleven times through the loss of the ship.
 - [Expansion](../../current_dev/tests/test_expansion.gd) checks the contact between engine, fire and light, the message changes and the recovery sequence. [Debris fade](../../current_dev/tests/test_debris_fade_render.gd) checks fragment depth, surface contact, source colors and fading.
 - Compatibility and Mobile also ran the combat effects and optics checks. The emitter settings now travel with their own materials to avoid exhausting the per-instance uniform buffer when several effects overlap.
+- A motion check caught a gap between the Coronal Pincer glow and its mount. [Three checks](../../current_dev/tests/test_boss_weapons.gd) reproduced the gap before the correction. The contact is now continuous from charge to release while the gameplay path remains unchanged.
 
 ## Five rounds
 

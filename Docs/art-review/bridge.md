@@ -1,6 +1,6 @@
 # Cockpits and displays
 
-[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 73 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 83 / 94 completed
 
 Pilot views, equipment overlays, glass, displays, menus, controls and identity artwork.
 
@@ -10,7 +10,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 
 **Revised frames**
 
-[C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C021](views/after-bridge-C021.jpg) · [C022 C023](views/after-bridge-C022-C023.jpg) · [C024](views/after-bridge-C024.jpg) · [C025 C026](views/after-bridge-C025-C026.jpg) · [C027 C028](views/after-bridge-C027-C028.jpg) · [C029 C031](views/after-bridge-C029-C031.jpg) · [C032](views/after-bridge-C032.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg) · [Flight](views/after-bridge-flight.jpg) · [Guidance](views/after-bridge-guidance.jpg)
+[Briefing](views/after-bridge-briefing.jpg) · [C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C021](views/after-bridge-C021.jpg) · [C022 C023](views/after-bridge-C022-C023.jpg) · [C024](views/after-bridge-C024.jpg) · [C025 C026](views/after-bridge-C025-C026.jpg) · [C027 C028](views/after-bridge-C027-C028.jpg) · [C029 C031](views/after-bridge-C029-C031.jpg) · [C032](views/after-bridge-C032.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg) · [Flight](views/after-bridge-flight.jpg) · [Guidance](views/after-bridge-guidance.jpg) · [Notice](views/after-bridge-notice.jpg) · [Pause](views/after-bridge-pause.jpg) · [Save](views/after-bridge-save.jpg)
 
 ## Implementation and checks
 
@@ -21,6 +21,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 - The application emblem and flight insignia use the same Hawk silhouette. Seven sizes from 16 through 256 pixels were inspected against both light and dark backgrounds. Touch faces leave the instrument text visible while preserving the original hit areas.
 - [Avionics checks](../../current_dev/tests/test_pilot_avionics_render.gd) cover projected readouts, long objectives, ten gauge channels, 28 contacts, power loss and recovery. All five trim masks passed the source transparency check. The revised stripes leave the instrument headers clear.
 - [Flight display checks](../../current_dev/tests/test_flight_hud_render.gd) exercised 420 extra layouts including simulated touch and inset screens on desktop. The capture sets show guidance against bright ground, low light and live impact flashes on both renderers.
+- The front screens were checked with and without an automatic save, a 40-character name, passive and two-choice notices, and the beginning, middle and end of the credits. The comparison keeps the revised scenery in both columns and fits the old menu backing to its contents where it collapsed on repeated visits. The revised interface handles those visits directly.
 
 ## Five rounds
 
@@ -532,7 +533,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Set a consistent hierarchy for numerals, secondary text, headings and action labels.
 3. **Surface and light**  Use brighter values and a thin dark edge where lettering crosses moving backgrounds.
 4. **In context**  Check projected avionics, long labels and compact controls at reduced render sizes.
-5. **Change**  Standardise readable type weights, sizes and contrast across projected and flat interface text.
+5. **Change**  ~~Standardise readable type weights, sizes and contrast across projected and flat interface text.~~
 
 ### C052
 
@@ -542,7 +543,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Group connected controls under inset borders with consistent spacing and aligned labels.
 3. **Surface and light**  Differentiate matte panels from raised buttons using restrained upper highlights and dark lower edges.
 4. **In context**  Keep focus, hover, pressed and disabled states distinct for mouse, touch and keyboard.
-5. **Change**  Give shared panels depth and differentiate button states without reducing usable control space.
+5. **Change**  ~~Give shared panels depth and differentiate button states without reducing usable control space.~~
 
 ### C053
 
@@ -552,7 +553,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Keep the mission heading and principal flight actions together above quiet settings rows.
 3. **Surface and light**  Use a restrained opaque panel and a separate readable backing for the hangar caption.
 4. **In context**  Preserve full access with and without a saved operation and its extra button.
-5. **Change**  Clarify the briefing hierarchy and separate the hangar caption from the angled cockpit display.
+5. **Change**  ~~Clarify the briefing hierarchy and separate the hangar caption from the angled cockpit display.~~
 
 ### C054
 
@@ -562,7 +563,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Separate shield, heat, equipment and checkpoint details from resume and settings actions.
 3. **Surface and light**  Use a darkened status area with higher contrast values and restrained contextual accents.
 4. **In context**  Check training and campaign variants with flares and the longest secondary selection present.
-5. **Change**  Group paused telemetry above distinct resume and settings controls in both flight modes.
+5. **Change**  ~~Group paused telemetry above distinct resume and settings controls in both flight modes.~~
 
 ### C055
 
@@ -572,7 +573,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align labels, option selectors and slider tracks around consistent baselines.
 3. **Surface and light**  Give selected options and slider thumbs a clear edge over a muted track.
 4. **In context**  Keep volume, settings and response choices readable at every graphics level and window size.
-5. **Change**  Align selectors and give audio sliders and active toggles distinct, readable states.
+5. **Change**  ~~Align selectors and give audio sliders and active toggles distinct, readable states.~~
 
 ### C056
 
@@ -582,7 +583,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align metric names and figures independently and separate the replay action.
 3. **Surface and light**  Give key results bright numerals with quieter units and secondary notes.
 4. **In context**  Check zero, large and full percentage values alongside control hints and the replay button.
-5. **Change**  Align training results into measured columns and make the replay action visually distinct.
+5. **Change**  ~~Align training results into measured columns and make the replay action visually distinct.~~
 
 ### C057
 
@@ -592,7 +593,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Place the text inside a readable inset page with a clear scroll track.
 3. **Surface and light**  Set neutral high-contrast text over a uniform matte background.
 4. **In context**  Retain every credit and check top, middle and final lines while scrolling.
-5. **Change**  Increase credits contrast and clarify the scrollable reading area and return control.
+5. **Change**  ~~Increase credits contrast and clarify the scrollable reading area and return control.~~
 
 ### C058
 
@@ -602,7 +603,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Fit the backing to the message and separate decisions from passive status lines.
 3. **Surface and light**  Give alerts measured amber emphasis and a neutral backing for dialogue and information.
 4. **In context**  Verify checkpoint transitions, long rank rules, homecoming knocks and save failures with their actions.
-5. **Change**  Differentiate informational notices and decisions and keep long text and actions within view.
+5. **Change**  ~~Differentiate informational notices and decisions and keep long text and actions within view.~~
 
 ### C059
 
@@ -612,7 +613,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Group the name entry with save and the slot selector with load.
 3. **Surface and light**  Use a recessed entry surface, high-contrast placeholder and clear focus edge.
 4. **In context**  Check empty, load-only, long names and warning states without truncating actions.
-5. **Change**  Separate save and load groups and distinguish input, selection and status visually.
+5. **Change**  ~~Separate save and load groups and distinguish input, selection and status visually.~~
 
 ### C060
 
@@ -622,7 +623,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Separate ship selection, phase jumps and assistance in compact aligned rows.
 3. **Surface and light**  Use an illuminated selection edge for the active hull and a distinct preview control.
 4. **In context**  Keep all controls reachable at narrow widths and preserve the dedicated test profile.
-5. **Change**  Highlight the equipped craft and distinguish the ending preview from the other debug actions.
+5. **Change**  ~~Highlight the equipped craft and distinguish the ending preview from the other debug actions.~~
 
 ### C061
 
