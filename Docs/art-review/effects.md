@@ -1,12 +1,22 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 86 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 89 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
 **Starting frames**
 
 [01 Flight](views/before-effects-01-flight.jpg) · [02 Electric](views/before-effects-02-electric.jpg) · [03 Ordnance](views/before-effects-03-ordnance.jpg) · [06 Boss A](views/before-effects-06-boss-a.jpg) · [07 Boss B](views/before-effects-07-boss-b.jpg) · [08 Field](views/before-effects-08-field.jpg) · [09 Spray](views/before-effects-09-spray.jpg) · [10 Breach](views/before-effects-10-breach.jpg) · [11 Blast](views/before-effects-11-blast.jpg) · [12 Loss](views/before-effects-12-loss.jpg) · [14 Profiles](views/before-effects-14-profiles.jpg) · [19 Active](views/before-effects-19-active.jpg) · [20 Active](views/before-effects-20-active.jpg) · [21 Active](views/before-effects-21-active.jpg) · [22 Collapse](views/before-effects-22-collapse.jpg) · [Axis Center](views/before-effects-axis-center.jpg) · [Axis Edge](views/before-effects-axis-edge.jpg) · [V123 Supp Shield 0](views/before-effects-v123-supp-shield-0.jpg) · [V123 Supp Shield 1](views/before-effects-v123-supp-shield-1.jpg)
+
+**Revised frames**
+
+[Ejection](views/after-effects-ejection.jpg)
+
+## Implementation and checks
+
+- The escape study starts with two in-game views and follows the Hawk on a neutral background. The 110-frame sequence per renderer covers five hulls, both effect settings and eleven times through the loss of the ship.
+- [Expansion](../../current_dev/tests/test_expansion.gd) checks the contact between engine, fire and light, the message changes and the recovery sequence. [Debris fade](../../current_dev/tests/test_debris_fade_render.gd) checks fragment depth, surface contact, source colors and fading.
+- Compatibility and Mobile also ran the combat effects and optics checks. The emitter settings now travel with their own materials to avoid exhausting the per-instance uniform buffer when several effects overlap.
 
 ## Five rounds
 
@@ -488,7 +498,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Seat the burst on rendered aft plating and let it light the failing ship.
 3. **Surface and light**  Reflect the warm flare off nearby panels before they separate.
 4. **In context**  Follow the rolling ship through the breach at 0.35 seconds until the main fracture.
-5. **Change**  Attach fire and local light to aft plating and inspect the drifting wreck before breakup.
+5. **Change**  ~~Attach fire and local light to aft plating and inspect the drifting wreck before breakup.~~
 
 ### E049
 
@@ -498,7 +508,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Blacken newly exposed cuts and vary tumble by the size of each piece.
 3. **Surface and light**  Expose a narrow scorched rim around the retained hull finish.
 4. **In context**  Retain the 1.85 second break, panel count and reduced-effects fragment budget.
-5. **Change**  Darken fracture edges and vary panel tumble while preserving the existing sequence.
+5. **Change**  ~~Darken fracture edges and vary panel tumble while preserving the existing sequence.~~
 
 ### E050
 
@@ -508,7 +518,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Break the sharp line into a broad disturbed sheath and trailing ripples.
 3. **Surface and light**  Diffuse an amber shock front into blue-gray disturbed vapor.
 4. **In context**  Expand once, fade before the cut and keep the ring hidden under reduced effects.
-5. **Change**  Replace the gold hoop with a diffuse expanding wave and check reduced mode.
+5. **Change**  ~~Replace the gold hoop with a diffuse expanding wave and check reduced mode.~~
 
 ### E051
 

@@ -1,6 +1,6 @@
 # Materials, lighting, cinematics and hangar
 
-[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 32 / 59 completed
+[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 38 / 59 completed
 
 Shared finishes, work lights, opening and closing shots, standby feeds, service bays and traffic.
 
@@ -10,7 +10,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 
 **Revised frames**
 
-[Lighting](views/after-stage-lighting.jpg) · [Repairs](views/after-stage-repairs.jpg) · [Service](views/after-stage-service.jpg) · [Terminal](views/after-stage-terminal.jpg)
+[Lighting](views/after-stage-lighting.jpg) · [Orbit](views/after-stage-orbit.jpg) · [Repairs](views/after-stage-repairs.jpg) · [Service](views/after-stage-service.jpg) · [Terminal](views/after-stage-terminal.jpg)
 
 ## Implementation and checks
 
@@ -150,7 +150,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Frame the ring obliquely with the radiator banks above the planetary limb.
 3. **Surface and light**  Preserve metal detail inside the brightest parts of the nose.
 4. **In context**  Check the full approach through the final camera position.
-5. **Change**  Separate the rotating ring profile, panel banks and hull with a three-quarter view and controlled exposure.
+5. **Change**  ~~Separate the rotating ring profile, panel banks and hull with a three-quarter view and controlled exposure.~~
 
 ### S014
 
@@ -160,7 +160,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Offset the corridor and patrol in depth, leaving space around the capital ship.
 3. **Surface and light**  Reduce gate bloom and keep red light localized to its source.
 4. **In context**  Keep all three escorts clear of the main silhouette as the camera travels.
-5. **Change**  Reframe the blockade and light the gates as a receding, navigable corridor.
+5. **Change**  ~~Reframe the blockade and light the gates as a receding, navigable corridor.~~
 
 ### S015
 
@@ -390,7 +390,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Align the reflected planet with the visible globe.
 3. **Surface and light**  Control the white disc and draw out low-contrast starlight.
 4. **In context**  Inspect both orbital cameras for seams as the ship turns.
-5. **Change**  Balance reflected sky and planet light across the two opening shots.
+5. **Change**  ~~Balance reflected sky and planet light across the two opening shots.~~
 
 ### S038
 
@@ -400,7 +400,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Layer thin atmosphere and scattered high cloud toward the horizon.
 3. **Surface and light**  Restrict warm light to the low sun.
 4. **In context**  Keep the cloud field stable through the climbing shot.
-5. **Change**  Replace the flat color bands with an atmospheric gradient and thin cloud detail.
+5. **Change**  ~~Replace the flat color bands with an atmospheric gradient and thin cloud detail.~~
 
 ### S039
 
@@ -450,7 +450,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Anchor each ray to the actual projecting assembly and terminate it in the corridor.
 3. **Surface and light**  Keep a restrained amber core with a faint red fringe.
 4. **In context**  Follow ship drift and hold the escorts clear.
-5. **Change**  Seat the alarm rays on the ship and fade them through the distant gate.
+5. **Change**  ~~Seat the alarm rays on the ship and fade them through the distant gate.~~
 
 ### S044
 
@@ -460,7 +460,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Place the wingmen behind and outboard in one climbing formation.
 3. **Surface and light**  Shade the leading edge with high blue light and warm the lower panels.
 4. **In context**  Align travel with the cruiser’s nose and keep all three ships in frame.
-5. **Change**  Reblock the ascent along the flight direction with sustained escort separation.
+5. **Change**  ~~Reblock the ascent along the flight direction with sustained escort separation.~~
 
 ### S045
 

@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 54 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 65 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -208,7 +208,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Offset fracture planes and cut an uneven stepped ice face.
 3. **Surface and light**  Shade fractured ice with cloudy blue interiors and frosted ridges.
 4. **In context**  Preserve the collision silhouette as the ice drops toward the lane.
-5. **Change**  Break the smooth prism into slanted, frost-edged fracture planes.
+5. **Change**  ~~Break the smooth prism into slanted, frost-edged fracture planes.~~
 
 ### G021
 
@@ -218,7 +218,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Broaden the snow shelf and split the underside into layered cracks and icicles.
 3. **Surface and light**  Layer a snow-bright top over a blue occluded undercut.
 4. **In context**  Keep the dangling shelf readable without narrowing the safe lane.
-5. **Change**  Create a layered overhanging ice shelf with a fractured underside.
+5. **Change**  ~~Create a layered overhanging ice shelf with a fractured underside.~~
 
 ### G022
 
@@ -418,7 +418,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Lean and shear the prisms independently over a fractured common foot.
 3. **Surface and light**  Use layered blue inclusions and rough white tips in place of alloy.
 4. **In context**  Keep side clusters distinct from the smaller destructible blue tower.
-5. **Change**  Break the even ice spikes into sloped, layered crystal clusters.
+5. **Change**  ~~Break the even ice spikes into sloped, layered crystal clusters.~~
 
 ### G042
 
@@ -428,7 +428,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Cut offset ledges, fissures and stepped rubble into the profile.
 3. **Surface and light**  Vary rough basalt bands and darken joint faces in shadow.
 4. **In context**  Carry the rock base below the sloped terrain to avoid lifted edges.
-5. **Change**  Cut jointed ledges and loose basal fragments into matte basalt.
+5. **Change**  ~~Cut jointed ledges and loose basal fragments into matte basalt.~~
 
 ### G043
 
@@ -438,7 +438,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Break the courses into offset stone blocks rising from a broader plinth.
 3. **Surface and light**  Give the stone stratified ochre coloring and mute the narrow inlays.
 4. **In context**  Avoid broad glowing lines that compete with airborne route markers.
-5. **Change**  Build weathered, offset stone courses over a broader base.
+5. **Change**  ~~Build weathered, offset stone courses over a broader base.~~
 
 ### G044
 
@@ -568,7 +568,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Offset the joints and chip block edges along the load-bearing curve.
 3. **Surface and light**  Use layered sandstone with broad mineral variation and shaded joints.
 4. **In context**  Preserve the visible opening and planted ends at both dune shoulders.
-5. **Change**  Break up the arch into chipped, staggered sandstone blocks.
+5. **Change**  ~~Break up the arch into chipped, staggered sandstone blocks.~~
 
 ### G057
 
@@ -578,7 +578,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Seat staggered corbels on a shared support with a fractured upper face.
 3. **Surface and light**  Carry the arch’s mineral grain into darker broken shelves.
 4. **In context**  Align mirrored supports with the suspended block before collapse.
-5. **Change**  Shape fractured upper courses on a stepped, load-bearing stone support.
+5. **Change**  ~~Shape fractured upper courses on a stepped, load-bearing stone support.~~
 
 ### G058
 
@@ -588,7 +588,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Taper the falling mass into a weathered wedge with recessed seams.
 3. **Surface and light**  Expose paler chips against dull sandstone and narrow the turquoise inlay.
 4. **In context**  Retain the falling mass center and warning readability over sand.
-5. **Change**  Cut a worn wedge with recessed mineral seams instead of glowing stripes.
+5. **Change**  ~~Cut a worn wedge with recessed mineral seams instead of glowing stripes.~~
 
 ### G059
 
@@ -878,7 +878,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Unify the shoulders with an irregular fractured ice bridge.
 3. **Surface and light**  Light the ice edges more strongly than the cold sheltered undersides.
 4. **In context**  Preserve the arch opening and keep the two feet embedded on banks.
-5. **Change**  Join the ice arch with fractured shoulders and light-scattering edges.
+5. **Change**  ~~Join the ice arch with fractured shoulders and light-scattering edges.~~
 
 ### G088
 
@@ -888,7 +888,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Offset broken hexagonal joints over a talus apron.
 3. **Surface and light**  Use matte dark basalt, brown weathering and recessed joints.
 4. **In context**  Keep broken column silhouettes visible above the neighboring ridge.
-5. **Change**  Shape irregular basalt columns and rubble at the shared foot.
+5. **Change**  ~~Shape irregular basalt columns and rubble at the shared foot.~~
 
 ### G089
 
@@ -898,7 +898,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Erode asymmetric sandstone shelves into the spires and broaden their feet.
 3. **Surface and light**  Use muted natural mineral strata with brighter wind-exposed shoulders.
 4. **In context**  Embed both spires in the dune while preserving the narrow skyline.
-5. **Change**  Erode both spires into asymmetric shelves with muted mineral strata.
+5. **Change**  ~~Erode both spires into asymmetric shelves with muted mineral strata.~~
 
 ### G090
 

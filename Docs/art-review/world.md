@@ -15,7 +15,7 @@ Orbital views, approach, six surface environments, water, weather, terrain and n
 ## Implementation and checks
 
 - The orbit study pairs each incoming world with the same camera, lighting phase and atmospheric reveal in v1.0.23. The horizon study compares Godot Mobile and Compatibility at a second camera position.
-- The weather field uses four independent channels. Terrain, high cloud and a moving lower deck use separate projections. The same daylight direction drives specular glints, twilight and the thinner outer shell.
+- The weather field uses three packed channels. Terrain, high cloud and a moving lower deck use separate projections. The same daylight direction drives specular glints, twilight and the thinner outer shell.
 - The combined Xylo-to-Thalassa arrival exposed a Compatibility shader buffer limit. Sharing static hull finishes and moving the animated emitter settings off the instance buffer reduced Xylo’s count from 152 to 8 in the transition fixture. The test uses both sectors consecutively without restarting the process.
 
 ## Five rounds

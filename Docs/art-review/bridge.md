@@ -1,6 +1,6 @@
 # Cockpits and displays
 
-[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 0 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 1 / 94 completed
 
 Pilot views, equipment overlays, glass, displays, menus, controls and identity artwork.
 
@@ -728,7 +728,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Keep the camera name and cause together inside a clear upper margin.
 3. **Surface and light**  Use a restrained dark backing and outlined light lettering beneath the amber header.
 4. **In context**  Keep both causes readable during the initial cut, bright flash and tumbling wreckage.
-5. **Change**  Give the aft camera and loss cause a steady two-line readout clear of flying debris.
+5. **Change**  ~~Give the aft camera and loss cause a steady two-line readout clear of flying debris.~~
 
 ### C073
 
