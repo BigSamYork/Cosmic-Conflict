@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 50 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 54 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -158,7 +158,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Seat an optical housing on the mast and frame the wheel wells.
 3. **Surface and light**  Keep worn rescue orange above dark boots and recessed sensor lenses.
 4. **In context**  Preserve six animated wheels and the independent swiveling sensor head.
-5. **Change**  Refit the animated optical mast and wheel arches to a framed rover body.
+5. **Change**  ~~Refit the animated optical mast and wheel arches to a framed rover body.~~
 
 ### G016
 
@@ -178,7 +178,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Connect the emitters with a rigid spine and framed end caps.
 3. **Surface and light**  Restrict cyan emission to gaps between dark insulating ribs.
 4. **In context**  Keep the beam origin and red warning path unobstructed.
-5. **Change**  Fit the cyan bands inside a braced, insulated projector mast.
+5. **Change**  ~~Fit the cyan bands inside a braced, insulated projector mast.~~
 
 ### G018
 
@@ -548,7 +548,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Bridge the gaps with narrow structural struts behind the signal segments.
 3. **Surface and light**  Keep clear green guidance strips backed by darker edge hardware.
 4. **In context**  Preserve the open flight radius and green approach cue at range.
-5. **Change**  Connect the four green signal arcs with a continuous structural backing.
+5. **Change**  ~~Connect the four green signal arcs with a continuous structural backing.~~
 
 ### G055
 
@@ -658,7 +658,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Frame a pressure hatch, inset the marker lights and seat the antennae.
 3. **Surface and light**  Retain rescue orange with smoked ports, dark seals and confined green indicators.
 4. **In context**  Retain the pickup silhouette in flight and during long rescue approaches.
-5. **Change**  Inset the capsule ports, hatch and marker lamps in a pressure shell.
+5. **Change**  ~~Inset the capsule ports, hatch and marker lamps in a pressure shell.~~
 
 ### G066
 
