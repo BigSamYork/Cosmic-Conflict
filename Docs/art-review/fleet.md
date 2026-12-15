@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 26 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 31 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -248,7 +248,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Use closed, swept vanes, a recessed light and a continuous glass cap.
 3. **Surface and light**  Preserve variant tint on recessed strips and contrast the cap against a ceramic shell.
 4. **In context**  Keep all projectile variants aligned with their wake origin at speed.
-5. **Change**  Seat closed swept fins and tinted guidance strips against one continuous ceramic and glass body.
+5. **Change**  ~~Seat closed swept fins and tinted guidance strips against one continuous ceramic and glass body.~~
 
 ### F025
 
@@ -588,7 +588,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Fit staggered, overlapping scales to a bulging central membrane.
 3. **Surface and light**  Alternate moss tones over a dark substrate and shade beneath each overlapping lip.
 4. **In context**  Keep darker scale seams perceptible as the egg tumbles past the canopy.
-5. **Change**  Wrap the green membrane in staggered scales and darken the overlapping lips.
+5. **Change**  ~~Wrap the green membrane in staggered scales and darken the overlapping lips.~~
 
 ### F059
 
@@ -598,7 +598,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Broaden the curved valve lips and stagger their tips around the middle.
 3. **Surface and light**  Use plum and muted mauve on the shell with cool, shadowed overlaps.
 4. **In context**  Ensure the changing angle reveals no gaps between valves on a near pass.
-5. **Change**  Broaden the violet valves and stagger their curved tips over a continuous shell.
+5. **Change**  ~~Broaden the violet valves and stagger their curved tips over a continuous shell.~~
 
 ### F060
 
@@ -608,7 +608,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Open a few short seams between thickened golden plates.
 3. **Surface and light**  Concentrate warm emission inside exposed seams against dull amber scale plates.
 4. **In context**  Keep the gold cargo recognisable against other clutches before the pilot reaches it.
-5. **Change**  Embed short luminous fissures within thick, muted gold cargo plates.
+5. **Change**  ~~Embed short luminous fissures within thick, muted gold cargo plates.~~
 
 ### F061
 
@@ -718,7 +718,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Grow small embedded nodules along tapering, curved folds in the membrane.
 3. **Surface and light**  Let olive tissue surround small amber glands and a brighter trailing pore.
 4. **In context**  Preserve the wake plane and a distinct biological profile in motion.
-5. **Change**  Embed uneven amber glands in curved living folds and seat the wake against a trailing pore.
+5. **Change**  ~~Embed uneven amber glands in curved living folds and seat the wake against a trailing pore.~~
 
 ### F072
 

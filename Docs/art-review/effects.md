@@ -1,6 +1,6 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 76 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 84 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
@@ -388,7 +388,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Start the vent on exposed casing and let gas escape outward before rising.
 3. **Surface and light**  Glint at the opening and cool the escaping gas along the plume.
 4. **In context**  Track moving hardpoints through damage and dim the smaller leak on destruction.
-5. **Change**  Place the glowing vent at the visible casing and taper its escaping gas.
+5. **Change**  ~~Place the glowing vent at the visible casing and taper its escaping gas.~~
 
 ### E039
 
@@ -398,7 +398,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Use broader curling smoke tied to the exposed surface as the wreck moves.
 3. **Surface and light**  Retain embers close to torn armor under cooler smoke billows.
 4. **In context**  Keep the vent attached after detachment and disperse outward in orbit.
-5. **Change**  Enlarge the trailing smoke at the attached breach and check rolling wrecks in both environments.
+5. **Change**  ~~Enlarge the trailing smoke at the attached breach and check rolling wrecks in both environments.~~
 
 ### E040
 
@@ -408,7 +408,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Eject narrow connected spurts at the pressure source before separating them into drops.
 3. **Surface and light**  Tie wet highlights to extruded liquid and dim thin detached spray.
 4. **In context**  Maintain a persistent source while the boss moves and avoid covering the exposed target.
-5. **Change**  Join the first fluid jet to the opening and verify detached droplets thin downstream.
+5. **Change**  ~~Join the first fluid jet to the opening and verify detached droplets thin downstream.~~
 
 ### E041
 
@@ -418,7 +418,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Start irregular spray fans at the wound with more varied fragment sizes.
 3. **Surface and light**  Let absorbing droplets and feathered mist share the local pressure pulse.
 4. **In context**  Expand fast from the opened organ and leave the vulnerable tissue legible.
-5. **Change**  Emit an uneven, fast spray from the rupture and preserve the exposed silhouette.
+5. **Change**  ~~Emit an uneven, fast spray from the rupture and preserve the exposed silhouette.~~
 
 ### E042
 
@@ -428,7 +428,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Separate the delayed pressure release into nearby staggered tears.
 3. **Surface and light**  Light distant mist more softly than the early dense jets.
 4. **In context**  Stagger the larger pressure release and clear all mist before encounter cleanup.
-5. **Change**  Offset later spray origins and compare early and late organic destruction frames.
+5. **Change**  ~~Offset later spray origins and compare early and late organic destruction frames.~~
 
 ### E043
 
@@ -438,7 +438,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Form multiple uneven burning pockets around the actual failure point.
 3. **Surface and light**  Progress from a pale flash through orange combustion into opaque soot.
 4. **In context**  Peak at ignition and leave space for the silhouette as the fire cools.
-5. **Change**  Break the fireball into uneven cooling pockets and check the initial flash at both budgets.
+5. **Change**  ~~Break the fireball into uneven cooling pockets and check the initial flash at both budgets.~~
 
 ### E044
 
@@ -448,7 +448,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Separate atmospheric buoyancy from a dispersing orbital plume.
 3. **Surface and light**  Modulate density with irregular, self-shadowed lobes that dissipate in thinner air.
 4. **In context**  Let smoke rise on the surface and diffuse radially in vacuum before fading.
-5. **Change**  Separate atmospheric lift from orbital expansion and vary the density of smoke lobes.
+5. **Change**  ~~Separate atmospheric lift from orbital expansion and vary the density of smoke lobes.~~
 
 ### E045
 
@@ -458,7 +458,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Distribute sparks independently from smoke with velocity-aligned tails and cooling tips.
 3. **Surface and light**  Draw narrow white tips with amber, then darkening trails.
 4. **In context**  Vary speed independently from emission direction and fade fast sparks first.
-5. **Change**  Decouple direction from particle type and check that cooling streaks scatter across the full blast.
+5. **Change**  ~~Decouple direction from particle type and check that cooling streaks scatter across the full blast.~~
 
 ### E046
 

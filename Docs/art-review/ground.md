@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 47 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 50 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -1408,7 +1408,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Root both rails on cross ties and anchor paired side frames.
 3. **Surface and light**  Shade rail pockets and inset smaller lights in worn steel housings.
 4. **In context**  Keep the ascent lane open throughout the launch shot.
-5. **Change**  Join the launch rails and side walls over a recessed service pit.
+5. **Change**  ~~Join the launch rails and side walls over a recessed service pit.~~
 
 ### G141
 
@@ -1418,7 +1418,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Seat curved pressure ribs in a reinforced sill with clamped pane edges.
 3. **Surface and light**  Contrast matte sill panels with metal frames and frosted edge strips.
 4. **In context**  Preserve open views across the memorial and its scripted glazing.
-5. **Change**  Frame the curved promenade and anchor its memorial lamp to the plinth.
+5. **Change**  ~~Frame the curved promenade and anchor its memorial lamp to the plinth.~~
 
 ### G142
 
@@ -1468,4 +1468,4 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Build a double ring spine with segmented cladding and gusseted projectors.
 3. **Surface and light**  Seat restrained optical strips in shadowed metal bezels.
 4. **In context**  Preserve an open center and legible ring silhouette in the blockade view.
-5. **Change**  Tie segmented gate panels into a structural ring with recessed optical fixtures.
+5. **Change**  ~~Tie segmented gate panels into a structural ring with recessed optical fixtures.~~
