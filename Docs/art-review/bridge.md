@@ -1,6 +1,6 @@
 # Cockpits and displays
 
-[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 92 / 94 completed
+[Back to the checklist](../ART_REVIEW.md#cockpits-and-displays) · 94 / 94 completed
 
 Pilot views, equipment overlays, glass, displays, menus, controls and identity artwork.
 
@@ -10,7 +10,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 
 **Revised frames**
 
-[Briefing](views/after-bridge-briefing.jpg) · [C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C021](views/after-bridge-C021.jpg) · [C022 C023](views/after-bridge-C022-C023.jpg) · [C024](views/after-bridge-C024.jpg) · [C025 C026](views/after-bridge-C025-C026.jpg) · [C027 C028](views/after-bridge-C027-C028.jpg) · [C029 C031](views/after-bridge-C029-C031.jpg) · [C032](views/after-bridge-C032.jpg) · [C071](views/after-bridge-C071.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Emblem](views/after-bridge-emblem.jpg) · [Flight](views/after-bridge-flight.jpg) · [Guidance](views/after-bridge-guidance.jpg) · [Inventory](views/after-bridge-inventory.jpg) · [Ledger](views/after-bridge-ledger.jpg) · [Market](views/after-bridge-market.jpg) · [Navigation](views/after-bridge-navigation.jpg) · [Notice](views/after-bridge-notice.jpg) · [Observation](views/after-bridge-observation.jpg) · [Pause](views/after-bridge-pause.jpg) · [Preview Gl](views/after-bridge-preview-gl.jpg) · [Preview Mobile](views/after-bridge-preview-mobile.jpg) · [Save](views/after-bridge-save.jpg)
+[Briefing](views/after-bridge-briefing.jpg) · [C001 C003](views/after-bridge-C001-C003.jpg) · [C004 C006](views/after-bridge-C004-C006.jpg) · [C007 C011](views/after-bridge-C007-C011.jpg) · [C012 C014](views/after-bridge-C012-C014.jpg) · [C021](views/after-bridge-C021.jpg) · [C022 C023](views/after-bridge-C022-C023.jpg) · [C024](views/after-bridge-C024.jpg) · [C025 C026](views/after-bridge-C025-C026.jpg) · [C027 C028](views/after-bridge-C027-C028.jpg) · [C029 C031](views/after-bridge-C029-C031.jpg) · [C032](views/after-bridge-C032.jpg) · [C071](views/after-bridge-C071.jpg) · [C073 C078](views/after-bridge-C073-C078.jpg) · [C079 C086](views/after-bridge-C079-C086.jpg) · [C087 C094](views/after-bridge-C087-C094.jpg) · [Controls](views/after-bridge-controls.jpg) · [Damage](views/after-bridge-damage.jpg) · [Debrief](views/after-bridge-debrief.jpg) · [Emblem](views/after-bridge-emblem.jpg) · [Flight](views/after-bridge-flight.jpg) · [Guidance](views/after-bridge-guidance.jpg) · [Honors](views/after-bridge-honors.jpg) · [Inventory](views/after-bridge-inventory.jpg) · [Ledger](views/after-bridge-ledger.jpg) · [Market](views/after-bridge-market.jpg) · [Navigation](views/after-bridge-navigation.jpg) · [Notice](views/after-bridge-notice.jpg) · [Observation](views/after-bridge-observation.jpg) · [Pause](views/after-bridge-pause.jpg) · [Preview Gl](views/after-bridge-preview-gl.jpg) · [Preview Mobile](views/after-bridge-preview-mobile.jpg) · [Save](views/after-bridge-save.jpg)
 
 ## Implementation and checks
 
@@ -25,6 +25,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 - [Eight editable medals](../../Art/Campaign%20honors.blend) supply the full and compact rank views. In each renderer, each resolution retained all 72 raised marks and the 56 gaps between them across the two display sizes. [The dossier test](../../current_dev/tests/test_campaign_completion.gd) also checks atlas gutters and countable pins at small sizes.
 - [Console layout checks](../../current_dev/tests/test_console_layout.gd) reproduced six clipped distress messages before the log was changed. They now check the full text, repeated menu bounds, camera controls, the 40-character name and all 15 hull and upgrade combinations. Each rendered preview is measured against a transparent margin before it is placed on the studio background.
 - The market keeps 16 items in the same fixed grid. The inventory includes the full launcher and parked ship names. Both the market and pause show shared capacity beside the active choice. The log and historical records use a common order for 23 measurements.
+- The results table fits eight whole rows at each end of the scroll area, with its column headers and actions fixed in place. Tests exercised the final debrief, a historical record, an older save with partial damage history, and empty, one-record and 22-record categories. Both renderers passed the [campaign transition checks](../../current_dev/tests/test_campaign_completion.gd).
 
 ## Five rounds
 
@@ -716,7 +717,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align rank and rating alongside the medal, then separate the scrolling metric columns.
 3. **Surface and light**  Use a controlled warm rank highlight and quiet, readable table dividers.
 4. **In context**  Check active and historical records, assisted indicators and scrolling without moving action buttons.
-5. **Change**  Group medal, rank and rating above a clearly delineated scrollable record.
+5. **Change**  ~~Group medal, rank and rating above a clearly delineated scrollable record.~~
 
 ### C070
 
@@ -726,7 +727,7 @@ Pilot views, equipment overlays, glass, displays, menus, controls and identity a
 2. **Structure**  Align record rank, tour and ship details beneath a clear category heading.
 3. **Surface and light**  Use subdued row shading with a crisp focus border and visible assisted status.
 4. **In context**  Check empty, single and long record lists and both assisted categories.
-5. **Change**  Give the record list a clear header, readable rows and a meaningful empty state.
+5. **Change**  ~~Give the record list a clear header, readable rows and a meaningful empty state.~~
 
 ### C071
 
