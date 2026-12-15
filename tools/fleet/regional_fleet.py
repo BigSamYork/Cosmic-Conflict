@@ -22,7 +22,9 @@ def pirate():
                        (-.476, .656, .429, .086), (.307, .667, .448, .048),
                        (1.094, .515, .333, -.046), (1.581, .394, .237, -.01),
                        (1.853, .278, .173, .028)],
-                      joints=(2, 4), bands={0: "frame", 4: "undercoat", 5: "alloy"})
+                      joints=(2, 4), bands={0: "frame", 4: "undercoat", 5: "alloy"},
+                      bow=(.064, "undercoat", "alloy"), stern=(.04, "panel", "frame"))
+    s.block((.046, 1.796, .028), (.104, .019, .038), "frame", rim="alloy")
     s.cockpit((.056, .273, .399), (.389, .816, .341), faceted=True, rake=-.19)
     hull.cover((1.075, 1.683, 6.191, 9.72), "undercoat", .02, slots=4)
     # An off-centre salvage pod is bolted under the left chine. The carrier
@@ -35,7 +37,13 @@ def pirate():
     chin = s.loft([(-.49, .138, .152, -.387, -.691), (.046, .318, .309, -.381, -.683),
                    (.591, .354, .351, -.378, -.648), (1.368, .311, .296, -.28, -.568),
                    (1.846, .249, .268, -.157, -.416), (2.016, .203, .226, -.124, -.371)],
-                  ["frame", "undercoat", "panel", "ceramic", "frame"], joints=(2, 3))
+                  ["frame", "undercoat", "panel", "ceramic", "frame"], joints=(2, 3),
+                  bow=(.093, "seal", "alloy"))
+    # Offset glass rangefinder in the protected nose of the salvage pod.
+    s.barrel((-.384, 1.939, -.123), [(-.03, .121), (.018, .117), (.054, .112),
+              (.062, .099), (.062, .072), (.041, .068), (.057, .047)],
+             ["frame", "alloy", "ceramic", "alloy", "seal", "glass"],
+             ends=("frame", "glass"), count=16)
     chin.cover((2.111, 2.89, 14.531, 17.63), "alloy", .012, catches=True)
     for side in SIDES:
         wing = s.foil(side, [(.222, .63, -1.382, -.051, .247),
@@ -62,7 +70,10 @@ def web_drone():
                        (-1.967, 1.337, .736, .051), (-.633, 1.534, .942, .086),
                        (.271, 1.481, .842, .048), (1.082, 1.256, .513, .018),
                        (1.659, .884, .392, .013)],
-                      stripe=(2, 3, 4), bands={0: "frame", 5: "undercoat"}, joints=(2, 4))
+                      stripe=(2, 3, 4), bands={0: "frame", 5: "undercoat"}, joints=(2, 4),
+                      stern=(.128, "undercoat", "frame"))
+    for i in range(-2, 3):
+        s.block((.143 * i, -2.899, -.008), (.031, .049, .136), "frame", rim="alloy")
     scanner(s, (0, 1.954, .072), (1.03, .977, .346), ((-.27, .174), (.206, .123)))
     deck.cover((1.68, 2.738, 6.301, 9.699), "undercoat", .032, slots=6)
     deck.cover((3.34, 4.071, 5.935, 10.065), "frame", .032, catches=True)
@@ -180,9 +191,12 @@ def cryo():
                        (-1.882, 1.14, .714, .052), (-.267, 1.276, .853, .032),
                        (1.025, 1.188, .736, -.004), (2.295, .931, .582, -.019),
                        (3.094, .612, .379, -.087), (3.519, .418, .247, -.119)],
-                      stripe=(2, 3, 4, 5, 6), bands={0: "frame", 1: "panel"}, joints=(3, 5))
+                      stripe=(2, 3, 4, 5, 6), bands={0: "frame", 1: "panel"}, joints=(3, 5),
+                      stern=(.092, "undercoat", "alloy"))
     s.cockpit((0, .598, .702), (.687, 1.436, .662), faceted=True, rake=-.277, panes=True)
-    s.duct((0, 3.658, -.116), (.424, .631, .214), color="panel", lip="frame", lining="glass")
+    # The glass backing clears the rounded end of the pressure vessel.
+    s.duct((0, 3.658, -.116), (.424, .412, .214), color="panel", lip="frame", lining="glass")
+    s.block((.085, 3.555, -.116), (.126, .023, .022), "steel", rim="frame")
     core.cover((1.91, 2.683, 5.866, 10.134), "undercoat", .023, slots=6)
     core.stamp((5.638, 5.901, 6.135, 9.865), "stripe", .016)
     for side in SIDES:

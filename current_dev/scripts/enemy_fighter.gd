@@ -281,13 +281,17 @@ func laser_port() -> Vector3:
 	if face == null or face.mesh == null:
 		return to_global(Vector3.FORWARD * -_hull_shield_bounds().position.z)
 	var mesh := face.mesh
-	if not mesh.has_meta(&"laser_port"):
+	# The hive mother faces +Z in the cinematic rig. Its forward contact
+	# in flight is at the opposite end of the mesh from a regular ship's.
+	var reversed := hull.basis.z.z < 0.0
+	var key := &"laser_port_reverse" if reversed else &"laser_port"
+	if not mesh.has_meta(key):
 		var bounds := mesh.get_aabb()
 		var a := Vector3(0, 0, bounds.position.z - 0.5)
 		var b := Vector3(0, 0, bounds.end.z + 0.5)
-		var hit := mesh.generate_triangle_mesh().intersect_segment(a, b)
-		mesh.set_meta(&"laser_port", hit.get("position", Vector3(0, 0, bounds.position.z)))
-	return face.to_global(mesh.get_meta(&"laser_port"))
+		var hit := mesh.generate_triangle_mesh().intersect_segment(b if reversed else a, a if reversed else b)
+		mesh.set_meta(key, hit.get("position", Vector3(0, 0, bounds.end.z if reversed else bounds.position.z)))
+	return face.to_global(mesh.get_meta(key))
 
 func _hull_shield_bounds() -> AABB:
 	var hull_root := get_child(0) as Node3D
@@ -295,9 +299,7 @@ func _hull_shield_bounds() -> AABB:
 		for child in hull_root.find_children("*", "MeshInstance3D", true, false):
 			var mi := child as MeshInstance3D
 			if mi.mesh != null:
-				var b := mi.mesh.get_aabb()
-				var s := hull_root.scale.abs()
-				return AABB(b.position * s, b.size * s)
+				return hull_root.transform * mi.transform * mi.mesh.get_aabb()
 	return AABB(Vector3(-4.2, -1.6, -8.0), Vector3(8.4, 4.4, 16.0))
 
 func refresh_shield_visual() -> void:
@@ -466,6 +468,8 @@ func create_model() -> Node3D:
 	if sector == "xylo":
 		var model: Node3D = XyloArt.hive_mother() if dogfight and heavy else XyloArt.insect()
 		if dogfight and heavy:
+			# Match the skirmisher's head-first pose without reversing flight.
+			model.rotate_y(PI)
 			model.scale = Vector3.ONE * 2.5
 		return model
 	if web_layer:

@@ -45,8 +45,8 @@ def sill(b, points, sign, color):
         (-12, 655), (-8, 632), (-2, 615), (13, 607), (22, 633), (24, 681), (-17, 681)]],
         "hood", 2.38, smooth=True)
     b.strip(line, 4, 647, "rubber", thick=26, center=14.5 * sign, bevel=1.1)
-    b.strip(line, 2.6, 626, "steel", thick=13, center=8.67 * sign)
-    b.strip(line, 8.36, 606, color, thick=11.6, center=-3.36 * sign, bevel=1.2)
+    b.strip(line, 2.6, 626, "steel", thick=13, center=8.67 * sign, name="Sill bead")
+    b.strip(line, 8.36, 606, color, thick=11.6, center=-3.36 * sign, bevel=1.2, name="Sill enamel")
     b.strip(line, 3.3, 607, "carbon", thick=16, center=-10.8 * sign, bevel=.87)
 
 
@@ -57,15 +57,15 @@ def rail(b, path, sign, color, width=1):
     b.rail("Pressure bow", pts, [(u * width * -sign, d) for u, d in section],
            "graphite", 1.47, smooth=True)
     b.strip(pts, 6, 758, "rubber", center=-17.7 * width * sign, thick=31, bevel=1.1)
-    b.strip(pts, 2.47, 747, "steel", center=-14.5 * width * sign, thick=14)
+    b.strip(pts, 2.47, 747, "steel", center=-14.5 * width * sign, thick=14, name="Bow bead")
     b.strip(pts, 3.87, 755, "seal", center=18.3 * width * sign, thick=31, bevel=.88)
-    b.strip(pts, 12.8 * width, 735.17, color, center=-.7 * sign, thick=18, bevel=1.1)
+    b.strip(pts, 12.8 * width, 735.17, color, center=-.7 * sign, thick=18, bevel=1.1, name="Bow enamel")
 
 
 def bands(b, path, sign, swatch, starts):
     for first, last in starts:
         points = reflect(path[first:last + 1], sign)
-        b.strip(points, 14.06, 733.6, swatch, center=-.69 * sign, thick=4.31, bevel=.53)
+        b.strip(points, 14.06, 733.6, swatch, center=-.69 * sign, thick=4.31, bevel=.53, name="Bow paint")
         b.strip(points[:2], 14.61, 733.3, "alloy", center=-.69 * sign, thick=3.19, bevel=.24)
 
 
@@ -89,9 +89,9 @@ def return_lip(b, path, sign, color="frame"):
     """The shallow outside return keeps the edge of each quarter light sealed."""
     roof = [*path, (-211, -156)]
     b.plate("Quarter light", reflect(roof, sign), 523, 48, "hood", 5.1)
-    b.strip(reflect(path, sign), 14.6, 519, color, thick=38, bevel=1.9)
+    b.strip(reflect(path, sign), 14.6, 519, color, thick=38, bevel=1.9, name="Return enamel")
     b.strip(reflect(path, sign), 4.61, 518, "rubber", center=-8 * sign, thick=41, bevel=.88)
-    b.strip(reflect(path, sign), 1.61, 516, "steel", center=-3.45 * sign)
+    b.strip(reflect(path, sign), 1.61, 516, "steel", center=-3.45 * sign, name="Return bead")
     b.strip(reflect(path, sign), 2.61, 522, "graphite", center=22 * sign, thick=9, bevel=.59)
     for k in range(6, len(path), 7):
         p, q = path[k - 1], path[k]
@@ -174,7 +174,7 @@ def hawk(b):
         channel = [(-70, 485), (38, 502), (128, 547), (265, 614), (208, 626), (-97, 586)]
         b.plate("Sealed bubble rail", reflect(channel, sign), 631, 86, "blue", 3.81)
         sill(b, path, sign, "blue")
-        b.strip(reflect(path, sign), 1.88, 605, "alloy", thick=11, center=-.41 * sign)
+        b.strip(reflect(path, sign), 1.88, 605, "alloy", thick=11, center=-.41 * sign, name="Sill bead")
         seat = [(-73, 512), (61, 554), (124, 584), (210, 609), (174, 624), (93, 595), (-64, 573)]
         b.plate("Swept shoulder", reflect(seat, sign), 602, 38, "grey", 3.16)
         b.strip(reflect([(-42, 550), (44, 574), (90, 588)], sign),
@@ -225,7 +225,7 @@ def titan(b):
             b.screw(*port(x, y, sign), 3.37, d - .27)
         bracket(b, sign, 405, 570, "grey", "ochre")
         bracket(b, sign, 35, 532, "frame", "amber")
-        b.strip(reflect([(397, 441), (399, 454)], sign), 14.71, 734.19, "ochre", thick=4)
+        b.strip(reflect([(397, 441), (399, 454)], sign), 14.71, 734.19, "ochre", thick=4, name="Bow paint")
     b.block(688, -21, 372, 108, 733, "hood", 4.32, 15.1, thick=62, name="Overhead spine")
     b.block(688, 21, 241, 24, 725, "graphite", 1.83, 4.78, thick=19)
     b.block(688, 22, 171, 13.7, 721, "rubber", 1.67, 2.61)

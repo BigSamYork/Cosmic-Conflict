@@ -1,5 +1,7 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
+
 var failures: int = 0
 var capture_dir: String = ""
 
@@ -182,9 +184,7 @@ func verify_game() -> void:
 	game._update_contacts()
 	check(game.boss.drone_bay != null and game.mission_world.carrier_drones.size() == 2, "The Hydra renders its distinct carrier hull and launched drones")
 	await game._capture("cryo-hydra.png")
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 
 func check(condition: bool, description: String) -> void:
 	if condition:

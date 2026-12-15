@@ -1,49 +1,46 @@
-vec3 ignis_ground(vec3 p, vec3 eye, vec3 slope, vec4 deposit, float detail, float t, float motion, out vec3 glow, out float finish) {
-    // Open faults taper into pitted basalt and send fingers down the canyon.
-    vec2 rock = p.xz + p.y * vec2(0.31, -0.29);
-    vec2 warp = vec2(sin(rock.y * 0.024 + rock.x * 0.016), cos(rock.x * 0.027 - rock.y * 0.012));
-    vec2 seams = rock / vec2(64.0, 74.0) + 0.089 * warp;
-    vec3 fault = texture(deposits_map, seams).rgb;
-    float relief = (fault.g - 0.51) * 1.5;
-    float light = 0.63 + 0.39 * max(dot(slope, vec3(-0.40, 0.82, 0.41)), 0.0);
-    vec3 stone = mix(vec3(0.043, 0.032, 0.038), vec3(0.155, 0.090, 0.067),
-        smoothstep(0.2, 0.79, 0.64 * fault.b + 0.36 * deposit.b)) * light;
-    vec3 basalt = stone * vec3(0.70, 0.76, 0.88) * (0.8 + relief + 0.27 * fault.b);
-    float ash_bed = 0.49 + 0.21 * sin(rock.x * 0.074 + 0.8 * warp.y)
-        + 0.20 * sin(rock.y * 0.067 - rock.x * 0.027 + 1.3 * warp.x) + (deposit.b - 0.5) * 0.46;
-    float ash = smoothstep(0.48, 0.82, ash_bed) * smoothstep(0.48, 1.0, slope.y);
-    basalt = mix(basalt, stone * vec3(0.89, 1.03, 1.12) + vec3(0.019, 0.020, 0.022), ash * 0.71);
-    vec3 chips = texture(deposits_map, vec2(rock.y, -rock.x) / 7.4 + 0.023 * warp).rgb;
-    basalt *= 1.0 + (chips.b - 0.47) * 0.41 * detail;
-    // Light catches the glassy upper lip, then falls away down the fracture wall.
-    float rim = smoothstep(0.65, 0.95, fault.g) * (1.0 - ash);
-    float grazing = pow(1.0 - clamp(dot(slope, eye), 0.0, 1.0), 2.0);
-    basalt += vec3(0.031, 0.030, 0.039) * rim * (0.44 + grazing) * detail;
-    float open_joint = fault.r * (1.0 - ash * 0.86);
-    basalt *= 1.0 - 0.61 * open_joint;
+vec3 ignis_ground(vec3 scoria, vec3 p, vec3 eye, vec3 slope, vec3 weights, vec4 deposit,
+		vec4 broad, float detail, float t, float motion, out vec3 glow, out float finish) {
+	// Faults cross the sloping wall on the same metre scale as the floor.
+	// The diffuse clasts have a separate scale and a different orientation.
+	vec3 v = p / vec3(71.0, 61.0, 79.0);
+	vec2 warp = (broad.bg - 0.5) * 0.063;
+	vec2 seams = v.xz + warp;
+	vec3 fault = texture(deposits_map, seams).rgb * weights.y
+		+ texture(deposits_map, v.zy + vec2(0.83, 0.17)).rgb * weights.x
+		+ texture(deposits_map, v.xy + vec2(0.12, 0.52)).rgb * weights.z;
+	vec3 chip = texture(deposits_map, vec2(p.z - p.y * 0.88, p.x + p.y * 0.51) / 8.7).rgb;
+	float grit = mix(0.51, chip.b, detail);
+	float porous = smoothstep(0.29, 0.72, (fault.b + broad.b + grit) / 3.0);
+	float exposed = smoothstep(0.22, 0.78, 0.42 * broad.b + 0.35 * deposit.g + 0.32 * slope.y);
+	float ash = smoothstep(0.48, 0.73, 0.61 * broad.g + 0.29 * deposit.b + 0.23 * grit)
+		* smoothstep(0.61, 0.98, slope.y);
+	vec3 bank = mix(vec3(0.034, 0.033, 0.039), vec3(0.102, 0.072, 0.062), porous);
+	vec3 stone = mix(bank, scoria * vec3(1.01, 0.93, 0.89), exposed * 0.77);
+	stone = mix(stone, vec3(0.108, 0.093, 0.094), ash * 0.53);
+	stone *= (0.54 + fault.g * 0.85) * (0.79 + 0.41 * grit);
+	float joint = fault.r * (1.0 - ash * 0.75);
+	stone *= 1.0 - 0.68 * joint;
 
-    // Some networks have already cooled. Intensity travels through the
-    // remaining apertures, intermittently exposing gold under the red crust.
-    float heat_belt = 0.47 + 0.27 * sin(rock.x * 0.081 + rock.y * 0.043 + warp.x)
-        + 0.21 * cos(rock.y * 0.051 - rock.x * 0.023 + 1.5 * warp.y);
-    float live = smoothstep(0.38, 0.74, heat_belt + (deposit.b - 0.5) * 0.20);
-    float pulse = 0.5 + 0.5 * sin(rock.x * 0.43 + rock.y * 0.17 + warp.y * 2.7 - t * motion * 0.99);
-    float heat = live * (0.60 + 0.40 * pulse);
-    // A cooled flow vitrifies at the surface. Break up its mirror with
-    // vesicles, but keep the ash and open vents optically rough.
-    float glass = smoothstep(0.44, 0.69, fault.b + 0.23 * (chips.g - 0.5) * detail);
-    glass *= (1.0 - ash) * (1.0 - open_joint) * (1.0 - live * 0.78);
-    finish = mix(0.89, 0.23, glass);
-    vec3 facet = normalize(slope + vec3(chips.g - 0.59, 0.0, chips.b - 0.48) * (0.32 * detail));
-    float reflected = reflect(-eye, facet).y;
-    float sheen = smoothstep(-0.04, 0.15, reflected) * (1.0 - smoothstep(0.18, 0.50, reflected));
-    basalt = mix(basalt, basalt * 0.46 + vec3(0.068, 0.052, 0.080) * sheen * (0.22 + grazing), glass);
-    float throat = smoothstep(0.30, 0.76, open_joint + (chips.b - 0.47) * 0.19 * detail);
-    float incandescent = smoothstep(0.17, 0.72, throat * heat);
-    glow = vec3(0.48, 0.033, 0.003) * open_joint * heat;
-    glow += (vec3(1.10, 0.22, 0.012) * throat + vec3(0.92, 0.57, 0.095) * incandescent) * heat;
-    // A coarser mip gathers the neighbouring fissures' light at their lips.
-    float spill = texture(deposits_map, seams, 3.0).r;
-    glow += vec3(0.43, 0.055, 0.009) * heat * spill * (1.0 - ash) * (1.0 - throat) * detail;
-    return basalt;
+	// Some faults have cooled completely. Old black glass survives on
+	// raised lips, interrupted by vesicles and dust on flat ledges.
+	float magma = smoothstep(0.37, 0.66, 0.59 * broad.b + 0.25 * deposit.b + 0.16 * fault.b);
+	float glass = smoothstep(0.48, 0.72, fault.g + (grit - 0.51) * 0.16);
+	glass *= (1.0 - ash) * (1.0 - joint) * (1.0 - magma * 0.65);
+	finish = mix(0.82 + 0.12 * porous, 0.29, glass);
+	float grazing = pow(1.0 - clamp(dot(slope, eye), 0.0, 1.0), 2.0);
+	stone *= 1.0 - 0.35 * glass;
+	stone += vec3(0.023, 0.020, 0.027) * glass * grazing;
+
+	// Advect hot inclusions below the static crust. The aperture mask
+	// controls every moving pixel, including the dim reflected red edge.
+	vec2 flow = vec2(p.x + 0.37 * p.y, p.z - 0.91 * p.y) / vec2(21.0, 49.0);
+	vec3 heat = texture(deposits_map, flow + vec2(0.011, 0.054) * t * motion).rgb;
+	float core = smoothstep(0.32, 0.87, joint - 0.17 * (1.0 - grit));
+	float temperature = magma * (0.63 + 0.37 * smoothstep(0.23, 0.69, heat.g));
+	float molten = smoothstep(0.39, 0.91, 0.69 * core + 0.37 * heat.b) * core;
+	float lip = texture(deposits_map, seams, 3.15).r * weights.y * (1.0 - ash);
+	glow = vec3(0.41, 0.031, 0.003) * (joint + 0.29 * lip * detail) * magma;
+	glow += temperature * (vec3(1.07, 0.17, 0.006) * core
+		+ vec3(0.86, 0.53, 0.081) * molten * temperature);
+	return stone;
 }

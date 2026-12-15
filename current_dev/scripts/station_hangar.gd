@@ -8,6 +8,10 @@ const RUNWAY := -25.12
 const APRON := -25.325
 const SCAR_SHADER := preload("res://shaders/impact_scar.gdshader")
 const OIL_SHADER := preload("res://shaders/oil_slick.gdshader")
+const DROP_SHADER := preload("res://shaders/oil_drop.gdshader")
+const DROP_RADIUS := 0.06
+const DROP_STRETCH := 1.45
+const DROP_RELEASE := DROP_RADIUS * DROP_STRETCH - 0.007
 const PLUME_SHADER := preload("res://shaders/engine_plume.gdshader")
 const OIL_TEX := preload("res://assets/textures/hangar_oil_pool.png")
 # Top surfaces of the service platforms in astra_terminal.glb.
@@ -368,13 +372,10 @@ func _build_floor_oil_pools() -> void:
 		Vector3(-21.1, -9.45, -54)
 	]
 	var drop_sphere := SphereMesh.new()
-	drop_sphere.radius = 0.063
-	drop_sphere.height = 0.17
-	var drop_mat := StandardMaterial3D.new()
-	drop_mat.albedo_color = Color(0.04, 0.05, 0.07)
-	drop_mat.metallic = 0.25
-	drop_mat.roughness = 0.05
-	drop_sphere.material = drop_mat
+	drop_sphere.radius = DROP_RADIUS
+	drop_sphere.height = DROP_RADIUS * 2.0
+	drop_sphere.radial_segments = 28
+	drop_sphere.rings = 18
 
 	for i in pool_spots.size():
 		var outlet: Vector3 = pool_spots[i]
@@ -385,8 +386,11 @@ func _build_floor_oil_pools() -> void:
 		var lip := Vector3.UP * (outlet.y - holder.position.y - 0.68)
 		var drain := IndustrialArt.new()
 		drain.box(lip + Vector3.UP * 0.54, Vector3(0.58, 0.33, 0.90), IndustrialArt.IRON, 0.06)
-		drain.rod(lip, lip + Vector3.UP * 0.45, 0.076, IndustrialArt.ALLOY)
-		drain.hoop(lip, Vector3.UP, 0.08, 0.023, IndustrialArt.SEAL)
+		drain.rod(lip + Vector3.UP * 0.01, lip + Vector3.UP * 0.45, 0.076, IndustrialArt.ALLOY, IndustrialArt.STEEL, 20)
+		drain.rod(lip + Vector3.UP * 0.28, lip + Vector3.UP * 0.39, 0.125, IndustrialArt.IRON, IndustrialArt.FRAME, 6)
+		drain.hoop(lip + Vector3.UP * 0.28, Vector3.UP, 0.084, 0.015, IndustrialArt.ALLOY)
+		drain.rod(lip, lip + Vector3.UP * 0.055, 0.074, Color("#080a0b"), IndustrialArt.FRAME, 20)
+		drain.hoop(lip, Vector3.UP, 0.078, 0.018, IndustrialArt.IRON)
 		holder.add_child(drain.instance())
 		var quad := QuadMesh.new()
 		quad.size = Vector2(4.3 + 1.5 * sin(i * 5.4), 3.75 + 1.17 * cos(i * 2.1))
@@ -404,6 +408,9 @@ func _build_floor_oil_pools() -> void:
 
 		var drop := MeshInstance3D.new()
 		drop.mesh = drop_sphere
+		var drop_mat := ShaderMaterial.new()
+		drop_mat.shader = DROP_SHADER
+		drop.material_override = drop_mat
 		drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(drop)
 
@@ -412,8 +419,37 @@ func _build_floor_oil_pools() -> void:
 			"material": mat,
 			"drop": drop,
 			"drip_h": lip.y,
+			"flight": sqrt((lip.y - DROP_RELEASE - DROP_RADIUS) / 4.905),
 			"phase": i * 0.739
 		})
+
+func _advance_oil(leak: Dictionary, bridges: Vector3) -> void:
+	var flight: float = leak["flight"]
+	var time := fposmod(age + float(leak["phase"]), flight + 1.7)
+	var oil: ShaderMaterial = leak["material"]
+	oil.set_shader_parameter(&"ripple_phase", fposmod(time - flight, flight + 1.7))
+	oil.set_shader_parameter(&"bridges", bridges)
+	var drop: MeshInstance3D = leak["drop"]
+	var falling := time < flight
+	var height: float = leak["drip_h"]
+	var center := height - DROP_RELEASE - 4.905 * time * time if falling else height
+	oil.set_shader_parameter(&"incoming_drop", Vector2(center, DROP_RADIUS))
+	var growth := 1.0 if falling else smoothstep(flight + 1.16, flight + 1.7, time)
+	drop.visible = growth > 0.001
+	if not drop.visible:
+		return
+
+	# Pin the meniscus to the mouth while the drop fills. After release the
+	# centre follows gravity and the stretched neck contracts into the drop.
+	var tension := 1.0 - smoothstep(0.0, 0.12, time) if falling else smoothstep(0.24, 1.0, growth)
+	var stretch := lerpf(1.0, DROP_STRETCH, tension)
+	if falling and time < 0.6:
+		stretch += 0.09 * sin(time * 48.0) * (1.0 - tension) * (1.0 - smoothstep(0.12, 0.6, time))
+	var width := growth * (1.0 + 0.1 * tension) / sqrt(stretch)
+	drop.scale = Vector3(width, growth * stretch, width)
+	drop.position.y = center if falling else height - growth * (DROP_RADIUS * stretch - 0.007)
+	var point: Vector3 = leak["holder"].position + drop.position
+	drop.material_override.set_shader_parameter(&"station_drop", Vector4(point.x, point.y, point.z, tension))
 
 func _build_bridge_cranes() -> void:
 	StageArt.fitting(self, "rails", Fittings.rails)
@@ -823,18 +859,7 @@ func advance(delta: float) -> void:
 		for i in bridge_cranes.size():
 			positions[i] = bridge_cranes[i]["bridge"].position.z
 		for leak in oil_leaks:
-			var height: float = leak["drip_h"]
-			var drop: MeshInstance3D = leak["drop"]
-			var oil: ShaderMaterial = leak["material"]
-			var flight := sqrt(2.0 * height / 9.81)
-			var time := fposmod(age + float(leak["phase"]), flight + 1.7)
-			drop.visible = time <= flight or time > flight + 1.16
-			if drop.visible:
-				var fall := time if time <= flight else 0.0
-				drop.position.y = height - 0.049 - 4.905 * fall * fall
-				drop.scale = Vector3.ONE * (1.0 if time <= flight else smoothstep(flight + 1.16, flight + 1.7, time))
-			oil.set_shader_parameter("ripple_phase", fposmod(time - flight, flight + 1.7))
-			oil.set_shader_parameter("bridges", positions)
+			_advance_oil(leak, positions)
 	if docked_view_active:
 		_advance_traffic()
 	for i in range(radar_domes.size()):

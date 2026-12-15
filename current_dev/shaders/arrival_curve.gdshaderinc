@@ -13,6 +13,14 @@ float arrival_mist(float depth, float coverage) {
 	return arrival_curvature * (veil + (0.94 - veil) * distant);
 }
 
+vec3 arrival_scatter(vec3 ambient) {
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	return arrival_haze.rgb * pow(ambient, vec3(1.0 / 2.2));
+#else
+	return arrival_haze.rgb * ambient;
+#endif
+}
+
 // A stable screen-space sample lets opaque objects fade into the descent
 // without stamping a repeating checkerboard across their silhouettes.
 float arrival_coverage_sample(vec2 pixel) {

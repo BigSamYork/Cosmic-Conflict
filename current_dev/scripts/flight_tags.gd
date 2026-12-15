@@ -4,9 +4,14 @@ extends RefCounted
 # hardware. Bound the projected text rather than scaling it with hull size.
 const GREEN := Color("#b3f3d4ed")
 const AMBER := Color("#ffd09ff2")
+const GROUP := &"flight_dispatch_signs"
+
+class Sign extends Label3D:
+	var bounds := Rect2()
 
 static func make(text: String, tint := GREEN) -> Label3D:
-	var label := Label3D.new()
+	var label := Sign.new()
+	label.add_to_group(GROUP)
 	label.text = text
 	label.font = ThemeDB.fallback_font
 	label.font_size = 52
@@ -17,7 +22,18 @@ static func make(text: String, tint := GREEN) -> Label3D:
 	label.pixel_size = 0.024
 	return label
 
-static func place(label: Label3D, anchor: Vector3, ahead: float, occupied := Rect2(), beside := false) -> Rect2:
+# Reuse the text measurement made during placement. Normal flight without
+# a service tag needs neither a scene traversal nor a new text measurement.
+static func reserve(viewport: Viewport, blocked: Array[Rect2], origin: Vector2, scale: float) -> void:
+	var tree := viewport.get_tree()
+	if not tree.has_group(GROUP):
+		return
+	for sign: Sign in tree.get_nodes_in_group(GROUP):
+		if sign.is_visible_in_tree() and sign.get_viewport() == viewport and sign.bounds.has_area():
+			blocked.append(Rect2((sign.bounds.position - origin) / scale, sign.bounds.size / scale))
+
+static func place(label: Sign, anchor: Vector3, ahead: float, occupied := Rect2(), beside := false) -> Rect2:
+	label.bounds = Rect2()
 	label.position = anchor
 	label.visible = ahead > 4.5
 	if not label.visible:
@@ -60,6 +76,7 @@ static func place(label: Label3D, anchor: Vector3, ahead: float, occupied := Rec
 		label.hide()
 		return Rect2()
 	label.global_position = camera.project_position(center, depth)
+	label.bounds = bounds
 	return bounds
 
 static func guide(camera: Camera3D, at: Vector3, radius: float, hold := true) -> Rect2:

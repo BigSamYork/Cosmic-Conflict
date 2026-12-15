@@ -20,12 +20,12 @@ const STUDIO_KEY := Vector3(-0.46, 0.81, 0.36)
 # Haze tint and extinction in inverse metres. The denser wet valleys lose
 # distant silhouettes first while nearby threats remain readable.
 const HAZE := {
-	"ignis": [Color("#472631"), 0.00150],
-	"cryo": [Color("#45637b"), 0.00142],
-	"vespera": [Color("#38214d"), 0.00175],
-	"xylo": [Color("#214d45"), 0.00235],
-	"thalassa": [Color("#24475c"), 0.00200],
-	"kharon": [Color("#895537"), 0.00128],
+	"ignis": [Color("#79514a"), 0.00184],
+	"cryo": [Color("#8099ae"), 0.00156],
+	"vespera": [Color("#4f506a"), 0.00204],
+	"xylo": [Color("#537970"), 0.00282],
+	"thalassa": [Color("#416276"), 0.00222],
+	"kharon": [Color("#ac7d57"), 0.00136],
 }
 const GRAPHICS_NAMES: Array[String] = ["LOW", "MEDIUM", "HIGH"]
 var headlamp := SpotLight3D.new()
@@ -57,23 +57,23 @@ var cockpit_skin: String = ""
 const COCKPITS := {
 	"rook": {
 		"frame": preload("res://assets/cockpits/rook.png"), "deck": preload("res://assets/cockpits/foredecks/rook.png"),
-		"enamel": Color("#d3dcd7"), "stripe": Color("#e84a29"), "bands": Vector3(18, 24, 1),
+		"enamel": Color("#d3dcd7"), "stripe": Color("#e84a29"), "trim": preload("res://assets/cockpits/trim/rook.png"),
 	},
 	"hawk": {
 		"frame": preload("res://assets/cockpits/hawk.png"), "deck": preload("res://assets/cockpits/foredecks/hawk.png"),
-		"enamel": Color("#89a8be"), "stripe": Color("#f6b544"), "bands": Vector3(4, 10, 2),
+		"enamel": Color("#89a8be"), "stripe": Color("#f6b544"), "trim": preload("res://assets/cockpits/trim/hawk.png"),
 	},
 	"titan": {
 		"frame": preload("res://assets/cockpits/titan.png"), "deck": preload("res://assets/cockpits/foredecks/titan.png"),
-		"enamel": Color("#566d83"), "stripe": Color("#e79143"), "bands": Vector3(12, 22, 3),
+		"enamel": Color("#566d83"), "stripe": Color("#e79143"), "trim": preload("res://assets/cockpits/trim/titan.png"),
 	},
 	"bastion": {
 		"frame": preload("res://assets/cockpits/bastion.png"), "deck": preload("res://assets/cockpits/foredecks/bastion.png"),
-		"enamel": Color("#8a82ae"), "stripe": Color("#dcc98f"), "bands": Vector3(6, 15, 2),
+		"enamel": Color("#8a82ae"), "stripe": Color("#dcc98f"), "trim": preload("res://assets/cockpits/trim/bastion.png"),
 	},
 	"emergency": {
 		"frame": preload("res://assets/cockpits/emergency.png"), "deck": preload("res://assets/cockpits/foredecks/emergency.png"),
-		"enamel": Color("#ef923e"), "stripe": Color("#f1e3c5"), "bands": Vector3(15, 29, 3),
+		"enamel": Color("#ef923e"), "stripe": Color("#f1e3c5"), "trim": preload("res://assets/cockpits/trim/emergency.png"),
 	},
 }
 var gun_level_displayed: int = 0
@@ -271,6 +271,7 @@ func _ready() -> void:
 	layer.name = "LiveHUDLayer"
 	add_child(layer)
 	hud = FlightHUD.new()
+	hud.cockpit_livery = cockpit_livery
 	layer.add_child(hud)
 	if OS.has_feature("android"):
 		touch_controls = AndroidFlightControls.new()
@@ -457,16 +458,19 @@ func _build_cockpit() -> void:
 	layer.add_child(artwork)
 	artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	cockpit_livery.shader = preload("res://shaders/cockpit_livery.gdshader")
-	cockpit_livery.set_shader_parameter("grime_tex", preload("res://assets/textures/hull_grime.png"))
 	artwork.add_child(hull_plate_mount)
 	hull_plate_mount.add_child(hull_plate)
-	# The port sill stays clear of the warning strip above the central gauges.
+	# The engraved face and its screw heads are rendered into the port
+	# console. Register only the light from the lettering in the recess.
 	hull_plate.position = Vector2(102, 688)
 	hull_plate.rotation = deg_to_rad(-23)
 	hull_plate.size = Vector2(118, 18)
 	hull_plate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hull_plate.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	hull_plate.add_theme_font_size_override("font_size", 13)
+	hull_plate.add_theme_color_override("font_shadow_color", Color("#02090df0"))
+	hull_plate.add_theme_constant_override("shadow_offset_x", 0)
+	hull_plate.add_theme_constant_override("shadow_offset_y", -1)
 	hull_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	artwork.add_child(rotor_mount)
 	rotor_mount.show_behind_parent = true
@@ -513,14 +517,17 @@ func _set_cockpit(ship: String, primary_level: int = 0) -> void:
 	cockpit_skin = ship
 	cockpit_foredeck.texture = skin.get("deck")
 	cockpit_artwork.material = null if skin.is_empty() else cockpit_livery
+	hull_plate.visible = not skin.is_empty()
 	if skin.is_empty():
 		hull_plate.text = ""
 	else:
 		cockpit_livery.set_shader_parameter("enamel", skin.enamel)
 		cockpit_livery.set_shader_parameter("stripe", skin.stripe)
-		cockpit_livery.set_shader_parameter("bands", skin.bands)
+		cockpit_livery.set_shader_parameter("trim_tex", skin.trim)
+		cockpit_livery.set_shader_parameter("rail_light", Color.TRANSPARENT)
 		hull_plate.text = String(CampaignState.SHIPS[ship].name).to_upper()
-		hull_plate.add_theme_color_override("font_color", skin.stripe)
+		var engraving: Color = skin.stripe.lerp(Color("#e6eef1"), 0.32)
+		hull_plate.add_theme_color_override("font_color", engraving)
 	cockpit_artwork.texture = combined
 	gun_level_displayed = equipped
 	rotor_mount.visible = equipped == 1
@@ -786,6 +793,7 @@ func show_title() -> void:
 				{"label": "TRAINING / LEAVE SAVE UNCHANGED", "action": start_flight}])
 			return
 	_set_cockpit(campaign.ship if hud.can_resume and campaign != null else "rook", campaign.primary_level if hud.can_resume and campaign != null else 0)
+	hud.briefing_ship = cockpit_skin
 	hud.show_menu("title", settings)
 	if not computer_voice.failure_message.is_empty():
 		hud.show_message(computer_voice.failure_message)
@@ -1142,6 +1150,8 @@ func _update_camera(apply_grip: bool = true) -> void:
 		camera.position.y += sin(flight.elapsed * 70.0) * flight.damage_flash * 0.25
 	if apply_grip and surface_events.pilot_caught:
 		camera.global_transform = surface_events.pilot_pose(camera.global_transform)
+	if approaching_boss != null and approaching_boss.convoy != null:
+		approaching_boss.convoy.join_formation(director.transition_end, director.transition_duration - director.transition_time)
 
 func _limit_canyon_travel() -> bool:
 	var frame := director.ground_course.affine_inverse() * director.frame
@@ -3104,6 +3114,10 @@ func _apply_sector_light() -> void:
 	sky.set_shader_parameter("horizon_haze", Vector3(haze.r, haze.g, haze.b))
 	if ocean_material != null:
 		ocean_material.set_shader_parameter("sun_height", _sun_height())
+		if launch_approach != null:
+			for water in launch_approach.ground_shaders:
+				if water.shader == FrontierArt.WATER_ARRIVAL:
+					water.set_shader_parameter("sun_height", _sun_height())
 	headlamp.visible = active and campaign.headlight
 
 func _set_ground_environment(ground: bool, update_sky: bool = true) -> void:
@@ -3129,12 +3143,15 @@ func _haze_profile() -> Array:
 func _sector_extinction() -> float:
 	var density: float = _haze_profile()[1]
 	var quarter: int = campaign.sky_quarter if is_campaign and campaign != null else 2
-	return density * [1.22, 1.08, 1.0, 1.12][quarter]
+	return density * [1.16, 1.06, 1.0, 1.13][quarter]
 
 func _sector_fog() -> Color:
 	var fog: Color = _haze_profile()[0]
 	var tint: Vector3 = SKY_LIGHT[campaign.sky_quarter] if is_campaign and campaign != null and campaign.phase != "market" else Vector3.ONE
-	return fog * Color(tint.x, tint.y, tint.z).lerp(Color.WHITE, 0.18)
+	# Mix scattered light in linear space so the last ridge keeps some
+	# skylight on the night side without lifting the foreground blacks.
+	var fill := Color(tint.x, tint.y, tint.z).lerp(Color.WHITE, 0.024)
+	return (fog.srgb_to_linear() * fill).linear_to_srgb()
 
 func _set_sky_mix(value: float, city_value: float = 0.0, swamp_value: float = 0.0, ocean_value: float = 0.0, desert_value: float = 0.0) -> void:
 	sky_icy_mix = value
@@ -3490,10 +3507,8 @@ func _enter_phase(continuous: bool) -> void:
 	elif campaign.phase == "asteroids" and campaign.sector == "xylo":
 		_voice_event("xylo_hive")
 	if campaign.first_rescue():
-		if (campaign.phase == "orbit_boss" and campaign.sector in ["ignis", "cryo", "thalassa"]) or (campaign.phase == "asteroids" and campaign.sector == "xylo"):
-			rescue_convoy = RescueConvoy.new()
-			world.add_child(rescue_convoy)
-			rescue_convoy.configure(campaign.sector)
+		if (campaign.phase == "orbit_boss" and campaign.sector in RescueConvoy.ORBIT_SECTORS) or (campaign.phase == "asteroids" and campaign.sector == "xylo"):
+			rescue_convoy = mission_world.ensure_convoy()
 			sound.play_cue("radar_ping")
 			rescue_convoy.advance(0, director.frame, false)
 		if campaign.sector == "ignis" and campaign.phase == "orbit":
@@ -3612,6 +3627,8 @@ func _begin_sequence(kind: String) -> void:
 			approaching_boss.missile_requested.connect(_launch_missile)
 			approaching_boss.sweep_requested.connect(_start_thermal_sweep)
 			approaching_boss.build("orbit_boss", end, campaign.sector)
+			if campaign.first_rescue() and campaign.sector in RescueConvoy.ORBIT_SECTORS:
+				approaching_boss.ensure_convoy().join_formation(end, duration)
 			director.begin_transition(end, duration, FlightDirector.DOGFIGHT_SPEED, FlightState.SPEED, false)
 			hud.objective = "CAPITAL SHIP DETECTED / TURNING ONTO INTERCEPT COURSE"
 		"belt_transfer":

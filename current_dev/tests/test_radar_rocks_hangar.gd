@@ -43,8 +43,26 @@ func verify_equipment(station: StationHangar) -> void:
 			"The lift has a driven elevation pose")
 	station.apply_graphics_quality(2)
 	station.set_docked_view(true, "rook", 1)
+	var attached := true
+	var landed := true
+	var growing := 0
+	var falling := 0
 	for frame in 120:
 		station.advance(0.25)
+		for leak in station.oil_leaks:
+			var drop: MeshInstance3D = leak["drop"]
+			var wave: float = leak["material"].get_shader_parameter("ripple_phase")
+			var extent := drop.mesh.get_aabb().end.y * drop.scale.y
+			# Each new ripple starts at impact. The next drop gathers up to release at 1.7s.
+			if wave > 1.18 and wave < 1.7:
+				growing += 1
+				var join := drop.position.y + extent - float(leak["drip_h"])
+				attached = attached and drop.visible and join >= -0.0001 and join < 0.01
+			elif wave < 1.15:
+				landed = landed and not drop.visible
+			elif wave > 1.7:
+				falling += 1
+				landed = landed and drop.visible and drop.position.y >= extent - 0.0001
 		for bot in station.repair_robots:
 			var torch: Node3D = bot["torch"]
 			var contact := torch.transform * (Vector3.BACK * float(bot["length"]))
@@ -82,6 +100,8 @@ func verify_equipment(station: StationHangar) -> void:
 				plume_fit = plume_fit and ports.size() > 0 and streams.get_child_count() == ports.size()
 				for i in mini(ports.size(), streams.get_child_count()):
 					plume_fit = plume_fit and streams.get_child(i).position.is_equal_approx(ports[i])
+	check(growing > 50 and attached, "Growing oil drops stay attached to the drain lips until release")
+	check(falling > 200 and landed, "Oil drops reach the slick without clipping the deck or lingering through the ripple")
 	check(maximum_error < 0.001 and cable_error < 0.001, "The manipulator joints, welding tips and hoist lines remain registered")
 	check(inspected > 0 and fan_error < 0.001, "Moving scan fans start on their camera lens")
 	check(seated > 0 and deck_error < 0.001, "The lift rider and arriving traffic remain on their respective deck surfaces")

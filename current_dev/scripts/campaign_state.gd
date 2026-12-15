@@ -404,7 +404,7 @@ func to_dict() -> Dictionary:
 		"tour_result": tour_result.duplicate(true), "required_sectors": required_sectors.duplicate()}
 
 func copy() -> CampaignState:
-	var result := CampaignState.new()
+	var result := new()
 	var error: String = result.restore(to_dict())
 	assert(error.is_empty(), error)
 	return result

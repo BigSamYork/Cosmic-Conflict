@@ -24,7 +24,12 @@ static func _static_init() -> void:
 	relief.frequency = 0.008
 	relief.fractal_type = FastNoiseLite.FRACTAL_FBM
 	relief.fractal_octaves = 3
-	relief.fractal_gain = 0.47
+	relief.fractal_gain = 0.38
+
+static func ridge_height(x: float, travel: float, rise: float) -> float:
+	var mass := relief.get_noise_2d(x * 1.23, travel * 0.51)
+	var flank := relief.get_noise_2d(2.36 * x + 33.0 * mass, 1.31 * travel)
+	return 0.41 * rise + 15.0 * mass + 8.0 * flank
 
 func extend(mesh: ArrayMesh, start: float, world: String, fork: bool) -> void:
 	sector = world
@@ -139,22 +144,29 @@ func _height(x: float, travel: float, run: float) -> float:
 		if blend < 1.0:
 			y = GroundArt._height_sample(x, travel, sector, branching).y
 		if blend > 0.0:
-			var region := relief.get_noise_2d(x * 0.48, travel * 0.37)
-			var fold := relief.get_noise_2d(x + 49.0 * region, travel * 0.69)
+			var region := relief.get_noise_2d(x * 0.45, travel * 0.33)
+			var fold := relief.get_noise_2d(x + 41.0 * region, travel * 0.61)
+			var range_depth := smoothstep(124.0, 338.0, absf(x))
 			if dune:
 				# Sand follows a broad wind direction, with scalloped slip
 				# faces and interrupted crests along each curved ridge.
-				var arc := x * 0.059 + travel * 0.017 + 3.6 * fold
-				var crest := 0.5 + 0.5 * sin(arc + 0.59 * sin(arc + 0.35))
-				y = lerpf(y, 16.0 + 18.0 * region + (21.0 + 15.0 * fold) * crest, blend)
+				var arc := x * 0.058 + travel * 0.017 + 2.1 * fold + 3.1 * region
+				var crest := 0.5 + 0.5 * sin(arc + 0.47 * sin(arc + 0.35))
+				var back := 0.5 + 0.5 * sin(x * 0.031 - travel * 0.012 + 4.0 * region)
+				var sand := 15.0 + 16.0 * region + (14.0 + 14.0 * fold) * crest
+				sand += range_depth * (9.0 + 21.0 * back)
+				y = lerpf(y, sand, blend)
 			else:
-				var spur := relief.get_noise_2d(x * 2.34 - 71.0 * fold, travel * 1.61)
-				var ridge := pow(1.0 - absf(fold), 2.6)
-				var summit := 43.0 + 47.0 * region + 39.0 * ridge + 22.0 * spur
+				# A broken near shoulder gives way to a higher range. Both
+				# fields use absolute coordinates, also across the outer fork.
+				var spur := relief.get_noise_2d(x * 1.68 - 43.0 * fold, travel * 1.11)
+				var ridge := pow(1.0 - minf(1.0, sqrt(fold * fold + 0.012)), 2.0)
+				var summit := 33.0 + 42.0 * region + 32.0 * ridge + 14.0 * spur
+				summit += range_depth * (29.0 + 18.0 * fold)
 				if sector == "cryo":
-					summit += 31.0 * ridge + 15.0 * absf(spur)
+					summit += 22.0 * ridge + 11.0 * absf(spur) + 14.0 * range_depth
 				else:
-					summit += 6.0 * smoothstep(-0.10, 0.0, spur)
+					summit += 6.0 * smoothstep(-0.12, 0.045, spur)
 				y = lerpf(y, summit, blend)
 	var distance := absf(x) - (108.0 if canyon else 160.0)
 	var fade := maxf(smoothstep(262.0, 360.0, distance), smoothstep(470.0, 640.0, -travel))

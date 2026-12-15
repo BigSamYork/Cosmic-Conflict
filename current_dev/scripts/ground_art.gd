@@ -136,7 +136,7 @@ static func seat_piers(pose: Transform3D, radius: float, sector: String, branchi
 	pose.origin.y = base
 	return pose
 
-static func _ground_normals(vertices: PackedVector3Array, sector: String, branching: bool) -> PackedVector3Array:
+static func _ground_normals(vertices: PackedVector3Array, colors: PackedColorArray, sector: String, branching: bool) -> PackedVector3Array:
 	var normals := PackedVector3Array()
 	normals.resize(vertices.size())
 	if sector not in ["ignis", "cryo", "kharon"]:
@@ -144,17 +144,40 @@ static func _ground_normals(vertices: PackedVector3Array, sector: String, branch
 		return normals
 	# Sample the same height field beyond both ends of each chunk. Shared
 	# vertices get the same lighting even when their neighbours stream out.
-	var corners: Dictionary[Vector3, Vector3] = {}
+	var corners: Dictionary[Vector3, Vector4] = {}
 	var step_x := 10.0 if sector == "kharon" else 9.0
+	var edge := 160.0 if sector == "kharon" else 108.0
 	for i in vertices.size():
 		var p := vertices[i]
 		if not corners.has(p):
 			var travel := -p.z
 			var x := p.x - FlightState.rail_point(travel).x
-			var across := _height_sample(x + step_x, travel, sector, branching) - _height_sample(x - step_x, travel, sector, branching)
-			var forward := _height_sample(x, travel + 8.0, sector, branching) - _height_sample(x, travel - 8.0, sector, branching)
-			corners[p] = across.cross(forward).normalized()
-		normals[i] = corners[p]
+			var east := _height_sample(x + step_x, travel, sector, branching)
+			var west := _height_sample(x - step_x, travel, sector, branching)
+			var north := _height_sample(x, travel + 8.0, sector, branching)
+			var south := _height_sample(x, travel - 8.0, sector, branching)
+			var n := (east - west).cross(north - south).normalized()
+			# Glacial powder softens the transition from a shelf to the
+			# channel. The collision and the compacted ice beneath stay put.
+			if sector == "cryo" and absf(x) < edge:
+				var cover := TerrainRange.relief.get_noise_2d(x * 2.05, travel * 0.92)
+				var width := smoothstep(14.0, 39.0, absf(x)) * (1.0 - smoothstep(69.0, edge, absf(x)))
+				var mask := clampf(0.49 + 0.48 * cover, 0.0, 0.82) * width * smoothstep(-128.0, -96.0, travel)
+				var nx := _height_sample(x + 18.0, travel, sector, branching)
+				var px := _height_sample(x - 18.0, travel, sector, branching)
+				var smoothed := (nx - px).cross(north - south).normalized()
+				n = n.lerp(smoothed, mask).normalized()
+			# Estimate how much sky the two opposing banks obscure. A
+			# tilted plane has zero curvature, while a hollow loses fill.
+			var valley := maxf(east.y + west.y - 2.0 * p.y, 0.0) / step_x
+			valley += maxf(north.y + south.y - 2.0 * p.y, 0.0) / 8.0
+			var fade := 1.0 - smoothstep(edge - 24.0, edge, absf(x))
+			fade *= smoothstep(-128.0, -96.0, travel)
+			var light := 1.0 - 0.27 * smoothstep(0.09, 0.99, valley) * fade
+			corners[p] = Vector4(n.x, n.y, n.z, light)
+		var sample := corners[p]
+		normals[i] = Vector3(sample.x, sample.y, sample.z)
+		colors[i] *= Color(sample.w, sample.w, sample.w)
 	return normals
 
 # The flight surface follows the course mesh exactly. Repeated Blender scenery
@@ -163,8 +186,7 @@ static func finish_chunk(model: Node3D, floor_mesh: GeometryBatch, props: Array[
 	if not floor_mesh.vertices.is_empty() and not materials.has(sector):
 		var material := ShaderMaterial.new()
 		material.shader = SURFACE
-		if sector not in ["ignis", "cryo"]:
-			material.set_shader_parameter("swatch", load("res://assets/ground/%s_surface.png" % sector))
+		material.set_shader_parameter("swatch", load("res://assets/ground/%s_surface.png" % sector))
 		var deposits := preload("res://assets/ground/ignis_basalt.png") if sector == "ignis" else preload("res://assets/ground/sea_detail.png")
 		material.set_shader_parameter("deposits_map", deposits)
 		material.set_shader_parameter("surface_id", SectorCatalog.AVAILABLE.find(sector))
@@ -172,7 +194,7 @@ static func finish_chunk(model: Node3D, floor_mesh: GeometryBatch, props: Array[
 			material.set_shader_parameter("cryo_snow_map", preload("res://assets/ground/cryo_snow.png"))
 		materials[sector] = material
 	if not floor_mesh.vertices.is_empty():
-		var normals := _ground_normals(floor_mesh.vertices, sector, branching)
+		var normals := _ground_normals(floor_mesh.vertices, floor_mesh.face_colors, sector, branching)
 		var floor_surface := VectorArt.solid(floor_mesh.vertices, floor_mesh.indices, Color.WHITE, floor_mesh.face_colors, normals)
 		TerrainRange.new().extend(floor_surface.mesh, start, sector, branching)
 		floor_surface.material_override = materials[sector]

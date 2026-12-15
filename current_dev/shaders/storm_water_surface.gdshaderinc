@@ -29,6 +29,11 @@ void vertex() {
 	}
 	position_on_course = VERTEX;
 	VERTEX = arrival_local_position(VERTEX, MODEL_MATRIX);
+#ifdef ARRIVAL_FADE
+	// The cloud layer hides the transition. Preserve opaque depth for the
+	// detailed waves so the lower horizon mesh cannot paint over them.
+	if (effect_opacity <= 0.0) { VERTEX = vec3(0.0); }
+#endif
 }
 
 // The same projected anvil, lower deck and wind as lower_sky in sky.gdshader.
@@ -56,7 +61,7 @@ vec3 reflected_clouds(vec3 ray, vec3 sun, float roughness, out float exposure) {
 	vec3 clear = mix(vec3(0.035, 0.090, 0.18), vec3(0.32, 0.43, 0.48), exp(-3.8 * max(0.0, ray.y)));
 	vec3 cloud = mix(vec3(0.024, 0.037, 0.061), vec3(0.61, 0.69, 0.76), lit);
 	vec3 sky = mix(clear + 0.084 * halo, cloud, veil);
-	sky = mix(sky, vec3(0.014, 0.058, 0.105), 0.81 * haze);
+	sky = mix(sky, vec3(0.0494, 0.122, 0.184), 0.81 * haze);
 	exposure = exp(-4.09 * veil - haze) * smoothstep(-0.06, 0.07, sun_height);
 	return mix(vec3(0.013, 0.029, 0.035), sky, smoothstep(-0.14, 0.036, ray.y));
 }
@@ -191,9 +196,8 @@ void fragment() {
 	SPECULAR *= contact;
 #endif
 #ifdef ARRIVAL_FADE
-	EMISSION = mix(EMISSION, arrival_haze.rgb, mist);
+	EMISSION = mix(EMISSION, arrival_scatter(sector_ambient), mist);
 	ALBEDO *= 1.0 - mist;
 	SPECULAR *= 1.0 - mist;
-	ALPHA = effect_opacity;
 #endif
 }

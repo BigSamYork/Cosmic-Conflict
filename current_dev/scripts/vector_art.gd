@@ -163,9 +163,17 @@ static func tower() -> Node3D:
 
 static func ground_point(x: float, travel: float, branching: bool = false) -> Vector3:
 	var cliff: float = maxf(0.0, absf(x) - 12.0)
+	var offset := GroundRoute.lateral_offset(travel) if branching else 0.0
 	if branching:
-		cliff = minf(cliff, maxf(0.0, absf(x - GroundRoute.lateral_offset(travel)) - 10.0))
+		cliff = minf(cliff, maxf(0.0, absf(x - offset) - 10.0))
 	var height: float = cliff * 0.4 + sin(travel * 0.043 + x * 0.17) * minf(8.0, cliff * 0.33)
+	# Keep the full steering envelope and the neighbouring low-tier
+	# collision cells. A turning branch requires additional lateral room.
+	var shoulder := minf(absf(x), absf(x - offset))
+	var edge := FlightState.WIDE_HALF_WIDTH + 12.0 + 26.0 * smoothstep(0.0, 2.0, offset)
+	if shoulder > edge:
+		var ridge := GroundArt.TerrainRange.ridge_height(x, travel, cliff)
+		height = lerpf(height, ridge, smoothstep(edge, edge + 18.0, shoulder))
 	return Vector3(FlightState.rail_point(travel).x + x, height - 1.0, -travel)
 
 static func canyon_clearance(point: Vector3, branching: bool, icy: bool, radius: float) -> float:

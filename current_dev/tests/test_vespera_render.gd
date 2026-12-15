@@ -1,5 +1,7 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
+
 var failures: int = 0
 var capture_dir: String = ""
 
@@ -123,9 +125,7 @@ func verify_city() -> void:
 	await process_frame
 	check(game.hud.menu.get_global_rect().end.x <= game.hud.size.x and game.hud.menu.get_global_rect().end.y <= game.hud.size.y, "The three-sector navigation menu fits the viewport")
 	await game._capture("vespera-sector-map.png")
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 
 func image(filename: String) -> Image:
 	await process_frame

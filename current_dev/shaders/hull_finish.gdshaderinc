@@ -2,6 +2,7 @@ global uniform vec3 sector_ambient;
 global uniform float graphics_tier;
 global uniform vec3 sector_key;
 #include "palette.gdshaderinc"
+#include "arrival_detail.gdshaderinc"
 render_mode ambient_light_disabled, diffuse_lambert, cull_disabled;
 
 // A broad key and cool reflected light hold the armor's shape in space.
@@ -59,6 +60,7 @@ void vertex() {
         float breath = sin(TIME * 1.65 + VERTEX.y * 2.0 + float(INSTANCE_ID));
         VERTEX.xz *= 1.0 + 0.018 * breath * pulse_strength;
     }
+    VERTEX = arrival_detail(VERTEX, MODEL_MATRIX);
 }
 
 
@@ -322,4 +324,5 @@ void fragment() {
 #ifdef SCENERY_FINISH
     }
 #endif
+    detail_haze(length(VERTEX), ALBEDO, EMISSION, SPECULAR);
 }

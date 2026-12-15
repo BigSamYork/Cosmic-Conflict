@@ -29,6 +29,8 @@ var planet: Node3D
 var planet_material: ShaderMaterial
 var atmosphere: MeshInstance3D
 var atmosphere_material: ShaderMaterial
+var cloud: ColorRect
+var cloud_material: ShaderMaterial
 var plasma: ColorRect
 var plasma_material: ShaderMaterial
 var air_depth := 0.0
@@ -101,6 +103,15 @@ func _build_entry_effects() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 0 # Outside the windshield, below the cockpit and instruments.
 	add_child(layer)
+	cloud_material = ShaderMaterial.new()
+	cloud_material.shader = preload("res://shaders/entry_cloud.gdshader")
+	cloud_material.set_shader_parameter("cloud_atlas", preload("res://assets/ground/sector_sky.png"))
+	cloud = ColorRect.new()
+	cloud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cloud.material = cloud_material
+	layer.add_child(cloud)
+	cloud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cloud.hide()
 	plasma_material = ShaderMaterial.new()
 	plasma_material.shader = preload("res://shaders/reentry_plasma.gdshader")
 	plasma_material.set_shader_parameter("ion_tint", ATMOSPHERES[sector][0])
@@ -111,6 +122,20 @@ func _build_entry_effects() -> void:
 	layer.add_child(plasma)
 	plasma.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	plasma.hide()
+
+func _cross_cloud(camera_frame: Transform3D, planet_reveal: float) -> void:
+	if cloud == null:
+		return
+	var local := ground_course.affine_inverse() * camera_frame
+	var height := local.origin.y - TERRAIN_REVEAL_HEIGHT
+	var density := smoothstep(-140.0, -5.0, height) * (1.0 - smoothstep(6.0, 180.0, height))
+	cloud.visible = planet_reveal > 0.0 and density > 0.001
+	if cloud.visible:
+		var projection := get_viewport().get_camera_3d().get_camera_projection()
+		var rays := local.basis * Basis.from_scale(Vector3(1.0 / projection.x.x, 1.0 / projection.y.y, 1.0))
+		cloud_material.set_shader_parameter("view_rays", rays)
+		cloud_material.set_shader_parameter("course_position", local.origin)
+		cloud_material.set_shader_parameter("density", density)
 
 func _advance_entry_effects(camera_at: Vector3, planet_reveal: float, ground_reveal: float) -> void:
 	if atmosphere == null:
@@ -141,6 +166,12 @@ func configure(station_frame: Transform3D) -> void:
 	planet.global_transform = ground_course * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * PLANET_RADIUS), Vector3(0, -PLANET_RADIUS - SURFACE_CLEARANCE, 0))
 
 func attach_ground(ground: Node3D, horizon: Node3D = null, haze := Color("#263849")) -> void:
+	if cloud_material != null:
+		var scatter: Color = haze.lerp(ATMOSPHERES[sector][0], 0.48).lerp(Color("#b9c2cd"), 0.45)
+		var seed := SectorCatalog.AVAILABLE.find(sector)
+		cloud_material.set_shader_parameter("offset", Vector2(0.16, 0.732) + Vector2(0.369, 0.241) * seed)
+		var tint := scatter.srgb_to_linear()
+		cloud_material.set_shader_parameter("cloud_tint", Vector3(tint.r, tint.g, tint.b))
 	var copies: Dictionary = {}
 	for child in ground.find_children("*", "GeometryInstance3D", true, false):
 		var geometry := child as GeometryInstance3D
@@ -148,11 +179,7 @@ func attach_ground(ground: Node3D, horizon: Node3D = null, haze := Color("#26384
 		assert(original is StandardMaterial3D or original is ShaderMaterial)
 		if not copies.has(original):
 			var material: ShaderMaterial
-			if original in [FleetArt.hull_material, FleetArt.scenery, FleetArt.limb, FleetArt.cuticle, FleetArt.egg_shell, GroundArt.foliage_material]:
-				material = ShaderMaterial.new()
-				material.shader = GROUND_SHADER
-				material.set_shader_parameter("use_vertex_color", true)
-			elif original is ShaderMaterial and original.shader == GroundArt.SURFACE:
+			if original is ShaderMaterial and original.shader == GroundArt.SURFACE:
 				material = ShaderMaterial.new()
 				material.shader = GROUND_SHADER
 				material.set_shader_parameter("use_swatch", true)
@@ -248,13 +275,16 @@ func advance(delta: float, intensity: float, planet_reveal: float, ground_reveal
 	planet.visible = planet_reveal > 0
 	planet_material.set_shader_parameter("reveal", planet_reveal)
 	planet_material.set_shader_parameter("surface_time", age)
+	_cross_cloud(camera_frame, planet_reveal)
 	_advance_entry_effects(camera_frame.origin, planet_reveal, ground_reveal)
 	var height: float = (ground_course.affine_inverse() * camera_frame.origin).y
 	curvature = smoothstep(CURVE_END_HEIGHT, CURVE_START_HEIGHT, height)
 	for material in ground_shaders:
 		material.set_shader_parameter("effect_opacity", smoothstep(0.75, 1.0, ground_reveal) if material.shader == VectorArt.LINE_SHADER else ground_reveal)
 		material.set_shader_parameter("arrival_curvature", curvature)
-		if material.shader == VectorArt.LINE_SHADER:
+		if material.shader == GroundArt.foliage_material.shader:
+			material.set_shader_parameter("wave_time", GroundArt.foliage_material.get_shader_parameter("wave_time"))
+		elif material.shader == VectorArt.LINE_SHADER:
 			material.set_shader_parameter("halo_strength", VectorArt.line_material.get_shader_parameter("halo_strength"))
 			material.set_shader_parameter("stroke_width", VectorArt.line_material.get_shader_parameter("stroke_width"))
 	streaks.global_transform = camera_frame

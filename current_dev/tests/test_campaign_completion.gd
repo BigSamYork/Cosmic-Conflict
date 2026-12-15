@@ -23,6 +23,7 @@ func _initialize() -> void:
 func run() -> void:
 	verify_tours()
 	verify_ranks()
+	verify_medals()
 	verify_records()
 	verify_migration()
 	await verify_gameplay_and_ui()
@@ -132,6 +133,38 @@ func verify_ranks() -> void:
 	for i in range(1, CampaignHonors.THRESHOLDS.size()):
 		var threshold: int = CampaignHonors.THRESHOLDS[i]
 		check(CampaignHonors.rank_for(threshold - 1) == i - 1 and CampaignHonors.rank_for(threshold) == i, "Rank threshold %d awards the intended rank only when reached" % threshold)
+
+func verify_medals() -> void:
+	var image := Image.new()
+	var source := CampaignMedal.ATLAS.resource_path
+	var tile := Vector2i(CampaignMedal.TILE)
+	var cells := CampaignHonors.MEDALS.size()
+	var columns := CampaignMedal.COLUMNS
+	var expected := tile * Vector2i(columns, ceili(float(cells) / columns))
+	if image.load_png_from_buffer(FileAccess.get_file_as_bytes(source)) != OK or image.get_size() != expected:
+		check(false, "The medal atlas fits all campaign awards")
+		return
+	var medal := CampaignMedal.new()
+	var gutter := Rect2i(Vector2i(6, 6), tile - Vector2i(12, 12))
+	for i in cells:
+		medal.rank = i
+		var artwork := image.get_region(Rect2i(medal._tile()))
+		var used := artwork.get_used_rect()
+		check(used.size.x > tile.x * 0.5 and used.size.y > tile.y * 0.85 and gutter.encloses(used),
+			"Clasp and medal stay inside a transparent margin for " + CampaignHonors.MEDALS[i])
+		# The compact dossier at 720p fits the art into 83 by 86 pixels.
+		# Each 9.4-unit pitch in the pin bar is 5.2 pixels at this scale.
+		artwork.resize(83, 86, Image.INTERPOLATE_LANCZOS)
+		var marks := 0
+		var lit := false
+		var half := roundi(i * 2.6) + 2
+		for x in range(41 - half, 42 + half):
+			var bright := artwork.get_pixel(x, 6).get_luminance() > 0.5
+			if bright and not lit:
+				marks += 1
+			lit = bright
+		check(marks == i + 1, "Countable service marks for " + CampaignHonors.MEDALS[i])
+	medal.free()
 
 func verify_records() -> void:
 	var state: CampaignState = completed()

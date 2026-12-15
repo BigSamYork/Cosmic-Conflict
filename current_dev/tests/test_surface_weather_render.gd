@@ -82,11 +82,51 @@ func run() -> void:
 	weather.configure("cryo", false, false)
 	var space := await snapshot("")
 	check(different(bare, space) == 0, "Particles clear immediately on the transition to space")
+	await verify_weather_banks(camera, weather, bare)
 	await verify_ground_motion(scene, camera)
 	await verify_water_reflection(scene, camera)
 	scene.free()
 	print("SURFACE_WEATHER_RENDER_FAILURES=", failures)
 	quit(failures)
+
+func verify_weather_banks(camera: Camera3D, weather: SurfaceWeather, bare: Image) -> void:
+	# Roll the aircraft with simulation time frozen. Rotating a square crop
+	# back by a quarter turn should reveal the original particles, including
+	# their positions and streak angles, against the empty background.
+	var tier := VectorArt.graphics_quality
+	var side := mini(bare.get_width(), bare.get_height())
+	var area := Rect2i((bare.get_size() - Vector2i(side, side)) / 2, Vector2i(side, side))
+	var empty := bare.get_region(area)
+	var kinds := {}
+	for sector: String in SectorCatalog.AVAILABLE:
+		VectorArt.set_graphics_quality(1)
+		weather.configure(sector, true, false)
+		var medium := weather.multimesh.visible_instance_count
+		VectorArt.set_graphics_quality(2)
+		weather.configure(sector, true, false)
+		kinds[weather.weather_material.get_shader_parameter("kind")] = true
+		check(medium > 0 and medium < weather.multimesh.visible_instance_count,
+			sector + " increases particle density on High")
+		weather.advance(2.6)
+		var level := (await snapshot("weather-" + sector + ".png")).get_region(area)
+		camera.rotate_object_local(Vector3.FORWARD, PI * 0.5)
+		var banked := (await snapshot("")).get_region(area)
+		banked.rotate_90(CLOCKWISE)
+		camera.rotation = Vector3.ZERO
+		var energy := different(level, empty)
+		var error := different(level, banked)
+		check(energy > 20 and error * 5 < energy,
+			"%s particles stay level outside the rolling cockpit (%d changes in %d channels)" % [sector, error, energy])
+		weather.advance(0.18)
+		var moving := (await snapshot("")).get_region(area)
+		check(different(level, moving) > energy / 2, sector + " airborne field advances with simulation time")
+		weather.configure(sector, true, true)
+		var age := weather.age
+		weather.advance(1.0)
+		check(not weather.visible and weather.multimesh.visible_instance_count == 0 and weather.age == age,
+			sector + " reduced effects stop particles and simulation")
+	check(kinds.size() == SectorCatalog.AVAILABLE.size(), "All six sectors use distinct particle profiles")
+	VectorArt.set_graphics_quality(tier)
 
 func verify_population(game: Node3D, sector: String) -> void:
 	var buildings := {}
@@ -141,6 +181,9 @@ func verify_ground_motion(scene: Node3D, camera: Camera3D) -> void:
 	scene.add_child(floor_tile)
 	for sector: String in ["ignis", "cryo", "vespera", "xylo", "kharon"]:
 		floor_tile.material_override = GroundArt.materials[sector]
+		var swatch: Texture2D = GroundArt.materials[sector].get_shader_parameter("swatch")
+		check(swatch != null and swatch.resource_path.ends_with(sector + "_surface.png")
+			and swatch.get_image().has_mipmaps(), sector + " samples the mipmapped land swatch")
 		for reduced in [false, true]:
 			RenderingServer.global_shader_parameter_set("ground_motion", 0.0 if reduced else 1.0)
 			RenderingServer.global_shader_parameter_set("ground_time", 3.25)
@@ -150,6 +193,13 @@ func verify_ground_motion(scene: Node3D, camera: Camera3D) -> void:
 			var changed := different(first, second)
 			check(changed == 0 if reduced else changed > 100,
 				"%s terrain motion with reduced effects %s (%d changed channel samples)" % [sector, reduced, changed])
+		var key := Vector3(-0.46, 0.81, 0.36)
+		RenderingServer.global_shader_parameter_set("sector_key", key)
+		RenderingServer.global_shader_parameter_set("sector_ambient", Vector3.ONE)
+		var midday := await snapshot("")
+		RenderingServer.global_shader_parameter_set("sector_key", Vector3(0.97, 0.12, 0.23))
+		check(different(midday, await snapshot("")) > 1000, sector + " terrain responds to the current sun angle")
+		RenderingServer.global_shader_parameter_set("sector_key", key)
 		if sector in ["ignis", "vespera"]:
 			# Molten seams and reflected city lamps have their own light at midnight.
 			RenderingServer.global_shader_parameter_set("sector_ambient", Vector3.ZERO)

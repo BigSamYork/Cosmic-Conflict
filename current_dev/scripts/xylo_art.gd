@@ -243,12 +243,46 @@ static func horizon() -> Node3D:
 	var batch := GeometryBatch.new()
 	batch.surface(PackedVector3Array([Vector3(-20000, -12, -20000), Vector3(20000, -12, -20000), Vector3(20000, -12, 20000), Vector3(-20000, -12, 20000)]), PackedInt32Array([0, 1, 2, 0, 2, 3]), Color("#10281e"))
 	var model := batch.build()
-	for stretch in range(8):
-		var crowns: Array[Transform3D] = []
-		for j in range(5):
-			var i := stretch * 5 + j
-			var side := -1.0 if i % 2 == 0 else 1.0
-			var at := Vector3(side * (220 + i % 3 * 70), -12, -i * 160)
-			crowns.append(GroundArt.placement(at, Vector3(3.7, 3.4 + 0.42 * (i % 4), 3.7), i * 0.7))
-		GroundArt.add_landmarks(model, "vista_xylo" if stretch % 3 else "landmark_xylo", crowns)
+	# A high crown breaks through the mist first. Clumps of younger trees
+	# share the same bank and show through the gaps as the pilot rolls.
+	var grove := RandomNumberGenerator.new()
+	grove.seed = 0x58594c4f
+	var trunks := PackedVector3Array()
+	for stretch in 9:
+		var canopy: Array[Transform3D] = []
+		var caps: Array[Transform3D] = []
+		for side: float in [-1.0, 1.0]:
+			for stand in 3:
+				var travel := stretch * 792.0 + stand * 264.0 - 240.0 + grove.randf_range(-71, 71)
+				var depth := grove.randf_range(214.0, 382.0)
+				var height := grove.randf_range(2.53, 4.19)
+				var count := grove.randi_range(3, 5)
+				var direction := grove.randf() * TAU
+				for tree in count:
+					var rise := 1.0 if tree == 0 else grove.randf_range(0.53, 1.01)
+					var reach := 0.0 if tree == 0 else grove.randf_range(49.0, 96.0)
+					var x := maxf(depth + reach * cos(direction), 197.0)
+					var row := travel + reach * sin(direction)
+					if side > 0.0:
+						x = maxf(x, GroundRoute.lateral_offset(row) + 144.0)
+					var at := Vector3(FlightState.rail_point(row).x + x * side, -12.0, -row)
+					direction += 2.4
+					var radius := height * rise * grove.randf_range(1.16, 1.58)
+					var size := Vector3(radius, height * rise, radius)
+					var pose := GroundArt.placement(at, size, grove.randf() * TAU)
+					if not _open_ground(trunks, at):
+						continue
+					trunks.append(at)
+					if tree != 1:
+						canopy.append(pose)
+					else:
+						caps.append(pose)
+		GroundArt.add_landmarks(model, "landmark_xylo", canopy)
+		GroundArt.add_landmarks(model, "vista_xylo", caps)
 	return VectorArt.remember_model("xylo_horizon", model)
+
+static func _open_ground(trunks: PackedVector3Array, at: Vector3) -> bool:
+	for p in trunks:
+		if p.distance_squared_to(at) < 32.0 * 32.0:
+			return false
+	return true

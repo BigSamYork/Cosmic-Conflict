@@ -35,18 +35,7 @@ static func traffic_pod() -> Node3D:
 static func gate_emitter() -> Node3D:
 	return FleetArt.model("gate_projector", "ground")
 
-static func _guideway(batch: GeometryBatch, start: Vector3, end: Vector3) -> void:
-	var edge := Vector3.RIGHT * 1.8
-	batch.surface(PackedVector3Array([start - edge, start + edge, end + edge, end - edge]), PackedInt32Array([0, 1, 2, 0, 2, 3]), HULL)
-	batch.line(start - edge, end - edge, SIGNAL.darkened(0.25))
-	batch.line(start + edge, end + edge, NEON)
-
-static func _branch_track(travel: float, offset: float, side: float) -> Vector3:
-	# Split from the lower pair of tracks and duck under the through line.
-	var dip := smoothstep(0, 24, offset)
-	var point := floor_point(offset + side * (23 - 5 * dip), travel)
-	point.y = 32 - 3 * dip
-	return point
+const Viaduct := preload("res://scripts/vespera_viaduct.gd")
 
 static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 	branching = branching and start + VectorArt.CHUNK_LENGTH > GroundRoute.FORK and start < GroundRoute.REJOIN
@@ -54,7 +43,7 @@ static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 	var cached: Node3D = VectorArt.cached_model(key)
 	if cached != null:
 		return cached
-	var batch := GeometryBatch.new()
+	var viaduct := Viaduct.new()
 	var terrain := GeometryBatch.new()
 	var scenery: Array[Transform3D] = []
 	var district := RandomNumberGenerator.new()
@@ -75,18 +64,12 @@ static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 				b.x += offset
 				c.x += next_offset
 			terrain.surface(PackedVector3Array([a, b, c, d]), PackedInt32Array([0, 1, 2, 0, 2, 3]), Color.WHITE)
-		for side in [-1.0, 1.0]:
-			for lane in range(2):
-				var x: float = side * (23 + lane * 4)
-				var lift := Vector3.UP * (33 + lane * 4)
-				_guideway(batch, floor_point(x, travel) + lift, floor_point(x, travel + 16) + lift)
-			if offset > 0 or next_offset > 0:
-				_guideway(batch, _branch_track(travel, offset, side), _branch_track(travel + 16, next_offset, side))
+		viaduct.tracks(travel, offset, next_offset)
 	for row in range(3):
 		for side in [-1.0, 1.0]:
 			for tier in range(3):
-				var travel: float = start + 20 + row * 42 + district.randf_range(-10.0, 10.0)
-				var x: float = side * (43 + tier * 40 + district.randf_range(0.0, 16.0))
+				var travel: float = start + 24 + row * 40 + district.randf_range(-3.0, 3.0)
+				var x: float = side * (49 + tier * 40 + district.randf_range(0.0, 13.0))
 				if branching and absf(x - GroundRoute.lateral_offset(travel)) < 36:
 					continue
 				if tier == 0 and district.randf() < 0.23:
@@ -94,12 +77,12 @@ static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 				var at: Vector3 = floor_point(x, travel)
 				var height := district.randf_range(38.0, 134.0) + tier * 8.0
 				scenery.append(GroundArt.placement(at, Vector3(district.randf_range(0.81, 1.15), height / 60, 1), PI if side < 0 else 0.0))
-	if district.randf() < 0.28:
-		var center: Vector3 = FlightState.rail_point(start + 64)
-		batch.box(Vector3(center.x, 53, center.z), Vector3(162, 2.0, 12), SIGNAL, HULL)
-		batch.truss(Vector3(center.x - 81, 58, center.z), Vector3(center.x + 81, 58, center.z), 5, NEON, 18)
-		for side in [-1.0, 1.0]:
-			batch.line(Vector3(center.x - 81, 54.2, center.z + side * 3), Vector3(center.x + 81, 54.2, center.z + side * 3), SIGNAL)
+	# Leave the descent and climb-out open above the centre line.
+	var crossing := district.randf() < 0.28 and start >= 0.0 and start <= GroundRoute.REJOIN
+	for station in 2:
+		var travel := start + station * 64.0
+		var offset := GroundRoute.lateral_offset(travel) if branching else 0.0
+		viaduct.support(travel, offset, station == 1 and crossing)
 	if branching:
 		# Continue the skyline where the fork leaves the main district.
 		# Use the same instanced towers, outside even the widest steering arc.
@@ -108,11 +91,20 @@ static func terrain_chunk(start: float, branching: bool = false) -> Node3D:
 			var offset := GroundRoute.lateral_offset(travel)
 			if offset < 80:
 				continue
-			var at := floor_point(offset + 90 + (row % 2) * 15, travel)
+			var at := floor_point(offset + 102 + (row % 2) * 21, travel)
 			var scale_y := district.randf_range(0.95, 2.6)
 			scenery.append(GroundArt.placement(at, Vector3(1.05, scale_y, 1)))
-	var chunk := GroundArt.finish_chunk(batch.build(), terrain, scenery, "vespera", start, branching)
-	GroundArt.TerrainContact.new().build(chunk, "vespera", branching)
+	# Reserve a service street either side of each transverse girder. A
+	# building set back behind its bearing can still face this street.
+	scenery = scenery.filter(func(pose: Transform3D) -> bool:
+		var station := snappedf(-pose.origin.z, 64.0)
+		if absf(-pose.origin.z - station) >= 20.0:
+			return true
+		var x := pose.origin.x - FlightState.rail_point(station).x
+		return x < -100.0 or x > 100.0 + GroundRoute.lateral_offset(station))
+	var chunk := GroundArt.finish_chunk(viaduct.build(), terrain, scenery, "vespera", start, branching)
+	Viaduct.plantings(chunk)
+	GroundArt.TerrainContact.new().build(chunk, "vespera", branching, viaduct.bearings)
 	return VectorArt.remember_model(key, chunk) if start < VectorArt.TERRAIN_CACHE_CHUNKS * VectorArt.CHUNK_LENGTH else chunk
 
 static func floor_point(x: float, travel: float) -> Vector3:
@@ -125,13 +117,48 @@ static func horizon() -> Node3D:
 	var batch := GeometryBatch.new()
 	batch.surface(PackedVector3Array([Vector3(-20000, -12, -20000), Vector3(20000, -12, -20000), Vector3(20000, -12, 20000), Vector3(-20000, -12, 20000)]), PackedInt32Array([0, 1, 2, 0, 2, 3]), Color("#100e20"))
 	var model := batch.build()
-	for stretch in range(10):
-		var skyline: Array[Transform3D] = []
-		for side in [-1.0, 1.0]:
-			for j in range(5):
-				var i := stretch * 5 + j
-				var height := 100.0 + (i * 37) % 210
-				var at := Vector3(side * (260 + (i % 3) * 55), -12, 300 - i * 170)
-				skyline.append(GroundArt.placement(at, Vector3(3, height / 54, 3.6), side * (i % 3) * 0.25))
-		GroundArt.add_landmarks(model, "landmark_vespera" if stretch % 2 else "vista_vespera", skyline)
+	var district := RandomNumberGenerator.new()
+	district.seed = 0x5649535441
+	var lots: Array[AABB] = []
+	var tower_bounds := FleetArt.mesh_for("landmark_vespera", "ground").get_aabb()
+	var block_bounds := FleetArt.mesh_for("vista_vespera", "ground").get_aabb()
+	# Reserve separate avenues for the two shores of the route. Towers
+	# around an interchange share a prevailing height, with shorter wings
+	# in front and occasional gaps to the next district through the rain.
+	for stretch in 10:
+		var blocks: Array[Transform3D] = []
+		var spires: Array[Transform3D] = []
+		for side: float in [-1.0, 1.0]:
+			for group in 3:
+				var travel := stretch * 800.0 - 257.0 + group * 266.0 + district.randf_range(-48.0, 48.0)
+				var depth := district.randf_range(252.0, 428.0)
+				var height := district.randf_range(2.65, 5.35)
+				var angle := district.randf_range(-0.29, 0.29)
+				var count := district.randi_range(2, 3)
+				for tower in count:
+					var middle := tower == 0
+					var row := travel + (0.0 if middle else ((85.0 if tower == 1 else -85.0) + district.randf_range(-7, 7)))
+					var x := depth - (0.0 if middle else district.randf_range(-31.0, 85.0))
+					var setback := GroundRoute.lateral_offset(row) + 173.0 if side > 0.0 else 0.0
+					x = maxf(x, maxf(207.0, setback))
+					var at := Vector3(FlightState.rail_point(row).x + side * x, -12.0, -row)
+					var y := height * (1.0 if middle else district.randf_range(0.36, 0.81))
+					var size := Vector3(district.randf_range(1.78, 3.71), y, district.randf_range(1.76, 3.05))
+					var pose := GroundArt.placement(at, size, angle + side * (PI * 0.5 if tower == 1 else 0.0))
+					var tall := middle or district.randf() < 0.25
+					var lot := (pose * (tower_bounds if tall else block_bounds)).grow(2.0)
+					# Groups can meet across district edges. Keep a real gap
+					# between exterior walls, even after turning a wing.
+					if lots.any(func(other: AABB) -> bool: return lot.intersects(other)):
+						pose.origin.x += side * 94.0
+						lot.position.x += side * 94.0
+						if lots.any(func(other: AABB) -> bool: return lot.intersects(other)):
+							continue
+					lots.append(lot)
+					if tall:
+						spires.append(pose)
+					else:
+						blocks.append(pose)
+		GroundArt.add_landmarks(model, "landmark_vespera", spires)
+		GroundArt.add_landmarks(model, "vista_vespera", blocks)
 	return VectorArt.remember_model("vespera_horizon", model)

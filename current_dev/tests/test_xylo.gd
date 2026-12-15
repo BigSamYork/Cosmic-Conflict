@@ -137,6 +137,24 @@ func verify_guardian() -> void:
 	var guardian := PirateSkirmisher.new()
 	guardian.biological = true
 	root.add_child(guardian)
+	var heavy := EnemyFighter.new()
+	heavy.sector = "xylo"
+	heavy.dogfight = true
+	heavy.heavy = true
+	heavy.velocity = Vector3(6, 0, -10)
+	root.add_child(heavy)
+	heavy.advance(0.25, Vector3.ZERO, Vector3.ZERO)
+	var body := heavy.get_child(0) as Node3D
+	var head_axis := body.global_basis.z.normalized()
+	check(head_axis.dot(heavy.velocity.normalized()) > 0.999,
+		"The dogfight guardian banks and advances head first")
+	var face := body.get_child(0) as MeshInstance3D
+	var envelope := body.transform * face.mesh.get_aabb()
+	check(heavy.shield_bounds.is_equal_approx(envelope) and heavy.shield_blocks(heavy.global_position + head_axis * 20),
+		"The directional field covers the turned guardian")
+	check(heavy.to_local(heavy.laser_port()).z < 0,
+		"The guardian's forward flash follows its head through the turn")
+	heavy.queue_free()
 	var shots: Array[int] = [0]
 	guardian.missile_requested.connect(func(_at: Vector3, _direction: Vector3) -> void: shots[0] += 1)
 	guardian.advance(3, Vector3(0, 0, 50), Vector3.ZERO)

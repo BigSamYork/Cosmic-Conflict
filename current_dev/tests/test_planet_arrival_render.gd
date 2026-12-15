@@ -193,7 +193,13 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 	reach(game, "hyperspace", LaunchApproach.HYPERSPACE_DURATION * 0.5)
 	check(not game.launch_approach.planet.visible and game.launch_approach.streaks.visible and not game.launch_approach.plasma.visible,
 		"Hyperspace clears the atmospheric entry effects")
-	await game._capture(destination + "-departure-hyperspace.png")
+	var transit := await image(destination + "-departure-hyperspace.png")
+	game.launch_approach.streaks.hide()
+	var clear := await image("")
+	check(changed_pixels(transit, clear, Rect2i(310, 340, 1300, 315)) > 300 and
+		changed_pixels(transit, clear, Rect2i(928, 508, 64, 64)) < 25,
+		destination + " transit has visible streaks outside the sight")
+	game.launch_approach.streaks.show()
 	reach(game, "planet_descent", 0.5)
 	await game._capture(destination + "-planet-reveal-start.png")
 	reach(game, "planet_descent", 2.5)
@@ -212,13 +218,18 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 		destination + " atmosphere scatters light in the native arrival frame")
 	var alignment_checked: bool = false
 	var plasma_checked := false
-	for fraction in [0.25, 0.44, 0.56, 0.69, 0.75, 0.81, 0.875, 0.97]:
+	for fraction in [0.25, 0.44, 0.56, 0.69, 0.70, 0.75, 0.81, 0.875, 0.97]:
 		var moment: float = FlightDirector.DESCENT_DURATION * fraction
+		if fraction == 0.97:
+			await verify_surface_materials(game, destination)
 		reach(game, "planet_descent", moment)
 		var height: float = (game.director.ground_course.affine_inverse() * game.camera.global_position).y
 		var reveal: float = game.launch_approach.terrain_reveal(game.camera.global_transform)
 		print("ARRIVAL_GEOMETRY sector=%s seconds=%.2f height=%.2f terrain=%.3f curvature=%.3f" % [destination, game.sequence_time, height, reveal, game.launch_approach.curvature])
 		await game._capture("%s-descent-%04d.png" % [destination, roundi(moment * 10)])
+		if fraction == 0.70:
+			check(approach.cloud.visible and float(approach.cloud_material.get_shader_parameter("density")) > 0.99,
+				destination + " cloud core covers the change from orbital to local geometry")
 		if not plasma_checked and approach.plasma.visible and float(approach.plasma_material.get_shader_parameter("heat")) > 0.4:
 			var hot := await image("")
 			approach.plasma.hide()
@@ -233,7 +244,7 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 			await verify_curved_silhouette(game, destination)
 			alignment_checked = true
 	check(alignment_checked, "The %s approach includes a visibly curved terrain reveal before leveling into the canyon" % destination)
-	check(plasma_checked and not approach.plasma.visible and not approach.atmosphere.visible,
+	check(plasma_checked and not approach.plasma.visible and not approach.atmosphere.visible and not approach.cloud.visible,
 		destination + " entry heating ends before the surface handoff")
 	# The comparison spans render frames. Hold the installations' running lights
 	# steady so only the globe's visibility changes between the two captures.
@@ -253,6 +264,32 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 	check(environment.fog_enabled and density > 0.0 and is_equal_approx(density, environment.fog_density)
 		and tint.is_equal_approx(environment.fog_light_color), destination + " descent and flight meet without a fog jump")
 	await game._capture(destination + "-planet-ground-active.png")
+
+func verify_surface_materials(game: Node3D, destination: String) -> void:
+	# Compare at one fixed camera pose and wave phase. A ship moving even
+	# one step forward would conceal a snap in the finish or water shading.
+	reach(game, "planet_descent", 10.42)
+	var approach: LaunchApproach = game.launch_approach
+	check(not approach.ground_sources.is_empty() and approach.curvature < 0.01,
+		destination + " material comparison starts just before the automatic handoff")
+	var pulse: float = FleetArt.hull_material.get_shader_parameter("pulse_strength")
+	FleetArt.set_pulse_strength(0.0)
+	for material: ShaderMaterial in approach.ground_shaders:
+		material.set_shader_parameter("arrival_curvature", 0.0)
+		if material.shader == FleetArt.hull_material.shader or material.shader == FleetArt.scenery.shader:
+			material.set_shader_parameter("pulse_strength", 0.0)
+	var landing := await image(destination + "-terrain-landing.png")
+	approach.restore_ground()
+	var active := await image(destination + "-terrain-active.png")
+	FleetArt.set_pulse_strength(pulse)
+	var changed := 0
+	# Allow for isolated animated lights, vegetation and remote silhouette edges.
+	for y in range(230, 680, 2):
+		for x in range(220, 1700, 2):
+			var delta := active.get_pixel(x, y) - landing.get_pixel(x, y)
+			if maxf(absf(delta.r), maxf(absf(delta.g), absf(delta.b))) > 0.04:
+				changed += 1
+	check(changed < 1665, "%s terrain and structures match in over 99%% of samples (%d changes)" % [destination, changed])
 
 func verify_curved_silhouette(game: Node3D, destination: String) -> void:
 	# Measure geometry under constant illumination. Sortie lighting can be

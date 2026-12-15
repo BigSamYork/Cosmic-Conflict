@@ -7,6 +7,7 @@ signal rock_shattered(rock: Asteroid)
 signal encounter_notice(text: String)
 signal sound_requested(id: String)
 signal laser_requested(fighter: EnemyFighter)
+const RescueConvoy := preload("res://scripts/rescue_convoy.gd")
 const CrossingRock := preload("res://scripts/crossing_rock.gd")
 const CreditHoops := preload("res://scripts/credit_hoops.gd")
 # Travel and lateral offset in metres. Each crossing lies midway between rows.
@@ -29,6 +30,7 @@ var next_meteor := false
 var nurse_clock := 0.0
 var targets: Array[RangeTarget] = []
 var boss: BossEncounter
+var convoy: RescueConvoy
 var phase: String = ""
 var sector: String = "ignis"
 var health_scale: float = 1.0
@@ -51,6 +53,13 @@ var visual_time: float = 0.0
 var drone_clock: float = 3.0
 var carrier_drones: Array[EnemyFighter] = []
 var drone_launches: int = 0
+
+func ensure_convoy() -> RescueConvoy:
+	if convoy == null:
+		convoy = RescueConvoy.new()
+		add_child(convoy)
+		convoy.configure(sector)
+	return convoy
 
 func build(next_phase: String, entry: Transform3D = Transform3D.IDENTITY, destination: String = "ignis", arrival: PackedVector3Array = PackedVector3Array()) -> void:
 	phase = next_phase

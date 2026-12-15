@@ -19,10 +19,11 @@ void vertex() {
 }
 
 void fragment() {
-	// Large overlapping terrain batches cannot be reliably sorted by their center.
-	// Fade their coverage while retaining the depth of the nearest surface.
-	float coverage = base_color.a * (use_vertex_color ? COLOR.a : 1.0) * effect_opacity;
-	if (coverage < 1.0 && coverage <= arrival_coverage_sample(FRAGCOORD.xy)) { discard; }
+	// Resolve the depth of all opaque surfaces under the dense part of the
+	// cloud. Stippling the terrain itself turns the whole valley into noise.
+	if (effect_opacity <= 0.0) { discard; }
+	float alpha = base_color.a * (use_vertex_color ? COLOR.a : 1.0);
+	if (alpha < 1.0 && alpha <= arrival_coverage_sample(FRAGCOORD.xy)) { discard; }
 	NORMAL = faceforward(normalize(NORMAL), -VIEW, NORMAL);
 	if (use_swatch) {
 		vec3 eye = normalize(transpose(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX) * VIEW);
@@ -33,8 +34,8 @@ void fragment() {
 		ROUGHNESS = 1.0;
 		EMISSION = base_color.rgb * (use_vertex_color ? palette_to_output(COLOR.rgb) : vec3(1.0)) * sector_ambient;
 	}
-	float mist = arrival_mist(length(VERTEX), coverage);
+	float mist = arrival_mist(length(VERTEX), effect_opacity);
 	ALBEDO *= 1.0 - mist;
 	SPECULAR *= 1.0 - mist;
-	EMISSION = mix(EMISSION, arrival_haze.rgb * sector_ambient, mist);
+	EMISSION = mix(EMISSION, arrival_scatter(sector_ambient), mist);
 }

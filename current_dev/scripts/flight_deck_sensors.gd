@@ -31,6 +31,10 @@ func cycle_range() -> void:
 	range_index = (range_index + 1) % RANGES.size()
 
 func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], missiles: Array[EnemyMissile], pickups: Array[MineralPickup], supplies: Array, tracked: EnemyFighter, cursor: Vector2) -> void:
+	# The artificial horizon tracks each rendered bank. Contact scans stay at 10 Hz.
+	var up := pilot.global_basis.inverse() * Vector3.UP
+	horizon_bank = atan2(up.x, up.y)
+	below_horizon = clampf(up.z, -1, 1)
 	var now := state.elapsed
 	var fresh := flight_id != state.get_instance_id() or now < previous_time
 	var dt := now - previous_time
@@ -51,9 +55,6 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 	escape_side = 0.0
 	var obstacles: Array[RangeTarget] = []
 	lead_target = null
-	var up := pilot.global_basis.inverse() * Vector3.UP
-	horizon_bank = atan2(up.x, up.y)
-	below_horizon = clampf(up.z, -1, 1)
 	var next_positions: Dictionary[int, Vector3] = {}
 	var best_aim_error := INF
 	for target in targets:

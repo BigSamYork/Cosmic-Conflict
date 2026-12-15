@@ -66,6 +66,9 @@ func verify_turn(sector: String, fps: int) -> void:
 	if preview == null:
 		return
 	var prepared: BossEncounter = preview.boss
+	var convoy := preview.convoy
+	var join_start := convoy.global_position if convoy != null else Vector3.ZERO
+	check((convoy != null) == (sector in ["ignis", "cryo", "thalassa"]), "Only the three orbital relief flights join the intercept in " + sector)
 	var boss_pose: Transform3D = prepared.global_transform
 	var hull: float = game.flight.hull
 	var credits: int = game.campaign.credits
@@ -79,6 +82,8 @@ func verify_turn(sector: String, fps: int) -> void:
 	var max_step: float = 0
 	var max_turn: float = 0
 	var previous: Transform3D = start
+	var previous_escort := join_start
+	var longest_escort_step := 0.0
 	for _i in range(fps * 10):
 		if game.mode == game.Mode.FLIGHT:
 			break
@@ -92,6 +97,9 @@ func verify_turn(sector: String, fps: int) -> void:
 			check(game.hud.transit_seconds == 1 and camera_before.is_equal_approx(game.camera.global_transform) and prepared.visual_age == visual_time and prepared.global_transform.is_equal_approx(boss_pose) and (prepared.cloak == null or prepared.cloak.age == cloak_time), "Pause freezes the %s countdown, turn, boss appearance and cloak without advancing combat" % sector)
 			game.resume_flight()
 		game._physics_process(1.0 / fps)
+		if convoy != null:
+			longest_escort_step = maxf(longest_escort_step, convoy.global_position.distance_to(previous_escort))
+			previous_escort = convoy.global_position
 		var current: Transform3D = game.camera.global_transform
 		max_step = maxf(max_step, previous.origin.distance_to(current.origin))
 		max_turn = maxf(max_turn, previous.basis.get_rotation_quaternion().angle_to(current.basis.get_rotation_quaternion()))
@@ -99,6 +107,11 @@ func verify_turn(sector: String, fps: int) -> void:
 		if game.mode == game.Mode.TRANSITION and game.camera.is_position_in_frustum(prepared.core.aim_point()):
 			visible_frames += 1
 	check(game.mode == game.Mode.FLIGHT and game.campaign.phase == "orbit_boss" and game.boss == prepared and game.world == preview and game.mission_world == preview, "The %s handoff reuses the already-visible boss and world" % sector)
+	if convoy != null:
+		var expected: Transform3D = game.director.frame.translated_local(convoy.FORMATION)
+		check(game.rescue_convoy == convoy and convoy.global_transform.is_equal_approx(expected)
+			and convoy.global_position.distance_to(join_start) > 30.0 and longest_escort_step < (FlightState.SPEED + 0.1) / fps,
+			"%s relief flight joins without respawning or jumping at %d Hz" % [sector, fps])
 	check(visible_frames >= fps / 3 and start.basis.get_rotation_quaternion().angle_to(game.camera.global_basis.get_rotation_quaternion()) > 1.4, "A real quarter-turn brings %s into view during the one-second intercept" % sector)
 	check(max_step < 80.0 / fps and max_turn < 4.5 / fps and game.largest_phase_jump < 0.001 and game.largest_phase_turn < 0.002, "%s turning motion and activation remain continuous at %dHz (%.3fm / %.4frad)" % [sector, fps, max_step, max_turn])
 	check(prepared.global_transform.is_equal_approx(boss_pose) and prepared.age == 0 and is_equal_approx(prepared.visual_age, FlightDirector.BOSS_TURN_DURATION) and game.flight.elapsed == 0 and is_inf(game.flight.duration), "The %s preview animates without consuming pursuit time or relocating at activation" % sector)
@@ -114,41 +127,48 @@ func verify_turn(sector: String, fps: int) -> void:
 
 func verify_render(sector: String) -> void:
 	await prepare(sector)
-	var without: Image = await image("")
+	var without := await world_image("")
 	game._finish_phase()
 	var preview: MissionWorld = game.approaching_boss
 	var prepared: BossEncounter = preview.boss
-	var before: Image = await image(sector + "-turn-start.png")
+	var before := await world_image(sector + "-turn-start.png")
 	check(changed(without, before, Rect2i(180, 300, 1560, 460)) == 0, "%s preparation changes no forward-canopy pixels before the turn" % sector)
 	for moment in [0.25, 0.5, 0.75]:
 		while game.sequence_time < moment:
 			game._physics_process(1.0 / 60)
 		await image("%s-turn-%02d.png" % [sector, int(moment * 100)])
-	var with_boss: Image = await image("")
-	preview.hide()
-	var hidden: Image = await image("")
-	preview.show()
+	var with_boss := await world_image("")
+	prepared.hide()
+	var hidden := await world_image("")
+	prepared.show()
 	var visible: int = changed(with_boss, hidden, Rect2i(180, 290, 1560, 490))
 	check(visible > 250, "%s boss is genuinely rendered during the turn, not only present as a node (%d pixels)" % [sector, visible])
 	var remaining: float = game.director.transition_duration - game.director.transition_time
 	game.director.advance_transition(remaining)
 	prepared.advance_visuals(remaining)
 	game._update_camera()
+	var pose: Transform3D = prepared.global_transform
+	var visual_time: float = prepared.visual_age
+	var handoff_before := await world_image(sector + "-handoff-before.png")
+	game._enter_phase(true)
+	var handoff_after := await world_image(sector + "-handoff-after.png")
+	var pixels: int = changed(handoff_before, handoff_after, Rect2i(180, 290, 1560, 490))
+	check(pixels == 0 and game.boss == prepared and pose.is_equal_approx(prepared.global_transform) and visual_time == prepared.visual_age, "%s boss activation changes zero canopy pixels and preserves the exact pose/appearance (%d changes)" % [sector, pixels])
+	await image(sector + "-pursuit-active.png")
+
+func world_image(filename: String) -> Image:
+	# Phase activation re-enables the cockpit art and changes guidance.
+	# Isolate the same world view on both sides, including civilian traffic
+	# and world-space labels. Keep the original comparison area and tolerance.
 	var layers: Array[CanvasLayer] = []
 	for child in game.get_children():
 		if child is CanvasLayer and child.visible:
 			layers.append(child)
 			child.hide()
-	var pose: Transform3D = prepared.global_transform
-	var visual_time: float = prepared.visual_age
-	var handoff_before: Image = await image(sector + "-handoff-before.png")
-	game._enter_phase(true)
-	var handoff_after: Image = await image(sector + "-handoff-after.png")
-	var pixels: int = changed(handoff_before, handoff_after, Rect2i(180, 290, 1560, 490))
-	check(pixels == 0 and game.boss == prepared and pose.is_equal_approx(prepared.global_transform) and visual_time == prepared.visual_age, "%s boss activation changes zero canopy pixels and preserves the exact pose/appearance (%d changes)" % [sector, pixels])
+	var frame := await image(filename)
 	for layer in layers:
 		layer.show()
-	await image(sector + "-pursuit-active.png")
+	return frame
 
 func verify_cleanup() -> void:
 	await prepare("cryo")

@@ -13,6 +13,8 @@ var clinic_lamp: Node3D
 var cable: Node3D
 var outside := 0.0
 var sector := ""
+const FORMATION := Vector3(-20, 4, -69)
+const ORBIT_SECTORS := ["ignis", "cryo", "thalassa"]
 const ESCORT_OFFSET := Vector2(-1.8, 0.5)
 const ESCORT_RADIUS := 1.1
 const ESCORT_DURATION := 2.0
@@ -43,9 +45,20 @@ func configure(destination: String) -> void:
 	label = Tags.make(NAMES[sector])
 	add_child(label)
 
+func join_formation(finish: Transform3D, remaining: float) -> void:
+	# Follow a quarter circle into the escort lane. Radius is set by the
+	# turn duration and cruise speed so the tangent and velocity match
+	# the first frame of the active pursuit.
+	var rate := PI * 0.5 / FlightDirector.BOSS_TURN_DURATION
+	var angle := clampf(remaining * rate, 0.0, PI * 0.5)
+	var radius := FlightState.SPEED / rate
+	var offset := Vector3(1.0 - cos(angle), 0.0, sin(angle)) * radius
+	global_transform = finish.translated_local(FORMATION + offset).rotated_local(Vector3.UP, angle)
+	_identifier()
+
 func advance(delta: float, pilot: Transform3D, detour: bool) -> void:
 	outside = move_toward(outside, 1 if detour else 0, delta * 0.35)
-	global_transform = pilot.translated_local(Vector3(-20 - 26 * outside, 4 + 8 * outside, -69))
+	global_transform = pilot.translated_local(FORMATION + Vector3(-26, 8, 0) * outside)
 	label.text = "CLINIC BOAT / OUTSIDE PASSAGE" if detour and sector == "xylo" else NAMES[sector]
 	_identifier()
 

@@ -131,13 +131,16 @@ var shell: TriangleMesh
 var station: String
 var trim: SurfaceTool
 
-func surface(x: float, distance: float, fixed: float) -> float:
+func surface(x: float, distance: float, lift: float, fixed: float, upright: bool) -> Vector3:
 	if fixed > -1.0:
-		return fixed
-	var point := Vector3(x, 0.0, -distance)
-	var hit := shell.intersect_segment(point + Vector3.UP * 3.0, point + Vector3.DOWN * 1.6)
+		return Vector3(x, fixed + lift, -distance)
+	# Upright panels face the pilot from the inside of the tank saddle.
+	# Cast from the gap between the shells so we only hit the saddle.
+	var point := Vector3(0.088, x, -distance) if upright else Vector3(x, 3.0, -distance)
+	var axis := Vector3.LEFT if upright else Vector3.UP
+	var hit := shell.intersect_segment(point, point - axis * 4.6)
 	assert(not hit.is_empty(), "Unseated %s fitting at %s" % [station, point])
-	return hit.position.y
+	return hit.position + axis * lift
 
 func triangle(a: Vector3, b: Vector3, c: Vector3, paint: Color, finish: float) -> void:
 	var normal := (c - a).cross(b - a).normalized()
@@ -153,7 +156,8 @@ func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: Color, finish: 
 	triangle(a, b, c, paint, finish)
 	triangle(c, d, a, paint, finish)
 
-func panel(stations: Array, lift: float, pigment: String, bevel := 0.006, finish := 0.15, fixed := -2.0) -> void:
+func panel(stations: Array, lift: float, pigment: String, bevel := 0.006, finish := 0.15,
+		fixed := -2.0, upright := false) -> void:
 	# Each station is [lateral centre, distance forward, full width, optional lift factor].
 	# The short bevels on either side return into the sampled flight skin.
 	var paint := Color(pigment).srgb_to_linear()
@@ -171,12 +175,7 @@ func panel(stations: Array, lift: float, pigment: String, bevel := 0.006, finish
 			var edge := minf(w * 0.32, bevel)
 			var row := PackedVector3Array()
 			for dx in [-w, -w + edge, -w * 0.6, -w * 0.3, 0.0, w * 0.3, w * 0.6, w - edge, w]:
-				var height := surface(p.x + dx, p.y, fixed)
-				if absf(dx) >= w:
-					height -= 0.003
-				else:
-					height += rise
-				row.append(Vector3(p.x + dx, height, -p.y))
+				row.append(surface(p.x + dx, p.y, -0.003 if absf(dx) >= w else rise, fixed, upright))
 			rows.append(row)
 	for i in range(1, rows.size()):
 		var a := rows[i - 1]
@@ -189,7 +188,7 @@ func panel(stations: Array, lift: float, pigment: String, bevel := 0.006, finish
 		triangle(rows[0][0], rows[0][j], rows[0][j + 1], seal, 0.18)
 		triangle(rows[-1][0], rows[-1][j + 1], rows[-1][j], seal, 0.18)
 
-func fastener(x: float, distance: float, height: float, radius := 0.012) -> void:
+func fastener(x: float, distance: float, height: float, radius := 0.012, upright := false) -> void:
 	# Low countersunk lugs, with the socket kept below the bright lip.
 	var rings := [[1.0, -0.005], [1.0, 0.002], [0.71, 0.003], [0.43, 0.003], [0.34, 0.001], [0.0, 0.001]]
 	var colors := ["#28313c", "#3f4952", "#96a3ac", "#25282c", "#14191e"]
@@ -200,7 +199,7 @@ func fastener(x: float, distance: float, height: float, radius := 0.012) -> void
 		var row := PackedVector3Array()
 		for ring in rings:
 			var pos := Vector2(x + dx * ring[0], distance + dz * ring[0])
-			row.append(Vector3(pos.x, surface(pos.x, pos.y, -2.0) + height + ring[1], -pos.y))
+			row.append(surface(pos.x, pos.y, height + ring[1], -2.0, upright))
 		if previous.size() > 0:
 			for k in colors.size():
 				quad(previous[k], previous[k + 1], row[k + 1], row[k], Color(colors[k]).srgb_to_linear(), 0.29)
@@ -328,6 +327,13 @@ func bastion_deck() -> void:
 		fastener(2.39 * s, 1.218, 0.012, 0.027)
 
 func emergency_deck() -> void:
+	# Flush inspection cover on the inboard face of the tank saddle.
+	panel([[0.742, 0.763, 0.086], [0.738, 0.781, 0.119],
+			[0.692, 0.984, 0.119], [0.688, 1.002, 0.086]], 0.005, "#303942", 0.004, 0.18, -2.0, true)
+	panel([[0.741, 0.771, 0.076], [0.737, 0.788, 0.104],
+			[0.693, 0.977, 0.104], [0.689, 0.994, 0.076]], 0.008, "#9e9f97", 0.007, 0.29, -2.0, true)
+	fastener(0.736, 0.796, 0.008, 0.012, true)
+	fastener(0.694, 0.969, 0.008, 0.012, true)
 	panel([[-0.69, 0.65, 0.41], [-0.69, 1.19, 0.332],
 			[-0.69, 1.43, 0.24]], 0.008, "#a85f39")
 	panel([[-0.69, 0.95, 0.226], [-0.69, 1.13, 0.226],

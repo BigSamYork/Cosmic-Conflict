@@ -5,6 +5,7 @@ global uniform float ground_motion;
 global uniform float graphics_tier;
 render_mode cull_disabled, ambient_light_disabled;
 #include "sea_swell.gdshaderinc"
+#include "arrival_detail.gdshaderinc"
 
 varying vec3 leaf_normal;
 varying vec3 leaf_position;
@@ -33,6 +34,7 @@ void vertex() {
 		float edge = 1.0 - smoothstep(218.0, 288.0, abs(origin.x));
 		VERTEX += swell * (edge / max(0.01, INSTANCE_CUSTOM.w));
 	}
+	VERTEX = arrival_detail(VERTEX, MODEL_MATRIX);
 	leaf_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
@@ -72,4 +74,5 @@ void fragment() {
 	ALBEDO = pigment * 0.70;
 	ROUGHNESS = bark ? 0.91 : mix(0.73, flower ? 0.64 : 0.49, membrane);
 	SPECULAR = bark ? 0.08 : 0.21;
+	detail_haze(length(VERTEX), ALBEDO, EMISSION, SPECULAR);
 }

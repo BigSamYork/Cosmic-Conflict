@@ -159,7 +159,7 @@ def centre_pedestal(bridge, panels):
         bridge.rail("MFD sun hood", reflect(path, sign),
                     [(-7, 576), (-4, 572), (4, 572), (8, 578), (8, 618), (-11, 624)],
                     "hood", 2.5)
-        bridge.strip(reflect(path, sign), 1.68, 571.3, "frame", center=-3, bevel=.27)
+        bridge.strip(reflect(path, sign), 1.68, 571.3, "frame", center=-3, bevel=.27, name="Hood bead")
         x, _ = port(515, 0, sign)
         bridge.block(x, 715, 177, 260, 597, "blue", 2.5, 6.4, thick=84, name="Gauge cluster")
         annunciator(bridge, sign)

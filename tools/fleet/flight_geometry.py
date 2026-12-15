@@ -54,7 +54,7 @@ class Airframe(Skin):
             self.finishes[-2:] = ends or (self.finishes[k], self.finishes[-3])
 
     def loft(self, sections, color="paint", *, at=(0, 0, 0), profile=CHINE, axis="y",
-             caps=True, smooth=True, ends=None, joints=()):
+             caps=True, smooth=True, ends=None, joints=(), bow=None, stern=None):
         """(fore, half beam, half depth, rise, optional lateral shift).
 
         A joint folds the skin down to a narrow gasket at a section. The
@@ -104,7 +104,32 @@ class Airframe(Skin):
             return color if isinstance(color, str) else color[k]
 
         self.bands(rows, surface, reverse=axis == "y", caps=caps, smooth=smooth, ends=ends)
+        cap = len(self.faces) - 2
+        for k, closure in enumerate((stern, bow)):
+            if closure:
+                assert caps and axis == "y"
+                depth, face, lip = closure
+                self._end_plate(cap + k, depth if k == 0 else -depth, face, lip)
         return Surface(self, original, axis == "y")
+
+    def _end_plate(self, face, depth, panel, lip):
+        """Fold the original perimeter into a bevel, lip and recessed seal.
+
+        Depth is measured into the casting. Keep the finished end inside
+        the previous bounds, including the crease at the back of the lip.
+        """
+        ring = self.faces[face]
+        points = [self.vertices[v] for v in ring]
+        cx, cy, cz = (sum(values) / len(ring) for values in zip(*points))
+        for w, h, d, finish in ((.951, .911, .22, lip), (.878, .791, .22, "frame"),
+                                (.812, .691, .74, "seal"), (.767, .638, 1, lip)):
+            loop = tuple(range(len(self.vertices), len(self.vertices) + len(ring)))
+            self.vertices.extend((mix(cx, x, w), cy + depth * d, mix(cz, z, h)) for x, _, z in points)
+            for j in range(len(loop)):
+                self.face((ring[j - 1], ring[j], loop[j], loop[j - 1]), finish, False)
+            ring = loop
+        self.faces[face] = ring
+        self.finishes[face] = panel
 
     def block(self, at, half, color, inset=.16, rim=None):
         """Clipped corners and a shallow bevel around a service cover."""
@@ -122,7 +147,7 @@ class Airframe(Skin):
                          profile=ellipse(count), **opts)
 
     def fuselage(self, sections, *, at=(0, 0, 0), color="paint", trim="frame",
-                 stripe=(), bands=None, joints=(), profile=CHINE, ends=None):
+                 stripe=(), bands=None, joints=(), profile=CHINE, ends=None, bow=None, stern=None):
         """Ventral skids, painted chines and an unbroken dorsal pressure shell."""
         def skin(i, j):
             if bands and i in bands:
@@ -136,7 +161,8 @@ class Airframe(Skin):
                 return "alloy"
             return color
 
-        return self.loft(sections, skin, at=at, profile=profile, joints=joints, ends=ends)
+        return self.loft(sections, skin, at=at, profile=profile, joints=joints,
+                         ends=ends, bow=bow, stern=stern)
 
     def foil(self, side, stations, color="paint", *, edge="alloy", accent="stripe",
              root=0, tip=0, lamp=True, bands=None, fin=False, lens=(3, 4, 5)):
@@ -222,7 +248,7 @@ class Airframe(Skin):
                    reverse=False, smooth=smooth, ends=("frame", "frame"))
         return halves
 
-    def duct(self, mouth, size, *, color="paint", lip="alloy", lining="rubber"):
+    def duct(self, mouth, size, *, color="paint", lip="alloy", lining="rubber", vanes=0):
         """Blend a recessed, bevelled intake back into a shoulder."""
         w, length, h = size
         first = len(self.faces)
@@ -238,6 +264,11 @@ class Airframe(Skin):
                   profile=OCTAGON, ends=("frame", lining))
         if length < 0:
             self.faces[first:] = [face[::-1] for face in self.faces[first:]]
+        x, y, z = mouth
+        for i in range(vanes):
+            offset = (i - (vanes - 1) * .5) * 1.28 / vanes
+            self.block((x + w * offset, y - length * .236, z),
+                       (w * .155 / vanes, abs(length) * .116, h * .504), "frame", .31, "alloy")
 
     def cockpit(self, at, size, *, framed=True, faceted=False, panes=False, rake=0, sill=15):
         """Aft fairing, glazing, bridge ribs and sill share one mould line."""

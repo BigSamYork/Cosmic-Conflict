@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform sampler2D oil_tex : filter_linear_mipmap, repeat_disable;
 uniform float ripple_phase = 2.0;
+uniform vec2 incoming_drop = vec2(16.0, 0.06);
 uniform float pattern = 0.0;
 uniform vec3 station_point;
 uniform vec3 bridges;
@@ -49,6 +50,15 @@ void fragment() {
 	vec3 tint = 0.5 + 0.5 * cos(7.7 * film.g + 3.0 * fresnel + vec3(0.0, 2.09, 4.18));
 	vec3 oil = vec3(0.006, 0.010, 0.014) + reflection * (0.19 + 0.6 * fresnel);
 	oil += (0.012 + 0.052 * fresnel) * tint * film.b * (1.0 - film.r);
+	// The falling drop blocks the strip reflection just before contact.
+	if (incoming_drop.x < 1.2) {
+		vec3 center = vec3(-d.x, incoming_drop.x, -d.y);
+		float miss = length(center - ray * max(0.0, dot(center, ray)));
+		float blur = 0.007 + 0.038 * incoming_drop.x;
+		float reflected = 1.0 - smoothstep(incoming_drop.y - blur, incoming_drop.y + blur, miss);
+		float contact = exp(-12.0 * (incoming_drop.x - incoming_drop.y) - 110.0 * r * r);
+		oil *= (1.0 - 0.62 * reflected * (1.0 - smoothstep(0.1, 1.2, incoming_drop.x))) * (1.0 - 0.7 * contact);
+	}
 	ALBEDO = OUTPUT_IS_SRGB ? pow(oil, vec3(1.0 / 2.2)) : oil;
 	ALPHA = mask * (0.84 + 0.14 * film.r);
 }

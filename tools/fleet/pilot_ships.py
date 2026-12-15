@@ -18,7 +18,7 @@ def rook():
     s.cockpit((0, .74, .61), (.715, 1.08, .665), rake=-.23)
     s.grille((0, -1.53, .69), (.43, .63, .094), 7, slope=.10)
     cabin.cover((7.16, 8.55, 6.75, 9.25), h=.015, catches=True)
-    s.duct((0, 3.096, -.081), (.373, .242, .119), color="alloy")
+    s.duct((0, 3.096, -.081), (.373, .242, .119), color="alloy", vanes=4)
     # Flush aft pressure hatch, framed by the lip of the tail casting.
     s.loft([(-2.763, .334, .216, .032), (-2.76, .373, .252, .032),
             (-2.79, .402, .271, .032), (-2.79, .451, .304, .032),
@@ -43,14 +43,16 @@ def rook():
         pod.number((21.13, 21.52, 6.48, 4.65) if side > 0 else (21.52, 21.13, 13.52, 15.35), "14")
         # The upper casting carries the optional outer station. The aft slope
         # is exposed when the outer equipment is removed at the market.
-        s.loft([(-1.32, .12, .105, .55), (-.95, .28, .15, .61),
-                (-.73, .31, .155, .627), (.32, .32, .164, .618),
-                (.60, .28, .153, .59), (.94, .135, .085, .536)],
-               ["frame", "alloy", "paint", "paint", "alloy"],
-               at=(side * 2.42, 0, 0), joints=(2,))
-        s.loft([(-.47, .14, .17, .28), (-.13, .27, .21, .33),
-                (.89, .294, .22, .305), (1.57, .17, .12, .20)],
-               ["frame", "paint", "frame"], at=(side * .945, 0, 0))
+        rail = s.loft([(-1.32, .12, .105, .55), (-.95, .28, .15, .61),
+                       (-.73, .324, .155, .627), (.32, .334, .164, .618),
+                       (.60, .306, .153, .59), (.94, .135, .085, .536)],
+                      ["frame", "alloy", "paint", "undercoat", "alloy"], profile=OCTAGON,
+                      at=(side * 2.42, 0, 0), joints=(2, 3))
+        rail.cover((2.069, 2.963, 3.65, 6.35), "frame", .014, catches=True)
+        rail.stamp((1.25, 1.69, 3.52, 6.48), "stripe", .01)
+        s.loft([(-.47, .14, .17, .28), (-.13, .291, .237, .33),
+                (.89, .326, .255, .305), (1.25, .262, .211, .265), (1.57, .17, .12, .20)],
+               ["frame", "paint", "alloy", "frame"], at=(side * .945, 0, 0), profile=OCTAGON)
     return s
 
 
@@ -109,7 +111,10 @@ def titan():
                 (3.32, .998, .67, -.18), (4.09, .69, .45, -.28),
                 (4.55, .43, .26, -.32), (4.68, .35, .218, -.32)],
                bands={0: "frame", 10: "ceramic"}, stripe=(7, 8, 9), joints=(2, 4, 6, 9),
-               profile=OCTAGON)
+               profile=OCTAGON, bow=(.075, "frame", "alloy"))
+    # The navigation insert is captured inside the ceramic nose ferrule.
+    s.block((0, 4.615, -.32), (.183, .024, .072), "seal", .31, "steel")
+    s.block((-.051, 4.641, -.32), (.096, .012, .017), "steel")
     s.barrel((0, -3.25, .10), [(-.49, .29), (-.44, .37), (-.45, .42), (-.52, .49),
               (-.52, .55), (-.46, .57), (-.16, .61), (0, .66)],
              ["rubber", "frame", "steel", "alloy", "frame", "seal", "alloy"], count=32)
@@ -172,7 +177,12 @@ def bastion():
                 (-2.96, 2.09, .827, .05), (-1.7, 2.30, .882, .05),
                 (-.59, 2.17, .873, 0), (.29, 1.97, .65, -.05),
                 (.78, 1.81, .51, -.10), (.94, 1.67, .37, -.16)],
-               stripe=(3, 4), bands={0: "frame", 6: "alloy"}, joints=(2, 4))
+               stripe=(3, 4), bands={0: "frame", 6: "alloy"}, joints=(2, 4),
+               stern=(.143, "seal", "alloy"))
+    # A split bay door sits inside the after frame between the engines.
+    for side in SIDES:
+        s.block((side * .438, -3.753, -.05), (.413, .052, .252), "undercoat", .31, "frame")
+        s.block((side * .651, -3.81, -.05), (.068, .019, .097), "alloy", .28, "seal")
     s.loft([(-3.31, .591, .27, .748), (-2.7, 1.08, .45, .837),
             (-1.96, 1.41, .53, .884), (-.726, 1.59, .382, .75),
             (-.22, 1.47, .29, .592), (.43, 1.32, .20, .328)],
@@ -214,7 +224,10 @@ def emergency():
                 (-1.17, 1.56, .47, -.219), (-.44, 1.654, .492, -.193),
                 (.68, 1.522, .411, -.226), (1.57, 1.252, .322, -.265),
                 (1.993, .818, .246, -.297, -.179)],
-               color="alloy", bands={1: "frame", 4: "paint"}, joints=(2, 4))
+               color="alloy", bands={1: "frame", 4: "paint"}, joints=(2, 4),
+               bow=(.095, "frame", "alloy"))
+    s.block((.173, 1.925, -.296), (.19, .047, .085), "seal", .25, "alloy")
+    s.block((.173, 1.965, -.296), (.128, .014, .028), "ceramic")
     cabin = s.fuselage([(-1.89, .471, .46, .034), (-1.52, .704, .597, .066),
                 (-.69, .785, .627, .128), (.29, .764, .642, .091),
                 (1.13, .705, .573, .032), (1.89, .578, .405, -.033),
@@ -226,8 +239,22 @@ def emergency():
     cabin.number((1.81, 1.31, 11, 12.7), "06")
     cabin.cover((5.09, 5.75, 6.38, 9.62), "panel", .018, catches=True)
     base.cover((2.73, 3.75, -.65, 1.15), "undercoat", .018, slots=5)
-    s.duct((-.69, 2.499, -.103), (.304, .364, .149), color="paint")
-    s.duct((0, -2.247, -.295), (.55, -.30, .178), color="frame")
+    s.duct((-.69, 2.499, -.103), (.304, .364, .149), color="paint", vanes=3)
+    s.duct((0, -2.247, -.295), (.55, -.30, .178), color="frame", vanes=4)
+    # On the Skiff the two inner ledges bear on different structures.
+    # Wrap the port sill around the cockpit side and carry the starboard
+    # saddle across the tank seam, leaving the rescue cross unobscured.
+    seat = s.loft([(-.431, .116, .127, .339), (-.06, .265, .216, .397),
+                   (.198, .289, .246, .396), (.91, .263, .225, .371),
+                   (1.175, .235, .188, .294), (1.42, .136, .111, .19)],
+                  ["alloy", "paint", "paint", "undercoat", "frame"],
+                  at=(-1.19, 0, 0), profile=OCTAGON, joints=(3,))
+    seat.stamp((2.076, 2.911, 8.19, 10.1), "stripe", .011)
+    s.loft([(-.518, .071, .098, .669), (-.115, .197, .176, .738),
+            (.124, .214, .173, .768), (.73, .207, .17, .754),
+            (1.035, .174, .179, .683), (1.311, .092, .124, .571)],
+           ["alloy", "frame", "frame", "undercoat", "alloy"],
+           at=(.35, 0, 0), profile=OCTAGON, joints=(3,))
     # The straps follow the true radius at each end of the rescue tank.
     # The rescue mark is painted on the crown, within the same face grid.
     sections = [(-1.68, .092), (-1.63, .246), (-1.52, .407), (-1.33, .561),

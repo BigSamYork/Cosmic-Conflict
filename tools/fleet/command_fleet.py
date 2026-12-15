@@ -363,7 +363,8 @@ def escort():
                           (1.75, 3.574, 1.175, -.362), (3.559, 3.404, 1.15, -.375),
                           (5.638, 3.173, .984, -.355), (7.159, 2.833, .838, -.354),
                           (7.714, 2.529, .722, -.361)],
-                         stripe=(2, 3), bands={0: "frame", 7: "alloy"}, joints=(2, 3, 4, 5, 6))
+                         stripe=(2, 3), bands={0: "frame", 7: "alloy"}, joints=(2, 3, 4, 5, 6),
+                         stern=(.21, "undercoat", "frame"))
     # A flat recovery deck on the starboard side is free of masts, guns
     # and vertical fittings from the threshold back to the stern.
     s.block((1.273, -.471, .691), (1.349, 5.913, .289), "frame", rim="alloy")
@@ -392,7 +393,7 @@ def escort():
         carrier.cover((2.15, 2.85, edge - 1.75, edge + 1.49), h=.033, catches=True)
         carrier.cover((3.09, 3.92, edge - 1.47, edge + 1.47), "undercoat", .033, slots=7)
         carrier.cover((4.11, 4.9, edge - 1.47, edge + 1.47), h=.033, catches=True)
-        s.duct((side * 1.493, 7.918, -.303), (.735, .634, .413), color="panel")
+        s.duct((side * 1.493, 7.918, -.303), (.735, .634, .413), color="panel", vanes=4)
     carrier.cover((6.08, 6.827, 6.82, 9.18), h=.043, catches=True)
     carrier.cover((2.297, 3.753, 22.691, 25.309), "alloy", .049, slots=8)
     return s

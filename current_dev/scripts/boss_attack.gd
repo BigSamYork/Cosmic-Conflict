@@ -46,6 +46,7 @@ var fired_from: Vector3
 var previous_pilot: Vector3
 var struck := false
 var source_light: MeshInstance3D
+var charged_port := -1
 var surface_offset := 0.85
 var blind := false
 var emergency := false
@@ -71,6 +72,9 @@ func configure(sector: String, orbital: bool, stage: int, volley: int, source: B
 		surface_offset = FleetArt.mesh_for("boss_thermal_lens").get_aabb().end.z + 0.14
 	elif emitter is BossRadar:
 		surface_offset = 2.3
+	elif emitter is BossTurret and _beam():
+		# Regular volleys can cycle through other ports during the charge.
+		charged_port = emitter.launches
 	ignored_body = hull.get_rid()
 	clockwise = 1.0 if volley % 2 == 0 else -1.0
 	locked_lane = to_local(pilot)
@@ -144,9 +148,12 @@ func _offset(index: int, elapsed: float) -> Vector2:
 			return Vector2.ZERO if index == 0 else Vector2.RIGHT.rotated(index * PI * 0.5) * 4.6
 	return Vector2.ZERO
 
-func _axis(index: int, elapsed: float) -> Vector3:
+func _lane(index: int, elapsed: float) -> Vector3:
 	var offset := _offset(index, elapsed)
-	return fired_from.direction_to(locked_lane + Vector3(offset.x, offset.y, 0))
+	return locked_lane + Vector3(offset.x, offset.y, 0)
+
+func _axis(index: int, elapsed: float) -> Vector3:
+	return fired_from.direction_to(_lane(index, elapsed))
 
 func _pulse(index: int, time: float) -> Vector3:
 	var travel := maxf(time - _delay(index), 0) * PULSE_SPEED
@@ -168,9 +175,10 @@ func _illuminate_source(intensity: float) -> void:
 		source_light.position = to_local(face.to_global(Vector3.BACK * face.get_aabb().end.z))
 	elif emitter is BossTurret:
 		var gun := emitter as BossTurret
-		var aperture := Vector3((gun.launches % 3 - 1) * 2.0, -0.75 if gun.launches % 2 == 0 else 0.75, -4.0)
+		var port := charged_port if charged_port >= 0 else gun.launches
+		var aperture := Vector3((port % 3 - 1) * 2.0, -0.75 if port % 2 == 0 else 0.75, -4.0)
 		if gun.biological:
-			aperture = Vector3(-0.95 if gun.launches % 2 == 0 else 0.95, 0.05, -4.29)
+			aperture = Vector3(-0.95 if port % 2 == 0 else 0.95, 0.05, -4.29)
 		source_light.position = to_local(gun.barrel.to_global(aperture))
 	else:
 		source_light.position = fired_from + fired_from.direction_to(locked_lane) * surface_offset
@@ -189,6 +197,8 @@ func _draw_warning() -> void:
 		if pattern == Pattern.HELIX:
 			direction = fired_from.direction_to(_pulse(i, fired_from.distance_to(locked_lane) / PULSE_SPEED))
 		var far_end := fired_from + direction * maxf(1.0, fired_from.distance_to(locked_lane) * 0.89)
+		if _beam():
+			far_end = source_light.position.lerp(_lane(i, 0), 0.89)
 		Discharge.align(guide, source_light.position, far_end)
 		Discharge.drive(guide, age, 0.58 + progress * 0.42)
 
@@ -250,9 +260,11 @@ func advance(delta: float, pilot: Vector3, radius: float) -> bool:
 		if _beam():
 			var axis := _axis(i, finish)
 			var block := _cover(fired_from, fired_from + axis * RANGE)
-			var reach := RANGE if block.is_empty() else fired_from.distance_to(to_local(block.position))
-			shot.position = fired_from
-			shot.basis = Basis.looking_at(axis).scaled_local(Vector3(1, 1, maxf(0.001, reach)))
+			# Join the lit aperture to the same lane at pilot depth. Cover and
+			# hits still use the original centreline, including a blocked tip.
+			var start := source_light.position
+			var tip := start + start.direction_to(_lane(i, finish)) * RANGE if block.is_empty() else to_local(block.position)
+			Discharge.align(shot as MeshInstance3D, start, tip)
 			var gain := 0.72 if pattern == Pattern.PINCER else 1.0
 			Discharge.drive_beam(shot, finish, gain * (0.25 + 0.75 * envelope))
 		else:

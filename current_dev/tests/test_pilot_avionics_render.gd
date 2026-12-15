@@ -61,11 +61,70 @@ func run() -> void:
 	game.settings["reduced_effects"] = true
 	game._update_camera()
 	check(normal.y.dot(game.camera.global_basis.y) > 0.98 and game.flight.deflect_projectile(), "Reduced motion keeps the canopy level and preserves roll protection")
+	await check_instruments(game)
 	game.sound.stop_all()
 	game.queue_free()
 	await process_frame
 	print("PILOT_AVIONICS_RENDER_FAILURES=", failures)
 	quit(failures)
+
+func read_atlas(hud: FlightHUD, force: bool = true) -> Image:
+	hud.next_instrument_update = 0 if force else Time.get_ticks_usec() + 10000000
+	hud._process(0.0)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	return hud.instrument_viewport.get_texture().get_image()
+
+func check_instruments(game: Node) -> void:
+	var hud: FlightHUD = game.hud
+	var flight: FlightState = game.flight
+	flight.max_shields = 100
+	flight.shields = 47
+	flight.heat = 96
+	flight.radar_static_remaining = 0
+	hud.objective = "DODGE EGG SHIPS / GOLD CARGO / GUARDIANS RETALIATE IF ATTACKED"
+	hud.boss_warning = "MAGAZINE BROADSIDE / CLIMB OR DIVE"
+	hud.boss_fraction = 0.625
+	var traffic: Array[Dictionary] = []
+	for i in FlightDeckSensors.MAX_RETURNS:
+		var point := Vector2.from_angle(i * 2.4) * (1.0 - i * 0.025)
+		traffic.append({"point": point, "altitude": 30.0 if i % 2 else -35.0, "kind": &"objective", "selected": i == 7})
+	hud.radar_contacts = traffic
+	var image := await read_atlas(hud)
+	for name: String in CockpitInstruments.PANELS:
+		var cell := Rect2i(CockpitInstruments.PANELS[name].rect)
+		var used := image.get_region(cell).get_used_rect()
+		var bounds := Rect2i(Vector2i.ZERO, cell.size).grow(-2)
+		check(used.has_area() and bounds.encloses(used), "All illuminated pixels stay inside the " + name + " cell")
+	var objective_a := image.get_region(Rect2i(20, 29, 472, 17)).get_used_rect()
+	var objective_b := image.get_region(Rect2i(20, 51, 472, 17)).get_used_rect()
+	var notice := image.get_region(Rect2i(132, 78, 360, 23)).get_used_rect()
+	check(objective_a.size.x > 145 and objective_b.size.x > 145 and notice.size.x > 195,
+		"Two objective lines leave the alert clear at full traffic")
+	var shield := image.get_region(Rect2i(CockpitInstruments.PANELS.shield_gauges.rect))
+	var thermal := image.get_region(Rect2i(CockpitInstruments.PANELS.ammo_gauges.rect))
+	for i in 5:
+		var x := floori((i + 0.5) * 256 / 5.0)
+		check((shield.get_pixel(x, 24).g > 0.35) == (i < 2) and (shield.get_pixel(x, 85).g > 0.35) == (i < 3),
+			"Deflector gauge %d resolves a partial bank" % i)
+		check((thermal.get_pixel(x, 15).r > 0.5) == (i < 4) and thermal.get_pixel(x, 60).r > 0.35,
+			"Heat bank %d keeps its calibrated fill" % i)
+	var scope := Rect2i(CockpitInstruments.PANELS.radar.rect)
+	var contacts := image.get_region(scope).get_data()
+	flight.radar_static_remaining = 1.28
+	var masked := await read_atlas(hud, false)
+	hud.radar_contacts = []
+	var no_contacts := await read_atlas(hud)
+	var blackout := masked.get_region(scope).get_data()
+	check(blackout != contacts and blackout == no_contacts.get_region(scope).get_data(),
+		"Interference masks all contacts, including the selected return")
+	flight.radar_static_remaining = 0.0
+	hud.radar_contacts = traffic
+	var restored := await read_atlas(hud, false)
+	check(restored.get_region(scope).get_data() == contacts, "The first clear frame restores the selected return")
+	traffic[7].selected = false
+	var deselected := await read_atlas(hud)
+	check(contacts != deselected.get_region(scope).get_data(), "Selected return remains distinct on a full scope")
 
 func press(game: Node, action: StringName) -> void:
 	var event := InputEventAction.new()

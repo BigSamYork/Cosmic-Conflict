@@ -12,38 +12,57 @@ global uniform float ground_motion;
 #include "xylo_ground.gdshaderinc"
 #include "kharon_ground.gdshaderinc"
 
-vec3 ground_color(vec3 p, vec3 eye, out vec3 glow, out float finish) {
-    glow = vec3(0.0);
-    finish = 0.86;
-    vec2 wind = vec2(sin(p.z * 0.009 + p.x * 0.025), cos(p.x * 0.016 - p.z * 0.004));
-    vec3 slope = normalize(course_normal);
-    float close_detail = 1.0 - smoothstep(0.3, 2.8, length(fwidth(p.xz)));
-    vec4 deposit = texture(deposits_map, p.xz / 57.0 + wind * 0.07);
-    if (surface_id == 0) {
-        return ignis_ground(p, eye, slope, deposit, close_detail, ground_time, ground_motion, glow, finish);
-    } else if (surface_id == 1) {
-        return cryo_ground(p, eye, slope, deposit, close_detail, ground_time, ground_motion, finish);
-    }
-    // Two rotated projections and a broad deposit mask break up repeated tiles.
-    vec2 uv = p.xz / 26.0;
-    float deposits = 0.5 + 0.24 * sin(p.x * 0.031 + wind.y * 2.0) + 0.26 * sin(p.z * 0.013 + wind.x * 2.5);
-    vec3 primary = texture(swatch, uv + 0.16 * wind).rgb;
-    vec2 rotated = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * uv * 0.53;
-    vec3 secondary = texture(swatch, rotated + vec2(0.37, 0.81)).rgb;
+vec3 terrain_swatch(vec2 uv) {
+	vec3 sample_color = texture(swatch, uv).rgb;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-    primary = pow(primary, vec3(2.2));
-    secondary = pow(secondary, vec3(2.2));
+	sample_color = pow(sample_color, vec3(2.2));
 #endif
-    vec3 stone = mix(primary, secondary, smoothstep(0.15, 0.89, deposits) * 0.72);
-    stone *= mix(vec3(0.77, 0.81, 0.88), vec3(1.13, 1.08, 0.94), deposits);
-    float light = 0.61 + 0.43 * max(dot(slope, vec3(-0.40, 0.82, 0.41)), 0.0);
-    stone *= light;
-    if (surface_id == 2) {
-        stone = vespera_ground(stone, p, eye, slope, deposit, close_detail, ground_time, ground_motion, glow, finish);
-    } else if (surface_id == 3) {
-        stone = xylo_ground(stone, p, eye, slope, close_detail, ground_time, ground_motion, finish);
-    } else if (surface_id == 5) {
-        stone = kharon_ground(stone, p, eye, slope, deposit, close_detail, ground_time, ground_motion);
-    }
-    return stone;
+	return sample_color;
+}
+
+vec3 ground_color(vec3 p, vec3 eye, out vec3 glow, out float finish) {
+	glow = vec3(0.0);
+	finish = 0.86;
+	vec3 slope = normalize(course_normal);
+	float footprint = length(fwidth(p));
+	float detail = 1.0 - smoothstep(0.11, 1.9, footprint);
+
+	// Work in course metres across streamed boundaries. An independent
+	// rotated projection outlives the small grains in the mip chain.
+	vec4 deposit = texture(deposits_map, p.xz / 67.0 + p.y * vec2(0.003, -0.004));
+	vec4 broad = texture(deposits_map, p.zx * vec2(-0.0043, 0.0061) + vec2(0.31, 0.07));
+	float field = surface_id == 0 ? smoothstep(0.31, 0.76, broad.b) : broad.a;
+	vec2 warp = (broad.gb - 0.5) * 0.052;
+	float width = surface_id == 1 ? 37.0 : (surface_id == 0 ? 18.0 : 23.0);
+	vec3 uv = p / width;
+	vec2 rotated = mat2(vec2(0.873, 0.488), vec2(-0.488, 0.873)) * uv.xz;
+	vec3 primary = terrain_swatch(uv.xz + warp);
+	vec3 secondary = terrain_swatch(rotated * 0.428 + vec2(0.37, 0.81));
+	float blend = mix(0.21, 0.66, smoothstep(0.1, 0.93, field));
+	vec3 stone = mix(primary, secondary, mix(0.62, blend, detail));
+
+	// Canyon walls and steep ice banks cannot use a top-down projection.
+	// The low tier uses the same weights for the macro surface.
+	vec3 weights = max(abs(slope) - 0.13, vec3(0.0));
+	weights *= weights;
+	weights *= weights;
+	weights /= max(dot(weights, vec3(1.0)), 0.001);
+	if (surface_id < 2 || (surface_id == 5 && graphics_tier > 0.5)) {
+		vec3 wall = terrain_swatch(uv.zy + vec2(0.173, 0.84)) * weights.x
+			+ terrain_swatch(uv.xy + vec2(0.304, 0.29)) * weights.z;
+		stone = wall + stone * weights.y;
+	}
+	stone *= mix(vec3(0.86, 0.89, 0.94), vec3(1.08, 1.045, 0.98), field);
+	if (surface_id == 0) {
+		return ignis_ground(stone, p, eye, slope, weights, deposit, broad, detail, ground_time, ground_motion, glow, finish);
+	} else if (surface_id == 1) {
+		return cryo_ground(stone, p, eye, slope, weights, deposit, broad, detail, ground_time, ground_motion, finish);
+	} else if (surface_id == 2) {
+		return vespera_ground(stone, p, eye, slope, deposit, detail, ground_time, ground_motion, glow, finish);
+	} else if (surface_id == 3) {
+		return xylo_ground(stone, p, eye, slope, deposit, broad, detail, ground_time, ground_motion, finish);
+	} else if (surface_id == 5) {
+		return kharon_ground(stone, p, eye, slope, deposit, detail, ground_time, ground_motion, finish);
+	}
+	return stone;
 }

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled, ambient_light_disabled, depth_prepass_alpha;
+render_mode cull_disabled, ambient_light_disabled, depth_draw_opaque;
 #define ARRIVAL_FADE
 uniform float effect_opacity = 1.0;
 

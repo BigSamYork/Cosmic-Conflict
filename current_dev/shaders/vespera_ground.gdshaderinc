@@ -23,11 +23,16 @@ vec3 vespera_ground(vec3 stone, vec3 p, vec3 eye, vec3 slope, vec4 deposit, floa
     vec4 grit = texture(deposits_map, p.xz * 0.17);
     // Water collects in worn patches and runs off into slotted steel drains
     // directly under the near pair of guideways.
-    float hollow = 0.49 * coarse + 0.32 * deposit.a + 0.15 * grit.a
-        + 0.07 * smoothstep(2.0, 13.0, abs(lateral));
-    float pool = smoothstep(0.45, 0.58, hollow) * smoothstep(0.78, 0.97, slope.y);
-    float damp = smoothstep(0.30, 0.52, hollow);
-    vec3 asphalt = stone * vec3(0.79, 0.87, 0.98);
+    float exposed = smoothstep(0.023, 0.075, dot(stone, vec3(0.22, 0.67, 0.11)));
+    float hollow = 0.52 * coarse + 0.30 * deposit.a + 0.15 * grit.a
+        + 0.054 * smoothstep(2.0, 13.0, abs(lateral));
+    float lip = min(0.066, fwidth(hollow));
+    float pool = smoothstep(0.48 - lip, 0.606 + lip, hollow - 0.035 * exposed)
+        * smoothstep(0.78, 0.97, slope.y);
+    float damp = smoothstep(0.25, 0.52, hollow);
+    float chipped = smoothstep(0.54, 0.94, grit.b + exposed * 0.26) * detail;
+    pool *= 1.0 - 0.37 * chipped;
+    vec3 asphalt = stone * vec3(0.88, 0.92, 1.0);
     asphalt *= 1.0 - 0.36 * damp;
     float channel = abs(abs(lateral) - 21.2);
     float drain = (1.0 - smoothstep(0.54, 0.59 + min(footprint, 0.55), channel)) * detail;
@@ -35,7 +40,7 @@ vec3 vespera_ground(vec3 stone, vec3 p, vec3 eye, vec3 slope, vec4 deposit, floa
     slot = mix(slot, 0.31, smoothstep(0.10, 0.32, footprint));
     asphalt = mix(asphalt, vec3(0.075, 0.092, 0.115) * (0.64 + grit.b * 0.68) * (1.0 - slot * 0.94), drain);
     pool *= 1.0 - drain;
-    finish = mix(0.82 - 0.33 * damp - 0.17 * drain, 0.16, pool);
+    finish = mix(0.78 - 0.27 * damp + 0.10 * exposed - 0.17 * drain, 0.19 + 0.12 * chipped, pool);
     vec2 run = texture(deposits_map, p.xz * vec2(0.22, 0.055) + vec2(0.0, time * 0.029)).rg - 0.5;
     vec2 rings = vespera_drop(p.xz * 0.63, time, footprint * 0.63);
     rings += vespera_drop(p.zx * 0.92 + vec2(0.27, 0.51), time * 1.19, footprint * 0.92).yx * 0.58;
@@ -43,38 +48,47 @@ vec3 vespera_ground(vec3 stone, vec3 p, vec3 eye, vec3 slope, vec4 deposit, floa
     vec3 ray = reflect(-eye, normal);
     float fresnel = pow(1.0 - clamp(dot(eye, normal), 0.0, 1.0), 2.5);
     vec3 water = asphalt * 0.44 + mix(vec3(0.012, 0.020, 0.032), vec3(0.072, 0.092, 0.14), fresnel);
-    // Mirror the two illuminated edges of the elevated transit guideways.
-    // Intersect the reflected view ray with their real height and rail curve.
+    // A marker sits halfway along each sixteen-metre rail section. Trace
+    // the reflected ray to its actual height and inboard setback. Low
+    // grazing angles smear to the wet road's base colour, never a stripe.
     vec3 lights = vec3(0.0);
+    float bridge = 0.0;
+    float cutoff = smoothstep(0.084, 0.39, ray.y);
     for (int tier = 0; tier < 2; tier++) {
         float level = float(tier);
-        vec2 hit = p.xz + ray.xz * ((32.0 + 4.0 * level - p.y) / max(ray.y, 0.070));
+        vec2 hit = p.xz + ray.xz * ((31.80 + 4.0 * level - p.y) / max(ray.y, 0.078));
         float x = hit.x - 16.0 * sin(-hit.y * 0.0035);
-        float edge = x - sign(x) * (23.0 + level * 4.0);
-        float cyan = abs(edge + 1.8);
-        float pink = abs(edge - 1.8);
-        lights += vec3(0.072, 0.48, 0.59) / (1.0 + cyan * cyan * 0.92)
-            + vec3(0.47, 0.12, 0.38) / (1.0 + pink * pink * 0.97);
+        float rail = 23.0 + 4.0 * level;
+        float inset = mix(1.915, 1.400, level);
+        float centre = abs(x) - rail;
+        float edge = abs(centre + inset);
+        float dash = abs(mod(hit.y, 16.0) - 8.0);
+        float width = min(2.1, fwidth(hit.y) * 0.38) + (0.8 - 0.54 * pool);
+        float halo = 1.0 / (1.0 + edge * edge * (1.38 + 0.83 * pool));
+        float marker = 1.0 - smoothstep(0.51, 1.45 + width, dash);
+        vec3 lamp = mix(vec3(0.086, 0.27, 0.34), vec3(0.39, 0.167, 0.049), level);
+        lights += lamp * halo * marker * cutoff / (1.0 + width * 0.51);
+        bridge = max(bridge, (1.0 - smoothstep(1.02, 2.22 + width, abs(centre))) * cutoff);
     }
-    // The first row of towers breaks the sky into windows and dark alleys.
+    // Reflect broken ranks of cool glass and occupied rooms. Cross streets
+    // interrupt the row, and no light leaks through a guideway above it.
     float side = ray.x >= 0.0 ? 1.0 : -1.0;
-    float facade_distance = (52.0 - side * lateral) / max(abs(ray.x), 0.025);
-    vec2 facade = p.zy + ray.zy * clamp(facade_distance, 0.0, 350.0);
-    // Rough water stretches the colored windows into irregular vertical dashes.
-    // The texture's mip chain integrates subpixel lights at the far end of the street.
-    float windows = smoothstep(0.40, 0.77, texture(deposits_map, facade * vec2(0.039, 0.008)).a);
-    float block = 0.5 + 0.5 * sin(floor(facade.x * 0.031) * 19.71);
-    float facade_mask = smoothstep(3.0, 11.0, facade.y) * (1.0 - smoothstep(45.0 + 25.0 * block, 90.0, facade.y))
-        * (1.0 - smoothstep(170.0, 350.0, facade_distance));
-    // Resolve mullions and dark floors in the nearest mirrored facades,
-    // then average the light across the pixel footprint as the view flattens.
-    vec2 floors = facade * vec2(0.25, 0.22);
-    vec2 gap = smoothstep(vec2(0.05), vec2(0.22), abs(fract(floors) - 0.5));
+    float facade_distance = (51.0 - side * lateral) / max(abs(ray.x), 0.025);
+    vec2 facade = p.zy + ray.zy * clamp(facade_distance, 0.0, 310.0);
+    float windows = smoothstep(0.41, 0.77, texture(deposits_map, facade * vec2(0.038, 0.017)).a);
+    float block = 0.5 + 0.5 * sin(floor(facade.x * 0.024) * 19.71);
+    float street = abs(abs(mod(-facade.x, 128.0) - 64.0) - 40.0);
+    float row = 1.0 - smoothstep(9.0, 21.0, street);
+    float facade_mask = smoothstep(2.0, 8.0, facade.y) * (1.0 - smoothstep(52.0 + 30.0 * block, 115.0, facade.y))
+        * (1.0 - smoothstep(134.0, 301.0, facade_distance)) * row;
+    vec2 floors = facade * vec2(0.29, 0.265);
+    vec2 gap = smoothstep(vec2(0.051), vec2(0.18), abs(fract(floors) - 0.5));
     vec2 bars = mix(gap, vec2(0.73), smoothstep(vec2(0.12), vec2(0.6), fwidth(floors)));
-    lights += mix(vec3(0.09, 0.38, 0.49), vec3(0.44, 0.085, 0.30), block)
-        * windows * facade_mask * bars.x * bars.y * detail;
-    float film = (0.14 * damp + 0.29 * drain) * (0.36 + grit.b) * (1.0 - slot * drain);
-    glow = lights * mix(film, 1.0, pool) * (0.38 + 0.62 * fresnel);
+    vec3 rooms = mix(vec3(0.058, 0.108, 0.169), vec3(0.257, 0.143, 0.059), block);
+    lights += rooms * windows * facade_mask * bars.x * bars.y * (1.0 - bridge) * detail;
+    water *= 1.0 - 0.43 * facade_mask - 0.29 * bridge;
+    float film = (0.12 * damp + 0.21 * drain) * (0.36 + grit.b) * (1.0 - slot * drain);
+    glow = lights * mix(film, 0.81, pool) * (0.36 + 0.64 * fresnel);
     water += vec3(0.055, 0.073, 0.092) * max(0.0, dot(rings, vec2(-0.62, 0.78))) * detail;
-    return mix(asphalt, water, pool * 0.93);
+    return mix(asphalt, water, pool * 0.94);
 }

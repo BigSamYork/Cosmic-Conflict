@@ -22,6 +22,12 @@ func surface_hit(snake: BurrowSerpent) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(snake.to_global(Vector3.UP*0.4), snake.to_global(Vector3.DOWN*0.4), 1)
 	return not snake.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
+func turf_shadow(tile: Node3D) -> Mesh:
+	for child in tile.get_children():
+		if child is MeshInstance3D and child.mesh.has_meta(&"terrain_contact"):
+			return child.mesh
+	return null
+
 func frame_image() -> Image:
 	await RenderingServer.frame_post_draw
 	var image := root.get_texture().get_image()
@@ -91,12 +97,19 @@ func run() -> void:
 	await physics_frame
 	await physics_frame
 	check(surface_hit(snake) and not snake.model.visible and not snake.collar.visible, "Intact, solid turf hides both the creature and its burrow")
+	var undamaged: Mesh
+	for tile in game.ground_chunks:
+		if tile.has_node("UnbrokenTurf"):
+			undamaged = turf_shadow(tile)
 	move_pilot(trigger + 2.0)
 	var pilot: Vector3 = game.camera.global_position
 	snake.advance(game, 0.02, pilot, pilot)
 	await physics_frame
 	await physics_frame
 	check(not surface_hit(snake) and snake.collar.visible and snake.state == BurrowSerpent.State.RISING, "The eruption opens a real hole in the roadside floor")
+	var trampled := turf_shadow(snake.turf_chunk)
+	check(undamaged != null and trampled != null and trampled != undamaged,
+		"Flattened reeds rebuild their shadows locally without changing the cached tile")
 	check(snake.stones.size() >= 12, "The eruption throws a fan of physical stones")
 	# Put the pilot in a moving rock's swept path, then test collateral
 	# against an actual course tower through the same contact routine.
