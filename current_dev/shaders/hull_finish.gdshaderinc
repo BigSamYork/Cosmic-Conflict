@@ -31,20 +31,7 @@ float surface_grain(vec3 p) {
 #include "scenery_finish.gdshaderinc"
 #endif
 
-// Project onto Astra's expanded banks of overhead work lights in station space.
-// Strips run across the grand concourse and repair slips without a reflection pass.
-vec3 deck_reflection(vec3 p, vec3 ray, float polish) {
-    float travel = (40.7 - p.y) / max(ray.y, 0.01);
-    vec2 ceiling = p.xz + travel * ray.xz;
-    float across = min(min(abs(abs(ceiling.x) - 26.0), abs(abs(ceiling.x) - 52.0)), abs(abs(ceiling.x) - 74.0));
-    float along = abs(mod(ceiling.y - 1.75, 16.5) - 8.25);
-    float blur = mix(0.095, 0.025, polish) * travel;
-    float strip = (1.0 - smoothstep(0.3, 1.1 + blur, across)) *
-        (1.0 - smoothstep(4.2, 5.2 + blur, along));
-    float inside = 1.0 - smoothstep(143.0, 149.0, abs(ceiling.y - 1.75));
-    vec3 lamp = ceiling.x < 0.0 ? vec3(0.42, 0.78, 1.0) : vec3(1.0, 0.63, 0.31);
-    return lamp * strip * inside * smoothstep(0.02, 0.22, ray.y) * (0.62 / (1.0 + blur));
-}
+#include "hangar_lighting.gdshaderinc"
 
 vec4 triplanar_sample(sampler2D tex, vec3 pos, vec3 weights, float scale, vec2 shift) {
     // Align texture Y with ship fore-aft axis (local Z) so oil and soot streak aft.
@@ -59,6 +46,9 @@ void vertex() {
     model_normal = NORMAL;
     local_position = VERTEX * abs(hull_detail_transform.w) + hull_detail_transform.xyz;
     mesh_position = VERTEX;
+#ifdef BERTH_FINISH
+    fixture_point = (bay_from_world * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
     if (living_shell) {
         float breath = sin(TIME * 1.65 + VERTEX.y * 2.0 + float(INSTANCE_ID));
         VERTEX.xz *= 1.0 + 0.018 * breath * pulse_strength;
@@ -218,6 +208,15 @@ void fragment() {
     vec3 reflection_tint = mix(vec3(1.0), paint * 0.75 + 0.29, metal);
     color += reflection_tint * (key_light * lobe * (0.033 + 0.39 * polish * polish)
         + reflected * (0.023 + 0.128 * metal + 0.38 * rim) * polish);
+#ifdef BERTH_FINISH
+    vec3 room_ray = normalize(mat3(bay_from_world) * ray);
+    float apron = smoothstep(144.0, 162.0, fixture_point.z);
+    color *= mix(0.65 + 0.13 * upness, 1.0, apron);
+    if (graphics_tier > 0.5 && glass < 0.5) {
+        vec3 strips = deck_reflection(fixture_point, room_ray, min(0.9, 0.3 + polish * 0.69));
+        color += strips * (1.0 - apron) * (0.075 + metal * 0.29 + 0.86 * rim);
+    }
+#endif
     if (glass > 0.0) {
         // An absorptive pane over a dark cabin. A narrow glint moves with the
         // key light, while the sky and sill remain broad, dim reflections.
@@ -236,6 +235,13 @@ void fragment() {
         float streak = dot(ray, normalize(vec3(0.52, 0.74, 0.42)));
         window += vec3(0.26, 0.38, 0.48) * pow(max(streak, 0.0), 28.0);
         window += key_light * glint * (0.53 + 0.78 * fresnel);
+#ifdef BERTH_FINISH
+        if (graphics_tier > 1.5 && seat_crown.w > 0.0 && abs(mesh_position.x - seat_crown.x) < hood_edge.w * 2.0) {
+            vec3 look = transpose(mat3(MODEL_MATRIX)) * -eye;
+            cabin += cockpit_inset(mesh_position, normalize(look), facing, pixel);
+        }
+        window = mix(hangar_glass(fixture_point, room_ray, cabin, facing), window, apron);
+#endif
         color = mix(color, window, glass);
         paint = mix(paint, cabin, glass);
     } else if (tissue) {

@@ -11,6 +11,9 @@ static func close_game(game: Node3D) -> void:
 	game.queue_free()
 	await tree.process_frame
 
+	await wait_for_mix(tree)
+
+static func wait_for_mix(tree: SceneTree) -> void:
 	# AudioServer holds stopped playbacks until the next mix. A frame timer can
 	# expire immediately after a slow capture. Bound the wait for a stalled driver.
 	var freed_at := Time.get_ticks_usec()

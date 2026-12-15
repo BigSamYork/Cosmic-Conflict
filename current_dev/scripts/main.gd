@@ -3806,6 +3806,10 @@ func _prepare_launch(reuse_station: bool = false) -> void:
 	if reuse_station and is_instance_valid(station):
 		departure_world = world
 		departure_station = station
+		# Keep traffic moving, but vacate our berth before the flight deck
+		# comes into sight through the cockpit on the way out.
+		if departure_station is StationHangar:
+			departure_station.set_docked_view(true)
 		start = camera.global_transform
 		world = null
 		_clear_stage()

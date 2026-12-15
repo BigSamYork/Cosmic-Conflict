@@ -48,6 +48,10 @@ var humanoid_arm: Node3D
 var crane_cam_mount: Node3D
 var player_berth_ship: Node3D
 var player_shadow: MeshInstance3D
+var berth_light: SpotLight3D
+var bay_clean: ShaderMaterial
+var bay_worn: ShaderMaterial
+var bay_pilot: ShaderMaterial
 var player_berth_key: String = ""
 var player_berth_half_extents := Vector3.ZERO
 var docked_view_active: bool = false
@@ -56,21 +60,51 @@ var age: float = 0.0
 static var reduced_effects: bool = false
 static var graphics_quality: int = 1
 static var plume_mesh_cache: ArrayMesh
-static var berth_finishes: Dictionary[bool, ShaderMaterial] = {}
 
+# Each station owns its coordinate frame. Only the two finishes are shared
+# by the parked fleet, including the stripped sections in the repair slips.
 static func berth_finish(clean: bool) -> ShaderMaterial:
-	if not berth_finishes.has(clean):
-		var finish := ShaderMaterial.new()
-		finish.shader = preload("res://shaders/berthed_hull.gdshader")
-		finish.set_shader_parameter("weathered", not clean)
-		finish.set_shader_parameter("hull_detail_transform", Vector4(0, 0, 0, -1.0 if clean else 1.0))
-		finish.set_shader_parameter("hull_grime_tex", FleetArt.HULL_GRIME)
-		finish.set_shader_parameter("hull_scars_tex", FleetArt.HULL_SCARS)
-		finish.set_shader_parameter("hull_detail_tex", FleetArt.HULL_HIGH_DETAIL)
-		berth_finishes[clean] = finish
-	return berth_finishes[clean]
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://shaders/berthed_hull.gdshader")
+	finish.set_shader_parameter("weathered", not clean)
+	finish.set_shader_parameter("hull_detail_transform", Vector4(0, 0, 0, -1.0 if clean else 1.0))
+	finish.set_shader_parameter("hull_grime_tex", FleetArt.HULL_GRIME)
+	finish.set_shader_parameter("hull_scars_tex", FleetArt.HULL_SCARS)
+	finish.set_shader_parameter("hull_detail_tex", FleetArt.HULL_HIGH_DETAIL)
+	return finish
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED and bay_clean != null and is_inside_tree():
+		_update_reflections()
+
+func _update_reflections() -> void:
+	var from_world := global_transform.affine_inverse()
+	bay_clean.set_shader_parameter("bay_from_world", from_world)
+	bay_worn.set_shader_parameter("bay_from_world", from_world)
+	bay_pilot.set_shader_parameter("bay_from_world", from_world)
 
 func _ready() -> void:
+	bay_clean = berth_finish(true)
+	bay_worn = berth_finish(false)
+	bay_pilot = berth_finish(true)
+	set_notify_transform(true)
+	_update_reflections()
+	# One of the overhead strips casts a pool of light across the central
+	# berth. The other lamps keep their baked response on the deck.
+	berth_light = SpotLight3D.new()
+	berth_light.name = "BerthLight"
+	berth_light.position = Vector3(26.0, 40.5, 10.0)
+	berth_light.basis = Basis.looking_at(Vector3(0, RUNWAY, BERTH_Z) - berth_light.position)
+	berth_light.light_energy = 1.65 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 4.25
+	berth_light.light_color = Color("#ffebd5")
+	berth_light.spot_range = 112
+	berth_light.spot_angle = 23
+	berth_light.spot_angle_attenuation = 1.7
+	berth_light.spot_attenuation = 0.25
+	berth_light.shadow_opacity = 0.94
+	berth_light.shadow_blur = 2.0
+	berth_light.shadow_bias = 0.05
+	berth_light.hide()
 	add_child(EncounterArt.station())
 	var strip := IndustrialArt.new()
 	strip.box(Vector3(0, RUNWAY - 0.44, 50), Vector3(23.6, 0.88, 400), Color("#47515a"), 0.08, Basis.IDENTITY, IndustrialArt.FRAME)
@@ -80,13 +114,16 @@ func _ready() -> void:
 	for side: float in [-1, 1]:
 		strip.box(Vector3(12.5 * side, APRON + 0.2, 50), Vector3(1.35, 0.42, 400), IndustrialArt.SEAL)
 		strip.box(Vector3(13.4 * side, APRON + 0.12, 50), Vector3(0.25, 0.26, 400), IndustrialArt.ALLOY)
-	add_child(strip.instance())
+	var deck := ShaderMaterial.new()
+	deck.shader = preload("res://shaders/hangar_runway.gdshader")
+	deck.set_shader_parameter("wear_map", FleetArt.HULL_GRIME)
+	add_child(strip.instance(deck))
 	var factories: Array[Callable] = [EncounterArt.light_fighter, EncounterArt.strike_fighter, EncounterArt.delta_fighter, EncounterArt.escort_gunship]
 	for side in [-1.0, 1.0]:
 		for row in range(4):
 			var design: int = (row + (1 if side > 0 else 0)) % factories.size()
 			var ship: Node3D = factories[design].call()
-			ship.get_child(0).material_override = berth_finish(row % 2 == 0)
+			ship.get_child(0).material_override = bay_clean if row % 2 == 0 else bay_worn
 			ship.name = "ParkedShip%d" % parked_ships.size()
 			ship.set_meta("design", design)
 			var bay: Vector3 = EncounterArt.PARKING_BAYS[row]
@@ -157,6 +194,7 @@ func _ready() -> void:
 	_build_bridge_cranes()
 	_build_floor_oil_pools()
 	_build_flight_traffic()
+	add_child(berth_light)
 	apply_graphics_quality(graphics_quality)
 	advance(0.0)
 
@@ -192,8 +230,14 @@ func add_clinic_reeds() -> void:
 	StageArt.fitting(planter, "planter", StageArt.planter)
 	StageArt.shadow(planter, Vector3.DOWN * 1.6, Vector2(1.55, 0.72))
 
+func _update_berth_light() -> void:
+	var occupied := docked_view_active and player_berth_ship != null
+	berth_light.visible = occupied and graphics_quality == 2
+	berth_light.shadow_enabled = berth_light.visible
+
 func apply_graphics_quality(level: int) -> void:
 	graphics_quality = clampi(level, 0, 2)
+	_update_berth_light()
 	reduced_effects = graphics_quality == 0
 	for i in range(hangar_lights.size()):
 		var lamp := hangar_lights[i]
@@ -266,7 +310,7 @@ func _apply_battle_scars(surface: MeshInstance3D, seed_offset: float) -> void:
 func _stripped_hull(mesh: Mesh) -> MeshInstance3D:
 	var plate := MeshInstance3D.new()
 	plate.mesh = mesh
-	plate.material_override = berth_finish(false)
+	plate.material_override = bay_worn
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return plate
 
@@ -635,6 +679,17 @@ static func hangar_scale_for(ship_id: String) -> float:
 		return 3.2
 	return 2.0
 
+# Measured inside the glazing in imported hull coordinates. The two
+# Vector4 values locate the top of the seat and the instrument hood's
+# rear edge. W is the half-width. Vector2 gives seat drop and hood depth.
+const CABIN_FIT := {
+	"rook": [Vector4(0, 1.15, -0.23, 0.22), Vector4(0, 0.815, -1.15, 0.425), Vector2(0.415, 0.27)],
+	"hawk": [Vector4(0, 0.898, -0.28, 0.202), Vector4(0, 0.662, -1.25, 0.34), Vector2(0.381, 0.422)],
+	"emergency": [Vector4(-0.69, 1.036, -0.49, 0.215), Vector4(-0.69, 0.74, -1.22, 0.34), Vector2(0.363, 0.206)],
+	"titan": [Vector4(0, 1.515, -2.31, 0.291), Vector4(0, 1.041, -3.0, 0.465), Vector2(0.56, 0.287)],
+	"bastion": [Vector4(0, 1.657, 1.48, 0.275), Vector4(0, 1.32, 0.82, 0.64), Vector2(0.34, 0.225)],
+}
+
 func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0) -> void:
 	var became_active := active and not docked_view_active
 	docked_view_active = active
@@ -650,16 +705,17 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 	var desired_key := "%s:%d" % [ship_id, primary_level] if (active and not ship_id.is_empty()) else ""
 	if desired_key != player_berth_key:
 		if player_berth_ship != null:
+			player_berth_ship.hide()
+			player_shadow.hide()
 			player_berth_ship.queue_free()
 			player_shadow.queue_free()
 			player_berth_ship = null
+			player_shadow = null
 		player_berth_key = desired_key
 		player_berth_half_extents = Vector3.ZERO
 		if not desired_key.is_empty():
 			player_berth_ship = FrontierArt.player_ship(ship_id, primary_level)
 			player_berth_ship.name = "PlayerDockedHull"
-			player_berth_ship.get_child(0).set_instance_shader_parameter("parked", true)
-			FleetArt.set_pristine(player_berth_ship, true)
 			var h_scale := hangar_scale_for(ship_id)
 			player_berth_ship.scale = Vector3.ONE * h_scale
 			var gear := StageArt.landing_gear(player_berth_ship, ship_id)
@@ -676,7 +732,17 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 			player_shadow = StageArt.shadow(self, Vector3(0, RUNWAY, BERTH_Z), radii, 0.74)
 			player_berth_ship.rotation.y = PI
 			player_berth_half_extents = hull_aabb.size * (0.5 * h_scale)
+			for part: MeshInstance3D in player_berth_ship.find_children("*", "MeshInstance3D", true, false):
+				if part.material_override == FleetArt.hull_material:
+					part.material_override = bay_clean
+				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			var cabin: Array = CABIN_FIT[ship_id]
+			bay_pilot.set_shader_parameter("seat_crown", cabin[0])
+			bay_pilot.set_shader_parameter("hood_edge", cabin[1])
+			bay_pilot.set_shader_parameter("cabin_size", cabin[2])
+			player_berth_ship.get_child(0).material_override = bay_pilot
 			add_child(player_berth_ship)
+	_update_berth_light()
 	if active:
 		_advance_traffic()
 

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
 const MainScene: PackedScene = preload("res://main.tscn")
 
 var failures: int = 0
@@ -427,9 +428,7 @@ func _run() -> void:
 	game._change_setting("graphics_quality", 1)
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 	print("GRAPHICS_SHIELDS_STORE_FAILURES=", failures)
 	quit(failures)
 

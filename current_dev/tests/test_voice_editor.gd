@@ -1,5 +1,7 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
+
 var failures: int = 0
 var fixture: String
 
@@ -15,6 +17,8 @@ func run() -> void:
 	verify_document()
 	verify_additions()
 	await verify_editor()
+	if DisplayServer.get_name() != "headless":
+		await NativeRender.wait_for_mix(self)
 	for name in ["lines.json", "lines.json.bak", "copy.json", "broken.json", "additions.json", "ui.json", "ui.json.bak"]:
 		var path: String = fixture.path_join(name)
 		if FileAccess.file_exists(path):
@@ -178,11 +182,17 @@ func verify_editor() -> void:
 				var output: String = argument.trim_prefix("--voice-editor-shot=")
 				check(root.get_texture().get_image().save_png(output) == OK, "The actual editor window can be captured for visual validation")
 		root.size = Vector2i(1000, 740)
+		# Native window resize and the nested containers can settle on
+		# consecutive frames. Scroll only after the new layout is drawn.
+		await process_frame
+		await RenderingServer.frame_post_draw
 		await process_frame
 		editor.details_scroll.ensure_control_visible(editor.play_button)
 		await process_frame
 		var preview_rect: Rect2 = editor.play_button.get_global_rect()
-		check(preview_rect.position.y >= 0 and preview_rect.end.y <= root.size.y and editor.words.get_global_rect().end.x <= root.size.x, "At minimum window size, scrolling keeps preview reachable without horizontal clipping")
+		check(root.size == Vector2i(1000, 740) and editor.details_scroll.get_global_rect().encloses(preview_rect)
+			and root.get_visible_rect().encloses(preview_rect) and editor.words.get_global_rect().end.x <= root.size.x,
+			"At minimum window size, scrolling keeps preview reachable without horizontal clipping")
 		root.size = Vector2i(1280, 860)
 		editor.enabled_toggle.button_pressed = false
 		await editor._play_preview()

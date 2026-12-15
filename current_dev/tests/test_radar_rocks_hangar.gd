@@ -97,6 +97,26 @@ func verify_berth(station: StationHangar, id: String) -> void:
 	var bounds := FleetArt.mesh_for(id).get_aabb().merge(gear.transform * gear_box)
 	var visible := fits_default_view(camera * ship.transform, bounds)
 	check(grounded and visible, "%s sits on the runway with hull and feet in the berth camera" % id)
+	var hull := ship.get_child(0) as MeshInstance3D
+	var casts := hull.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	casts = casts and gear.get_child(0).cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var lamp := station.berth_light
+	var target := Vector3(0, StationHangar.RUNWAY, StationHangar.BERTH_Z)
+	var aim := lamp.position.direction_to(target)
+	check(casts and lamp.visible and lamp.shadow_enabled and aim.dot(-lamp.basis.z) > 0.999,
+			"%s and its landing gear cast shadows from the overhead fixture" % id)
+	var cabin := hull.material_override as ShaderMaterial
+	var seat: Vector4 = cabin.get_shader_parameter("seat_crown")
+	var hood: Vector4 = cabin.get_shader_parameter("hood_edge")
+	var shell := hull.mesh.generate_triangle_mesh()
+	var enclosed := seat.z > hood.z and seat.w > 0.0 and hood.w > seat.w
+	for part: Vector4 in [seat, hood]:
+		var width := part.w * (0.60 if part == seat else 1.0)
+		for x: float in [-width, 0, width]:
+			var origin := Vector3(part.x + x, part.y, part.z)
+			var hit := shell.intersect_ray(origin, Vector3.UP)
+			enclosed = enclosed and not hit.is_empty() and hit.position.y > part.y + 0.01
+	check(enclosed, "%s seat and instrument hood fit under the canopy" % id)
 
 func verify_equipment(station: StationHangar) -> void:
 	var deck := FleetArt.mesh_for("astra_terminal", "ground").generate_triangle_mesh()
@@ -300,8 +320,21 @@ func run() -> void:
 		])
 		check(min_crane > 20.0 and min_hook > 3.0 and min_berth_traffic > 5.0 and min_wingtip > 4.0 and min_robot > 0.8 and min_platform > 3.5 and cam_moved,
 			"Motion & platform study for %s proves zero interference and >3.5m platform edge margin" % playable_hull)
-	station.apply_graphics_quality(1)
+	station.transform = Transform3D(Basis.from_euler(Vector3(0.1, 1.2, 0.0)), Vector3(114, 287, -318))
+	station.force_update_transform()
+	var from_world: Transform3D = station.bay_pilot.get_shader_parameter("bay_from_world")
+	var fixture := from_world * station.berth_light.global_position
+	check(fixture.distance_to(station.berth_light.position) < 0.001, "Glazing follows a rotated station's roof lights")
+	station.transform = Transform3D.IDENTITY
+	station.force_update_transform()
+	for tier in [0, 1]:
+		station.apply_graphics_quality(tier)
+		check(not station.berth_light.visible and not station.berth_light.shadow_enabled,
+				"Berth light needs no shadow atlas on quality %d" % tier)
+	station.apply_graphics_quality(2)
 	station.set_docked_view(false)
+	check(not station.berth_light.visible and not station.berth_light.shadow_enabled,
+			"An empty berth releases the shadow light")
 	verify_equipment(station)
 	station.queue_free()
 	await process_frame

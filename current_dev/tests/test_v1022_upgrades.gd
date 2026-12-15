@@ -1,5 +1,6 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
 const MainScene: PackedScene = preload("res://main.tscn")
 const OpeningStageScript := preload("res://scripts/opening_stage.gd")
 const CompletionScene: PackedScene = preload("res://completion.tscn")
@@ -230,7 +231,7 @@ func _run() -> void:
 	var hi_tex := FleetArt.hull_material.get_shader_parameter("hull_detail_tex") as Texture2D
 	check(hi_tex != null and hi_tex.get_width() == 1024 and hi_tex.get_height() == 1024,
 		"High graphics mode binds the 1024x1024 panel and bevel texture")
-	for finish in [FleetArt.scenery, StationHangar.berth_finish(true), StationHangar.berth_finish(false)]:
+	for finish in [FleetArt.scenery, st.bay_clean, st.bay_worn, st.bay_pilot]:
 		check(finish.get_shader_parameter("hull_detail_tex") == FleetArt.HULL_HIGH_DETAIL,
 			"Workshop, pristine and worn berth finishes share the flight panel texture")
 	for id in ["boss_heart", "boss_membrane"]:
@@ -271,9 +272,7 @@ func _run() -> void:
 
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 
 	# Item 8: Photorealistic Happy-Ending Completion Sequence (all 4 shots!)
 	CompletionSequence.launch_for_campaign("titan", 2, 1, false)
