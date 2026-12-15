@@ -1,6 +1,6 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 53 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 58 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
@@ -18,7 +18,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Seat tapered flashes on both forward apertures and soften the convergence point.
 3. **Surface and light**  Add a warm white inner filament with a weaker amber feather.
 4. **In context**  Keep both muzzle paths clear at point blank and visible against bright terrain.
-5. **Change**  Render two warm, tapered muzzle filaments and check convergence from each cockpit.
+5. **Change**  ~~Render two warm, tapered muzzle filaments and check convergence from each cockpit.~~
 
 ### E002
 
@@ -28,7 +28,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Give each a compact head and a tapering trail behind its actual position.
 3. **Surface and light**  Use a bright yellow head cooling to copper at the trailing edge.
 4. **In context**  Resolve all four converging filaments without overexposing the shared endpoint at every quality setting.
-5. **Change**  Round the four hot bolt heads and test their copper tails against bright skies.
+5. **Change**  ~~Round the four hot bolt heads and test their copper tails against bright skies.~~
 
 ### E003
 
@@ -38,7 +38,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Keep each convergent axis visible through a softer scattering envelope.
 3. **Surface and light**  Concentrate cyan-white energy in the center with faint blue dispersion.
 4. **In context**  Fade the overlap gently while retaining a visibly brighter beam than either lower tier.
-5. **Change**  Add a blue scattering skirt and verify brightness and width at both effects settings.
+5. **Change**  ~~Add a blue scattering skirt and verify brightness and width at both effects settings.~~
 
 ### E004
 
@@ -48,7 +48,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Pair the projected flash with the visible primary emitter color.
 3. **Surface and light**  Match nearby surfaces to warm pulse, golden plasma and ice-blue tachyon light.
 4. **In context**  Let nearby reflected light decay within the existing pulse and respect the reduced light budget.
-5. **Change**  Match the three muzzle light colors to their shots and confirm reduced mode stays dark.
+5. **Change**  ~~Match the three muzzle light colors to their shots and confirm reduced mode stays dark.~~
 
 ### E005
 
@@ -58,7 +58,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Extend the visible origin to the nose and fade the ionized path.
 3. **Surface and light**  Give the hostile red filament a restrained pale core and absorbent edges.
 4. **In context**  Hold the red path at range and fade any section approaching the canopy.
-5. **Change**  Anchor a red, soft-edged filament to the nose and test head-on fade.
+5. **Change**  ~~Anchor a red, soft-edged filament to the nose and test head-on fade.~~
 
 ### E006
 

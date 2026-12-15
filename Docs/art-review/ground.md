@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 21 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 40 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -98,7 +98,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Brace the derrick into the machinery deck and collar its central spine.
 3. **Surface and light**  Cool the frost-exposed frame while keeping the sheltered guide dark.
 4. **In context**  Leave a clear sky gap between the frame legs at flight distance.
-5. **Change**  Triangulate the derrick and seat the central guide in its base.
+5. **Change**  ~~Triangulate the derrick and seat the central guide in its base.~~
 
 ### G010
 
@@ -118,7 +118,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Link the drums with a jointed service passage and framed entry.
 3. **Surface and light**  Alternate shaded mullions with cool glazing and dark recessed doors.
 4. **In context**  Keep the access connection visible from both directions above banked snow.
-5. **Change**  Connect the greenhouse drums with a recessed framed access passage.
+5. **Change**  ~~Connect the greenhouse drums with a recessed framed access passage.~~
 
 ### G012
 
@@ -128,7 +128,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Fit a raised observing slit and saddle around the telescope.
 3. **Surface and light**  Darken the aperture liner against ivory cladding and subdued glass.
 4. **In context**  Maintain a readable single telescope outline against the bright slope.
-5. **Change**  Build a dark observing slit and supporting frame around the telescope.
+5. **Change**  ~~Build a dark observing slit and supporting frame around the telescope.~~
 
 ### G013
 
@@ -248,7 +248,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Frame the vessel in a service band and link its pipes to the bays.
 3. **Surface and light**  Use smoked copper, a blackened lip and restrained interior warmth.
 4. **In context**  Avoid a second hot column that could resemble a gameplay hazard.
-5. **Change**  Tie the darkened vessel and side workshops together through a service frame.
+5. **Change**  ~~Tie the darkened vessel and side workshops together through a service frame.~~
 
 ### G025
 
@@ -268,7 +268,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Seat the ducts in a header and frame the exchanger fins.
 3. **Surface and light**  Contrast oxidized copper bends with the cool dark gaps between fins.
 4. **In context**  Avoid tightly spaced bright ribs that flicker during fast passes.
-5. **Change**  Connect the cooler fins and copper bends through a common header.
+5. **Change**  ~~Connect the cooler fins and copper bends through a common header.~~
 
 ### G027
 
@@ -278,7 +278,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Link their bases through a manifold and recess the furnace openings.
 3. **Surface and light**  Blacken the rims and restrict amber heat to deep openings.
 4. **In context**  Separate the three silhouettes without confusing them with active vents.
-5. **Change**  Connect the three kilns and confine a warm glow inside darkened rims.
+5. **Change**  ~~Connect the three kilns and confine a warm glow inside darkened rims.~~
 
 ### G028
 
@@ -318,7 +318,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Frame a deep entrance and brace the vaults into the outer walls.
 3. **Surface and light**  Accent deep shaded entry recesses under pale sand-worn vaults.
 4. **In context**  Carry the footing below the dune-facing edge of the courtyard.
-5. **Change**  Frame the caravan entrance with shaded recesses and buttressed vaults.
+5. **Change**  ~~Frame the caravan entrance with shaded recesses and buttressed vaults.~~
 
 ### G032
 
@@ -328,7 +328,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Add a recessed central well and channel the roof into it.
 3. **Surface and light**  Use dark water, mineral-stained stone and muted teal supports.
 4. **In context**  Keep the shaded opening legible against fast-moving sand.
-5. **Change**  Build a recessed water basin and catchment beneath the pavilion.
+5. **Change**  ~~Build a recessed water basin and catchment beneath the pavilion.~~
 
 ### G033
 
@@ -388,7 +388,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Recess hooded louver stacks and tie the shafts into their plinth.
 3. **Surface and light**  Give chalky walls recessed charcoal louvers and a faded copper cap.
 4. **In context**  Keep the two shafts distinct against distant obelisks.
-5. **Change**  Recess angled louvers under capped shafts and root them into a stepped footing.
+5. **Change**  ~~Recess angled louvers under capped shafts and root them into a stepped footing.~~
 
 ### G039
 
@@ -708,7 +708,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Frame the lantern behind a gallery and brace the float deck.
 3. **Surface and light**  Reserve strong light for the lantern core behind a dark frame.
 4. **In context**  Keep the beam centered on the lantern above the moving sea.
-5. **Change**  Frame a smaller lantern above a braced gallery and floating deck.
+5. **Change**  ~~Frame a smaller lantern above a braced gallery and floating deck.~~
 
 ### G071
 
@@ -728,7 +728,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Fit inset tank rims and pipe supports tied into the deck.
 3. **Surface and light**  Separate dark water from pale tank rims and weathered blue ducts.
 4. **In context**  Seat the pontoons through the waterline in side views.
-5. **Change**  Build recessed water tanks and attach the circulation pipes to the deck.
+5. **Change**  ~~Build recessed water tanks and attach the circulation pipes to the deck.~~
 
 ### G073
 
@@ -738,7 +738,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Seat shaped float arms in individual bearings along the deck edge.
 3. **Surface and light**  Tone down the orange floats and shadow their recessed hinge faces.
 4. **In context**  Keep float arms connected above the nominal waterline.
-5. **Change**  Anchor the float arms in bearings along a reinforced platform edge.
+5. **Change**  ~~Anchor the float arms in bearings along a reinforced platform edge.~~
 
 ### G074
 
@@ -818,7 +818,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Carry a glazed canopy on tapered arches anchored into the side bays.
 3. **Surface and light**  Darken the arcades behind occasional lit glazing and a restrained roof trim.
 4. **In context**  Keep cross-street sight lines clear below the canopy.
-5. **Change**  Anchor a glazed canopy to recessed bays with tapered ribs.
+5. **Change**  ~~Anchor a glazed canopy to recessed bays with tapered ribs.~~
 
 ### G082
 
@@ -848,7 +848,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Join terraced bays through a vertical service shaft and an entrance podium.
 3. **Surface and light**  Soften violet glazing into shaded bands with a few warm interior lights.
 4. **In context**  Reduce competing highlights where the skyline overlaps the warning strips.
-5. **Change**  Tie the shaded glazed terraces into a continuous service core.
+5. **Change**  ~~Tie the shaded glazed terraces into a continuous service core.~~
 
 ### G085
 
@@ -858,7 +858,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Frame glazed bridges and sink window bands behind structural mullions.
 3. **Surface and light**  Distribute warm occupied windows across darker tinted glass and muted steel.
 4. **In context**  Keep light bars distinct from the cross-lane laser gates.
-5. **Change**  Refit glazed bridges and varied window bands into a common facade frame.
+5. **Change**  ~~Refit glazed bridges and varied window bands into a common facade frame.~~
 
 ### G086
 
@@ -1118,7 +1118,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Connect the pods with raised walkways and forked supports.
 3. **Surface and light**  Use fibrous roofs and restrained warm glazing over shaded timber braces.
 4. **In context**  Keep the shared access visible above the surrounding low growth.
-5. **Change**  Link the occupied pods with raised paths and forked supports.
+5. **Change**  ~~Link the occupied pods with raised paths and forked supports.~~
 
 ### G112
 
@@ -1148,7 +1148,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Tie the supports into a deck and layer the roof eaves.
 3. **Surface and light**  Shade rough reed eaves over dark posts and small warm openings.
 4. **In context**  Leave open gaps below the occupied deck over the marsh.
-5. **Change**  Tie stilts into raised decks and layer the reed roof edges.
+5. **Change**  ~~Tie stilts into raised decks and layer the reed roof edges.~~
 
 ### G115
 
@@ -1158,7 +1158,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Flare the ribs into the roots and give the entrance a recessed frame.
 3. **Surface and light**  Contrast fibrous tan ribs against damp moss-green sheathing.
 4. **In context**  Keep the entrance perceptible above the lowest sedge layer.
-5. **Change**  Root the fibrous shell around a recessed entrance.
+5. **Change**  ~~Root the fibrous shell around a recessed entrance.~~
 
 ### G116
 
@@ -1398,7 +1398,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Sweep a narrow tapered beam from the physical lens.
 3. **Surface and light**  Fade the light through humid air with a subdued bright core.
 4. **In context**  Fade in clear air, preserve lens visibility on Low and during arrivals.
-5. **Change**  Connect a muted sweeping fog signal to the Thalassa lantern.
+5. **Change**  ~~Connect a muted sweeping fog signal to the Thalassa lantern.~~
 
 ### G140
 

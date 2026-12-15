@@ -1,6 +1,6 @@
 # Materials, lighting, cinematics and hangar
 
-[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 10 / 59 completed
+[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 13 / 59 completed
 
 Shared finishes, work lights, opening and closing shots, standby feeds, service bays and traffic.
 
@@ -318,7 +318,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Connect the end trucks to rails throughout the full crane stroke.
 3. **Surface and light**  Grade structural paint against rolling surfaces and dark recesses.
 4. **In context**  Check clearance with adjacent cranes at low and high hook positions.
-5. **Change**  Fit wheeled end trucks to continuous rails and give the span a load-bearing profile.
+5. **Change**  ~~Fit wheeled end trucks to continuous rails and give the span a load-bearing profile.~~
 
 ### S032
 
@@ -328,7 +328,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Carry the hoist through a rigid spreader and contoured cargo attachments.
 3. **Surface and light**  Separate wire rope, safety paint and the dark fluted load.
 4. **In context**  Check all four rope endpoints throughout hook motion.
-5. **Change**  Secure a detailed engine load and keep its hoist lines taut through full travel.
+5. **Change**  ~~Secure a detailed engine load and keep its hoist lines taut through full travel.~~
 
 ### S033
 
@@ -508,7 +508,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Set an offset rig under the spreader with hoist hardware in the foreground.
 3. **Surface and light**  Retain readable edges against the deck lights.
 4. **In context**  Inspect the look limits and avoid clipping through the load.
-5. **Change**  Keep the traveling load framed at all hook heights without losing the runway.
+5. **Change**  ~~Keep the traveling load framed at all hook heights without losing the runway.~~
 
 ### S051
 

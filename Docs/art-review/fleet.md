@@ -1,6 +1,6 @@
 # Fleet and attachments
 
-[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 8 / 76 completed
+[Back to the checklist](../ART_REVIEW.md#fleet-and-attachments) · 11 / 76 completed
 
 All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft, eggs and distant variants.
 
@@ -748,7 +748,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Fair the open bow into a recessed channel and sink the exhaust cluster into armoured wells.
 3. **Surface and light**  Use charcoal plate, dark red identification inserts and shielded, recessed crimson exhausts.
 4. **In context**  Maintain an intact prow silhouette across the gate approach with the channel facing the intercept.
-5. **Change**  Enclose the open bow in a tapered channel and seat eight drives under a shared collar.
+5. **Change**  ~~Enclose the open bow in a tapered channel and seat eight drives under a shared collar.~~
 
 ### F075
 
@@ -758,7 +758,7 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Connect both hulls with a structural keel and recess radiator banks behind deep shoulders.
 3. **Surface and light**  Shade the radiator roots, soften the naval grey finish and recess scattered service lights.
 4. **In context**  Keep all four exhausts centred on their plumes during ascent and departure.
-5. **Change**  Rebuild the cruiser around a beamed spine with supported radiator banks and sunken drive wells.
+5. **Change**  ~~Rebuild the cruiser around a beamed spine with supported radiator banks and sunken drive wells.~~
 
 ### F076
 
@@ -768,4 +768,4 @@ All ship hulls, fighters, fitted assemblies, interchangeable parts, living craft
 2. **Structure**  Brace segmented habitats against a centre truss and hinge the solar arrays to inboard spars.
 3. **Surface and light**  Grade warm ivory pressure vessels into cool shade below framed blue solar cells.
 4. **In context**  Read the segmented ring against bright clouds throughout the opening camera move.
-5. **Change**  Brace the habitat ring to the command hub and seat hinged panels against the transport spine.
+5. **Change**  ~~Brace the habitat ring to the command hub and seat hinged panels against the transport spine.~~
