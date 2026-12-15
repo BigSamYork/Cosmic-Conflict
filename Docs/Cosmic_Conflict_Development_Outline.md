@@ -1,8 +1,8 @@
 # Cosmic Conflict - Game Design and Development Outline
 
-**Reviewed:** 2026-12-14
+**Reviewed:** 2026-12-15
 
-**Current verified release:** v1.0.23 - Photorealistic FreeCAD/GIMP Intro Sequence, All-Ships & Completion Debug Menu, Hangar Platform Seating, Persistent Traffic, Mouse-Wheel Zoom & 2x Docking
+**Current verified release:** v1.0.24 - Locked Crane Textures, High-Graphics Aztec Ship Plating, 2x Smaller Hangar Ships, Photorealistic Intro/Completion & 2x Docking
 
 **Scope:** Original, single-player, offline 3D space combat game (Windows x64 installer & portable ZIP, universal macOS app bundle, and Android touch build).
 

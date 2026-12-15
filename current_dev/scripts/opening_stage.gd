@@ -16,6 +16,7 @@ const IMPACT := preload("res://scripts/impact_spray.gd")
 const ORBIT_PANORAMA := preload("res://assets/textures/intro_orbit_panorama.png")
 const ASCENT_PANORAMA := preload("res://assets/textures/intro_ascent_panorama.png")
 const APRON_PBR := preload("res://assets/textures/intro_apron_pbr.png")
+const HULL_HIGH_DETAIL := preload("res://assets/textures/hull_high_detail.png")
 const APRON_SHADER := preload("res://shaders/completion_pbr.gdshader")
 
 var camera := Camera3D.new()
@@ -189,16 +190,20 @@ func _model(id: String, folder: String, at: Vector3, span: float, yaw: float = 0
 
 func _pbr_model(id: String, folder: String, at: Vector3, span: float, yaw: float, sky_tex: Texture2D, refl: float = 0.60) -> Node3D:
 	var model := FleetArt.model(id, folder)
+	var size := FleetArt.mesh_for(id, folder).get_aabb().size
+	var raw_span := maxf(1.0, size[size.max_axis_index()])
 	var pbr_mat := ShaderMaterial.new()
 	pbr_mat.shader = APRON_SHADER
 	pbr_mat.set_shader_parameter(&"deck_pbr_tex", APRON_PBR)
+	pbr_mat.set_shader_parameter(&"hull_detail_tex", HULL_HIGH_DETAIL)
+	pbr_mat.set_shader_parameter(&"is_ship_hull", true)
+	pbr_mat.set_shader_parameter(&"hull_detail_scale", clampf(6.8 / raw_span, 0.09, 0.42))
 	pbr_mat.set_shader_parameter(&"sky_panorama", sky_tex)
 	pbr_mat.set_shader_parameter(&"reflection_strength", refl)
 	for child in model.get_children():
 		if child is MeshInstance3D:
 			child.material_override = pbr_mat
-	var size := FleetArt.mesh_for(id, folder).get_aabb().size
-	model.scale = Vector3.ONE * span / size[size.max_axis_index()]
+	model.scale = Vector3.ONE * span / raw_span
 	model.rotation.y = yaw
 	model.position = at
 	set_pieces.add_child(model)

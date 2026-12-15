@@ -3895,8 +3895,8 @@ func _apply_hangar_camera() -> void:
 			local_target = Vector3(0.0, -5.0, 195.0)
 		3:
 			var is_big := campaign != null and campaign.ship in ["titan", "bastion"]
-			local_eye = Vector3(21.5, -4.5, 28.0) if is_big else Vector3(14.5, -13.5, -4.0)
-			local_target = Vector3(0.0, -13.5, 4.0) if is_big else Vector3(0.0, -18.8, -18.0)
+			local_eye = Vector3(21.5, -4.5, 28.0) if is_big else Vector3(15.5, -9.8, 21.5)
+			local_target = Vector3(0.0, -13.5, 4.0) if is_big else Vector3(0.0, -15.6, 4.0)
 	var world_eye: Vector3 = station.global_transform * local_eye
 	var world_target: Vector3 = station.global_transform * local_target
 	var base_xform := Transform3D(Basis.IDENTITY, world_eye).looking_at(world_target, station.global_basis.y)

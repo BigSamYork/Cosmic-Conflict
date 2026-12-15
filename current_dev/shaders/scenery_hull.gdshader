@@ -8,6 +8,7 @@ uniform bool living_shell = false;
 uniform bool chitin = false;
 const bool terminal = false;
 const bool cardiac_sealed = false;
+const bool battle_scarred = false;
 const vec4 hull_detail_transform = vec4(0.0, 0.0, 0.0, 1.0);
 const vec4 nav_tint = vec4(0.0);
 const vec2 unveil = vec2(0.0, 1.0);

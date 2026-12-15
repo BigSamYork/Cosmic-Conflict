@@ -56,10 +56,36 @@ func run() -> void:
 	check(station.radar_domes.size() == 6 and station.marine_radars.size() == 8 and station.gun_heads.size() == 8 and not station.radar_domes[0].basis.is_equal_approx(dome_before) and not station.marine_radars[0].basis.is_equal_approx(marine_before) and not station.gun_heads[0].basis.is_equal_approx(gun_before), "Radar domes, marine scanners, and gun heads all move independently")
 	check(station.transform.is_equal_approx(station_before), "Animated station equipment never moves the docking reference frame")
 
-	# Hangar Motion Study: 600 frames (60s @ 10Hz) for both 3.0x Titan and 3.2x Bastion
+	# Verify crane textures stay 100% fixed to moving crane components (no skinned mesh UV/local_position drift)
+	var gantry_check := SurfaceRig.model("cargo_gantry")
+	root.add_child(gantry_check)
+	var gantry_anim := SurfaceRig.start(gantry_check, &"Transfer", 0.0)
+	var gantry_attachments := gantry_check.find_children("*", "BoneAttachment3D", true, false)
+	var gantry_meshes := gantry_check.find_children("*", "MeshInstance3D", true, false)
+	var unskinned_crane_parts := gantry_attachments.size() >= 4 and gantry_meshes.size() == gantry_attachments.size()
+	for gm in gantry_meshes:
+		var gmi := gm as MeshInstance3D
+		unskinned_crane_parts = unskinned_crane_parts and gmi.skin == null and gmi.material_override == FleetArt.scenery
+	var carriage_attach := gantry_check.find_child("CarriageAttachment", true, false) as BoneAttachment3D
+	var c_pos0 := carriage_attach.transform.origin if carriage_attach != null else Vector3.ZERO
+	gantry_anim.advance(1.5)
+	await process_frame
+	var c_pos1 := carriage_attach.transform.origin if carriage_attach != null else Vector3.ZERO
+	check(unskinned_crane_parts and carriage_attach != null and not c_pos0.is_equal_approx(c_pos1),
+		"Cargo gantry crane splits into rigid BoneAttachment3D parts with unskinned local-space textures")
+	gantry_check.free()
+
+	var bridge_textured := station.bridge_cranes.size() == 3
+	for cr in station.bridge_cranes:
+		var br_node := cr["bridge"] as Node3D
+		var hk_node := cr["hook"] as Node3D
+		bridge_textured = bridge_textured and br_node.has_node("BridgeGirder") and hk_node.has_node("CranePayload")
+	check(bridge_textured, "Traveling bridge cranes use textured FreeCAD girder, trolley, and payload models")
+
+	# Hangar Motion Study: 300 frames (60s @ 5Hz) across all playable hulls (2.0x Rook/Hawk/Skiff + 3.0x Titan + 3.2x Bastion)
 	station.apply_graphics_quality(2)
-	for heavy_hull in ["titan", "bastion"]:
-		station.set_docked_view(true, heavy_hull, 2)
+	for playable_hull in ["rook", "hawk", "titan", "bastion", "emergency"]:
+		station.set_docked_view(true, playable_hull, 2)
 		var min_crane := INF
 		var min_hook := INF
 		var min_berth_traffic := INF
@@ -80,10 +106,10 @@ func run() -> void:
 			if station.get_crane_load_camera_transform().origin.distance_to(cam_pos0) > 4.0:
 				cam_moved = true
 		print("MOTION_STUDY[%s]: crane_gap=%.2fm hook_clr=%.2fm traffic_gap=%.2fm wingtip_gap=%.2fm robot_clr=%.2fm plat_margin=%.2fm" % [
-			heavy_hull, min_crane, min_hook, min_berth_traffic, min_wingtip, min_robot, min_platform
+			playable_hull, min_crane, min_hook, min_berth_traffic, min_wingtip, min_robot, min_platform
 		])
 		check(min_crane > 20.0 and min_hook > 3.0 and min_berth_traffic > 5.0 and min_wingtip > 4.0 and min_robot > 0.8 and min_platform > 3.5 and cam_moved,
-			"Motion & platform study for %s proves zero interference and >3.5m platform edge margin" % heavy_hull)
+			"Motion & platform study for %s proves zero interference and >3.5m platform edge margin" % playable_hull)
 	station.apply_graphics_quality(1)
 	station.set_docked_view(false)
 	station.queue_free()
