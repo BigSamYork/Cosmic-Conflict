@@ -1,6 +1,6 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 43 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 53 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
@@ -78,7 +78,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Overlap the stream along its axis with denser emission at the nozzle.
 3. **Surface and light**  Layer a compact white throat over cooler transparent turbulence.
 4. **In context**  Flow rearward with flight age and suppress the entire wake under reduced effects.
-5. **Change**  Blend the plume samples into one tapered, flowing wake and verify reduced mode.
+5. **Change**  ~~Blend the plume samples into one tapered, flowing wake and verify reduced mode.~~
 
 ### E008
 
@@ -88,7 +88,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Limit the bright core to the jet and taper its expansion.
 3. **Surface and light**  Keep the light cyan sheath brightest at the nozzle.
 4. **In context**  Attach the jet to the nozzle through turns with a short startup ramp.
-5. **Change**  Fit the cyan core to the exhaust aperture and check side and rear views.
+5. **Change**  ~~Fit the cyan core to the exhaust aperture and check side and rear views.~~
 
 ### E009
 
@@ -98,7 +98,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Derive plume scale and offset from the reduced hull.
 3. **Surface and light**  Give the three jets separate short amber gradients with subdued aft glare.
 4. **In context**  Keep all three miniature wakes separate through steering and close crossings.
-5. **Change**  Scale the three amber jets with their smaller hulls and check steering clearance.
+5. **Change**  ~~Scale the three amber jets with their smaller hulls and check steering clearance.~~
 
 ### E010
 
@@ -108,7 +108,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Give the hostile jet a concentrated amber throat and turbulent falloff.
 3. **Surface and light**  Balance warm thermal scatter against the red navigation tint.
 4. **In context**  Keep the incoming red silhouette legible against the jet from both ends.
-5. **Change**  Add a short hot throat and a cooler turbulent tail behind the hostile casing.
+5. **Change**  ~~Add a short hot throat and a cooler turbulent tail behind the hostile casing.~~
 
 ### E011
 
@@ -118,7 +118,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Condense the cold stream into a widening translucent veil.
 3. **Surface and light**  Break pale frost into blue-white streaks with a soft translucent tail.
 4. **In context**  Break up and dissipate the plume as it expands behind the turning missile.
-5. **Change**  Render a fading condensation plume and verify the frost silhouette during turns.
+5. **Change**  ~~Render a fading condensation plume and verify the frost silhouette during turns.~~
 
 ### E012
 
@@ -128,7 +128,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Shed a fine, uneven secretion trail from its rear membrane.
 3. **Surface and light**  Use muted, wet green particulate scatter without incandescent white beads.
 4. **In context**  Let droplets separate smoothly in flight without resembling additional incoming spores.
-5. **Change**  Replace the jet with a fine, irregular green secretion trail attached to the membrane.
+5. **Change**  ~~Replace the jet with a fine, irregular green secretion trail attached to the membrane.~~
 
 ### E013
 
@@ -208,7 +208,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Illuminate the actual paired bores through the existing warning window.
 3. **Surface and light**  Let a restrained red-amber glow build inside both ports.
 4. **In context**  Track both moving ports and extinguish at launch, disable or destruction.
-5. **Change**  Attach two ramping amber lights at the battery ports and check alignment throughout rotation.
+5. **Change**  ~~Attach two ramping amber lights at the battery ports and check alignment throughout rotation.~~
 
 ### E021
 
@@ -218,7 +218,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Infuse the two visible openings with a growing acid glow.
 3. **Surface and light**  Use yellow-green translucent gland glow against the dark inner tissue.
 4. **In context**  Keep the organic warning attached while the head turns and stop it on stun.
-5. **Change**  Seat two acid glows inside the spitter openings and test the full warning cycle.
+5. **Change**  ~~Seat two acid glows inside the spitter openings and test the full warning cycle.~~
 
 ### E022
 
@@ -228,7 +228,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Keep the assembly at unit scale and ramp brightness at each port.
 3. **Surface and light**  Ramp lens color from red to hot amber within each socket.
 4. **In context**  Hold all six lights fixed through peak intensity and reset immediately on launch.
-5. **Change**  Hold the six-lens assembly at unit scale and drive its warning through emission.
+5. **Change**  ~~Hold the six-lens assembly at unit scale and drive its warning through emission.~~
 
 ### E023
 
@@ -238,7 +238,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Embed luminous gland surfaces inside the paired tips and fix their positions.
 3. **Surface and light**  Darken the wet outer tissue around a soft acidic core.
 4. **In context**  Pulse inside the sockets and extinguish cleanly on stun, launch or destruction.
-5. **Change**  Replace expanding globes with fixed, illuminated tissue inside both openings and inspect at maximum charge.
+5. **Change**  ~~Replace expanding globes with fixed, illuminated tissue inside both openings and inspect at maximum charge.~~
 
 ### E024
 
