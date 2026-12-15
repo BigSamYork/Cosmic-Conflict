@@ -1,6 +1,6 @@
 # Combat and damage effects
 
-[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 64 / 89 completed
+[Back to the checklist](../ART_REVIEW.md#combat-and-damage-effects) · 73 / 89 completed
 
 Fire, warnings, shields, impacts, structural breakup and individual encounter patterns.
 
@@ -148,7 +148,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Eject distinct glowing heads with trailing embers and slight ballistic separation.
 3. **Surface and light**  Give each ember a white ignition point, gold tail and smoke falloff.
 4. **In context**  Stagger brightness across diverging paths and extinguish by the existing 2.2 second cutoff.
-5. **Change**  Replace crosses with bright cooling embers and stagger their curved outward travel.
+5. **Change**  ~~Replace crosses with bright cooling embers and stagger their curved outward travel.~~
 
 ### E015
 
@@ -158,7 +158,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Concentrate an unstable glow around the detonation center during the fuse.
 3. **Surface and light**  Build a violet precursor glow with a thin cyan leakage rim.
 4. **In context**  Concentrate intensity during the 0.65 second fuse without implying an early detonation.
-5. **Change**  Replace both circles with an intensifying violet flare and retain the exact fuse.
+5. **Change**  ~~Replace both circles with an intensifying violet flare and retain the exact fuse.~~
 
 ### E016
 
@@ -168,7 +168,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Turn the rim into a dispersed, expanding mineral pressure front.
 3. **Surface and light**  Layer uneven, fading cool dust behind a brighter fragmented front.
 4. **In context**  Disperse over the existing 28 metre chain radius without enlarging the pilot damage zone.
-5. **Change**  Disperse a broken, dusty shock front and verify chain timing and final fade.
+5. **Change**  ~~Disperse a broken, dusty shock front and verify chain timing and final fade.~~
 
 ### E017
 
@@ -258,7 +258,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Feather concentric vertex opacity across a smooth shallow plate inside the new bounds.
 3. **Surface and light**  Use a faint transparent center with a soft perimeter of scattered blue light.
 4. **In context**  Preserve the new flat shield standoff and avoid hiding escorts against bright terrain.
-5. **Change**  Feather the new plate and verify both hull sizes at low quality.
+5. **Change**  ~~Feather the new plate and verify both hull sizes at low quality.~~
 
 ### E026
 
@@ -268,7 +268,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Remove hard spokes and follow the new forward third with corrected surface normals.
 3. **Surface and light**  Grade grazing light along the transparent dome and soften its open edge.
 4. **In context**  Preserve the forward third coverage and new standoff while the craft banks.
-5. **Change**  Correct ellipsoid normals and replace the wire spokes with an illuminated, transparent rim.
+5. **Change**  ~~Correct ellipsoid normals and replace the wire spokes with an illuminated, transparent rim.~~
 
 ### E027
 
@@ -278,7 +278,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Filter cells in transverse space and reveal detail only where the field is stressed.
 3. **Surface and light**  Reduce cell contrast and retain thin glints near stressed areas.
 4. **In context**  Filter the lattice by projected size and verify readability against bright skies.
-5. **Change**  Filter the high-quality lattice away from the bow singularity and check both hulls.
+5. **Change**  ~~Filter the high-quality lattice away from the bow singularity and check both hulls.~~
 
 ### E028
 
@@ -288,7 +288,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Project the incoming contact onto the front and send a local ripple outward.
 3. **Surface and light**  Light the contact point and a fading outward ripple without bleaching the entire shield.
 4. **In context**  Keep the response within the current flash window and retain visibility across quality tiers.
-5. **Change**  Localize each shield strike and compare exposure at neutral and peak impact.
+5. **Change**  ~~Localize each shield strike and compare exposure at neutral and peak impact.~~
 
 ### E029
 
@@ -298,7 +298,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Break up the wash with edge shimmer following the hull curvature.
 3. **Surface and light**  Attenuate internal surfaces and pick out broken glancing highlights.
 4. **In context**  Keep silhouettes broken at range and readable close up without an opaque pop.
-5. **Change**  Replace the flat tint with fragmented edge shimmer and inspect overlapping surfaces.
+5. **Change**  ~~Replace the flat tint with fragmented edge shimmer and inspect overlapping surfaces.~~
 
 ### E030
 
@@ -308,7 +308,7 @@ Fire, warnings, shields, impacts, structural breakup and individual encounter pa
 2. **Structure**  Draw a narrow, unstable collapse front that hands off to the hull discharge.
 3. **Surface and light**  Mix a cool rim into a brief warm failure seam.
 4. **In context**  Carry the dissolve into the existing reveal flash without delaying targeting.
-5. **Change**  Move a narrow failure seam across the shell and verify reveal timing.
+5. **Change**  ~~Move a narrow failure seam across the shell and verify reveal timing.~~
 
 ### E031
 

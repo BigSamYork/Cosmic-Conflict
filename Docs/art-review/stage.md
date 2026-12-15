@@ -1,6 +1,6 @@
 # Materials, lighting, cinematics and hangar
 
-[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 13 / 59 completed
+[Back to the checklist](../ART_REVIEW.md#materials-lighting-cinematics-and-hangar) · 25 / 59 completed
 
 Shared finishes, work lights, opening and closing shots, standby feeds, service bays and traffic.
 
@@ -238,7 +238,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Place housings along the actual deck and enclose work lights in brackets.
 3. **Surface and light**  Alternate restrained amber work bays and cool runway reflections.
 4. **In context**  Keep runway pulses tied to their fixtures when the pilot enters the bay.
-5. **Change**  Hang and shroud work lamps and seat runway beacons in the landing strip.
+5. **Change**  ~~Hang and shroud work lamps and seat runway beacons in the landing strip.~~
 
 ### S024
 
@@ -248,7 +248,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Support parking shelves with braced legs and add foot contact under each ship.
 3. **Surface and light**  Pool soft shadow beneath landing gear and shade the underside.
 4. **In context**  Keep player and inventory ships visible from the market cameras.
-5. **Change**  Brace the parking decks and add visible bearing surfaces for parked craft.
+5. **Change**  ~~Brace the parking decks and add visible bearing surfaces for parked craft.~~
 
 ### S025
 
@@ -278,7 +278,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Articulate one shoulder, elbow and torch over the turntable.
 3. **Surface and light**  Separate the joint collars, hoses and optical windows from faded yellow panels.
 4. **In context**  Keep the torch close to the repair surface during its working stroke.
-5. **Change**  Set the manipulator on the tracked base and move its linked joints to the repair seam.
+5. **Change**  ~~Set the manipulator on the tracked base and move its linked joints to the repair seam.~~
 
 ### S028
 
@@ -288,7 +288,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Emit filings from the seam along a short ballistic arc.
 3. **Surface and light**  Flash white at the pool and cool through orange while falling.
 4. **In context**  Synchronize particles and light, retaining reduced-effects behavior.
-5. **Change**  Make sparks fall and dim from the actual work point.
+5. **Change**  ~~Make sparks fall and dim from the actual work point.~~
 
 ### S029
 
@@ -298,7 +298,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Connect ducted rotors to a central shell with a lower lens.
 3. **Surface and light**  Darken the rotor wells and glaze the optical port.
 4. **In context**  Bank into changes in hover direction without detaching the scanner.
-5. **Change**  Fit a connected hover frame with recessed fans and an optical head.
+5. **Change**  ~~Fit a connected hover frame with recessed fans and an optical head.~~
 
 ### S030
 
@@ -308,7 +308,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Project a thin scan fan at a point on the repair ship.
 3. **Surface and light**  Keep the volume faint with a lit stripe on the target.
 4. **In context**  Track the hull as the drone moves and respect reduced effects.
-5. **Change**  Anchor a translucent moving inspection sweep between the lens and the hull.
+5. **Change**  ~~Anchor a translucent moving inspection sweep between the lens and the hull.~~
 
 ### S031
 
@@ -348,7 +348,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Attach each wake to its individual outlet.
 3. **Surface and light**  Use short translucent exhaust and a restrained pool of reflected light.
 4. **In context**  Spool up during launch and extinguish the jets on touchdown.
-5. **Change**  Register plume position and intensity with each engine and flight phase on every tier.
+5. **Change**  ~~Register plume position and intensity with each engine and flight phase on every tier.~~
 
 ### S035
 
@@ -358,7 +358,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Align tires and pads with the actual deck and retract them toward the belly.
 3. **Surface and light**  Accentuate close approaches with a diminishing contact shadow.
 4. **In context**  Ease into touchdown and keep flight paths clear of the cranes.
-5. **Change**  Seat gear from measured support points and smooth its extension and deck contact.
+5. **Change**  ~~Seat gear from measured support points and smooth its extension and deck contact.~~
 
 ### S036
 
@@ -458,7 +458,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Seat a thin core at each throat and lengthen the cooling gas progressively.
 3. **Surface and light**  Grade the core into fading turbulent fringes.
 4. **In context**  Drive flow from the scene clock and respect reduced effects.
-5. **Change**  Blend the shock cells into a tapering jet with a soft, variable boundary.
+5. **Change**  ~~Blend the shock cells into a tapering jet with a soft, variable boundary.~~
 
 ### S046
 
@@ -468,7 +468,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Break up the silhouette along seams and add a few scattered beads.
 3. **Surface and light**  Keep the film dark in the middle with a narrow reflective rim.
 4. **In context**  Vary each footprint while keeping its sources fixed.
-5. **Change**  Vary fluid edges and place smaller deposits around the leak.
+5. **Change**  ~~Vary fluid edges and place smaller deposits around the leak.~~
 
 ### S047
 
@@ -478,7 +478,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Limit interference to the thinning edge and let the lamp reflection dominate.
 3. **Surface and light**  Keep the inner pool a darker, less colorful mirror of the overhead fixtures.
 4. **In context**  Trigger a spreading ring where a drop hits and let it dissipate.
-5. **Change**  Restrain spectral color and match the reflections and ripples to the actual scene.
+5. **Change**  ~~Restrain spectral color and match the reflections and ripples to the actual scene.~~
 
 ### S048
 
@@ -488,7 +488,7 @@ Shared finishes, work lights, opening and closing shots, standby feeds, service 
 2. **Structure**  Route a line from the bay underside to each outlet.
 3. **Surface and light**  Light a swelling bead at the lip before it falls.
 4. **In context**  End the accelerated drop at the fluid and synchronize its ripple.
-5. **Change**  Give each leak a source, an accelerating fall and a synchronized impact.
+5. **Change**  ~~Give each leak a source, an accelerating fall and a synchronized impact.~~
 
 ### S049
 

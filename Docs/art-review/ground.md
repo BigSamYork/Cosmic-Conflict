@@ -1,6 +1,6 @@
 # Surface models and creatures
 
-[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 40 / 146 completed
+[Back to the checklist](../ART_REVIEW.md#surface-models-and-creatures) · 43 / 146 completed
 
 Settlements, industrial structures, terrain props, moving machinery, fauna, exposed organs and surface assemblies.
 
@@ -18,7 +18,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Tie the concourse into the ring with structural trusses and roof bays.
 3. **Surface and light**  Contrast dark service wells with weathered ribs and recessed work lights.
 4. **In context**  Keep the approach corridor, crane travel and all berth clearances open.
-5. **Change**  Truss the ring connections and divide the terminal roof into service bays.
+5. **Change**  ~~Truss the ring connections and divide the terminal roof into service bays.~~
 
 ### G002
 
@@ -88,7 +88,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Give the carriage a bridged frame, lifting yoke and captive cable ends.
 3. **Surface and light**  Use dark cable steel and scuffed ochre panels against the carriage frame.
 4. **In context**  Keep the lift and trolley bones independent throughout their full travel.
-5. **Change**  Brace the travelling lift and attach the suspended cargo to a working yoke.
+5. **Change**  ~~Brace the travelling lift and attach the suspended cargo to a working yoke.~~
 
 ### G009
 
@@ -408,7 +408,7 @@ Settlements, industrial structures, terrain props, moving machinery, fauna, expo
 2. **Structure**  Make each pad carry a telescoping strut with a closed brace and foot hinge.
 3. **Surface and light**  Use polished piston rods above dark pivots and scuffed yellow pads.
 4. **In context**  Check all five parked hulls and the extending support during landing.
-5. **Change**  Fit articulated-looking struts, braces and hinges to the four landing pads.
+5. **Change**  ~~Fit articulated-looking struts, braces and hinges to the four landing pads.~~
 
 ### G041
 
