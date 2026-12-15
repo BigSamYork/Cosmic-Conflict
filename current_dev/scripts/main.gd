@@ -15,7 +15,8 @@ var mode: Mode = Mode.TITLE:
 			if mode == Mode.FLIGHT:
 				cursor = get_viewport().get_visible_rect().size * 0.5
 var camera: Camera3D
-const SKY_LIGHT := [Vector3(0.53, 0.26, 0.50), Vector3(1.04, 0.69, 0.43), Vector3.ONE, Vector3(0.035, 0.055, 0.10)]
+const SKY_LIGHT := [Vector3(0.56, 0.43, 0.51), Vector3(1.0, 0.78, 0.60), Vector3(0.97, 0.99, 1.0), Vector3(0.13, 0.18, 0.27)]
+const STUDIO_KEY := Vector3(-0.46, 0.81, 0.36)
 # Haze tint and extinction in inverse metres. The denser wet valleys lose
 # distant silhouettes first while nearby threats remain readable.
 const HAZE := {
@@ -134,6 +135,7 @@ var stunned_gunships: int = 0
 var missiles: Array[EnemyMissile] = []
 var debris: Array[BreakupEffect] = []
 const ImpactSpray := preload("res://scripts/impact_spray.gd")
+const Discharge := preload("res://scripts/discharge_art.gd")
 var impact_sprays: Array[ImpactSpray] = []
 var parasites: Array[CanopyParasite] = []
 var torpedoes: Array[PlayerTorpedo] = []
@@ -419,7 +421,14 @@ func _build_environment() -> void:
 		lamp.spot_angle = 33
 		lamp.shadow_enabled = false
 		lamp.light_color = Color("#e4f4ff")
-	headlamp.light_energy = 3.5
+	headlamp.spot_angle = 29.0
+	headlamp.spot_angle_attenuation = 2.15
+	headlamp.spot_attenuation = 0.38
+	headlamp.light_specular = 0.38
+	headlamp.light_color = Color("#e8f0fa")
+	headlamp.light_energy = 2.1
+	headlamp.position = Vector3(0, -0.34, 0.28)
+	headlamp.rotation_degrees.x = -3.2
 	headlamp.hide()
 	weapon_lamp.light_energy = 0
 	camera.make_current()
@@ -1288,11 +1297,13 @@ func _apply_frost() -> void:
 
 func fire_primary() -> void:
 	var high_gfx := int(settings.get("graphics_quality", 1)) >= 2
-	if (is_campaign and campaign.sky_quarter == 3) or high_gfx:
+	var night := is_campaign and campaign != null and campaign.sky_quarter == 3
+	if not settings["reduced_effects"] and (night or high_gfx):
 		weapon_lamp.look_at(camera.global_position + camera.project_ray_normal(cursor), camera.global_basis.y)
-		weapon_lamp.light_color = Color("#8fdcff") if flight.primary_level < 2 else Color("#ffce82")
-		var night := is_campaign and campaign != null and campaign.sky_quarter == 3
-		weapon_lamp.light_energy = (7.2 if night else 4.0) if high_gfx else (2.5 if settings["reduced_effects"] else 5.0)
+		weapon_lamp.light_color = PrimaryArt.TINT[flight.primary_level]
+		weapon_lamp.light_energy = (7.2 if night else 4.0) if high_gfx else 5.0
+	else:
+		weapon_lamp.light_energy = 0.0
 	if flight.primary_level == 2:
 		_trace_tachyon(true)
 		sound.play_cue("gun_tachyon")
@@ -1318,13 +1329,10 @@ func fire_primary() -> void:
 			plasma_bolts.append(bolt)
 		sound.play_cue("gun_quad")
 		return
-	var strokes := PackedVector3Array()
 	for muzzle in origins:
-		strokes.append(muzzle)
-		strokes.append(end)
-	var beam := VectorArt.lines(strokes, Color("#ffc284"))
-	add_child(beam)
-	beams.append({"node": beam, "remaining": 0.07})
+		var beam := PrimaryArt.segment(0)
+		Discharge.align(beam, muzzle, end)
+		_add_flash(beam, 0.07)
 	sound.play_cue("gun_pulse")
 
 func _primary_origins() -> PackedVector3Array:
@@ -1481,7 +1489,7 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 				hud.show_message("GUNSHIP STUNNED / SHIELD DISABLED")
 			elif collider.shield_blocks(camera.global_position):
 				sound.play_cue("shield_block")
-				collider.flash_shield()
+				collider.flash_shield(at, result.get("direction", camera.global_position.direction_to(at)))
 				blocked_primary_hits += 1
 				hud.show_message("DIRECTIONAL SHIELD / FLANK, WAIT FOR BANK, OR USE SECONDARY")
 				return false
@@ -1576,7 +1584,7 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 					campaign.stats["enemies"] += 1
 					_award_combat_kill(25 if collider is GroundTurret else 35 if collider is EnemyFighter and collider.has_directional_shield() else 20)
 			if not (collider is BossPart and collider.biological):
-				_spawn_burst(at)
+				_spawn_burst(at, result.get("normal", Vector3.ZERO))
 		return true
 	elif collider is EnemyMissile and collider.receive_hit():
 		if record_hit:
@@ -1585,7 +1593,7 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 		if flight.training_heat_active() and flight.overheat_remaining <= 0:
 			hud.objective = "MISSILE INTERCEPTED / KEEP HEAT BELOW 100%"
 		_voice_event("interception")
-		_spawn_burst(at)
+		_spawn_burst(at, -collider.direction)
 		_confirm_impact(result, 0, true)
 		return true
 	return false
@@ -1667,11 +1675,15 @@ func _confirm_impact(result: Dictionary, previous_armor: int, destroyed: bool) -
 	if normal.is_zero_approx():
 		normal = toward_pilot
 	var surface := ImpactSpray.surface_for(target)
+	if target is RangeTarget and not target.destroyed:
+		var skin_normal := normal if target is BossPart and target.biological else Vector3.ZERO
+		var contact: Dictionary = target.mark_impact(at, result.get("direction", -toward_pilot),
+			surface == ImpactSpray.Surface.FLESH, previous_armor, is_campaign and campaign.phase == "orbit", skin_normal)
+		at = contact.get("position", at)
+		normal = contact.get("normal", normal)
 	if surface != ImpactSpray.Surface.FLESH:
 		var flash_color := Color("#ffc073") if surface == ImpactSpray.Surface.HULL else Color("#d5ac91")
-		combat_lights.flash(at + normal.normalized() * 1.7, flash_color, 19.0, 0.24, 3.0)
-	if target is RangeTarget and not target.destroyed:
-		target.mark_impact(at, result.get("direction", -toward_pilot), surface == ImpactSpray.Surface.FLESH, previous_armor)
+		combat_lights.flash(at + normal.normalized() * 1.05, flash_color, 16.0, 0.24, 3.0)
 	if target is BossPart and target.biological:
 		target.last_blood_contact = target.to_local(at)
 		target.last_blood_normal = (target.global_basis.transposed() * normal).normalized()
@@ -1682,6 +1694,8 @@ func _confirm_impact(result: Dictionary, previous_armor: int, destroyed: bool) -
 	var size := clampf(at.distance_to(camera.global_position) / 100.0, 1.0, 2.0)
 	var host := target.get_parent() as BossEncounter if target is BossPart else null
 	spray.build(at, normal.normalized(), surface, size, settings["reduced_effects"], host)
+	if host == null:
+		spray.set_instance_shader_parameter(&"orbital", is_campaign and campaign.phase == "orbit")
 	impact_sprays.append(spray)
 	if destroyed:
 		sound.play_destruction(surface)
@@ -2129,7 +2143,7 @@ func _fire_emp() -> void:
 	for missile in missiles:
 		if missile.active and _secondary_visible(missile.global_position, EMPPulse.RANGE) and missile.receive_hit():
 			cleared += 1
-			_spawn_burst(missile.global_position)
+			_spawn_burst(missile.global_position, -missile.direction)
 			sound.play_destruction(ImpactSpray.surface_for(missile))
 	for target in targets:
 		if target.destroyed or target.collision_layer == 0 or not _secondary_visible(target.aim_point(), EMPPulse.RANGE, target if target is GroundTurret else null):
@@ -2239,23 +2253,39 @@ func _advance_flare_clouds(delta: float) -> void:
 			flare_clouds[i].queue_free()
 			flare_clouds.remove_at(i)
 
-func _spawn_burst(at: Vector3) -> void:
-	var rays := PackedVector3Array()
-	for i in range(12):
-		var angle: float = float(i) / 12.0 * TAU
-		var direction := Vector3(cos(angle), sin(angle), sin(angle * 3.0) * 0.5)
-		rays.append(at + direction * 0.5)
-		rays.append(at + direction * 2.8)
-	var burst := VectorArt.lines(rays, VectorArt.AMBER)
-	add_child(burst)
-	beams.append({"node": burst, "remaining": 0.24})
+func _add_flash(node: MeshInstance3D, duration: float, spray: ImpactSpray = null) -> void:
+	add_child(node)
+	beams.append({"node": node, "remaining": duration, "duration": duration, "spray": spray})
+
+func _spawn_burst(at: Vector3, outward := Vector3.ZERO) -> void:
+	var burst := Discharge.glow(Color("#ff9b42"), 4.6, 0.12)
+	burst.position = at
+	var spray := ImpactSpray.new()
+	_add_flash(burst, 0.24, spray)
+	Discharge.drive(burst, 0.0, 2.6)
+	# The ejected particles continue in world space as the flash expands.
+	spray.top_level = true
+	burst.add_child(spray)
+	if outward.is_zero_approx():
+		outward = at.direction_to(camera.global_position)
+	spray.build(at, outward.normalized(), ImpactSpray.Surface.HULL, 0.87, settings["reduced_effects"], null, true)
+	spray.set_instance_shader_parameter(&"orbital", is_campaign and campaign.phase == "orbit")
 
 func _update_beams(delta: float) -> void:
 	for i in range(beams.size() - 1, -1, -1):
-		beams[i]["remaining"] -= delta
-		if beams[i]["remaining"] <= 0.0:
-			beams[i]["node"].queue_free()
+		var item := beams[i]
+		item.remaining -= delta
+		if item.remaining <= 0.0:
+			item.node.queue_free()
 			beams.remove_at(i)
+			continue
+		var age: float = 1.0 - item.remaining / item.duration
+		var fade := 1.0 - smoothstep(0.10, 1.0, age)
+		if item.spray != null:
+			item.spray.advance(delta)
+			item.node.scale = Vector3.ONE * (1.0 + 1.4 * age)
+			fade *= 2.6 * exp(-age * 4.8)
+		Discharge.drive(item.node, age, fade)
 
 func _clear_beams() -> void:
 	combat_lights.clear()
@@ -2282,9 +2312,13 @@ func _fire_enemy_laser(fighter: EnemyFighter) -> void:
 	if camera.global_position.distance_to(closest) <= flight.collision_radius and flight.roll_remaining <= 0:
 		end = closest
 		_apply_pilot_damage("INTERCEPTOR LASER", 6)
-	var beam := VectorArt.lines(PackedVector3Array([origin, end]), VectorArt.HOSTILE)
-	add_child(beam)
-	beams.append({"node": beam, "remaining": 0.14})
+	var muzzle := fighter.laser_port()
+	var beam := Discharge.channel(Color("#ff4536"), 0.58, Discharge.Shape.TRACER)
+	Discharge.align(beam, muzzle, end)
+	_add_flash(beam, 0.14)
+	var glint := Discharge.glow(Color("#ff4a2b"), 1.55, 0.18)
+	glint.position = muzzle + direction * 0.04
+	_add_flash(glint, 0.14)
 
 func _boss_special_hit(attack_name: String, damage: float) -> void:
 	if mode != Mode.FLIGHT or flight.evade_remaining > 0 or flight.roll_remaining > 0:
@@ -2319,12 +2353,12 @@ func _launch_missile(origin: Vector3, direction: Vector3, source_boss: BossEncou
 	flight.missiles_launched += 1
 	if camera.global_position.distance_squared_to(origin) < 180.0 * 180.0:
 		sound.play_cue("enemy_bioshot" if missile.biological else "enemy_missile")
-	_spawn_burst(origin)
+	_spawn_burst(origin, direction)
 
 func _missile_impact(missile: EnemyMissile = null) -> void:
 	if flight.deflect_projectile():
 		if is_instance_valid(missile):
-			_spawn_burst(missile.global_position)
+			_spawn_burst(missile.global_position, -missile.direction)
 		sound.play_cue("missile_deflect")
 		hud.show_message("INCOMING MISSILE DEFLECTED")
 	elif _apply_pilot_damage("MISSILE IMPACT", 18.0 if flight.training else EnemyMissile.DAMAGE):
@@ -2708,7 +2742,7 @@ func _apply_settings() -> void:
 	high_rim_light.visible = quality >= 2
 	weapon_lamp.spot_range = 215.0 if quality >= 2 else 155.0
 	headlamp.spot_range = 220.0 if quality >= 2 else 155.0
-	headlamp.light_energy = 4.6 if quality >= 2 else 3.5
+	headlamp.light_energy = 2.55 if quality >= 2 else 2.1
 
 	for hatchling in parasites:
 		hatchling.reduced_motion = combat_lights.reduced
@@ -3016,8 +3050,27 @@ func _sun_height() -> float:
 		return [-0.015, 0.08, 0.25, -0.55][campaign.sky_quarter]
 	return 0.25
 
+func _set_daylight(air: float) -> void:
+	# A low sun grazes vertical faces. The night side picks up the cooler
+	# secondary source, never a sun shining through the ground.
+	var height := _sun_height()
+	var night := height < -0.10
+	var key := Vector3(0.62, 0.53, -0.38) if night else Vector3(-0.44, height, -1.0)
+	var on_course := is_campaign and campaign != null and campaign.phase != "market"
+	var weight := lerpf(0.35, 1.0, air) if on_course else 0.0
+	key = STUDIO_KEY.normalized().slerp(key.normalized(), weight).normalized()
+	RenderingServer.global_shader_parameter_set("sector_key", key)
+	high_sun_light.basis = Basis.looking_at(-key, Vector3.UP)
+	high_rim_light.basis = Basis.looking_at(Vector3(key.x, -0.28, key.z).normalized(), Vector3.UP)
+	var sun := Color("#b3c7ea") if night else Color("#ffc194").lerp(Color("#fff3e4"), smoothstep(0, 0.24, height))
+	high_sun_light.light_color = Color("#fff1dc").lerp(sun, weight)
+	high_sun_light.light_energy = lerpf(0.29, 0.066 if night else 0.25, weight)
+	high_rim_light.light_color = Color("#adc5de").lerp(_haze_profile()[0].lightened(0.38), weight * 0.36)
+	high_rim_light.light_energy = lerpf(0.16, 0.045 if night else 0.12, weight)
+
 func _apply_sector_light() -> void:
 	var active := is_campaign and campaign != null and campaign.phase != "market"
+	_set_daylight(1.0 if surface_flight else 0.0)
 	RenderingServer.global_shader_parameter_set("sector_ambient", _sector_illumination())
 	var sky: ShaderMaterial = get_world_3d().environment.sky.sky_material
 	sky.set_shader_parameter("sun_height", _sun_height())
@@ -3028,8 +3081,8 @@ func _apply_sector_light() -> void:
 	headlamp.visible = active and campaign.headlight
 
 func _set_ground_environment(ground: bool, update_sky: bool = true) -> void:
-	_apply_sector_light()
 	surface_flight = ground
+	_apply_sector_light()
 	surface_weather.configure(campaign.sector if is_campaign and campaign != null else "ignis", ground, settings["reduced_effects"])
 	var icy: bool = is_campaign and campaign != null and campaign.sector == "cryo"
 	var urban: bool = is_campaign and campaign != null and campaign.sector == "vespera"
@@ -3604,6 +3657,7 @@ func _advance_sequence(delta: float) -> void:
 		for child in get_children():
 			if child is WorldEnvironment:
 				var air := 1.0 - smoothstep(0.0, 1.0, fraction)
+				_set_daylight(air)
 				child.environment.fog_density = _sector_extinction() * air + sin(fraction * PI) * 0.008
 				child.environment.sky.sky_material.set_shader_parameter("atmosphere_mix", air)
 				child.environment.fog_light_color = _sector_fog().lerp(Color("#05060b"), fraction)
@@ -3677,6 +3731,7 @@ func _advance_sequence(delta: float) -> void:
 					child.environment.fog_enabled = true
 					# Crossfade at the physical shell instead of fogging the globe from orbit.
 					var air: float = launch_approach.local_air
+					_set_daylight(air)
 					child.environment.sky.sky_material.set_shader_parameter("atmosphere_mix", air)
 					child.environment.fog_density = _sector_extinction() * air * air
 					child.environment.fog_light_color = _sector_fog()
@@ -3925,17 +3980,8 @@ func _show_market(error: String = "") -> void:
 	camera.far = maxf(VectorArt.VIEW_DISTANCE, 750.0)
 	if phase_log.is_empty() or phase_log[-1] != "market":
 		phase_log.append("market")
-	if campaign.home_manifest.has("xylo") and not station.has_node("ClinicReeds"):
-		var pot := Node3D.new()
-		pot.name = "ClinicReeds"
-		station.add_child(pot)
-		pot.global_transform = camera.global_transform.translated_local(Vector3(4, -1.6, -8))
-		pot.add_child(VectorArt.box(Vector3(1.6, 0.4, 0.65), Color("#47707e")))
-		var stalks := PackedVector3Array()
-		for i in 11:
-			var foot := Vector3((i - 5) * 0.12, 0.2, sin(i * 2.4) * 0.23)
-			stalks.append_array([foot, foot + Vector3(sin(i) * 0.22, 0.6 + fmod(i * 0.37, 0.8), 0)])
-		pot.add_child(VectorArt.lines(stalks, Color("#8acd72")))
+	if campaign.home_manifest.has("xylo") and station is StationHangar:
+		(station as StationHangar).add_clinic_reeds()
 	mode = Mode.MARKET
 	is_campaign = true
 	display_ship.hide()
@@ -4970,6 +5016,7 @@ func _finish_automation() -> void:
 	get_tree().quit(automation_failures)
 
 func _exit_tree() -> void:
+	RenderingServer.global_shader_parameter_set("sector_key", STUDIO_KEY)
 	RenderingServer.global_shader_parameter_set("sector_ambient", Vector3.ONE)
 	RenderingServer.global_shader_parameter_set("ground_motion", 1.0)
 	RenderingServer.global_shader_parameter_set("ground_time", 0.0)

@@ -3,6 +3,7 @@ extends BossPart
 
 signal missile_requested(origin: Vector3, direction: Vector3)
 
+const Discharge := preload("res://scripts/discharge_art.gd")
 var head: Node3D
 var beacon: Node3D
 var cooldown: float = 1.0
@@ -26,13 +27,7 @@ func _ready() -> void:
 	head.add_child(barrel)
 	head.position.y = 1.8
 	add_child(head)
-	if biological:
-		var glands := GeometryBatch.new()
-		for side in [-1.0, 1.0]:
-			glands.ellipsoid(Vector3(side * 1.4, 0.2, -3.82), Vector3(0.48, 0.48, 0.32), XyloArt.ACID, 8, 16)
-		beacon = glands.build()
-	else:
-		beacon = FleetArt.model("boss_launch_warning")
+	beacon = Discharge.paired_ports(true) if biological else FleetArt.model("boss_launch_warning")
 	barrel.add_child(beacon)
 	beacon.hide()
 	var collider := CollisionShape3D.new()
@@ -52,10 +47,16 @@ func advance(delta: float, pilot: Vector3, pilot_velocity: Vector3) -> void:
 	var direction: Vector3 = EnemyMissile.aim_direction(head.global_position, pilot, tracked_velocity)
 	head.look_at(head.global_position + direction, Vector3.UP)
 	cooldown -= delta
-	beacon.visible = cooldown <= GroundTurret.WARNING_TIME
+	beacon.visible = cooldown > 0.0 and cooldown <= GroundTurret.WARNING_TIME
 	if beacon.visible:
-		var pulse := clampf(1.0 - cooldown / GroundTurret.WARNING_TIME, 0.0, 1.0)
-		beacon.scale = Vector3.ONE * (1.0 + pulse * (0.36 + rage_stage * 0.22))
+		var pulse := 1.0 - cooldown / GroundTurret.WARNING_TIME
+		if biological:
+			Discharge.charge(beacon, pulse)
+		else:
+			# Brighten the six fixed ports without moving them off their seats.
+			var heat := Color("#b1321c").lerp(Color("#ffb156"), pulse * pulse)
+			var lens := beacon.get_child(0) as MeshInstance3D
+			lens.set_instance_shader_parameter(&"nav_tint", heat)
 	if cooldown <= 0.0:
 		var port := Vector3((launches % 3 - 1) * 2.0, -0.75 if launches % 2 == 0 else 0.75, -4.1)
 		var origin: Vector3 = head.to_global(port)

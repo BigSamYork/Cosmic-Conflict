@@ -3,6 +3,7 @@ extends RangeTarget
 
 signal missile_requested(origin: Vector3, direction: Vector3)
 
+const Discharge := preload("res://scripts/discharge_art.gd")
 const ATTACK_RANGE: float = 360.0
 const FIRE_INTERVAL: float = 2.8
 const WARNING_TIME: float = 0.9
@@ -23,8 +24,7 @@ func _ready() -> void:
 	head = XyloArt.spitter_head() if sector == "xylo" else VectorArt.turret_head()
 	head.position.y = 2.0
 	add_child(head)
-	beacon = VectorArt.box(Vector3(0.7, 0.18, 0.7), VectorArt.HOSTILE)
-	beacon.position = Vector3(0, 0.9, -0.4)
+	beacon = Discharge.paired_ports(sector == "xylo")
 	head.add_child(beacon)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -67,7 +67,9 @@ func advance(delta: float, pilot: Vector3, pilot_velocity: Vector3 = Vector3.ZER
 	var aim: Vector3 = EnemyMissile.aim_direction(head.global_position, pilot, pilot_velocity)
 	head.look_at(head.global_position + aim * 100.0, Vector3.UP)
 	cooldown -= delta
-	beacon.visible = cooldown <= WARNING_TIME
+	beacon.visible = cooldown > 0.0 and cooldown <= WARNING_TIME
+	if beacon.visible:
+		Discharge.charge(beacon, 1.0 - cooldown / WARNING_TIME)
 	if cooldown <= 0.0:
 		var side: float = -1.0 if launches % 2 == 0 else 1.0
 		var origin: Vector3 = head.to_global(Vector3(side * 0.95, 0, -4.6))

@@ -19,6 +19,7 @@ const APRON_PBR := preload("res://assets/textures/intro_apron_pbr.png")
 const APRON_SHADER := preload("res://shaders/completion_pbr.gdshader")
 
 var camera := Camera3D.new()
+var gas_jets: Array[Node3D] = []
 var weather := SurfaceWeather.new()
 var sky_ink := ShaderMaterial.new()
 var pano_sky := PanoramaSkyMaterial.new()
@@ -85,6 +86,7 @@ func stage(id: String) -> void:
 	welding = null
 	aux_beacon = null
 	railgun_lamp = null
+	gas_jets.clear()
 	streaks.clear()
 	data_lights.clear()
 	hardlines.clear()
@@ -158,7 +160,7 @@ func stage(id: String) -> void:
 			for i in 3:
 				var esc := _model("escort", "fleet", Vector3(-2.0 + 13.0 * i, -5.5 + i * 2.0, 12.0 - 11.0 * i), 11.5, PI - 0.54)
 				if not reduced:
-					esc.add_child(StationHangar.create_glowing_exhaust_plume([Vector3(-1.0, 0.1, 3.5), Vector3(1.0, 0.1, 3.5)], 5.5, 1.1, true))
+					_attach_plume(esc, "escort", 5.5, true)
 			for i in 3:
 				var gate := _pbr_model("orbital_jump_gate", "ground", Vector3(30.0 + i * 9.5, 6.5 - i * 1.4, -46.0 - i * 18.0), 36.0, 0.36, ORBIT_PANORAMA, 0.70)
 				gate.rotation.z = i * 0.35
@@ -431,13 +433,7 @@ func _answer_ascent() -> void:
 
 	subject = _pbr_model("intro_cruiser", "fleet", Vector3(0.0, 0.0, 0.0), 31.0, PI - 0.82, ASCENT_PANORAMA, 0.72)
 	if not reduced:
-		# Note: in intro_cruiser local space, engines are at +Z (+15..+18) and bow is at -Z!
-		var cruiser_plume := StationHangar.create_glowing_exhaust_plume(
-			[Vector3(-1.95, 1.42, 18.0), Vector3(1.95, 1.42, 18.0), Vector3(-1.95, -1.32, 18.0), Vector3(1.95, -1.32, 18.0)],
-			13.5,
-			2.65
-		)
-		subject.add_child(cruiser_plume)
+		_attach_plume(subject, "intro_cruiser", 11.5)
 		var engine_wash := OmniLight3D.new()
 		engine_wash.position = Vector3(0.0, 0.0, 21.0)
 		engine_wash.light_color = Color("#7ae8ff")
@@ -448,7 +444,7 @@ func _answer_ascent() -> void:
 		var wingman := _model("hawk", "fleet", Vector3(side * 15.5, -2.4 + side * 0.8, -8.5), 10.5, PI - 0.82)
 		wingman.rotation.z = -side * 0.16
 		if not reduced:
-			wingman.add_child(StationHangar.create_glowing_exhaust_plume([Vector3(-0.9, 0.0, 3.6), Vector3(0.9, 0.0, 3.6)], 5.8, 1.15))
+			_attach_plume(wingman, "hawk", 4.2)
 	from = Vector3(21.5, -1.8, 26.5)
 	to = Vector3(14.0, 2.8, 21.5)
 	focus = Vector3(1.5, 0.8, 1.0)
@@ -512,8 +508,15 @@ func _vent(at: Vector3) -> void:
 	gas.position = at
 	set_pieces.add_child(gas)
 
+func _attach_plume(ship: Node3D, id: String, length: float, warm := false) -> void:
+	var jets := StationHangar.engine_streams(id, length, warm)
+	ship.add_child(jets)
+	gas_jets.append(jets)
+
 func advance(delta: float) -> void:
 	elapsed += delta
+	for jets in gas_jets:
+		StationHangar.set_exhaust(jets, 0.64 + 0.26 * smoothstep(0.2, 1.95, elapsed), elapsed)
 	var t := 1.0 - exp(-elapsed * (0.065 if reduced else 0.12))
 	camera.position = from.lerp(to, t)
 	var aim := focus

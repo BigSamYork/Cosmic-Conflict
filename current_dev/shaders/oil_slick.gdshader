@@ -1,58 +1,54 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
+uniform sampler2D oil_tex : filter_linear_mipmap, repeat_disable;
+uniform float ripple_phase = 2.0;
+uniform float pattern = 0.0;
+uniform vec3 station_point;
+uniform vec3 bridges;
+varying vec3 on_floor;
 
-global uniform float graphics_tier;
-uniform sampler2D oil_tex : filter_linear_mipmap;
-uniform vec2 drop_uv = vec2(0.5, 0.5);
-uniform float ripple_phase = 0.0;
+void vertex() {
+	on_floor = station_point + VERTEX;
+}
 
 void fragment() {
-	vec4 tex = texture(oil_tex, UV);
-	float mask = tex.a;
-	if (mask < 0.02) {
-		discard;
+	vec2 offset = UV - 0.5;
+	vec2 d = on_floor.xz - station_point.xz;
+	float spin = pattern * 2.4;
+	vec2 uv = mat2(vec2(cos(spin), sin(spin)), vec2(-sin(spin), cos(spin))) * offset;
+	vec2 curl = vec2(sin(d.x * 7.0 + d.y * 3.2), sin(d.y * 5.8 + d.x * 2.4));
+	vec4 film = texture(oil_tex, 0.5 + uv * 1.12 + curl * 0.024);
+	float mask = smoothstep(0.17, 0.70, film.a);
+	for (int i = 0; i < 6; i++) {
+		float a = float(i) * 2.44 + pattern;
+		float distance_to_bead = length(uv - vec2(sin(a), cos(a)) * (0.34 + 0.041 * sin(a * 3.7)));
+		mask = max(mask, 1.0 - smoothstep(0.004, 0.013 + 0.006 * sin(a), distance_to_bead));
 	}
-	float depth = tex.r;
-	float swirl = tex.g;
-	float meniscus = tex.b;
-
-	// Concentric expanding surface-tension ripples from dripping oil impacts
-	vec2 d_uv = UV - drop_uv;
-	float r_drop = length(d_uv);
-	float wave_env = exp(-r_drop * 7.5) * exp(-ripple_phase * 2.2);
-	float ring = sin(r_drop * 58.0 - ripple_phase * 18.0) * wave_env;
-	vec2 ripple_grad = (r_drop > 0.001 ? d_uv / r_drop : vec2(0.0)) * ring * 0.24;
-
-	// Perturbed world-space puddle normal (nearly flat mirror with meniscus & drip ripples)
-	vec2 film_grad = vec2(dFdx(swirl), dFdy(swirl)) * 3.5 + ripple_grad;
-	vec3 world_n = normalize(vec3(film_grad.x, 1.0, film_grad.y));
-	vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	vec3 refl = reflect(-eye, world_n);
-	float facing = clamp(dot(world_n, eye), 0.0, 1.0);
-	float fresnel = 0.08 + 0.92 * pow(1.0 - facing, 4.0);
-
-	// Crisp mirror reflection of Astra Hangar's overhead cyan/amber light strips & bridge cranes
-	vec3 world_p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float travel = max(0.0, (38.0 - world_p.y) / max(refl.y, 0.025));
-	vec2 ceil_xz = world_p.xz + refl.xz * travel;
-	float strip_x = min(min(abs(abs(ceil_xz.x) - 24.0), abs(abs(ceil_xz.x) - 44.0)), abs(ceil_xz.x));
-	float strip_z = abs(mod(ceil_xz.y + TIME * 0.4, 18.0) - 9.0);
-	float strip_hit = (1.0 - smoothstep(0.6, 2.4, strip_x)) * (1.0 - smoothstep(4.2, 6.2, strip_z));
-	vec3 ceil_col = mix(vec3(0.36, 0.84, 1.0), vec3(1.0, 0.68, 0.32), smoothstep(-12.0, 12.0, ceil_xz.x));
-
-	// Crane girder reflection band sweeping slowly overhead
-	float girder_band = 1.0 - smoothstep(1.2, 3.2, abs(mod(ceil_xz.y + sin(TIME * 0.22) * 24.0, 76.0) - 38.0));
-	vec3 crane_refl = vec3(0.92, 0.62, 0.22) * girder_band * 0.38;
-
-	// Thin-film rainbow petroleum interference (cyan-magenta-gold-emerald)
-	float phase = swirl * 9.5 + facing * 3.2 + ring * 1.6;
-	vec3 iridescence = 0.5 + 0.5 * cos(phase + vec3(0.0, 2.094, 4.188));
-
-	vec3 base_oil = vec3(0.012, 0.015, 0.020);
-	vec3 reflected_light = ceil_col * strip_hit * 1.55 + crane_refl + vec3(0.09, 0.16, 0.22) * fresnel;
-	vec3 col = base_oil + iridescence * (0.14 + 0.26 * fresnel) * depth + reflected_light * (0.42 + 0.58 * fresnel);
-	col += vec3(0.24, 0.36, 0.44) * meniscus * fresnel * 0.55;
-
-	ALBEDO = OUTPUT_IS_SRGB ? pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)) : col;
-	ALPHA = clamp(mask * (0.82 + 0.16 * depth), 0.0, 0.96);
+	if (mask < 0.015) { discard; }
+	// A moving wavefront, centred on the spout. The floor remains still before
+	// impact and beyond the reach of the outgoing wave.
+	float r = length(d);
+	float x = r - 0.86 * ripple_phase;
+	float wave = sin(x * 54.0) * exp(-abs(x) * 12.0 - ripple_phase * 2.1);
+	vec2 slope = d / max(r, 0.001) * wave * 0.114 + curl * (0.004 + film.b * 0.015);
+	vec3 n = normalize(vec3(slope.x, 1.0, slope.y));
+	vec3 eye = normalize(transpose(mat3(MODEL_MATRIX)) * mat3(INV_VIEW_MATRIX) * VIEW);
+	vec3 ray = reflect(-eye, n);
+	float fresnel = 0.06 + 0.94 * pow(1.0 - clamp(dot(n, eye), 0.0, 1.0), 4.0);
+	vec2 ceiling = on_floor.xz + ray.xz * (40.9 - on_floor.y) / max(0.012, ray.y);
+	vec3 rows = abs(abs(ceiling.x) - vec3(26.0, 52.0, 74.0));
+	float strip = 1.0 - smoothstep(0.28, 1.64, min(rows.x, min(rows.y, rows.z)));
+	strip *= 1.0 - smoothstep(3.9, 5.8, abs(mod(ceiling.y - 1.75, 16.5) - 8.25));
+	strip *= 1.0 - smoothstep(148.0, 156.0, abs(ceiling.y));
+	vec2 overhead = on_floor.xz + ray.xz * (23.4 - on_floor.y) / max(0.012, ray.y);
+	vec3 reach = abs(overhead.y - bridges);
+	float beam = (1.0 - smoothstep(1.1, 2.4, min(reach.x, min(reach.y, reach.z)))) *
+		(1.0 - smoothstep(40.0, 42.0, abs(overhead.x)));
+	vec3 lamps = mix(vec3(0.49, 0.68, 0.87), vec3(0.90, 0.68, 0.44), step(0.0, ceiling.x));
+	vec3 reflection = mix(lamps * strip + vec3(0.019, 0.035, 0.055), vec3(0.16, 0.084, 0.029), beam);
+	vec3 tint = 0.5 + 0.5 * cos(7.7 * film.g + 3.0 * fresnel + vec3(0.0, 2.09, 4.18));
+	vec3 oil = vec3(0.006, 0.010, 0.014) + reflection * (0.19 + 0.6 * fresnel);
+	oil += (0.012 + 0.052 * fresnel) * tint * film.b * (1.0 - film.r);
+	ALBEDO = OUTPUT_IS_SRGB ? pow(oil, vec3(1.0 / 2.2)) : oil;
+	ALPHA = mask * (0.84 + 0.14 * film.r);
 }

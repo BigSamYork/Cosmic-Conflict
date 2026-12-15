@@ -159,7 +159,7 @@ func _run() -> void:
 	_press_key(game, KEY_G)
 	check(int(game.settings["graphics_quality"]) == 1, "'G' cycles Low -> Medium")
 
-	# 3. Verify curved 2/3 enemy shields on Medium & High vs flat plate on Low
+	# 3. Verify curved forward-third shields on Medium & High vs flat plate on Low
 	game.campaign = CampaignState.new()
 	game.campaign.sector = "thalassa"
 	game.campaign.phase = "ground"
@@ -221,6 +221,19 @@ func _run() -> void:
 	check(high_mesh != null and high_faces > med_faces,
 		"High graphics increases curved 1/3 enemy shield tessellation (%d faces > %d faces)" % [high_faces, med_faces])
 	await _save_shot(game.get_viewport(), "03_thalassa_high_ultra_curved_shield.png")
+	var offset := Vector3(1.8, 0.5, 0.0)
+	shielded_foe.flash_shield(shielded_foe.to_global(hull_center + offset), shielded_foe.global_basis.z)
+	var contact: Vector3 = shielded_foe.shield_dome_material.get_shader_parameter(&"hit_position")
+	var axes := EnemyFighter._shield_axes(hull_bounds, 2)
+	var direction := (contact - hull_center) / axes
+	check(direction.z <= -1.0 / 3.0 and is_equal_approx(direction.length(), 1.0)
+			and is_equal_approx(contact.x, hull_center.x + offset.x) and is_equal_approx(contact.y, hull_center.y + offset.y),
+		"An offset strike lights the projected position on the forward cap")
+	shielded_foe.shield_flash = 0.08
+	shielded_foe._update_shield()
+	check(shielded_foe.shield_visual.scale.is_equal_approx(Vector3.ONE)
+			and is_equal_approx(shielded_foe.shield_dome_material.get_shader_parameter(&"hit_flash"), 0.4),
+		"The impact fades locally without expanding the shield")
 	game.set_process(true)
 	game.set_physics_process(true)
 

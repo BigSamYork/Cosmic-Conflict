@@ -380,11 +380,13 @@ static func _make_beam() -> Node3D:
 	var beam := Node3D.new()
 	for i in 2:
 		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.105 if i == 0 else 0.38
-		mesh.bottom_radius = mesh.top_radius
+		mesh.top_radius = 0.105 if i == 0 else 0.43
+		mesh.bottom_radius = mesh.top_radius * (1.35 if i == 0 else 0.72)
 		mesh.height = 1.0
-		mesh.radial_segments = 8
+		mesh.radial_segments = 16
 		mesh.rings = 0
+		mesh.cap_top = false
+		mesh.cap_bottom = false
 		var material := ShaderMaterial.new()
 		material.shader = preload("res://shaders/burrow_eye_beam.gdshader")
 		material.set_shader_parameter("corona", i == 1)

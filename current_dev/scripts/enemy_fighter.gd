@@ -38,6 +38,11 @@ var shield_flash: float = 0.0
 var shield_visual: Node3D
 var shield_tier: int = -1
 var shield_dome_material: ShaderMaterial
+var shield_glint: MeshInstance3D
+var shield_bounds: AABB
+var shield_contact := Vector3.INF
+var shield_incoming := Vector3.BACK
+const Discharge := preload("res://scripts/discharge_art.gd")
 static var shield_material: StandardMaterial3D
 const CURVED_SHIELD_SHADER := preload("res://shaders/enemy_shield.gdshader")
 
@@ -69,8 +74,7 @@ func _ready() -> void:
 		cloak.phase = phase
 		cloak.attach(get_child(0))
 	if heavy and sector != "xylo":
-		var plating := FleetArt.model("heavy_armor")
-		add_child(plating)
+		add_child(FleetArt.heavy_armor(get_child(0)))
 	elif not heavy and sector != "xylo" and int(roundf(absf(phase) * 10.0)) % 2 == 1:
 		FleetArt.set_pristine(get_child(0), true)
 	if has_directional_shield():
@@ -212,9 +216,42 @@ func shield_blocks(shooter: Vector3) -> bool:
 	var toward_shooter: Vector3 = (shooter - global_position).normalized()
 	return (-global_basis.z).dot(toward_shooter) >= 0.42
 
-func flash_shield() -> void:
+func flash_shield(at := Vector3.INF, incoming := Vector3.BACK) -> void:
 	shield_flash = 0.2
+	shield_contact = to_local(at) if at.is_finite() else Vector3.INF
+	shield_incoming = (global_basis.inverse() * incoming).normalized()
+	_place_shield_flash()
 	_update_shield()
+
+func _place_shield_flash() -> void:
+	if shield_visual == null:
+		return
+	var center := shield_bounds.get_center()
+	var axes := _shield_axes(shield_bounds, shield_tier)
+	var reverse := -shield_incoming if shield_incoming.z > 0.001 else Vector3.FORWARD
+	var point := shield_contact if shield_contact.is_finite() else center
+	if shield_tier == 0:
+		# Follow the shallow dish, including its setback from the bow.
+		var z := shield_bounds.position.z - 2.6
+		var uv := Vector2.ZERO
+		for _step in 2:
+			var along := (z - 0.85 * (1.0 - uv.length_squared()) - point.z) / reverse.z
+			var offset := (point + reverse * along - center) / axes
+			uv = Vector2(offset.x, offset.y).limit_length(0.965)
+		shield_glint.position = Vector3(center.x + axes.x * uv.x, center.y + axes.y * uv.y,
+			z - 0.85 * (1.0 - uv.length_squared()))
+		return
+	# Trace backwards from the blocked target in unit ellipsoid space.
+	# A very oblique graze is clamped to the open edge of the forward cap.
+	var local := (point - center) / axes
+	var ray := (reverse / axes).normalized()
+	var projection := -local.dot(ray)
+	var root := maxf(0.0, projection * projection + 1.0 - local.length_squared())
+	var surface := local + ray * (projection + sqrt(root))
+	var xy := Vector2(surface.x, surface.y).limit_length(sqrt(8.0 / 9.0))
+	var contact := center + axes * Vector3(xy.x, xy.y, -sqrt(1.0 - xy.length_squared()))
+	shield_dome_material.set_shader_parameter(&"hit_position", contact)
+	shield_glint.position = contact
 
 func stun() -> void:
 	stun_remaining = STUN_DURATION
@@ -235,6 +272,22 @@ func receive_hit(damage: int = 1) -> bool:
 	if killed and cloak != null:
 		cloak.restore()
 	return killed
+
+func laser_port() -> Vector3:
+	# The gameplay ray begins six metres out. Trace the art back to the
+	# actual central fairing once per mesh, clear of protruding wing tips.
+	var hull := get_child(0) as Node3D
+	var face := hull.get_child(0) as MeshInstance3D
+	if face == null or face.mesh == null:
+		return to_global(Vector3.FORWARD * -_hull_shield_bounds().position.z)
+	var mesh := face.mesh
+	if not mesh.has_meta(&"laser_port"):
+		var bounds := mesh.get_aabb()
+		var a := Vector3(0, 0, bounds.position.z - 0.5)
+		var b := Vector3(0, 0, bounds.end.z + 0.5)
+		var hit := mesh.generate_triangle_mesh().intersect_segment(a, b)
+		mesh.set_meta(&"laser_port", hit.get("position", Vector3(0, 0, bounds.position.z)))
+	return face.to_global(mesh.get_meta(&"laser_port"))
 
 func _hull_shield_bounds() -> AABB:
 	var hull_root := get_child(0) as Node3D
@@ -259,15 +312,19 @@ func refresh_shield_visual() -> void:
 		shield_visual.queue_free()
 		shield_visual = null
 	shield_dome_material = null
+	shield_glint = null
 	shield_tier = target_tier
-	var bounds := _hull_shield_bounds()
+	shield_bounds = _hull_shield_bounds()
 	if target_tier == 0:
-		shield_visual = _create_flat_shield(bounds)
+		shield_visual = _create_flat_shield(shield_bounds)
 	else:
 		shield_dome_material = ShaderMaterial.new()
 		shield_dome_material.shader = CURVED_SHIELD_SHADER
-		shield_visual = _create_curved_shield(bounds, target_tier, shield_dome_material)
+		shield_visual = _create_curved_shield(shield_bounds, target_tier, shield_dome_material)
+	shield_glint = Discharge.glow(Color("#62cdff"), 2.5 if target_tier == 0 else 1.9)
+	shield_visual.add_child(shield_glint)
 	add_child(shield_visual)
+	_place_shield_flash()
 	_update_shield()
 
 func _update_shield() -> void:
@@ -278,54 +335,76 @@ func _update_shield() -> void:
 		return
 	shield_visual.visible = shield_active()
 	var flash_ratio := clampf(shield_flash / 0.2, 0.0, 1.0)
-	shield_visual.scale = Vector3.ONE * (1.0 + shield_flash * (0.45 if shield_tier == 0 else 0.14))
+	if shield_glint != null:
+		shield_glint.visible = flash_ratio > 0.0
+		if shield_glint.visible:
+			shield_glint.scale = Vector3.ONE * (1.0 + 1.9 * (1.0 - flash_ratio))
+			Discharge.drive(shield_glint, 1.0 - flash_ratio, flash_ratio * 0.84)
 	if shield_dome_material != null:
 		shield_dome_material.set_shader_parameter(&"hit_flash", flash_ratio)
 
+static func _shield_axes(bounds: AABB, quality: int) -> Vector3:
+	if quality == 0:
+		return Vector3(maxf(6.8, bounds.size.x * 0.88 + 1.8), maxf(4.6, bounds.size.y * 0.98 + 1.6), 1.0)
+	return Vector3(maxf(7.2, bounds.size.x * 0.92 + 2.4), maxf(5.0, bounds.size.y * 1.05 + 2.2),
+		maxf(9.6, bounds.size.z * 0.86 + 2.8))
+
 static func _create_flat_shield(bounds: AABB) -> Node3D:
-	var key := "gunship_flat_shield_w:%.1f:%.1f:%.1f" % [bounds.size.x, bounds.size.y, bounds.position.z]
-	var cached: Node3D = VectorArt.cached_model(key)
+	var key := "shield_plate:" + str(bounds)
+	var cached := VectorArt.cached_model(key)
 	if cached != null:
 		return cached
 	var root := Node3D.new()
 	var center := bounds.get_center()
-	var rx := maxf(6.8, bounds.size.x * 0.88 + 1.8)
-	var ry := maxf(4.6, bounds.size.y * 0.98 + 1.6)
+	var axes := _shield_axes(bounds, 0)
 	var front_z := bounds.position.z - 2.6
 	var vertices := PackedVector3Array([Vector3(center.x, center.y, front_z - 0.85)])
+	var colors := PackedColorArray([Color(1, 1, 1, 0.036)])
 	var triangles := PackedInt32Array()
-	var rim := PackedVector3Array()
-	const SEGMENTS: int = 16
-	for i in range(SEGMENTS):
-		var angle: float = i * TAU / SEGMENTS
-		vertices.append(Vector3(center.x + cos(angle) * rx, center.y + sin(angle) * ry, front_z))
-	for i in range(SEGMENTS):
-		var a: int = i + 1
-		var b: int = (i + 1) % SEGMENTS + 1
-		triangles.append_array(PackedInt32Array([0, a, b]))
-		rim.append_array(PackedVector3Array([vertices[a], vertices[b]]))
-	var face: MeshInstance3D = VectorArt.solid(vertices, triangles, Color.WHITE)
+	const SEGMENTS := 36
+	const RINGS := [Vector2(0.69, 0.050), Vector2(0.88, 0.103), Vector2(0.95, 0.34), Vector2(1.0, 0.0)]
+	for ring in RINGS.size():
+		var radius: float = RINGS[ring].x
+		for i in SEGMENTS:
+			var angle := i * TAU / SEGMENTS
+			vertices.append(Vector3(center.x + cos(angle) * axes.x * radius,
+				center.y + sin(angle) * axes.y * radius, front_z - 0.85 * (1.0 - radius * radius)))
+			colors.append(Color(1, 1, 1, RINGS[ring].y))
+			var a := 1 + ring * SEGMENTS + i
+			var b := 1 + ring * SEGMENTS + (i + 1) % SEGMENTS
+			if ring == 0:
+				triangles.append_array(PackedInt32Array([0, a, b]))
+			else:
+				triangles.append_array(PackedInt32Array([a - SEGMENTS, a, b, a - SEGMENTS, b, b - SEGMENTS]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = triangles
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var face := MeshInstance3D.new()
+	face.mesh = mesh
+	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if shield_material == null:
 		shield_material = StandardMaterial3D.new()
 		shield_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		shield_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		shield_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		shield_material.albedo_color = Color(0.15, 0.6, 1.0, 0.14)
+		shield_material.vertex_color_use_as_albedo = true
+		shield_material.albedo_color = Color("#47b3fb")
 	face.material_override = shield_material
 	root.add_child(face)
-	root.add_child(VectorArt.lines(rim, Color("#52bcff")))
 	return VectorArt.remember_model(key, root)
 
 static func _create_curved_shield(bounds: AABB, quality: int, dome_mat: ShaderMaterial) -> Node3D:
 	# Wide-standoff ellipsoidal dome wrapping well clear of the hull from the bow apex
 	# (u = +1.0, -Z) to u = +1/3 (-Z/3), covering exact 1/3 of the front of the ship.
 	var center := bounds.get_center()
-	var rx := maxf(7.2, bounds.size.x * 0.92 + 2.4)
-	var ry := maxf(5.0, bounds.size.y * 1.05 + 2.2)
-	var rz := maxf(9.6, bounds.size.z * 0.86 + 2.8)
+	var axes := _shield_axes(bounds, quality)
 	var rings: int = 24 if quality >= 2 else 14
 	var sectors: int = 56 if quality >= 2 else 32
-	var theta_max: float = acos(1.0 / 3.0) # Exact 1/3 front-of-ship axial & spherical zone wrap!
+	var theta_max: float = acos(1.0 / 3.0)
 
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -342,9 +421,9 @@ static func _create_curved_shield(bounds: AABB, quality: int, dome_mat: ShaderMa
 			var u_frac := float(s) / float(sectors)
 			var phi := TAU * u_frac
 			var unit_dir := Vector3(st * cos(phi), st * sin(phi), -ct)
-			vertices.append(center + Vector3(unit_dir.x * rx, unit_dir.y * ry, unit_dir.z * rz))
-			var grad := Vector3(unit_dir.x / (rx * rx), unit_dir.y / (ry * ry), unit_dir.z / (rz * rz)).normalized()
-			normals.append(grad)
+			vertices.append(center + unit_dir * axes)
+			# The gradient uses the already scaled vertex divided by axes².
+			normals.append((unit_dir / axes).normalized())
 			uvs.append(Vector2(u_frac, v_frac))
 
 	for r in range(rings):
@@ -369,24 +448,8 @@ static func _create_curved_shield(bounds: AABB, quality: int, dome_mat: ShaderMa
 	dome.material_override = dome_mat
 	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Curved meridian ribs + 2/3 aft emitter boundary ring
-	var wire := PackedVector3Array()
-	for s in range(sectors):
-		var a := rings * stride + s
-		wire.append_array(PackedVector3Array([vertices[a], vertices[a + 1]]))
-	var rib_count: int = 8 if quality >= 2 else 6
-	for k in range(rib_count):
-		var col := int(round(float(k) * sectors / rib_count))
-		for r in range(rings):
-			wire.append_array(PackedVector3Array([vertices[r * stride + col], vertices[(r + 1) * stride + col]]))
-	var mid_ring := int(rings * 0.5)
-	for s in range(sectors):
-		var m := mid_ring * stride + s
-		wire.append_array(PackedVector3Array([vertices[m], vertices[m + 1]]))
-
 	var root := Node3D.new()
 	root.add_child(dome)
-	root.add_child(VectorArt.lines(wire, Color("#6fe0ff") if quality >= 2 else Color("#52bcff")))
 	return root
 
 static func _create_shield() -> Node3D:

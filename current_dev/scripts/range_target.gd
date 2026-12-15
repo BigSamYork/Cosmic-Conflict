@@ -14,7 +14,49 @@ var scar_slot := 0
 var scar_surfaces: Array[MeshInstance3D] = []
 var armor_before_damage := 0
 
-func mark_impact(at: Vector3, shot_axis: Vector3, organic: bool, previous_armor: int) -> void:
+# Collision volumes are intentionally generous. Place visual damage on the
+# nearest opaque skin along the incoming path without modifying the hit.
+func surface_contact(at: Vector3, shot_axis: Vector3) -> Dictionary:
+	if shot_axis.is_zero_approx():
+		return {}
+	var axis := shot_axis.normalized()
+	var start := at - axis * 16.0
+	var end := at + axis * 42.0
+	var nearest := INF
+	var contact := {}
+	for surface: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if not surface.is_visible_in_tree() or surface.mesh == null or not surface.mesh.has_meta("fragment_vertices"):
+			continue
+		var mesh := surface.mesh
+		var a := surface.to_local(start)
+		var b := surface.to_local(end)
+		if mesh.get_aabb().intersects_segment(a, b) == null:
+			continue
+		if not mesh.has_meta(&"contact_triangles"):
+			mesh.set_meta(&"contact_triangles", mesh.generate_triangle_mesh())
+		var triangles: TriangleMesh = mesh.get_meta(&"contact_triangles")
+		if triangles == null:
+			continue
+		var hit := triangles.intersect_segment(a, b)
+		if hit.is_empty():
+			continue
+		var point := surface.to_global(hit.position)
+		var distance := start.distance_squared_to(point)
+		if distance < nearest:
+			nearest = distance
+			var normal := (surface.global_basis.inverse().transposed() * Vector3(hit.normal)).normalized()
+			contact = {"surface": surface, "position": point, "normal": -normal if normal.dot(axis) > 0.0 else normal}
+	return contact
+
+func mark_impact(at: Vector3, shot_axis: Vector3, organic: bool, previous_armor: int,
+		in_orbit := false, skin_normal := Vector3.ZERO) -> Dictionary:
+	var contact := {}
+	if skin_normal.is_zero_approx():
+		contact = surface_contact(at, shot_axis)
+		at = contact.get("position", at)
+		skin_normal = contact.get("normal", -shot_axis)
+	if not skin_normal.is_zero_approx():
+		shot_axis = -skin_normal
 	if armor_before_damage == 0:
 		armor_before_damage = previous_armor
 		for surface: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
@@ -25,7 +67,7 @@ func mark_impact(at: Vector3, shot_axis: Vector3, organic: bool, previous_armor:
 			var material := ShaderMaterial.new()
 			material.shader = SCAR_SHADER
 			material.set_shader_parameter("organic", organic)
-			material.set_shader_parameter("orbital", get_parent() is BossEncounter and get_parent().orbital)
+			material.set_shader_parameter("orbital", in_orbit or (get_parent() is BossEncounter and get_parent().orbital))
 			var strikes := PackedVector4Array()
 			var axes := PackedVector3Array()
 			strikes.resize(3)
@@ -41,11 +83,16 @@ func mark_impact(at: Vector3, shot_axis: Vector3, organic: bool, previous_armor:
 		var axes: PackedVector3Array = material.get_shader_parameter("axes")
 		var dimensions := surface.global_basis.get_scale().abs()
 		var center := surface.to_local(at) * dimensions
-		strikes[scar_slot] = Vector4(center.x, center.y, center.z, 1.0 + wear * 1.65)
+		var span := (surface.mesh.get_aabb().size * dimensions).length()
+		var radius := clampf(span * 0.068, 0.47, 1.2) * (0.69 + 0.52 * wear)
+		if organic:
+			radius *= 0.78
+		strikes[scar_slot] = Vector4(center.x, center.y, center.z, radius)
 		axes[scar_slot] = ((surface.global_basis.inverse() * shot_axis) * dimensions).normalized()
 		material.set_shader_parameter("strikes", strikes)
 		material.set_shader_parameter("axes", axes)
 	scar_slot = (scar_slot + 1) % 3
+	return contact
 
 func clear_impact_marks() -> void:
 	for surface in scar_surfaces:

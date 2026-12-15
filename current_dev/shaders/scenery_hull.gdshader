@@ -12,4 +12,5 @@ const vec4 hull_detail_transform = vec4(0.0, 0.0, 0.0, 1.0);
 const vec4 nav_tint = vec4(0.0);
 const vec2 unveil = vec2(0.0, 1.0);
 
+#define SCENERY_FINISH
 #include "hull_finish.gdshaderinc"

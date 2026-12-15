@@ -1,17 +1,21 @@
 class_name StationHangar
 extends Node3D
 
+const Fittings := preload("res://scripts/hangar_fittings.gd")
+const Service := preload("res://scripts/service_tools.gd")
+const RepairHull := preload("res://scripts/repair_hull.gd")
+const RUNWAY := -25.12
+const APRON := -25.325
 const SCAR_SHADER := preload("res://shaders/impact_scar.gdshader")
 const OIL_SHADER := preload("res://shaders/oil_slick.gdshader")
 const PLUME_SHADER := preload("res://shaders/engine_plume.gdshader")
 const OIL_TEX := preload("res://assets/textures/hangar_oil_pool.png")
-# Item 10 & Platform Alignment: 4 repair slips per side (8 total), centered 1-to-1 on the
-# widened 24.4m x 30.4m steel platforms in astra_terminal.glb (y = exact top deck surface!).
+# Top surfaces of the service platforms in astra_terminal.glb.
 const REPAIR_SLIPS := [
-	{"pos": Vector3(38.5, -8.80, 188.0), "hull": "escort", "scale": 1.32, "cut": 1.65, "roll": 0.14, "yaw": 0.22, "weld": true},
-	{"pos": Vector3(37.5, -8.00, 136.0), "hull": "strike", "scale": 1.55, "cut": 1.45, "roll": -0.15, "yaw": -0.24, "weld": true},
-	{"pos": Vector3(38.5, -7.20, 84.0), "hull": "delta", "scale": 1.50, "cut": 1.25, "roll": 0.14, "yaw": 0.20, "weld": false},
-	{"pos": Vector3(37.5, -7.20, 34.0), "hull": "escort", "scale": 1.28, "cut": 1.55, "roll": -0.15, "yaw": 0.24, "weld": true},
+	{"pos": Vector3(38.5, -8.80, 188.0), "hull": "escort", "cut": 1.65, "roll": 0.14, "yaw": 0.22, "weld": true},
+	{"pos": Vector3(37.5, -8.00, 136.0), "hull": "strike", "cut": 1.45, "roll": -0.15, "yaw": -0.24, "weld": true},
+	{"pos": Vector3(38.5, -7.20, 84.0), "hull": "delta", "cut": 1.25, "roll": 0.14, "yaw": 0.20, "weld": false},
+	{"pos": Vector3(37.5, -7.20, 34.0), "hull": "escort", "cut": 1.55, "roll": -0.15, "yaw": 0.24, "weld": true},
 ]
 
 var parked_ships: Array[Node3D] = []
@@ -33,9 +37,9 @@ var repair_drones: Array[Dictionary] = []
 var traffic_ships: Array[Dictionary] = []
 var humanoid_robot: Node3D
 var humanoid_arm: Node3D
-var humanoid_sparks: Node3D
 var crane_cam_mount: Node3D
 var player_berth_ship: Node3D
+var player_shadow: MeshInstance3D
 var player_berth_key: String = ""
 var player_berth_half_extents := Vector3.ZERO
 var docked_view_active: bool = false
@@ -43,11 +47,19 @@ var docked_session_start: float = 0.0
 var age: float = 0.0
 static var reduced_effects: bool = false
 static var graphics_quality: int = 1
-static var split_mesh_cache: Dictionary = {}
 static var plume_mesh_cache: ArrayMesh
 
 func _ready() -> void:
 	add_child(EncounterArt.station())
+	var strip := IndustrialArt.new()
+	strip.box(Vector3(0, RUNWAY - 0.44, 50), Vector3(23.6, 0.88, 400), Color("#47515a"), 0.08, Basis.IDENTITY, IndustrialArt.FRAME)
+	for z in range(-146, 249, 8):
+		strip.box(Vector3(0, RUNWAY + 0.002, z), Vector3(23.55, 0.008, 0.045), IndustrialArt.SEAL)
+		strip.box(Vector3(0, RUNWAY + 0.009, z + 1.7), Vector3(0.18, 0.011, 2.6), Color("#ab9d7d"))
+	for side: float in [-1, 1]:
+		strip.box(Vector3(12.5 * side, APRON + 0.2, 50), Vector3(1.35, 0.42, 400), IndustrialArt.SEAL)
+		strip.box(Vector3(13.4 * side, APRON + 0.12, 50), Vector3(0.25, 0.26, 400), IndustrialArt.ALLOY)
+	add_child(strip.instance())
 	var factories: Array[Callable] = [EncounterArt.light_fighter, EncounterArt.strike_fighter, EncounterArt.delta_fighter, EncounterArt.escort_gunship]
 	for side in [-1.0, 1.0]:
 		for row in range(4):
@@ -61,7 +73,12 @@ func _ready() -> void:
 			var bay: Vector3 = EncounterArt.PARKING_BAYS[row]
 			ship.position = Vector3(side * bay.x, bay.y, bay.z)
 			ship.rotation.y = side * PI * 0.1
-			ship.add_child(FleetArt.model("landing_gear", "ground"))
+			var gear := StageArt.landing_gear(ship, ship.get_child(0).name)
+			var deck_y := -8.22 if row < 2 else 2.78
+			ship.position.y = deck_y + float(gear.get_meta("height"))
+			var ship_box: AABB = ship.get_child(0).mesh.get_aabb()
+			var spot := StageArt.shadow(self, Vector3(ship.position.x, deck_y, ship.position.z), Vector2(ship_box.size.x * 0.78, ship_box.size.z * 0.72))
+			spot.rotation.y = ship.rotation.y
 			add_child(ship)
 			parked_ships.append(ship)
 
@@ -71,7 +88,7 @@ func _ready() -> void:
 
 		# Multi-bay overhead concourse OmniLight3D point lights + glowing lamp pods
 		for z_bay: float in [192.0, 136.0, 80.0, 24.0, -38.0, -102.0]:
-			var warm_side: bool = (side > 0.0) != (int(absf(z_bay)) % 2 == 1)
+			var warm_side: bool = side > 0.0
 			var tint := Color("#ffae5c") if warm_side else Color("#72dcff")
 			var y_lamp := 12.5 if z_bay > 154.0 else 25.5
 			_add_point_light(Vector3(side * 42.0, y_lamp, z_bay), tint, 3.2, 68.0, true)
@@ -90,41 +107,27 @@ func _ready() -> void:
 		# High-detail runway apron approach lights pulsing smoothly along the 400 m guideway
 		for idx_r in range(5):
 			var rz: float = 196.0 - idx_r * 58.0
-			var beacon := _add_point_light(Vector3(side * 13.5, -22.5, rz), Color("#6effc8") if idx_r % 2 == 0 else Color("#6be0ff"), 1.75, 28.0, false)
+			var inset := IndustrialArt.new()
+			StageArt.flash_panel(inset, Vector3(side * 12.5, -24.80, rz), Basis(Vector3.UP, PI * 0.5), Color("#7db9b5"), 2.1)
+			add_child(inset.instance())
+			var beacon := _add_point_light(Vector3(side * 12.5, -24.1, rz), Color("#6effc8") if idx_r % 2 == 0 else Color("#6be0ff"), 1.75, 28.0, false)
 			high_accent_lights.append(beacon)
 			runway_beacons.append(beacon)
 
-	# Outer 384 m docking ring defenses & rotating radar arrays at z = +226..+232
-	for i in range(6):
-		var angle: float = i * TAU / 6 + PI / 12
-		var mount := Node3D.new()
-		mount.position = Vector3(cos(angle) * 188.0, 6.0 + sin(angle) * 188.0, 232.0)
-		mount.rotation.z = angle - PI / 2
-		add_child(mount)
-		var pedestal := FleetArt.model("radar_pedestal", "ground")
-		pedestal.scale = Vector3(0.95, 0.34, 0.95)
-		mount.add_child(pedestal)
-		var scanner := FleetArt.model("survey_dish", "ground")
-		scanner.position.y = 4.4
-		mount.add_child(scanner)
-		radar_domes.append(scanner)
-	for i in range(4):
-		var angle: float = i * TAU / 4
-		var mount := Node3D.new()
-		mount.position = Vector3(cos(angle) * 186.0, 6.0 + sin(angle) * 186.0, 226.0)
-		mount.rotation.z = angle - PI / 2
-		add_child(mount)
-		mount.add_child(EncounterArt.radar_mast(15.0, false))
-		for level in range(2):
-			var scanner := FleetArt.model("fleet_dish", "ground")
-			scanner.scale = Vector3.ONE * (0.61 if level == 0 else 0.78)
-			scanner.position = Vector3(2.5 if level == 0 else 0.0, 8.0 if level == 0 else 15.0, 0)
-			mount.add_child(scanner)
-			marine_radars.append(scanner)
+	# Radial bases sit on the outside of the ring casing, clear of the
+	# leading edge of the docking aperture and the moving faces.
+	for i in 6:
+		var mount := _radial_mount(i * TAU / 6 + PI / 12, 231, 0.93)
+		radar_domes.append(_scanner(mount, "survey_dish", Vector3(0, 10.84, 0), 1.0))
+	for i in 4:
+		var mount := _radial_mount(i * TAU / 4, 226, 1.51)
+		StageArt.fitting(mount, "side_bracket", Fittings.side_bracket)
+		marine_radars.append(_scanner(mount, "fleet_dish", Vector3(6.27, 8.18, 0), 0.61))
+		marine_radars.append(_scanner(mount, "fleet_dish", Vector3(0, 14.87, 0), 0.78))
 	for i in range(8):
 		var angle: float = (i + 0.25) * TAU / 8
 		var mount := Node3D.new()
-		mount.position = Vector3(cos(angle) * 168.0, 6.0 + sin(angle) * 168.0, 226.0)
+		mount.position = Vector3(cos(angle) * 168.0, 6.0 + sin(angle) * 168.0, 241.94)
 		mount.rotation.x = PI * 0.5
 		add_child(mount)
 		mount.add_child(VectorArt.turret_base())
@@ -137,6 +140,39 @@ func _ready() -> void:
 	_build_flight_traffic()
 	apply_graphics_quality(graphics_quality)
 	advance(0.0)
+
+func _radial_mount(angle: float, z: float, rise: float) -> Node3D:
+	var mount := Node3D.new()
+	mount.position = Vector3(cos(angle) * 192.24, 6.0 + sin(angle) * 192.24, z)
+	mount.rotation.z = angle - PI / 2
+	add_child(mount)
+	StageArt.fitting(mount, "ring_foot", Fittings.pedestal_foot)
+	var pedestal := FleetArt.model("radar_pedestal", "ground")
+	pedestal.scale.y = rise
+	pedestal.position.y = 0.42 + rise * 0.355
+	mount.add_child(pedestal)
+	return mount
+
+func _scanner(mount: Node3D, id: String, pivot: Vector3, ratio: float) -> Node3D:
+	var scanner := FleetArt.model(id, "ground")
+	scanner.scale = Vector3.ONE * ratio
+	scanner.position = pivot
+	mount.add_child(scanner)
+	StageArt.fitting(scanner, "dish_swivel", Fittings.dish_swivel)
+	return scanner
+
+func add_clinic_reeds() -> void:
+	if has_node("ClinicReeds"):
+		return
+	# Near corner of the port repair deck, out of the approach lane.
+	var planter := Node3D.new()
+	planter.name = "ClinicReeds"
+	planter.position = Vector3(-25.8, REPAIR_SLIPS[3]["pos"].y + 1.6, 18.7)
+	planter.rotation.y = -0.36
+	add_child(planter)
+	StageArt.fitting(planter, "stand", Fittings.clinic_stand)
+	StageArt.fitting(planter, "planter", StageArt.planter)
+	StageArt.shadow(planter, Vector3.DOWN * 1.6, Vector2(1.55, 0.72))
 
 func apply_graphics_quality(level: int) -> void:
 	graphics_quality = clampi(level, 0, 2)
@@ -171,57 +207,27 @@ func _add_point_light(at: Vector3, tint: Color, energy: float, radius: float, fi
 	add_child(light)
 	hangar_lights.append(light)
 	if fixture:
-		var pod := MeshInstance3D.new()
-		var bulb := SphereMesh.new()
-		bulb.radius = 0.85
-		bulb.height = 1.25
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.albedo_color = tint.lightened(0.45)
-		bulb.material = mat
-		pod.mesh = bulb
-		pod.position = at + Vector3(0, 0.35, 0)
-		pod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(pod)
-	return light
-
-static func _sever_hull_mesh(hull_id: String, cut_side: float, cut_x: float) -> Array[ArrayMesh]:
-	var key := "%s:%.1f:%.2f" % [hull_id, cut_side, cut_x]
-	if split_mesh_cache.has(key):
-		return split_mesh_cache[key]
-	var source := FleetArt.mesh_for(hull_id, "fleet")
-	var arrays := source.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var body_idx := PackedInt32Array()
-	var wing_idx := PackedInt32Array()
-	for i in range(0, indices.size(), 3):
-		var a := indices[i]
-		var b := indices[i + 1]
-		var c := indices[i + 2]
-		var centroid := (vertices[a] + vertices[b] + vertices[c]) / 3.0
-		var plane := cut_x + 0.22 * sin(centroid.z * 2.9) - 0.08 * centroid.z
-		if centroid.x * cut_side > plane:
-			wing_idx.append_array([a, b, c])
+		var kit := IndustrialArt.new()
+		var side := signf(at.x)
+		var mount: Vector3
+		if at.y > 9.0:
+			# The forward pier has no ceiling. Carry its fixtures on the outside
+			# wall instead of suspending them above the open approach.
+			mount = Vector3(side * 78.0, 11.8, at.z) if at.z > 154 else Vector3(at.x, 42.0, at.z)
 		else:
-			body_idx.append_array([a, b, c])
-	var body_mesh := ArrayMesh.new()
-	var body_arrays := arrays.duplicate()
-	body_arrays[Mesh.ARRAY_INDEX] = body_idx
-	body_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, body_arrays)
-
-	var wing_mesh := ArrayMesh.new()
-	if wing_idx.size() >= 3:
-		var wing_arrays := arrays.duplicate()
-		wing_arrays[Mesh.ARRAY_INDEX] = wing_idx
-		wing_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, wing_arrays)
-	var pair: Array[ArrayMesh] = [body_mesh, wing_mesh]
-	split_mesh_cache[key] = pair
-	return pair
+			mount = Vector3(at.x - side * 2.4, at.y - 6.90, at.z)
+		var neck := at + Vector3.UP * 0.58
+		kit.rail(mount, neck, Vector2(0.25, 0.31), IndustrialArt.IRON)
+		if at.z > 154 and at.y > 9.0:
+			kit.rail(mount - Vector3.UP * 5.2, mount.lerp(neck, 0.8), Vector2(0.24, 0.29), IndustrialArt.IRON)
+		StageArt.flash_panel(kit, neck, Basis(Vector3.RIGHT, PI), tint.lightened(0.36), 2.65 if at.y > 9 else 1.6)
+		add_child(kit.instance())
+	return light
 
 func _apply_battle_scars(surface: MeshInstance3D, seed_offset: float) -> void:
 	var scar := ShaderMaterial.new()
 	scar.shader = SCAR_SHADER
+	scar.set_shader_parameter(&"cold", true)
 	var bounds := surface.mesh.get_aabb()
 	var c := bounds.get_center()
 	var s := bounds.size * 0.28
@@ -239,252 +245,150 @@ func _apply_battle_scars(surface: MeshInstance3D, seed_offset: float) -> void:
 	scar.set_shader_parameter("axes", axes)
 	surface.material_overlay = scar
 
-static func _make_weld_torch_cluster() -> Node3D:
-	var cluster := Node3D.new()
-	var core := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.22
-	sphere.height = 0.44
-	var core_mat := StandardMaterial3D.new()
-	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	core_mat.albedo_color = Color(0.88, 0.98, 1.0)
-	sphere.material = core_mat
-	core.mesh = sphere
-	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cluster.add_child(core)
-
-	var cyan_rays := PackedVector3Array()
-	var gold_slag := PackedVector3Array()
-	for s_i in range(14):
-		var ang := s_i * TAU / 14.0
-		var dir_xz := Vector2(cos(ang), sin(ang)) * (0.45 + 0.35 * float(s_i % 3))
-		cyan_rays.append(Vector3.ZERO)
-		cyan_rays.append(Vector3(dir_xz.x * 0.85, 0.35 * sin(ang * 2.3), dir_xz.y * 0.85))
-		var p1 := Vector3(dir_xz.x * 0.75, 0.22, dir_xz.y * 0.75)
-		var p2 := Vector3(dir_xz.x * 1.55, -0.55, dir_xz.y * 1.55)
-		var p3 := Vector3(dir_xz.x * 2.25, -1.85, dir_xz.y * 2.25)
-		gold_slag.append_array([Vector3.ZERO, p1, p1, p2, p2, p3])
-	cluster.add_child(VectorArt.lines(cyan_rays, Color("#c8f8ff")))
-	cluster.add_child(VectorArt.lines(gold_slag, Color("#ffb84d")))
-	return cluster
+func _stripped_hull(mesh: Mesh) -> MeshInstance3D:
+	var plate := MeshInstance3D.new()
+	plate.mesh = mesh
+	plate.material_override = FleetArt.hull_material
+	plate.set_instance_shader_parameter(&"parked", true)
+	plate.set_instance_shader_parameter(&"weathered", true)
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return plate
 
 func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	var hull_id: String = spec["hull"]
 	var cut_side := 1.0 if (idx % 2 == 0) else -1.0
-	var cut_x: float = spec["cut"]
-	var meshes := _sever_hull_mesh(hull_id, cut_side, cut_x)
-
+	var meshes := RepairHull.sections(hull_id, cut_side, float(spec["cut"]))
 	var bay_pos: Vector3 = spec["pos"]
 	var slip := Node3D.new()
 	slip.name = "RepairBay_%s_%d" % ["Port" if side < 0 else "Stbd", idx]
 	slip.position = Vector3(side * bay_pos.x, bay_pos.y, bay_pos.z)
 	add_child(slip)
 
-	# 1. Broken & battle-damaged ship seated centered & flush on the 24.4m x 30.4m platform top deck (y_local = 0.0)
-	var hull_scale: float = float(spec.get("scale", 1.0))
-	var gear_bottom_y: float = FleetArt.mesh_for("landing_gear", "ground").get_aabb().position.y
-	var hull_bottom_y: float = meshes[0].get_aabb().position.y
-	var seat_y: float = -minf(gear_bottom_y, hull_bottom_y) * hull_scale + 0.08
+	# Clear the apron even under the banked low wing. Four adjustable jacks
+	# terminate on the skin, measured with the actual roll and yaw applied.
 	var craft := Node3D.new()
 	craft.name = "DamagedShip_%s_%d" % [hull_id, repair_ships.size()]
-	craft.position = Vector3(0.0, seat_y, 0.0)
-	craft.scale = Vector3.ONE * hull_scale
 	craft.rotation = Vector3(0.04 if idx % 2 == 0 else -0.03, side * float(spec["yaw"]), side * float(spec["roll"]))
-	var body_inst := MeshInstance3D.new()
-	body_inst.mesh = meshes[0]
-	body_inst.material_override = FleetArt.hull_material
-	body_inst.set_instance_shader_parameter(&"parked", true)
-	body_inst.set_instance_shader_parameter(&"weathered", true)
-	body_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_apply_battle_scars(body_inst, idx * 3.7 + side)
-	craft.add_child(body_inst)
-	craft.add_child(FleetArt.model("landing_gear", "ground"))
-
-	var breach_rig := GeometryBatch.new()
-	for r_i in range(4):
-		var z_off := -1.2 + r_i * 0.82
-		var root_pt := Vector3(cut_side * (cut_x - 0.35), 0.12 * (r_i % 2), z_off)
-		var tip_pt := root_pt + Vector3(cut_side * (1.15 + 0.42 * (r_i % 2)), -0.18 + 0.16 * r_i, 0.18)
-		breach_rig.box((root_pt + tip_pt) * 0.5, Vector3(1.05, 0.18, 0.20), Color("#26313a"), Color("#ff8a36") if r_i % 2 == 0 else Color("#6e818d"))
-		breach_rig.line(root_pt, tip_pt + Vector3(cut_side * 0.35, -0.1, 0), Color("#ff9642") if r_i == 1 else Color("#7cd8f5"))
-	craft.add_child(breach_rig.build())
+	var box := StageArt.bounds(meshes[0], craft.basis)
+	craft.position.y = 0.91 - box.position.y
+	var body := _stripped_hull(meshes[0])
+	_apply_battle_scars(body, idx * 3.7 + side)
+	craft.add_child(body)
+	StageArt.fitting(craft, "rib%d" % idx, RepairHull.torn_edge.bind(meshes[0], cut_side, true))
 	slip.add_child(craft)
 	repair_ships.append(craft)
+	StageArt.fitting(slip, "stand%d_%d" % [idx, side], RepairHull.support_stand.bind(meshes[0], craft.transform))
+	var occlusion := StageArt.shadow(slip, Vector3.ZERO, Vector2(box.size.x * 0.79, box.size.z * 0.67))
+	occlusion.rotation.y = craft.rotation.y
 
-	# 2. Severed wing / nacelle section resting flush on an inboard deck repair dolly (y_local = 0.0..0.56, z = +7.2)
-	if meshes[1].get_surface_count() > 0:
-		var dolly := GeometryBatch.new()
-		var dolly_x := -side * 5.0
-		dolly.box(Vector3(dolly_x, 0.28, 7.2), Vector3(4.2, 0.56, 5.2), Color("#2d3c47"), Color("#f0aa48"))
-		slip.add_child(dolly.build())
-		var severed := MeshInstance3D.new()
-		severed.mesh = meshes[1]
-		severed.material_override = FleetArt.hull_material
-		severed.set_instance_shader_parameter(&"parked", true)
-		severed.set_instance_shader_parameter(&"weathered", true)
-		severed.scale = Vector3.ONE * hull_scale
-		var wing_min_y := meshes[1].get_aabb().position.y * hull_scale
-		severed.position = Vector3(dolly_x - cut_side * cut_x * hull_scale, 0.62 - minf(0.0, wing_min_y), 7.2)
-		severed.rotation = Vector3(0.06, 0.30 * side, -0.14 * cut_side)
-		severed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		slip.add_child(severed)
+	# Long nacelles occupy two carts alongside the hull. The shorter wings
+	# are parked further aft so the manipulator can pass between them.
+	var severed := _stripped_hull(meshes[1])
+	severed.name = "RemovedPanel"
+	severed.rotation = Vector3(0, 0, -0.05 * cut_side)
+	var piece := StageArt.bounds(meshes[1], severed.basis)
+	var long_load := piece.size.z > 12
+	var center := Vector3(cut_side * (8.58 if long_load else 7.24), 0, 0.6 if long_load else 9.14)
+	var cart_count := 2 if long_load else 1
+	for i in cart_count:
+		var pos := center + Vector3.BACK * ((float(i) - 0.5) * piece.size.z * 0.5 if long_load else 0.0)
+		var cart := StageArt.fitting(slip, "dolly", Fittings.dolly)
+		cart.position = pos
+		cart.scale.x = maxf(0.683, piece.size.x / 4.2)
+		cart.scale.z = maxf(1.0, piece.size.z / (5.26 * cart_count))
+		StageArt.shadow(slip, pos, Vector2(2.96 * cart.scale.x, 3.7 * cart.scale.z))
+	severed.position = center - piece.get_center()
+	severed.position.y = 0.745 - piece.position.y
+	StageArt.fitting(severed, "torn%d" % idx, RepairHull.torn_edge.bind(meshes[1], -cut_side, false))
+	slip.add_child(severed)
+	var load_pose := Transform3D(severed.basis, severed.position - center)
+	var blocks := StageArt.fitting(slip, "supports%d" % idx, RepairHull.saddles.bind(meshes[1], load_pose, piece.size))
+	blocks.position = center
+	slip.set_meta("body_box", AABB(box.position + craft.position, box.size))
+	slip.set_meta("cart", center)
+	slip.set_meta("cart_half", Vector2(maxf(1.48, piece.size.x * 0.51), maxf(2.6, piece.size.z * 0.5)))
+	slip.set_meta("panel_box", AABB(piece.position + severed.position, piece.size))
 
-	# 3. Outboard work stand (z = -4.2) + FreeCAD pantograph hydraulic scissor lift (z = +3.2), both flush on y_local = 0.0!
-	var scaffold := GeometryBatch.new()
-	var sc_x := side * 7.2
-	scaffold.box(Vector3(sc_x, 2.4, -4.2), Vector3(2.2, 4.8, 5.6), Color("#324452"), Color("#638294"))
-	scaffold.box(Vector3(sc_x, 4.85, -4.2), Vector3(2.8, 0.25, 6.0), Color("#e69c45"))
-	slip.add_child(scaffold.build())
-
-	var s_lift := FleetArt.model("hangar_scissor_lift", "ground")
-	s_lift.name = "ScissorLift"
-	s_lift.position = Vector3(side * 7.2, 0.0, 3.2)
-	slip.add_child(s_lift)
-	scissor_lifts.append({"node": s_lift, "phase": idx * 1.3 + (0.9 if side > 0 else 0.0)})
-
-	# 4. Dedicated deck-level flood OmniLight3D
-	_add_point_light(
-		slip.position + Vector3(-side * 6.5, 4.8, 4.2),
-		Color("#ffbe78") if side > 0 else Color("#8ae0ff"),
-		2.85,
-		42.0,
-		true
-	)
-
-	# 5. Multi-layer arc-welding point light & cascading molten slag sparks
-	if bool(spec["weld"]):
-		var weld_local := Vector3(cut_side * (cut_x + 0.15), 0.35, -0.3)
-		var weld_world := slip.position + craft.position + craft.basis * weld_local
-		var arc_light := _add_point_light(weld_world, Color("#96ecff"), 2.6, 30.0, false)
-		var spark_burst := _make_weld_torch_cluster()
-		spark_burst.position = weld_world
-		add_child(spark_burst)
-		weld_arcs.append({"light": arc_light, "sparks": spark_burst, "phase": idx * 2.3 + (0.0 if side < 0 else 1.7)})
-
-	# 6. Detailed FreeCAD tracked welding robot + hovering drone (+ 1 bipedal humanoid robot on Port Slip 3!)
-	_build_repair_crew(slip, side, idx, cut_side)
-
-func _build_repair_crew(slip: Node3D, side: float, idx: int, cut_side: float) -> void:
-	var bot_root := FleetArt.model("hangar_tracked_robot", "ground")
-	var work_x: float = -side * 5.6
-	bot_root.position = Vector3(work_x, 0.0, -3.4)
-	slip.add_child(bot_root)
-
-	var turret := Node3D.new()
-	turret.position = Vector3(0, 1.02, 0.05)
-	bot_root.add_child(turret)
-	var head_geo := GeometryBatch.new()
-	head_geo.box(Vector3(0, 0.38, 0), Vector3(1.06, 0.72, 1.12), Color("#d98f32"), Color("#ffc86b"))
-	head_geo.box(Vector3(0, 0.52, -0.56), Vector3(0.78, 0.22, 0.14), Color("#63e6ff"), Color("#c8f8ff"))
-	head_geo.box(Vector3(-0.34, 0.84, -0.22), Vector3(0.32, 0.20, 0.34), Color("#263844"), Color("#7df2ff"))
-	turret.add_child(head_geo.build())
-
-	var arm_pivot := Node3D.new()
-	arm_pivot.position = Vector3(0.28 * side, 0.52, -0.28)
-	turret.add_child(arm_pivot)
-	var boom := GeometryBatch.new()
-	boom.box(Vector3(0, 0.52, -0.68), Vector3(0.22, 0.22, 1.68), Color("#3c5260"), Color("#8fb2c4"))
-	boom.box(Vector3(0, 0.86, -1.58), Vector3(0.18, 0.18, 1.28), Color("#e39b3b"), Color("#ffd27d"))
-	boom.line(Vector3(0, 0.22, -0.35), Vector3(0, 0.72, -1.15), Color("#c99255"))
-	boom.line(Vector3(0, 0.88, -2.18), Vector3(0, 0.88, -2.68), Color("#8cf0ff"))
-	arm_pivot.add_child(boom.build())
-
-	var torch_tip := _make_weld_torch_cluster()
-	torch_tip.position = Vector3(0, 0.88, -2.62)
-	torch_tip.scale = Vector3.ONE * 0.65
-	arm_pivot.add_child(torch_tip)
-
-	var base_yaw: float = -PI * 0.45 * side
-	turret.rotation.y = base_yaw
-	repair_robots.append({
-		"root": bot_root,
-		"turret": turret,
-		"arm": arm_pivot,
-		"sparks": torch_tip,
-		"slip": slip,
-		"base_pos": bot_root.position,
-		"base_yaw": base_yaw,
-		"phase": idx * 1.65 + (0.0 if side < 0.0 else 2.2)
-	})
-
-	if side < 0.0 and idx == 3 and humanoid_robot == null:
+	var intact_edge := absf(box.position.x if cut_side > 0 else box.end.x)
+	var stand_x := -cut_side * clampf(intact_edge + 1.89, 7.42, 8.47)
+	var scaffold := StageArt.fitting(slip, "service_tower", Fittings.scaffold)
+	scaffold.position = Vector3(stand_x, 0, -4.35)
+	StageArt.shadow(slip, scaffold.position, Vector2(2.46, 4.03), 0.38)
+	var pads := PackedVector3Array()
+	for x: float in [-1.22, 1.22]:
+		for z: float in [-2.68, 0, 2.68]:
+			pads.append(Vector3(x, 0, z))
+	StageArt.contacts(scaffold, pads, Vector2(0.64, 0.59))
+	var lift := FleetArt.model("hangar_scissor_lift", "ground")
+	lift.name = "ScissorLift"
+	lift.position = Vector3(stand_x, 0, 3.5)
+	slip.add_child(lift)
+	StageArt.shadow(slip, lift.position, Vector2(2.62, 3.14), 0.76)
+	StageArt.contacts(lift, [Vector3(1.35, 0, -1.67), Vector3(1.35, 0, 1.67),
+			Vector3(-1.35, 0, -1.67), Vector3(-1.35, 0, 1.67)], Vector2(0.66, 0.85))
+	var entry := {"node": lift, "phase": idx * 1.3 + (0.9 if side > 0 else 0.0)}
+	if side < 0.0 and idx == 3:
 		humanoid_robot = FleetArt.model("hangar_humanoid_bot", "ground")
 		humanoid_robot.name = "HumanoidRepairBot"
-		humanoid_robot.position = Vector3(4.4, 0.0, 1.8)
-		humanoid_robot.rotation.y = PI * 0.58
-		slip.add_child(humanoid_robot)
+		humanoid_robot.position = Vector3(-0.32, 2.4, 0.27)
+		lift.add_child(humanoid_robot)
+		StageArt.contacts(humanoid_robot, [Vector3(0.26, 0, -0.011), Vector3(-0.26, 0, -0.139)], Vector2(0.52, 0.75))
+		humanoid_arm = StageArt.robot_arm(humanoid_robot, false, true)
+		StageArt.fitting(humanoid_robot, "diagnostic_bench", Fittings.bench)
+		entry["rider"] = humanoid_robot
+	scissor_lifts.append(entry)
 
-		humanoid_arm = Node3D.new()
-		humanoid_arm.position = Vector3(0.60, 2.06, 0.0)
-		humanoid_robot.add_child(humanoid_arm)
-		var r_arm := GeometryBatch.new()
-		r_arm.limb(Vector3.ZERO, Vector3(0.06, -0.28, -0.46), 0.095, 0.085, Color("#5c7485"))
-		r_arm.limb(Vector3(0.06, -0.28, -0.46), Vector3(-0.04, -0.14, -0.96), 0.082, 0.070, Color("#eba03f"))
-		r_arm.line(Vector3(-0.04, -0.14, -0.96), Vector3(-0.04, -0.14, -1.32), Color("#8cf4ff"))
-		humanoid_arm.add_child(r_arm.build())
-
-		humanoid_sparks = _make_weld_torch_cluster()
-		humanoid_sparks.position = Vector3(-0.04, -0.14, -1.32)
-		humanoid_sparks.scale = Vector3.ONE * 0.52
-		humanoid_arm.add_child(humanoid_sparks)
-
-	var drone := Node3D.new()
-	var hover_base := Vector3(cut_side * 1.2, 6.6, 0.6)
-	drone.position = hover_base
-	slip.add_child(drone)
-	var drone_geo := GeometryBatch.new()
-	drone_geo.box(Vector3.ZERO, Vector3(1.55, 0.44, 1.55), Color("#243845"), Color("#6de2ff"))
-	drone_geo.box(Vector3(0, 0.28, 0), Vector3(0.92, 0.24, 0.92), Color("#eb9f3f"), Color("#ffd584"))
-	for dx in [-0.92, 0.92]:
-		for dz in [-0.92, 0.92]:
-			drone_geo.box(Vector3(dx, -0.05, dz), Vector3(0.50, 0.18, 0.50), Color("#182630"), Color("#6cf0ff"))
-	drone.add_child(drone_geo.build())
-
-	var scan_beam := Node3D.new()
-	var scan_lines := PackedVector3Array([
-		Vector3.ZERO, Vector3(-1.1, -3.4, -0.6),
-		Vector3.ZERO, Vector3(1.1, -3.4, -0.6),
-		Vector3(-1.1, -3.4, -0.6), Vector3(1.1, -3.4, -0.6),
-		Vector3.ZERO, Vector3(0.0, -3.5, 0.5)
-	])
-	scan_beam.add_child(VectorArt.lines(scan_lines, Color("#5ef2c8")))
-	drone.add_child(scan_beam)
-	repair_drones.append({
-		"node": drone,
-		"beam": scan_beam,
-		"base": hover_base,
-		"phase": idx * 2.1 + (1.3 if side > 0.0 else 0.0)
-	})
+	_add_point_light(slip.position + Vector3(-cut_side * 4.2, 6.76, 12.9),
+			Color("#ffce98") if side > 0 else Color("#a8d1e9"), 2.85, 36.0, true)
+	var point := craft.transform * RepairHull.lip(meshes[0], -0.28)
+	var phase := idx * 1.65 + (0.0 if side < 0.0 else 2.2)
+	var bot := Service.manipulator(slip, cut_side, point, phase)
+	repair_robots.append(bot)
+	if bool(spec["weld"]):
+		var flash := _add_point_light(slip.position + point + Vector3.UP * 0.082, Color("#b6deff"), 1.85, 9.8)
+		var sparks := Service.weld(cut_side)
+		sparks.position = point
+		slip.add_child(sparks)
+		weld_arcs.append({"light": flash, "sparks": sparks, "phase": phase})
+	repair_drones.append(Service.inspector(slip, craft, cut_side, phase * 1.12))
 
 func _build_floor_oil_pools() -> void:
+	# X and Z are under the inner edge of each maintenance platform.
+	# Y is the underside of its casting, in the terminal's coordinate frame.
 	var pool_spots := [
-		{"pos": Vector3(-24.5, -20.13, 33.0), "size": Vector2(8.6, 6.8), "drip_h": 12.2, "phase": 0.4},
-		{"pos": Vector3(24.2, -20.13, 83.0), "size": Vector2(9.4, 7.2), "drip_h": 12.2, "phase": 1.9},
-		{"pos": Vector3(-24.8, -20.13, 135.0), "size": Vector2(8.8, 6.5), "drip_h": 11.4, "phase": 3.1},
-		{"pos": Vector3(25.0, -20.13, 187.0), "size": Vector2(9.2, 7.4), "drip_h": 10.6, "phase": 4.5},
-		{"pos": Vector3(-8.5, -20.13, -16.0), "size": Vector2(7.6, 5.8), "drip_h": 6.4, "phase": 2.6},
+		Vector3(-25.0, -8.645, 28), Vector3(25.6, -8.645, 78),
+		Vector3(-25.0, -9.445, 140), Vector3(25.0, -10.245, 190),
+		Vector3(-21.1, -9.45, -54)
 	]
 	var drop_sphere := SphereMesh.new()
-	drop_sphere.radius = 0.09
-	drop_sphere.height = 0.28
+	drop_sphere.radius = 0.063
+	drop_sphere.height = 0.17
 	var drop_mat := StandardMaterial3D.new()
 	drop_mat.albedo_color = Color(0.04, 0.05, 0.07)
 	drop_mat.metallic = 0.25
 	drop_mat.roughness = 0.05
 	drop_sphere.material = drop_mat
 
-	for sp in pool_spots:
+	for i in pool_spots.size():
+		var outlet: Vector3 = pool_spots[i]
 		var holder := Node3D.new()
-		holder.position = sp["pos"]
+		holder.position = Vector3(outlet.x, APRON + 0.013, outlet.z)
 		add_child(holder)
 		high_detail_nodes.append(holder)
-
+		var lip := Vector3.UP * (outlet.y - holder.position.y - 0.68)
+		var drain := IndustrialArt.new()
+		drain.box(lip + Vector3.UP * 0.54, Vector3(0.58, 0.33, 0.90), IndustrialArt.IRON, 0.06)
+		drain.rod(lip, lip + Vector3.UP * 0.45, 0.076, IndustrialArt.ALLOY)
+		drain.hoop(lip, Vector3.UP, 0.08, 0.023, IndustrialArt.SEAL)
+		holder.add_child(drain.instance())
 		var quad := QuadMesh.new()
-		quad.size = sp["size"]
+		quad.size = Vector2(4.3 + 1.5 * sin(i * 5.4), 3.75 + 1.17 * cos(i * 2.1))
 		quad.orientation = PlaneMesh.FACE_Y
 		var mat := ShaderMaterial.new()
 		mat.shader = OIL_SHADER
 		mat.set_shader_parameter(&"oil_tex", OIL_TEX)
+		mat.set_shader_parameter("station_point", holder.position)
+		mat.set_shader_parameter("pattern", float(i))
 		var puddle := MeshInstance3D.new()
 		puddle.mesh = quad
 		puddle.material_override = mat
@@ -500,71 +404,35 @@ func _build_floor_oil_pools() -> void:
 			"holder": holder,
 			"material": mat,
 			"drop": drop,
-			"drip_h": float(sp["drip_h"]),
-			"phase": float(sp["phase"])
+			"drip_h": lip.y,
+			"phase": i * 0.739
 		})
 
 func _build_bridge_cranes() -> void:
+	StageArt.fitting(self, "rails", Fittings.rails)
 	var crane_bases: Array[float] = [96.0, 14.0, 174.0]
-	for i in range(crane_bases.size()):
+	for i in crane_bases.size():
 		var bridge := Node3D.new()
 		bridge.name = "TravelingBridgeCrane_%d" % i
 		bridge.position = Vector3(0.0, 23.4, crane_bases[i])
 		add_child(bridge)
-
-		var girder := GeometryBatch.new()
-		girder.box(Vector3(0, 0.55, -1.45), Vector3(82.0, 1.20, 0.95), Color("#2d3e4a"), Color("#e39b3b"))
-		girder.box(Vector3(0, 0.55, 1.45), Vector3(82.0, 1.20, 0.95), Color("#2d3e4a"), Color("#e39b3b"))
-		for side in [-1.0, 1.0]:
-			girder.box(Vector3(side * 40.5, 0.35, 0), Vector3(2.4, 1.75, 5.8), Color("#3b4f5e"), Color("#ffba5c"))
-		for brace_i in range(-8, 9):
-			var bx := float(brace_i) * 4.8
-			girder.line(Vector3(bx - 2.4, 1.18, -1.45), Vector3(bx + 2.4, 1.18, 1.45), Color("#7fa2b5"))
-			girder.line(Vector3(bx - 2.4, -0.05, -1.45), Vector3(bx + 2.4, -0.05, 1.45), Color("#597687"))
-		bridge.add_child(girder.build())
-
-		var hi_girder := GeometryBatch.new()
-		hi_girder.line(Vector3(-39.5, 2.05, -1.85), Vector3(39.5, 2.05, -1.85), Color("#ffc46b"))
-		for post_i in range(-10, 11):
-			var px := float(post_i) * 3.9
-			hi_girder.line(Vector3(px, 1.15, -1.85), Vector3(px, 2.05, -1.85), Color("#d98f32"))
-			if post_i < 10:
-				var mid_x := px + 1.95
-				hi_girder.line(Vector3(px, -0.1, 1.85), Vector3(mid_x, -1.05, 1.85), Color("#455d6b"))
-				hi_girder.line(Vector3(mid_x, -1.05, 1.85), Vector3(px + 3.9, -0.1, 1.85), Color("#455d6b"))
-		var hi_girder_node := hi_girder.build()
-		bridge.add_child(hi_girder_node)
-		high_detail_nodes.append(hi_girder_node)
-
+		StageArt.fitting(bridge, "beam", Fittings.span)
 		var trolley := FleetArt.model("hangar_crane_trolley", "ground")
-		trolley.position = Vector3(0.0, 0.65, 0.0)
+		trolley.position.y = 0.87 - FleetArt.mesh_for("hangar_crane_trolley", "ground").get_aabb().position.y
 		bridge.add_child(trolley)
-
 		var hook := Node3D.new()
-		hook.position = Vector3(0.0, -5.2, 0.0)
 		trolley.add_child(hook)
-		var payload_geo := GeometryBatch.new()
-		for cx_rope in [-1.15, 1.15]:
-			for cz_rope in [-0.45, 0.45]:
-				payload_geo.line(Vector3(cx_rope, 5.0, cz_rope), Vector3(cx_rope, 0.6, cz_rope), Color("#9bc0d1"))
-		payload_geo.box(Vector3(0, 0.38, 0), Vector3(3.6, 0.58, 2.1), Color("#e39b3b"), Color("#ffdf96"))
-		payload_geo.tube(Vector3(0, -0.82, 0), 0.78, 4.8, Color("#2b4250"), 16)
-		payload_geo.box(Vector3(0, -0.82, 0), Vector3(5.0, 0.42, 2.2), Color("#3c5666"), Color("#6ce2ff"))
-		hook.add_child(payload_geo.build())
-
-		if i == 0 and crane_cam_mount == null:
+		StageArt.fitting(hook, "engine sling", Fittings.load_frame)
+		var ropes := StageArt.fitting(trolley, "wire rope", Fittings.ropes)
+		if i == 0:
 			crane_cam_mount = Node3D.new()
 			crane_cam_mount.name = "CraneLoadCamMount"
-			crane_cam_mount.position = Vector3(0.0, -1.35, -2.65)
-			crane_cam_mount.rotation = Vector3(-0.34, 0.0, 0.0)
+			crane_cam_mount.position = Vector3(3.2, -1.1, 6.8)
+			crane_cam_mount.basis = Basis.looking_at(Vector3(-2.2, -1.46, -7.4), Vector3.UP)
 			hook.add_child(crane_cam_mount)
-
 		bridge_cranes.append({
-			"bridge": bridge,
-			"trolley": trolley,
-			"hook": hook,
-			"base_z": crane_bases[i],
-			"phase": float(i) * 2.05
+			"bridge": bridge, "trolley": trolley, "hook": hook,
+			"ropes": ropes, "base_z": crane_bases[i], "phase": float(i) * 2.05
 		})
 
 static func _exhaust_plume_mesh() -> ArrayMesh:
@@ -579,11 +447,11 @@ static func _exhaust_plume_mesh() -> ArrayMesh:
 	var stride := SEGS + 1
 	for r in range(RINGS + 1):
 		var v := float(r) / float(RINGS)
-		var rad := lerpf(0.52, 0.05, pow(v, 0.85)) * (1.0 + 0.16 * sin(v * PI))
+		var rad := (0.52 + 0.27 * v) * (1.0 - 0.056 * sin(16.0 * v))
 		for s in range(stride):
 			var u := float(s) / float(SEGS)
 			var ang := u * TAU
-			var dir := Vector3(cos(ang), sin(ang), 0.18).normalized()
+			var dir := Vector3(cos(ang), sin(ang), -0.038).normalized()
 			verts.append(Vector3(cos(ang) * rad, sin(ang) * rad, v))
 			nrms.append(dir)
 			uvs.append(Vector2(u, v))
@@ -604,27 +472,36 @@ static func _exhaust_plume_mesh() -> ArrayMesh:
 	plume_mesh_cache.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return plume_mesh_cache
 
-static func create_glowing_exhaust_plume(nozzles: Array[Vector3], length: float, width_scale: float, warm_tint: bool = false) -> Node3D:
+static func engine_streams(id: String, length: float, warm := false, compact := false) -> Node3D:
 	var holder := Node3D.new()
-	var mat := ShaderMaterial.new()
-	mat.shader = PLUME_SHADER
-	if warm_tint:
-		mat.set_shader_parameter(&"core_color", Color(1.0, 0.95, 0.84))
-		mat.set_shader_parameter(&"plume_color", Color(1.0, 0.52, 0.16))
-	else:
-		mat.set_shader_parameter(&"core_color", Color(0.84, 0.98, 1.0))
-		mat.set_shader_parameter(&"plume_color", Color(0.16, 0.72, 1.0))
+	var material := ShaderMaterial.new()
+	material.shader = PLUME_SHADER
+	material.set_shader_parameter("core_color", Color("#fff3d9") if warm else Color("#daefff"))
+	material.set_shader_parameter("plume_color", Color("#f49552") if warm else Color("#4f94e0"))
+	var ports := FleetArt.engine_ports(id)
+	var radii := FleetArt.engine_radii(id)
 	var mesh := _exhaust_plume_mesh()
-	for noz in nozzles:
-		for layer_s in [1.0, 0.56]:
+	for i in ports.size():
+		var nozzle := Node3D.new()
+		nozzle.position = ports[i]
+		holder.add_child(nozzle)
+		for layer in (1 if compact else 2):
 			var cone := MeshInstance3D.new()
 			cone.mesh = mesh
-			cone.material_override = mat
-			cone.position = noz
-			cone.scale = Vector3(width_scale * layer_s, width_scale * layer_s, length * (1.0 if layer_s > 0.8 else 0.68))
+			cone.material_override = material
+			var diameter := radii[i] * (2.14 if layer == 0 else 1.32)
+			cone.scale = Vector3(diameter, diameter, length * (1.0 if layer == 0 else 0.55))
 			cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			holder.add_child(cone)
+			nozzle.add_child(cone)
+	holder.set_meta("gas", material)
 	return holder
+
+static func set_exhaust(holder: Node3D, throttle: float, clock: float) -> void:
+	var gas: ShaderMaterial = holder.get_meta("gas")
+	gas.set_shader_parameter("thrust", minf(throttle, 1.25))
+	gas.set_shader_parameter("flow", clock)
+	for nozzle: Node3D in holder.get_children():
+		nozzle.scale.z = maxf(throttle, 0.05)
 
 func _build_flight_traffic() -> void:
 	# Outbound ships enter from the enclosed aft hangar staging bay (z = -152m, completely off-screen
@@ -637,7 +514,6 @@ func _build_flight_traffic() -> void:
 		{"mode": "launch", "hull": "light", "lane_x": 7.2, "pad_z": 108.0, "period": 24.0, "offset": 14.0},
 		{"mode": "dock", "hull": "escort", "lane_x": -6.8, "pad_z": 134.0, "period": 24.0, "offset": 8.5},
 	]
-	var gear_min_y: float = FleetArt.mesh_for("landing_gear", "ground").get_aabb().position.y
 	for i in range(specs.size()):
 		var sp: Dictionary = specs[i]
 		var hull_name := String(sp["hull"])
@@ -650,30 +526,24 @@ func _build_flight_traffic() -> void:
 		craft.name = "HangarTraffic_%d" % i
 		if i % 2 == 0:
 			FleetArt.set_pristine(craft, true)
-		var gear := FleetArt.model("landing_gear", "ground")
-		craft.add_child(gear)
-		var deck_y: float = -20.2 - gear_min_y
-
+		var id := String(craft.get_child(0).name)
+		var gear := StageArt.landing_gear(craft, id)
+		var deck_y := RUNWAY + float(gear.get_meta("height"))
+		var hull := FleetArt.mesh_for(id).get_aabb()
+		var shadow := StageArt.shadow(self, Vector3.ZERO, Vector2(hull.size.x, hull.size.z) * 0.78)
+		shadow.material_override = shadow.material_override.duplicate()
+		shadow.hide()
 		var plume_root := Node3D.new()
 		craft.add_child(plume_root)
-
-		var line_plume := Node3D.new()
-		var flame_lines := PackedVector3Array([
-			Vector3(-1.1, 0.1, 3.6), Vector3(-1.1, 0.1, 7.8),
-			Vector3(1.1, 0.1, 3.6), Vector3(1.1, 0.1, 7.8),
-			Vector3(0.0, 0.2, 3.8), Vector3(0.0, 0.2, 9.2)
-		])
-		line_plume.add_child(VectorArt.lines(flame_lines, Color("#76ebff") if sp["mode"] == "launch" else Color("#ffae63")))
+		var line_plume := engine_streams(id, 4.4, sp["mode"] == "dock", true)
 		plume_root.add_child(line_plume)
-
-		var glow_nozzles: Array[Vector3] = [Vector3(-1.05, 0.12, 3.35), Vector3(1.05, 0.12, 3.35)]
-		var glow_plume := create_glowing_exhaust_plume(glow_nozzles, 8.2, 1.25, sp["mode"] != "launch")
+		var glow_plume := engine_streams(id, 5.8, sp["mode"] == "dock")
 		glow_plume.visible = graphics_quality >= 2
 		line_plume.visible = graphics_quality < 2
 		plume_root.add_child(glow_plume)
 
 		var glow_light := OmniLight3D.new()
-		glow_light.position = Vector3(0.0, 0.15, 5.2)
+		glow_light.position = Vector3(0.0, 0.15, hull.end.z + 0.46)
 		glow_light.light_color = Color("#6be4ff") if sp["mode"] == "launch" else Color("#ffae62")
 		glow_light.light_energy = 2.4
 		glow_light.omni_range = 24.0
@@ -686,6 +556,7 @@ func _build_flight_traffic() -> void:
 		traffic_ships.append({
 			"node": craft,
 			"gear": gear,
+			"shadow": shadow,
 			"plume": plume_root,
 			"line_plume": line_plume,
 			"glow_plume": glow_plume,
@@ -716,10 +587,13 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 	for entry in traffic_ships:
 		var n: Node3D = entry["node"]
 		n.visible = active
+		if not active:
+			entry["shadow"].hide()
 	var desired_key := "%s:%d" % [ship_id, primary_level] if (active and not ship_id.is_empty()) else ""
 	if desired_key != player_berth_key:
 		if player_berth_ship != null:
 			player_berth_ship.queue_free()
+			player_shadow.queue_free()
 			player_berth_ship = null
 		player_berth_key = desired_key
 		player_berth_half_extents = Vector3.ZERO
@@ -730,13 +604,12 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 			FleetArt.set_pristine(player_berth_ship, true)
 			var h_scale := hangar_scale_for(ship_id)
 			player_berth_ship.scale = Vector3.ONE * h_scale
-			var gear := FleetArt.model("landing_gear", "ground")
+			var gear := StageArt.landing_gear(player_berth_ship, ship_id)
 			var hull_aabb := FleetArt.mesh_for(ship_id, "fleet").get_aabb()
-			var gear_aabb := FleetArt.mesh_for("landing_gear", "ground").get_aabb()
-			var lowest_local_y := minf(hull_aabb.position.y, gear_aabb.position.y)
-			player_berth_ship.add_child(gear)
 			var berth_z := 4.0 if h_scale > 1.5 else -18.0
-			player_berth_ship.position = Vector3(0.0, -20.2 - lowest_local_y * h_scale, berth_z)
+			player_berth_ship.position = Vector3(0.0, RUNWAY + float(gear.get_meta("height")) * h_scale, berth_z)
+			var radii := Vector2(minf(11.8, hull_aabb.size.x * h_scale * 0.82), hull_aabb.size.z * h_scale * 0.81)
+			player_shadow = StageArt.shadow(self, Vector3(0, RUNWAY, berth_z), radii, 0.74)
 			player_berth_ship.rotation.y = PI
 			player_berth_half_extents = hull_aabb.size * (0.5 * h_scale)
 			add_child(player_berth_ship)
@@ -764,6 +637,8 @@ func _advance_traffic() -> void:
 		var lane_x: float = entry["lane_x"]
 		var pad_z: float = entry["pad_z"]
 		var deck_y: float = entry["deck_y"]
+		var throttle := 0.0
+		var extension := 0.0
 		if entry["mode"] == "launch":
 			# Continuous launch from deep inside the enclosed aft hangar bay (z = -152m, behind camera!)
 			# out into deep space (z = +840m, beyond far horizon) — zero on-screen pop-in!
@@ -777,10 +652,9 @@ func _advance_traffic() -> void:
 				var descend := smoothstep(28.0, 56.0, z_now)
 				var y_now := lerpf(6.2, -5.5, descend)
 				craft.position = Vector3(lane_x, y_now, z_now)
-				craft.rotation = Vector3(0.08 * sin(descend * PI), PI, 0.0)
-				gear.visible = false
+				craft.rotation = Vector3(-0.21 * sin(descend * PI), PI, 0.0)
 				plume.visible = true
-				plume.scale = Vector3(0.85, 0.85, 0.72 + 0.38 * descend)
+				throttle = 0.55 + 0.42 * descend
 			else:
 				# Full afterburner catapult acceleration down the starboard launch lane & out into deep space (z -> +840m)!
 				var u := (t - 0.36) / 0.64
@@ -788,10 +662,9 @@ func _advance_traffic() -> void:
 				var z_now := lerpf(56.0, 840.0, accel)
 				var outside := smoothstep(235.0, 380.0, z_now)
 				craft.position = Vector3(lane_x + outside * 34.0, -5.5 + outside * 36.0, z_now)
-				craft.rotation = Vector3(-0.04 - outside * 0.16, PI - outside * 0.18, -outside * 0.42)
-				gear.visible = false
+				craft.rotation = Vector3(outside * 0.16, PI + outside * 0.18, -outside * 0.22)
 				plume.visible = z_now < 780.0
-				plume.scale = Vector3(1.18, 1.18, 1.48 + 0.35 * sin(age * 24.0))
+				throttle = 0.97 + 0.31 * smoothstep(0.0, 0.32, u) + 0.04 * sin(age * 5.0)
 		else:
 			# Inbound docking ship arrives from deep space (z = +620m), flares onto its port landing pad,
 			# shuts down engines, and STAYS PARKED PERMANENTLY (never disappearing after landing!).
@@ -800,7 +673,6 @@ func _advance_traffic() -> void:
 				# Waiting far out in deep space on approach vector before entering portal
 				craft.position = Vector3(lane_x - 24.0, 22.0, 620.0 - local_t * 18.0)
 				craft.rotation = Vector3(-0.06, -0.18, 0.32)
-				gear.visible = false
 				plume.visible = false
 			elif local_t < 11.5:
 				var u := local_t / 11.5
@@ -809,31 +681,42 @@ func _advance_traffic() -> void:
 				var outside := smoothstep(235.0, 380.0, z_now)
 				craft.position = Vector3(lane_x - outside * 24.0, -4.2 + outside * 26.0, z_now)
 				craft.rotation = Vector3(lerpf(-0.06, 0.08, u), -outside * 0.18, outside * 0.34)
-				gear.visible = u > 0.76
+				extension = smoothstep(0.66, 0.96, u)
 				plume.visible = true
-				plume.scale = Vector3(0.9, 0.9, 0.85 * (1.0 - 0.30 * u))
+				throttle = lerpf(0.86, 0.52, u)
 			elif local_t < 16.0:
 				var u := smoothstep(0.0, 1.0, (local_t - 11.5) / 4.5)
 				craft.position = Vector3(lane_x, lerpf(-4.2, deck_y + 1.2, u), lerpf(pad_z + 24.0, pad_z, u))
-				craft.rotation = Vector3(lerpf(0.10, 0.02, u), 0.0, sin(u * PI) * 0.04)
-				gear.visible = true
+				craft.rotation = Vector3(lerpf(0.08, 0.02, u), 0.0, sin(u * PI) * 0.04)
+				extension = 1.0
 				plume.visible = true
-				plume.scale = Vector3(0.75, 0.75, 0.55 * (1.0 - 0.50 * u))
+				throttle = lerpf(0.52, 0.25, u)
 			elif local_t < 18.5:
 				var u := smoothstep(0.0, 1.0, (local_t - 16.0) / 2.5)
 				craft.position = Vector3(lane_x, lerpf(deck_y + 1.2, deck_y, u), pad_z)
 				craft.rotation = Vector3(lerpf(0.02, 0.0, u), 0.0, 0.0)
-				gear.visible = true
-				plume.visible = u < 0.35
-				plume.scale = Vector3(0.45, 0.45, 0.25 * (1.0 - u))
+				extension = 1.0
+				plume.visible = u < 0.99
+				throttle = 0.25 * (1.0 - u)
 			else:
 				entry["landed"] = true
 				craft.position = Vector3(lane_x, deck_y, pad_z)
 				craft.rotation = Vector3.ZERO
-				gear.visible = true
+				extension = 1.0
 				plume.visible = false
+		var clearance := craft.position.y - deck_y
+		StageArt.gear_extension(gear, extension, clearance)
+		var footprint: MeshInstance3D = entry["shadow"]
+		footprint.visible = clearance < 6.0
+		if footprint.visible:
+			footprint.position = Vector3(craft.position.x, RUNWAY + 0.026, craft.position.z)
+			var contact := footprint.material_override as ShaderMaterial
+			contact.set_shader_parameter("density", 0.71 * (1.0 - smoothstep(0.0, 6.0, clearance)))
+		craft.get_child(0).set_instance_shader_parameter("parked", not plume.visible)
+		if plume.visible:
+			set_exhaust(entry["glow_plume"] if graphics_quality >= 2 else entry["line_plume"], throttle, age if not reduced_effects else 0.0)
+		glow_light.light_energy = 1.48 * throttle
 		glow_light.visible = graphics_quality >= 2 and plume.visible
-		glow_light.light_energy = 2.6 * plume.scale.z
 
 func check_motion_clearances() -> Dictionary:
 	var min_crane_gap := INF
@@ -871,19 +754,23 @@ func check_motion_clearances() -> Dictionary:
 
 	var min_robot_clearance := INF
 	var min_platform_margin := INF
-	for broken in repair_ships:
-		# Usable platform top deck is 27.4m x 34.4m (half-extents 13.7m x 17.2m)
-		var hull_mesh := (broken.get_child(0) as MeshInstance3D).mesh
-		var half_b := hull_mesh.get_aabb().size * (0.5 * broken.scale.x)
-		min_platform_margin = minf(min_platform_margin, 13.7 - (absf(broken.position.x) + half_b.x))
-		min_platform_margin = minf(min_platform_margin, 17.2 - (absf(broken.position.z) + half_b.z))
 	for bot in repair_robots:
-		var r_node: Node3D = bot["root"]
-		min_robot_clearance = minf(min_robot_clearance, (7.2 - 2.6) - (r_node.position.z + 1.4))
-		min_platform_margin = minf(min_platform_margin, 13.7 - (absf(r_node.position.x) + 1.4))
-		min_platform_margin = minf(min_platform_margin, 17.2 - (absf(r_node.position.z) + 1.5))
-		if humanoid_robot != null and bot["slip"] == humanoid_robot.get_parent():
-			min_robot_clearance = minf(min_robot_clearance, r_node.position.distance_to(humanoid_robot.position) - 1.8)
+		var slip: Node3D = bot["slip"]
+		var tracks: Node3D = bot["root"]
+		var cart: Vector3 = slip.get_meta("cart")
+		var half: Vector2 = slip.get_meta("cart_half")
+		# The two longer modules sit abreast, the shorter ones further aft.
+		var gap_x := absf(tracks.position.x - cart.x) - half.x - 1.25
+		var gap_z := absf(tracks.position.z - cart.z) - half.y - 1.45
+		min_robot_clearance = minf(min_robot_clearance, maxf(gap_x, gap_z))
+		# Check both actual banked section bounds, the cart and the moving base.
+		var extent_x := maxf(absf(tracks.position.x) + 1.25, absf(cart.x) + half.x)
+		var extent_z := maxf(absf(tracks.position.z) + 1.45, absf(cart.z) + half.y)
+		for key in ["body_box", "panel_box"]:
+			var bounds: AABB = slip.get_meta(key)
+			extent_x = maxf(extent_x, maxf(-bounds.position.x, bounds.end.x))
+			extent_z = maxf(extent_z, maxf(-bounds.position.z, bounds.end.z))
+		min_platform_margin = minf(min_platform_margin, minf(13.7 - extent_x, 17.2 - extent_z))
 
 	return {
 		"min_crane_gap": min_crane_gap,
@@ -901,7 +788,12 @@ func advance(delta: float) -> void:
 	for s_lift in scissor_lifts:
 		var sl_node: Node3D = s_lift["node"]
 		var sl_p: float = s_lift["phase"]
-		sl_node.scale.y = 0.78 + 0.28 * (0.5 + 0.5 * sin(age * 0.42 + sl_p))
+		var lift_height := 0.5 + 0.5 * sin(age * 0.42 + sl_p)
+		var surface := sl_node.get_child(0) as MeshInstance3D
+		if surface.mesh.get_blend_shape_count() > 0:
+			surface.set_blend_shape_value(0, lift_height)
+		if s_lift.has("rider"):
+			s_lift["rider"].position.y = lerpf(2.4, 3.5, lift_height)
 	for crane in bridge_cranes:
 		var p: float = crane["phase"]
 		var bridge: Node3D = crane["bridge"]
@@ -909,52 +801,33 @@ func advance(delta: float) -> void:
 		var hook: Node3D = crane["hook"]
 		bridge.position.z = float(crane["base_z"]) + sin(age * 0.24 + p) * 21.0
 		trolley.position.x = sin(age * 0.38 + p * 1.3) * 26.0
-		hook.position.y = -4.6 + sin(age * 0.62 + p * 0.8) * 1.35
+		hook.position.y = -5.5 + sin(age * 0.62 + p * 0.8) * 1.35
+		var cables: MeshInstance3D = crane["ropes"]
+		cables.position.y = hook.position.y + 0.63
+		cables.scale.y = -cables.position.y
 	for bot in repair_robots:
-		var bp: float = bot["phase"]
-		var root_node: Node3D = bot["root"]
-		var turret_node: Node3D = bot["turret"]
-		var arm_node: Node3D = bot["arm"]
-		var tip_sparks: Node3D = bot["sparks"]
-		var base_p: Vector3 = bot["base_pos"]
-		root_node.position = base_p + Vector3(0.0, 0.0, sin(age * 0.55 + bp) * 1.75)
-		turret_node.rotation.y = float(bot["base_yaw"]) + sin(age * 1.35 + bp) * 0.36
-		arm_node.rotation.x = -0.22 + sin(age * 2.6 + bp) * 0.22
-		var welding_now := not reduced_effects and sin(age * 14.0 + bp * 2.1) > -0.15
-		tip_sparks.visible = welding_now
-		if welding_now:
-			tip_sparks.rotation = Vector3(0.0, age * 9.0 + bp, 0.0)
-			tip_sparks.scale = Vector3.ONE * (0.52 + 0.35 * absf(sin(age * 21.0 + bp)))
-	if humanoid_arm != null and humanoid_sparks != null:
-		humanoid_arm.rotation = Vector3(-0.18 + sin(age * 3.1) * 0.16, sin(age * 1.9) * 0.22, 0.0)
-		var h_weld := not reduced_effects and sin(age * 16.0 + 0.8) > -0.25
-		humanoid_sparks.visible = h_weld
-		if h_weld:
-			humanoid_sparks.rotation.y = age * 11.0
-			humanoid_sparks.scale = Vector3.ONE * (0.44 + 0.26 * absf(sin(age * 23.0)))
+		Service.advance_arm(bot, age)
+	if humanoid_arm != null:
+		humanoid_arm.rotation = Vector3(-0.052 + sin(age * 1.8) * 0.04, sin(age * 0.72) * 0.16, 0.0)
 	for dr in repair_drones:
-		var dp: float = dr["phase"]
-		var d_node: Node3D = dr["node"]
-		var d_beam: Node3D = dr["beam"]
-		var d_base: Vector3 = dr["base"]
-		d_node.position = d_base + Vector3(cos(age * 0.85 + dp) * 2.0, sin(age * 1.7 + dp) * 0.55, sin(age * 0.72 + dp) * 2.2)
-		d_node.rotation = Vector3(sin(age * 1.2 + dp) * 0.08, sin(age * 0.6 + dp) * 0.45, cos(age * 1.1 + dp) * 0.08)
-		d_beam.visible = not reduced_effects and sin(age * 2.2 + dp) > -0.65
+		Service.advance_inspector(dr, age, reduced_effects)
 	if graphics_quality >= 2:
+		var positions := Vector3.ZERO
+		for i in bridge_cranes.size():
+			positions[i] = bridge_cranes[i]["bridge"].position.z
 		for leak in oil_leaks:
-			var l_phase: float = leak["phase"]
-			var drip_h: float = leak["drip_h"]
-			var cycle := fposmod(age * 0.72 + l_phase, 1.0)
-			var drop_mesh: MeshInstance3D = leak["drop"]
-			var oil_mat: ShaderMaterial = leak["material"]
-			if cycle < 0.38:
-				var fall := (cycle / 0.38)
-				drop_mesh.visible = true
-				drop_mesh.position = Vector3(0.0, lerpf(drip_h, 0.05, fall * fall), 0.0)
-				oil_mat.set_shader_parameter(&"ripple_phase", 1.8)
-			else:
-				drop_mesh.visible = false
-				oil_mat.set_shader_parameter(&"ripple_phase", (cycle - 0.38) * 2.4)
+			var height: float = leak["drip_h"]
+			var drop: MeshInstance3D = leak["drop"]
+			var oil: ShaderMaterial = leak["material"]
+			var flight := sqrt(2.0 * height / 9.81)
+			var time := fposmod(age + float(leak["phase"]), flight + 1.7)
+			drop.visible = time <= flight or time > flight + 1.16
+			if drop.visible:
+				var fall := time if time <= flight else 0.0
+				drop.position.y = height - 0.049 - 4.905 * fall * fall
+				drop.scale = Vector3.ONE * (1.0 if time <= flight else smoothstep(flight + 1.16, flight + 1.7, time))
+			oil.set_shader_parameter("ripple_phase", fposmod(time - flight, flight + 1.7))
+			oil.set_shader_parameter("bridges", positions)
 	if docked_view_active:
 		_advance_traffic()
 	for i in range(radar_domes.size()):
@@ -964,19 +837,7 @@ func advance(delta: float) -> void:
 	for i in range(gun_heads.size()):
 		gun_heads[i].rotation = Vector3(0.85 + sin(age * 0.35 + i) * 0.25, sin(age * 0.25 + i) * 0.8, 0)
 	for arc in weld_arcs:
-		var lamp: OmniLight3D = arc["light"]
-		var sparks: Node3D = arc["sparks"]
-		var p: float = arc["phase"]
-		if reduced_effects:
-			lamp.light_energy = 1.1
-			sparks.hide()
-		else:
-			var pulse := sin(age * 19.0 + p) * cos(age * 31.0 - p * 1.4)
-			var active_arc := smoothstep(0.05, 0.55, pulse)
-			lamp.light_energy = 0.35 + 3.15 * active_arc
-			sparks.visible = active_arc > 0.24
-			sparks.rotation.y = age * 8.0 + p
-			sparks.scale = Vector3.ONE * (0.68 + 0.65 * active_arc)
+		Service.advance_weld(arc["sparks"], arc["light"], age + float(arc["phase"]), reduced_effects)
 	if graphics_quality >= 2:
 		for b_i in range(runway_beacons.size()):
 			var wave := 0.5 + 0.5 * sin(age * 4.2 - float(b_i % 5) * 0.85)

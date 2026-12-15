@@ -430,7 +430,7 @@ def rover():
 
 def rigid_assembly(scene, material, skin, joints, clip_name, frame_end, animate):
     """Give each authored group rigid bone weights, then export one skinned surface."""
-    obj = bake(skin, scene, material, OUTPUT)
+    obj = bake(skin, scene, material, OUTPUT, occlusion=True)
     arm = bpy.data.armatures.new(skin.name + " linkage")
     rig = bpy.data.objects.new(skin.name + " rig", arm)
     scene.collection.objects.link(rig)

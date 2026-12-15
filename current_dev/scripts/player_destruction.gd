@@ -2,6 +2,7 @@ extends Node3D
 
 signal reactor_burst
 
+const Discharge := preload("res://scripts/discharge_art.gd")
 const BREACH := 0.35
 const FRACTURE := 1.85
 const DURATION := 5.65
@@ -97,11 +98,7 @@ func _fracture() -> void:
 	core_fire = _fire(ship, span * 0.85)
 	ship.hide()
 	if not reduced:
-		ring = MeshInstance3D.new()
-		ring.mesh = PlaneMesh.new()
-		var ring_material := ShaderMaterial.new()
-		ring_material.shader = preload("res://shaders/reactor_shock.gdshader")
-		ring.material_override = ring_material
+		ring = Discharge.shock(Discharge.Wave.REACTOR)
 		add_child(ring)
 		ring.position = ship.position
 		ring.rotation.z = 0.22
@@ -138,7 +135,7 @@ func advance(delta: float) -> void:
 		var t := age - FRACTURE
 		if not reduced:
 			ring.scale = Vector3.ONE * span * (0.15 + 2.6 * t)
-			ring.set_instance_shader_parameter(&"elapsed", t)
+			Discharge.shock_phase(ring, clampf(t / 0.96, 0.0, 1.0))
 			ring.visible = t < 0.96
 		if t > 1.45:
 			status.text = "ESCAPE POD  /  AFT CAMERA\nASTRA RECOVERY SIGNAL ACQUIRED"

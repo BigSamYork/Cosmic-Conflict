@@ -18,6 +18,7 @@ var earthshine_light := DirectionalLight3D.new()
 var sky_mat := PanoramaSkyMaterial.new()
 var set_pieces: Node3D
 var hero_ship: Node3D
+var gas_jets: Array[Node3D] = []
 var flagship: Node3D
 var wingmen: Array[Node3D] = []
 var promenade_ships: Array[Node3D] = []
@@ -85,11 +86,12 @@ func _clean_ship(id: String, folder: String, at: Vector3, span: float, yaw: floa
 	set_pieces.add_child(model)
 	return model
 
-func _attach_plume(ship: Node3D, nozzles: Array[Vector3], length: float, width_s: float, warm: bool = false) -> void:
+func _attach_plume(ship: Node3D, id: String, length: float, warm := false) -> void:
 	if reduced:
 		return
-	var plume := StationHangar.create_glowing_exhaust_plume(nozzles, length, width_s, warm)
+	var plume := StationHangar.engine_streams(id, length, warm)
 	ship.add_child(plume)
+	gas_jets.append(plume)
 
 func stage(id: String) -> void:
 	shot = id
@@ -99,6 +101,7 @@ func stage(id: String) -> void:
 	humanoid_greeter = null
 	humanoid_wave_arm = null
 	wingmen.clear()
+	gas_jets.clear()
 	promenade_ships.clear()
 	if set_pieces != null:
 		set_pieces.free()
@@ -133,22 +136,17 @@ func _stage_armada(chosen_hull: String) -> void:
 
 	# Gleaming FreeCAD Command Cruiser escorting the 6 rescued colony transports home!
 	flagship = _clean_ship("intro_cruiser", "fleet", Vector3(-14.0, 3.5, -24.0), 42.0, 0.16)
-	_attach_plume(
-		flagship,
-		[Vector3(-1.95, 1.42, 18.2), Vector3(1.95, 1.42, 18.2), Vector3(-1.95, -1.32, 18.2), Vector3(1.95, -1.32, 18.2)],
-		10.5,
-		2.2
-	)
+	_attach_plume(flagship, "intro_cruiser", 10.5)
 	for i in range(6):
 		var row := i / 2
 		var side := -1.0 if (i % 2 == 0) else 1.0
 		var pos := Vector3(16.0 + side * (14.0 + row * 5.0), -4.5 + row * 4.2, -18.0 - row * 24.0)
 		var transport := _clean_ship("traffic", "fleet", pos, 22.0, 0.14)
-		_attach_plume(transport, [Vector3(-1.2, 0.0, 4.2), Vector3(1.2, 0.0, 4.2)], 6.5, 1.4, true)
+		_attach_plume(transport, "traffic", 4.0, true)
 		wingmen.append(transport)
 
 	hero_ship = _clean_ship(chosen_hull, "fleet", Vector3(7.5, 1.2, 8.0), 12.5, 0.18, player_primary)
-	_attach_plume(hero_ship, [Vector3(-1.1, 0.1, 3.6), Vector3(1.1, 0.1, 3.6)], 6.8, 1.2)
+	_attach_plume(hero_ship, chosen_hull, 5.5)
 
 	from = Vector3(22.0, 6.5, 34.0)
 	to = Vector3(9.5, 3.8, 21.0)
@@ -167,9 +165,9 @@ func _stage_flyby(chosen_hull: String) -> void:
 	]
 	for ws in wing_specs:
 		var w_ship := _clean_ship(String(ws[0]), "fleet", ws[1], float(ws[2]), 0.0, 1)
-		_attach_plume(w_ship, [Vector3(-1.1, 0.1, 3.6), Vector3(1.1, 0.1, 3.6)], 7.2, 1.25)
+		_attach_plume(w_ship, String(ws[0]), 5.1)
 		wingmen.append(w_ship)
-	_attach_plume(hero_ship, [Vector3(-1.1, 0.1, 3.6), Vector3(1.1, 0.1, 3.6)], 8.0, 1.35)
+	_attach_plume(hero_ship, chosen_hull, 5.5)
 
 	from = Vector3(15.5, 4.2, 22.0)
 	to = Vector3(-11.5, 2.8, 16.5)
@@ -290,6 +288,8 @@ func _stage_promenade(chosen_hull: String) -> void:
 
 func advance(delta: float) -> void:
 	elapsed += delta
+	for jets in gas_jets:
+		StationHangar.set_exhaust(jets, 0.72, elapsed)
 	var rate := 0.08 if reduced else 0.135
 	var t := 1.0 - exp(-elapsed * rate)
 	camera.position = from.lerp(to, t)

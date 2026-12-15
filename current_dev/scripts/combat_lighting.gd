@@ -7,6 +7,7 @@ var lamps: Array[OmniLight3D] = []
 var remaining := PackedFloat32Array()
 var lifetimes := PackedFloat32Array()
 var strengths := PackedFloat32Array()
+var colors := PackedColorArray()
 var reduced := false
 var quality: int = 1
 
@@ -15,6 +16,12 @@ func set_quality(level: int) -> void:
 	reduced = quality == 0
 	if reduced:
 		clear()
+	elif quality == 1:
+		# Lowering quality during several overlapping flashes must retire
+		# surplus slots immediately, while retaining the allocated pool.
+		for i in range(LIMIT, lamps.size()):
+			remaining[i] = 0.0
+			lamps[i].hide()
 
 func flash(at: Vector3, tint: Color, radius: float, duration: float, strength: float) -> void:
 	if reduced:
@@ -37,6 +44,7 @@ func flash(at: Vector3, tint: Color, radius: float, duration: float, strength: f
 		remaining.append(0.0)
 		lifetimes.append(0.0)
 		strengths.append(0.0)
+		colors.append(Color.WHITE)
 	elif slot < 0:
 		slot = 0
 		for i in range(1, mini(lamps.size(), cap)):
@@ -44,7 +52,8 @@ func flash(at: Vector3, tint: Color, radius: float, duration: float, strength: f
 				slot = i
 	var lamp := lamps[slot]
 	lamp.global_position = at
-	lamp.light_color = tint
+	colors[slot] = tint
+	lamp.light_color = tint.lightened(0.23)
 	lamp.light_energy = strength * s_boost
 	lamp.omni_range = radius * r_boost
 	lamp.show()
@@ -57,7 +66,14 @@ func advance(delta: float) -> void:
 		if remaining[i] <= 0.0:
 			continue
 		remaining[i] = maxf(0.0, remaining[i] - delta)
-		lamps[i].light_energy = strengths[i] * pow(remaining[i] / lifetimes[i], 2)
+		var value := remaining[i] / maxf(lifetimes[i], 0.001)
+		var tint := colors[i]
+		# A short near-white ignition falls back to the material's hue.
+		# Hot metal then dims to dull red, cooler electric flashes to blue.
+		var ember := tint * (Color(0.87, 0.53, 0.36) if tint.r > tint.b else Color(0.48, 0.73, 0.92))
+		var glow := ember.lerp(tint, smoothstep(0.0, 0.73, value))
+		lamps[i].light_color = glow.lightened(0.23 * smoothstep(0.76, 1.0, value))
+		lamps[i].light_energy = strengths[i] * value * value
 		if remaining[i] == 0.0:
 			lamps[i].hide()
 

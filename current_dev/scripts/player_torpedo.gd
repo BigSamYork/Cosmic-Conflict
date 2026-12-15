@@ -17,6 +17,8 @@ func _ready() -> void:
 	add_child(model)
 	wake = EngineWake.new()
 	wake.mount(self, VectorArt.AMBER if homing else VectorArt.CYAN)
+	wake.position.z = 0.89 * model.scale.z
+	wake.scale = model.scale
 	basis = Basis.looking_at(direction)
 
 func advance(delta: float, colliding: bool = true) -> void:

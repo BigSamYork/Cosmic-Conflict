@@ -3,6 +3,7 @@ extends Node3D
 
 signal detonated(blast: VolatileBlast)
 
+const Discharge := preload("res://scripts/discharge_art.gd")
 const FUSE: float = 0.65
 const ROCK_RADIUS: float = 28.0
 const PILOT_RADIUS: float = 18.0
@@ -12,31 +13,32 @@ const DURATION: float = 1.25
 var age: float = 0.0
 var fired: bool = false
 var pilot_checked: bool = false
-var ring: Node3D
+var ring: MeshInstance3D
+var ignition: MeshInstance3D
 
 func _ready() -> void:
-	ring = VectorArt.cached_model("volatile_blast")
-	if ring == null:
-		var batch := GeometryBatch.new()
-		batch.ring(Vector3.ZERO, 1.0, Color("#ed91f7"), 36)
-		batch.ring(Vector3.ZERO, 0.88, VectorArt.CYAN, 36)
-		ring = batch.build()
-		VectorArt.remember_model("volatile_blast", ring)
+	ring = Discharge.shock(Discharge.Wave.MINERAL)
 	add_child(ring)
+	ignition = Discharge.glow(Color("#d38cff"), 9.5, 0.19)
+	add_child(ignition)
 	_update_visual()
 
-func advance(delta: float, pilot: Vector3) -> void:
+func advance(delta: float, _pilot: Vector3) -> void:
 	age += delta
 	if not fired and age >= FUSE:
 		fired = true
 		detonated.emit(self)
-	if global_position.distance_squared_to(pilot) > 0.001:
-		look_at(pilot, Vector3.UP)
 	_update_visual()
 
 func _update_visual() -> void:
-	var radius: float = (2.0 + age / FUSE * 3.0) if not fired else minf(ROCK_RADIUS, (age - FUSE) / DURATION * ROCK_RADIUS)
+	var charge := clampf(age / FUSE, 0.0, 1.0)
+	var t := clampf((age - FUSE) / DURATION, 0.0, 1.0)
+	var radius := (2.0 + 3.0 * charge) if not fired else ROCK_RADIUS * t
 	ring.scale = Vector3.ONE * maxf(0.01, radius)
+	Discharge.shock_phase(ring, charge - 1.0 if not fired else t)
+	ignition.visible = t < 0.46
+	var heat := (0.47 + 2.11 * charge * charge) * (0.93 + 0.07 * sin(age * 41.0))
+	Discharge.drive(ignition, age, heat * exp(-t * 13.5))
 
 func complete() -> bool:
 	return age >= FUSE + DURATION

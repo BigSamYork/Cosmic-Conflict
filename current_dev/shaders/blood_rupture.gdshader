@@ -43,7 +43,7 @@ void vertex() {
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
-	vec4 fluid = seed.x < 0.25 ? blood_mist(p, seed.y * 28.0) : blood_bead(p, seed.z);
+	vec4 fluid = seed.x < 0.25 ? blood_mist(p, seed.y, life) : blood_bead(p, seed.z, life);
 	ALBEDO = OUTPUT_IS_SRGB ? pow(fluid.rgb, vec3(1.0 / 2.2)) : fluid.rgb;
 	ALPHA = fluid.a * (1.0 - smoothstep(0.65, 1.0, life));
 }

@@ -1,22 +1,26 @@
 class_name PrimaryArt
 extends RefCounted
 
-static var meshes: Dictionary = {}
+const TINT := [Color("#ffc284"), Color("#ffdb9c"), Color("#a3eaff")]
+const SHADER := preload("res://shaders/tachyon_beam.gdshader")
+static var segment_mesh: Mesh
 static var materials: Dictionary = {}
 static var reduced: bool = false
 
 static func segment(level: int) -> MeshInstance3D:
-	assert(level in [1, 2])
-	if not meshes.has(level):
-		var prototype: MeshInstance3D = VectorArt.lines(PackedVector3Array([Vector3.ZERO, Vector3.FORWARD]), Color("#ffdb9c") if level == 1 else Color("#a3eaff"))
-		meshes[level] = prototype.mesh
+	assert(level in [0, 1, 2])
+	if segment_mesh == null:
+		var prototype := VectorArt.lines(PackedVector3Array([Vector3.ZERO, Vector3.FORWARD]), Color.WHITE)
+		segment_mesh = prototype.mesh
 		prototype.free()
+	if not materials.has(level):
 		var material := ShaderMaterial.new()
-		material.shader = VectorArt.LINE_SHADER if level == 1 else preload("res://shaders/tachyon_beam.gdshader")
+		material.shader = SHADER
+		material.set_shader_parameter(&"level", level)
 		materials[level] = material
 		_configure(level)
 	var result := MeshInstance3D.new()
-	result.mesh = meshes[level]
+	result.mesh = segment_mesh
 	result.material_override = materials[level]
 	result.extra_cull_margin = 6.0
 	result.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -29,9 +33,5 @@ static func set_reduced_effects(value: bool) -> void:
 
 static func _configure(level: int) -> void:
 	var material: ShaderMaterial = materials[level]
-	material.set_shader_parameter("stroke_width", (3.2 if reduced else 3.4) if level == 1 else (5.0 if reduced else 6.0))
-	material.set_shader_parameter("halo_strength", 0.0 if reduced else 0.9)
-	if level == 1:
-		material.set_shader_parameter("emission_gain", 2.0)
-		material.set_shader_parameter("fade_start", VectorArt.DETAIL_FADE_START)
-		material.set_shader_parameter("fade_end", VectorArt.DETAIL_FADE_END)
+	material.set_shader_parameter(&"width", [0.95, 2.2, 3.55][level] if reduced else [1.04, 2.65, 4.25][level])
+	material.set_shader_parameter(&"halo", 0.12 if reduced else 1.0)

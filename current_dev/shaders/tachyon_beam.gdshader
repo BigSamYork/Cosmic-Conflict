@@ -1,31 +1,75 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never, fog_disabled;
-#include "palette.gdshaderinc"
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never, fog_disabled;
+#include "energy_clip.gdshaderinc"
 
-uniform float stroke_width = 6.0;
-uniform float halo_strength = 0.9;
-varying vec2 edge_and_extent;
+uniform int level;
+uniform float width;
+uniform float halo;
+instance uniform vec2 exposure = vec2(0.0, 1.0);
+varying vec3 px;
+varying flat vec2 profile;
 
 void vertex() {
-	// PrimaryArt's unit segment runs from local zero to -Z.
-	vec4 muzzle = PROJECTION_MATRIX * MODELVIEW_MATRIX[3];
-	vec4 target = PROJECTION_MATRIX * (MODELVIEW_MATRIX[3] - MODELVIEW_MATRIX[2]);
-	vec4 clip = mix(muzzle, target, UV.x);
-	vec2 delta = (target.xy * muzzle.w - muzzle.xy * target.w) * VIEWPORT_SIZE;
-	vec2 normal = vec2(-delta.y, delta.x) / max(length(delta), 0.00001);
-	float tip_scale = clamp(muzzle.w / max(target.w, 0.001), 0.55, 1.0);
-	float extent = (stroke_width + 4.5 * halo_strength) * mix(1.0, tip_scale, UV.x);
-	clip.xy += normal * UV.y * extent * 2.0 / VIEWPORT_SIZE * clip.w;
-	POSITION = clip;
-	// Cancel perspective interpolation across the two triangles of the ribbon.
-	edge_and_extent = vec2(UV.y, 1.0) * extent * clip.w;
-	COLOR.rgb = palette_to_output(COLOR.rgb);
+	vec3 muzzle = MODELVIEW_MATRIX[3].xyz;
+	vec3 target = muzzle - MODELVIEW_MATRIX[2].xyz;
+	vec2 interval = visible_interval(muzzle, target, -0.30);
+	vec4 start = PROJECTION_MATRIX * vec4(mix(muzzle, target, interval.x), 1.0);
+	vec4 end = PROJECTION_MATRIX * vec4(mix(muzzle, target, interval.y), 1.0);
+	vec2 path = (end.xy / max(end.w, 0.30) - start.xy / max(start.w, 0.30)) * VIEWPORT_SIZE * 0.5;
+	float span = length(path);
+	vec2 axis = span > 0.0001 ? path / span : vec2(1.0, 0.0);
+	vec2 normal = vec2(-axis.y, axis.x);
+	vec4 clip = mix(start, end, UV.x);
+
+	// Extend the leading edge of a passing bolt for a round, luminous cap.
+	float cap = level == 1 ? width * (2.35 + halo * 1.65) : 0.0;
+	float along = mix(-cap, span, UV.x);
+	float side = UV.y * width * (2.35 + halo * 1.65);
+	clip.xy += (normal * side - axis * cap * (1.0 - UV.x)) * 2.0 * clip.w / VIEWPORT_SIZE;
+	float visible = float(min(muzzle.z, target.z) < -0.30);
+	POSITION = visible > 0.0 ? clip : vec4(0.0, 0.0, 0.0, 1.0);
+	// Cancel perspective interpolation across both triangles. Taper and
+	// fade in projected pixels so convergence works at point blank or range.
+	px = vec3(along, side, 1.0) * clip.w;
+	profile = vec2(max(span, 1.0), visible);
 }
 
 void fragment() {
-	float edge = abs(edge_and_extent.x / edge_and_extent.y) * (stroke_width + 4.5 * halo_strength);
-	float core = 1.0 - smoothstep(stroke_width * 0.3, stroke_width * 0.8, edge);
-	float halo = exp(-edge * 0.85) * 0.38 * halo_strength;
-	ALBEDO = COLOR.rgb * 2.8;
-	ALPHA = clamp(core + halo, 0.0, 1.0) * COLOR.a;
+	vec2 pos = px.xy / max(px.z, 0.01);
+	float t = clamp(pos.x / profile.x, 0.0, 1.0);
+	vec3 light;
+	if (level == 0) {
+		float radius = width * mix(1.38, 0.60, t);
+		float d = pos.y / radius;
+		float core = exp(-d * d * 1.08);
+		float mist = exp(-d * d * 0.25);
+		light = vec3(0.95, 0.59, 0.24) * core + vec3(1.0, 0.29, 0.055) * mist * 0.13 * halo;
+		light *= 1.0 - smoothstep(0.83, 1.0, t);
+	} else if (level == 1) {
+		float radius = width * (1.38 - t * 0.78);
+		float d2 = (pos.y * pos.y + min(pos.x, 0.0) * min(pos.x, 0.0)) / (radius * radius);
+		float heat = 1.0 - smoothstep(0.50, 0.98, t);
+		float core = exp(-d2 * 0.98);
+		float bloom = exp(-d2 * 0.22);
+		vec3 copper = vec3(1.0, 0.19, 0.037);
+		light = mix(copper, vec3(1.54, 1.18, 0.82), heat * (0.53 + 0.47 * core)) * core;
+		light += copper * bloom * halo * (0.16 + 0.11 * (1.0 - t));
+		light *= 1.0 - smoothstep(0.53, 1.0, t);
+	} else {
+		float radius = width * mix(1.17, 0.60, t);
+		float d = pos.y / radius;
+		float core = exp(-d * d * 0.95);
+		float blue = exp(-d * d * 0.17);
+		light = vec3(1.08, 1.25, 1.50) * core + vec3(0.008, 0.085, 0.25) * blue * halo;
+		light *= 1.0 - smoothstep(0.88, 1.0, t);
+	}
+	light *= exposure.y * profile.y;
+	// Keep coloured plasma visible over a sunlit canopy. The opaque core
+	// carries its own hue and only the surrounding gas scatters through.
+	float energy = clamp(max(max(light.r, light.g), light.b), 0.0, 1.0);
+	float outer = length(vec2(min(pos.x, 0.0), pos.y));
+	float edge = 1.0 - smoothstep(0.58, 1.0, outer / (width * (2.35 + halo * 1.65)));
+	vec3 emission = light / max(energy, 0.001);
+	ALBEDO = OUTPUT_IS_SRGB ? pow(emission, vec3(1.0 / 2.2)) : emission;
+	ALPHA = edge * (OUTPUT_IS_SRGB ? pow(energy, 1.0 / 2.2) : energy);
 }

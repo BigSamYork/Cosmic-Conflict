@@ -181,12 +181,14 @@ static func _add_sedge_banks(chunk: Node3D, start: float, branching: bool) -> vo
 				wind_data.append(Color(base.x, base.z, cos(angle), sin(angle)))
 	var grass := MultiMesh.new()
 	grass.transform_format = MultiMesh.TRANSFORM_3D
+	grass.use_colors = true
 	grass.use_custom_data = true
 	grass.mesh = sedge_mesh
 	grass.instance_count = tufts.size()
 	grass.set_meta("decorative_ground_cover", true)
 	for i in tufts.size():
 		grass.set_instance_transform(i, tufts[i])
+		grass.set_instance_color(i, Color.WHITE)
 		grass.set_instance_custom_data(i, wind_data[i])
 	var bank := MultiMeshInstance3D.new()
 	bank.multimesh = grass
@@ -198,62 +200,54 @@ static func _add_sedge_banks(chunk: Node3D, start: float, branching: bool) -> vo
 	chunk.add_child(bank)
 
 static func _make_sedge() -> ArrayMesh:
-	# Folded, opaque leaves share one mesh and avoid alpha-sorted grass cards.
+	# Each folded leaf is rooted at the marsh. A few larger reeds shelter
+	# shorter blades growing along the rhizome, all in the same draw.
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8953
-	const FOOT := Color("#263728")
-	const STEM := Color("#425d3f")
-	const LEAF_DARK := Color("#406747")
-	const LEAF_LIGHT := Color("#86a45c")
-	const TIP := Color("#b5b56d")
-	const REEDS := 7
-	for blade in range(REEDS):
-		var angle := blade * 2.39996 + rng.randf_range(-0.24, 0.24)
-		var radial := Vector3(cos(angle), 0, sin(angle))
-		var narrow := Vector3(-radial.z, 0, radial.x) * rng.randf_range(0.065, 0.145)
-		var height := rng.randf_range(0.88, 2.25)
-		var reach := rng.randf_range(0.55, 1.26)
-		var foot := radial * rng.randf_range(0.08, 0.35)
-		var belly := foot + Vector3.UP * height * 0.66 + radial * reach * 0.28
-		var tip := foot + Vector3.UP * height + radial * reach
-		var tint := LEAF_DARK.lerp(LEAF_LIGHT, rng.randf())
-		var base := blade * 7
-		_sedge_vertex(surface, foot - narrow * 0.4, FOOT, 0.0)
-		_sedge_vertex(surface, foot + radial * 0.02, STEM, 0.0)
-		_sedge_vertex(surface, foot + narrow * 0.4, FOOT, 0.0)
-		_sedge_vertex(surface, belly - narrow, tint.darkened(0.19), 0.61)
-		_sedge_vertex(surface, belly + radial * 0.065, tint.lightened(0.10), 0.61)
-		_sedge_vertex(surface, belly + narrow, tint, 0.61)
-		_sedge_vertex(surface, tip, tint.lerp(TIP, 0.58), 1.0)
-		for index in [0, 3, 4, 0, 4, 1, 1, 4, 5, 1, 5, 2, 3, 6, 4, 4, 6, 5]:
-			surface.add_index(base + index)
-	# Shorter swords grow on creeping rhizomes around the taller reed. Their
-	# wider footprint lets neighbouring plants merge into uneven stands.
-	for blade in range(18):
-		var angle := blade * 2.39996 + rng.randf_range(-0.42, 0.42)
-		var radial := Vector3(cos(angle), 0, sin(angle))
-		var spread := rng.randf_range(0.28, 2.95)
-		var foot := radial * spread * Vector3(1.4, 1.0, 0.82)
-		var height := rng.randf_range(0.58, 1.28) * (1.13 - spread * 0.14)
-		var reach := radial * rng.randf_range(0.27, 0.76) + Vector3(0.25, 0.0, 0.1)
-		var width := Vector3(-radial.z, 0, radial.x) * rng.randf_range(0.06, 0.115)
-		var belly := foot + Vector3.UP * height * 0.53 + reach * 0.31
-		var tip := foot + Vector3.UP * height + reach
-		var tint := LEAF_DARK.lerp(LEAF_LIGHT, rng.randf_range(0.0, 0.72))
-		var base := REEDS * 7 + blade * 4
-		_sedge_vertex(surface, foot, FOOT, 0.0)
-		_sedge_vertex(surface, belly - width, tint.darkened(0.10), 0.55)
-		_sedge_vertex(surface, belly + width, tint, 0.55)
-		_sedge_vertex(surface, tip, tint.lerp(TIP, 0.30), 1.0)
-		for index in [0, 1, 2, 1, 3, 2]:
-			surface.add_index(base + index)
+	var index := 0
+	for blade in 22:
+		var tall := blade < 7
+		var angle := blade * 2.39996 + rng.randf_range(-0.35, 0.35)
+		var outward := Vector3(cos(angle), 0, sin(angle))
+		var spread := rng.randf_range(0.06, 0.33) if tall else rng.randf_range(0.32, 2.85)
+		var foot := outward * spread * Vector3(1.4, 1.0, 0.82) - Vector3.UP * 0.045
+		var height := rng.randf_range(1.12, 2.24) if tall else rng.randf_range(0.56, 1.2) * (1.15 - spread * 0.14)
+		var reach := rng.randf_range(0.55, 1.22) if tall else rng.randf_range(0.28, 0.84)
+		var width := rng.randf_range(0.047, 0.085) if tall else rng.randf_range(0.033, 0.063)
+		var twist := rng.randf_range(-0.70, 0.70)
+		var shade := Color("#344d38").lerp(Color("#74934f"), rng.randf())
+		var tip := shade.lerp(Color("#b19354"), 0.74 if blade % 5 == 0 else 0.20)
+		var rows := 6 if tall else 4
+		var phase := rng.randf()
+		var droop := lerpf(0.09, 0.29, phase)
+		for row in rows:
+			var t := float(row) / rows
+			var radial := outward.rotated(Vector3.UP, twist * t)
+			var side := Vector3(-radial.z, 0, radial.x)
+			var center := foot + Vector3.UP * height * (t + droop * sin(t * PI))
+			center += radial * reach * (0.29 * t + 0.71 * t * t)
+			var w := width * (0.36 + 0.71 * sin(t * PI)) * (1.0 - 0.44 * t)
+			var tint := Color("#233127").lerp(shade, smoothstep(0.0, 0.58, t))
+			var fold := (radial * (t - 1.0) + Vector3.UP * t) * w * 0.46
+			_sedge_vertex(surface, center - side * w, tint.darkened(0.09), phase, t)
+			_sedge_vertex(surface, center + fold, tint.lightened(0.055), phase, t)
+			_sedge_vertex(surface, center + side * w, tint, phase, t)
+			if row > 0:
+				for offset in [0, 3, 4, 0, 4, 1, 1, 4, 5, 1, 5, 2]:
+					surface.add_index(index - 3 + offset)
+			index += 3
+		var point := foot + Vector3.UP * height + outward.rotated(Vector3.UP, twist) * reach
+		_sedge_vertex(surface, point, tip, phase, 1.0)
+		for offset in [0, 3, 1, 1, 3, 2]:
+			surface.add_index(index - 3 + offset)
+		index += 1
 	return surface.commit()
 
-static func _sedge_vertex(surface: SurfaceTool, point: Vector3, pigment: Color, flex: float) -> void:
+static func _sedge_vertex(surface: SurfaceTool, point: Vector3, pigment: Color, phase: float, flex: float) -> void:
 	surface.set_color(pigment)
-	surface.set_uv(Vector2(0.0, flex))
+	surface.set_uv(Vector2(phase, flex))
 	surface.set_normal(Vector3.UP)
 	surface.add_vertex(point)
 

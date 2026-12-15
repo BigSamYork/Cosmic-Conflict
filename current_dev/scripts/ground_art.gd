@@ -45,6 +45,33 @@ static func _height_sample(x: float, travel: float, sector: String, branching: b
 		return FrontierArt.floor_point(x, travel, sector, branching)
 	return VectorArt.ground_point(x, travel, branching)
 
+static func surface_plane(at: Vector3, sector: String, branching: bool) -> Plane:
+	if sector not in ["ignis", "cryo", "kharon"]:
+		return Plane(Vector3.UP, FrontierArt.SEA_LEVEL if sector == "thalassa" else -1.0)
+	# Sample the rendered triangles. On a steep bank, evaluating the continuous
+	# terrain function at the root instead can leave an entire plant airborne.
+	var scale_factor := 2.0 if VectorArt.graphics_quality == 0 else (0.5 if VectorArt.graphics_quality == 2 else 1.0)
+	var dx := (10.0 if sector == "kharon" else 9.0) * scale_factor
+	var dz := 8.0 * scale_factor
+	var row := floorf(-at.z / dz) * dz
+	var v := (-at.z - row) / dz
+	var x := at.x - lerpf(FlightState.rail_point(row).x, FlightState.rail_point(row + dz).x, v)
+	var column := floorf(x / dx) * dx
+	var u := (x - column) / dx
+	var a := _height_sample(column, row, sector, branching)
+	var b := _height_sample(column + dx, row, sector, branching)
+	var c := _height_sample(column, row + dz, sector, branching)
+	var d := _height_sample(column + dx, row + dz, sector, branching)
+	var face: Plane
+	if sector == "ignis":
+		face = Plane(a, b, c) if u + v <= 1.0 else Plane(b, d, c)
+	else:
+		face = Plane(a, b, d) if u >= v else Plane(a, d, c)
+	return -face if face.normal.y < 0.0 else face
+
+static func surface_height(at: Vector3, face: Plane) -> float:
+	return (face.d - face.normal.x * at.x - face.normal.z * at.z) / face.normal.y
+
 static func _ground_normals(vertices: PackedVector3Array, sector: String, branching: bool) -> PackedVector3Array:
 	var normals := PackedVector3Array()
 	normals.resize(vertices.size())
@@ -102,6 +129,8 @@ static func finish_chunk(model: Node3D, floor_mesh: GeometryBatch, props: Array[
 				break
 	for i in range(props.size()):
 		var pose := props[i]
+		if sector in ["ignis", "cryo", "kharon"]:
+			pose.origin.y = surface_height(pose.origin, surface_plane(pose.origin, sector, branching))
 		if i == slot:
 			var variant := posmod(block + hash(Vector2i(floori(block / 3.0), sector.hash())), 3)
 			pose.basis = pose.basis.orthonormalized().scaled_local(Vector3.ONE * rng.randf_range(0.89, 1.13))
@@ -128,6 +157,8 @@ static func _plant_banks(model: Node3D, sector: String, start: float, branching:
 	for bank in range(2):
 		var poses: Array[Transform3D] = []
 		var species := posmod(block + bank + sector.length(), 3)
+		var plant: String = PLANTS[sector][species]
+		var spreading := plant in ["frost_cushion", "barrel_bloom", "aloe", "ash_fan", "yucca"]
 		var side := -1.0 if bank == 0 else 1.0
 		var center_x := side * rng.randf_range(23, 44)
 		var center_z := start + rng.randf_range(21, 106)
@@ -136,9 +167,7 @@ static func _plant_banks(model: Node3D, sector: String, start: float, branching:
 			var travel := center_z + rng.randf_range(-14, 14)
 			if branching and absf(lateral - GroundRoute.lateral_offset(travel)) < 19:
 				continue
-			var at := VectorArt.ground_point(lateral, travel, branching) if sector in ["ignis", "cryo"] else FrontierArt.floor_point(lateral, travel, sector)
-			if sector == "thalassa":
-				at.y = FrontierArt.SEA_LEVEL
+			var at := Vector3(FlightState.rail_point(travel).x + lateral, 0.0, -travel)
 			var clear := true
 			for prop in props:
 				if Vector2(prop.origin.x - at.x, prop.origin.z - at.z).length_squared() < 140:
@@ -146,14 +175,29 @@ static func _plant_banks(model: Node3D, sector: String, start: float, branching:
 					break
 			if clear:
 				var scale := rng.randf_range(0.72, 1.23)
-				poses.append(placement(at, Vector3.ONE * scale, rng.randf_range(0, TAU)))
-		add_landmarks(model, sector + "_" + PLANTS[sector][species], poses, true, sector == "thalassa")
+				var yaw := rng.randf_range(0, TAU)
+				for other in poses:
+					if Vector2(other.origin.x - at.x, other.origin.z - at.z).length_squared() < 23.0:
+						clear = false
+						break
+				if not clear:
+					continue
+				var face := surface_plane(at, sector, branching)
+				at.y = surface_height(at, face)
+				var pose := placement(at, Vector3.ONE * scale, yaw)
+				# Low clumps follow the slope. Trees keep a predominantly upright trunk.
+				pose.basis = Basis(Quaternion(Vector3.UP, face.normal).slerp(Quaternion.IDENTITY, 0.18 if spreading else 0.83)) * pose.basis
+				poses.append(pose)
+		add_landmarks(model, sector + "_" + plant, poses, true, sector == "thalassa")
 
 static func add_landmarks(model: Node3D, id: String, props: Array[Transform3D], foliage: bool = false, floating: bool = false) -> void:
 	if props.is_empty():
 		return
 	var instances := MultiMesh.new()
 	instances.transform_format = MultiMesh.TRANSFORM_3D
+	# With custom instance data the Compatibility renderer also reads the
+	# color attribute. Explicit white preserves the baked vertex pigments.
+	instances.use_colors = foliage
 	instances.use_custom_data = foliage
 	instances.mesh = FleetArt.mesh_for(id, "ground")
 	instances.instance_count = props.size()
@@ -163,6 +207,7 @@ static func add_landmarks(model: Node3D, id: String, props: Array[Transform3D], 
 	for i in range(props.size()):
 		instances.set_instance_transform(i, props[i])
 		if foliage:
+			instances.set_instance_color(i, Color.WHITE)
 			var at := props[i].origin
 			instances.set_instance_custom_data(i, Color(at.x, at.z, float(floating), props[i].basis.get_scale().y))
 	var terrain_prop := MultiMeshInstance3D.new()

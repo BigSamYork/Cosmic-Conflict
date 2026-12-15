@@ -50,6 +50,10 @@ sector_ambient={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+sector_key={
+"type": "vec3",
+"value": Vector3(-0.46, 0.81, 0.36)
+}
 
 [audio]
 driver/enable_input=false

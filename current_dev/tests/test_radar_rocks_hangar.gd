@@ -5,6 +5,98 @@ var failures: int = 0
 func _initialize() -> void:
 	call_deferred("run")
 
+func verify_equipment(station: StationHangar) -> void:
+	var deck := FleetArt.mesh_for("astra_terminal", "ground").generate_triangle_mesh()
+	var pad_y := FleetArt.mesh_for("landing_gear", "ground").get_aabb().position.y
+	var supported := true
+	for ship in station.parked_ships:
+		var gear := ship.get_node("LandingGear") as Node3D
+		var sole := gear.global_transform * (Vector3.UP * pad_y)
+		var deck_hit := deck.intersect_ray(sole + Vector3.UP * 0.2, Vector3.DOWN)
+		supported = supported and not deck_hit.is_empty() and sole.distance_to(deck_hit["position"]) < 0.005
+	check(supported, "All parked soles touch the modeled parking decks")
+	var runway_clear := true
+	for z in range(-125, 235, 2):
+		for x: float in [-8, 0, 8]:
+			var p := Vector3(x, StationHangar.RUNWAY, z)
+			# The procedural runway covers the floor. No structural piece can project through it.
+			runway_clear = runway_clear and deck.intersect_segment(p + Vector3.UP * 3.0, p).is_empty()
+	check(runway_clear, "The ring braces and platform castings leave a clear runway")
+	var drains := true
+	for leak in station.oil_leaks:
+		var p: Vector3 = leak["holder"].position
+		var spout := p + Vector3.UP * float(leak["drip_h"])
+		drains = drains and not deck.intersect_segment(spout, spout + Vector3.UP * 0.74).is_empty()
+		for corner in [Vector3.ZERO, Vector3(1.8, 0, 1.8), Vector3(-1.8, 0, 1.8), Vector3(1.8, 0, -1.8), Vector3(-1.8, 0, -1.8)]:
+			var top: Vector3 = p + corner
+			drains = drains and not deck.intersect_segment(top + Vector3.UP * 0.01, top - Vector3.UP * 0.024).is_empty()
+	check(drains, "Every leak starts at a service deck and lands on a solid apron panel")
+	var maximum_error := 0.0
+	var cable_error := 0.0
+	var deck_error := 0.0
+	var fan_error := 0.0
+	var inspected := 0
+	var seated := 0
+	var plume_fit := true
+	var lift := station.humanoid_robot.get_parent().get_child(0) as MeshInstance3D
+	check(lift.mesh.get_blend_shape_count() == 1 and lift.mesh.get_blend_shape_name(0) == &"Elevation",
+			"The lift has a driven elevation pose")
+	station.apply_graphics_quality(2)
+	station.set_docked_view(true, "rook", 1)
+	for frame in 120:
+		station.advance(0.25)
+		for bot in station.repair_robots:
+			var torch: Node3D = bot["torch"]
+			var contact := torch.transform * (Vector3.BACK * float(bot["length"]))
+			maximum_error = maxf(maximum_error, contact.distance_to(bot["target"]))
+			var arm: Node3D = bot["arm"]
+			var elbow := arm.transform * (Vector3.BACK * float(bot["length"]))
+			maximum_error = maxf(maximum_error, elbow.distance_to(torch.position))
+		for crane in station.bridge_cranes:
+			var rope: Node3D = crane["ropes"]
+			var hook: Node3D = crane["hook"]
+			cable_error = maxf(cable_error, absf(rope.position.y + rope.scale.y))
+			cable_error = maxf(cable_error, absf(rope.position.y - hook.position.y - 0.63))
+		if lift.mesh.get_blend_shape_count() == 1:
+			var gap := station.humanoid_robot.position.y - lerpf(2.4, 3.5, lift.get_blend_shape_value(0))
+			deck_error = maxf(deck_error, absf(gap))
+		for robot in station.repair_drones:
+			var beam: Node3D = robot["beam"]
+			var drone: Node3D = robot["node"]
+			if beam.visible:
+				inspected += 1
+				var lens := drone.transform * Vector3(0, -0.411, 0)
+				fan_error = maxf(fan_error, lens.distance_to(beam.position))
+		for entry in station.traffic_ships:
+			var ship: Node3D = entry["node"]
+			var gear: Node3D = entry["gear"]
+			if entry["landed"]:
+				var sole := gear.global_transform * (Vector3.UP * pad_y)
+				deck_error = maxf(deck_error, absf(sole.y - StationHangar.RUNWAY))
+				seated += 1
+			if frame != 1:
+				continue
+			var ports := FleetArt.engine_ports(String(ship.get_child(0).name))
+			for tier in ["line_plume", "glow_plume"]:
+				var streams: Node3D = entry[tier]
+				plume_fit = plume_fit and ports.size() > 0 and streams.get_child_count() == ports.size()
+				for i in mini(ports.size(), streams.get_child_count()):
+					plume_fit = plume_fit and streams.get_child(i).position.is_equal_approx(ports[i])
+	check(maximum_error < 0.001 and cable_error < 0.001, "The manipulator joints, welding tips and hoist lines remain registered")
+	check(inspected > 0 and fan_error < 0.001, "Moving scan fans start on their camera lens")
+	check(seated > 0 and deck_error < 0.001, "The lift rider and arriving traffic remain on their respective deck surfaces")
+	check(plume_fit, "Both thruster tiers use every modeled port on the four traffic hulls")
+	station.apply_graphics_quality(0)
+	station.advance(0.1)
+	var quiet := true
+	for arc in station.weld_arcs:
+		quiet = quiet and not arc["sparks"].visible and arc["light"].light_energy == 0
+	for drone in station.repair_drones:
+		quiet = quiet and not drone["beam"].visible
+	check(quiet, "Reduced effects suppresses welding arcs and inspection beams")
+	station.set_docked_view(false)
+	station.apply_graphics_quality(1)
+
 func run() -> void:
 	var radar := RadarDish.new()
 	root.add_child(radar)
@@ -86,6 +178,7 @@ func run() -> void:
 			"Motion & platform study for %s proves zero interference and >3.5m platform edge margin" % heavy_hull)
 	station.apply_graphics_quality(1)
 	station.set_docked_view(false)
+	verify_equipment(station)
 	station.queue_free()
 	await process_frame
 	var scene: PackedScene = load("res://main.tscn")

@@ -51,6 +51,7 @@ var mounted_at_failure: Array[Transform3D] = []
 var vent_time := 0.0
 var vent_started := false
 var breaches: Dictionary[BossPart, MultiMeshInstance3D] = {}
+var breach_ports: Dictionary[BossPart, Node3D] = {}
 static var breach_mesh: MultiMesh
 static var breach_material := ShaderMaterial.new()
 
@@ -308,6 +309,13 @@ func _update_breach(part: BossPart) -> void:
 		plume.set_instance_shader_parameter(&"jet_axis", jet_axis)
 		if not part.destroyed and part.last_blood_contact.is_finite():
 			plume.position = part.last_blood_contact
+			plume.set_instance_shader_parameter(&"opening", Vector3.ZERO)
+	if not part.destroyed and breach_ports.has(part) and not part.last_blood_contact.is_finite():
+		# The simulation pivot remains at the aim point. Track the casing
+		# independently, including swivelling heads and moving scanner faces.
+		var port := breach_ports[part]
+		plume.set_instance_shader_parameter(&"opening", plume.to_local(port.global_position))
+		plume.set_instance_shader_parameter(&"jet_axis", (plume.global_basis.inverse() * -port.global_basis.z).normalized())
 	if part.destroyed and plume.get_parent() == part:
 		var mount := _exposed_mount(part)
 		plume.reparent(model, false)
@@ -315,6 +323,12 @@ func _update_breach(part: BossPart) -> void:
 		if plume.visible:
 			plume.position = mount
 		plume.set_instance_shader_parameter(&"heart_phase", -1.0)
+		plume.set_instance_shader_parameter(&"ruptured", true)
+		plume.set_instance_shader_parameter(&"opening", Vector3.ZERO)
+		if not part.biological:
+			plume.set_instance_shader_parameter(&"opened_at", visual_age)
+			var normal := Vector3.UP if part is BossRadar or part is BossTurret else Vector3.BACK
+			plume.set_instance_shader_parameter(&"jet_axis", normal)
 	plume.set_instance_shader_parameter(&"breach_time", visual_age)
 
 func _animate_drive(delta: float) -> void:
@@ -366,11 +380,11 @@ func _open_breach(part: BossPart) -> void:
 		breach_mesh.transform_format = MultiMesh.TRANSFORM_3D
 		breach_mesh.use_custom_data = true
 		breach_mesh.mesh = QuadMesh.new()
-		breach_mesh.instance_count = 9
-		breach_mesh.custom_aabb = AABB(Vector3(-9, -15, -9), Vector3(18, 26, 18))
-		for i in range(9):
+		breach_mesh.instance_count = 14
+		breach_mesh.custom_aabb = AABB(Vector3.ONE * -18.0, Vector3.ONE * 36.0)
+		for i in breach_mesh.instance_count:
 			breach_mesh.set_instance_transform(i, Transform3D.IDENTITY)
-			breach_mesh.set_instance_custom_data(i, Color(i / 9.0, 0, 0, 1))
+			breach_mesh.set_instance_custom_data(i, Color(float(i) / breach_mesh.instance_count, fmod(0.618034 * i, 1.0), 0, 1))
 	var plume := MultiMeshInstance3D.new()
 	plume.multimesh = breach_mesh
 	plume.material_override = breach_material
@@ -381,6 +395,20 @@ func _open_breach(part: BossPart) -> void:
 	part.add_child(plume)
 	plume.global_position = part.aim_point()
 	breaches[part] = plume
+	if part.destroyed or (part.biological and (part.core or part.last_blood_contact.is_finite())):
+		return
+	var outward := Vector3(0.18, 0.42, 1.0)
+	if part is BossTurret:
+		outward = Vector3(0.2, 1.0, 0.1)
+	var contact := part.surface_contact(part.aim_point(), part.global_basis * -outward)
+	if contact.is_empty():
+		return
+	var port := Node3D.new()
+	contact.surface.add_child(port)
+	var normal: Vector3 = contact.normal
+	port.global_position = contact.position + normal * 0.055
+	port.global_basis = Basis.looking_at(normal, Vector3.RIGHT if absf(normal.y) > 0.99 else Vector3.UP)
+	breach_ports[part] = port
 
 func advance(delta: float, pilot: Vector3, velocity: Vector3, pilot_radius: float = 0.6) -> void:
 	var weapon_time: float = maxf(0.0, delta - stun_remaining)
