@@ -556,6 +556,79 @@ def build_repair_weld_mask():
     save_rgba_via_gimp(RUNTIME_TEX / "hull_repair_weld_mask.png", w, h, bytes(rgba))
 
 
+def build_weld_seam_bead():
+    """Author 256x512 seamless stacked-dime starship weld seam + HAZ temper map in GIMP 3.2.8.
+
+    U (x: 0..255) runs across the width of the weld strip (center at u=0.5).
+    V (y: 0..511) tiles seamlessly along the length of the weld seam.
+    Channels:
+      R: Raised stacked-dime TIG/MIG crescent bead profile (for normal slope & metallic sheen)
+      G: Heat-affected zone (HAZ) temper oxidation halo (gold/violet/blue steel heat tint)
+      B: Fine arc micro-spatter & directional wire-brush grain
+      A: Smooth feathered outer strip opacity so seams blend cleanly onto any hull paint
+    """
+    w, h = 256, 512
+    ripple_noise = solid_noise_gray(w, h, 9711, 6, 4.0, 12.0, turbulent=False, tileable=True)
+    haz_swirl = solid_noise_gray(w, h, 9712, 8, 5.5, 9.5, turbulent=True, tileable=True)
+
+    img_spatter = Gimp.Image.new(w, h, Gimp.ImageBaseType.RGB)
+    lay_sp = Gimp.Layer.new(img_spatter, "spatter", w, h, Gimp.ImageType.RGBA_IMAGE, 100.0, Gimp.LayerMode.NORMAL)
+    img_spatter.insert_layer(lay_sp, None, 0)
+    apply_gegl(lay_sp, "gegl:noise-solid", tileable=True, turbulent=True, seed=9713, detail=10, x_size=15.0, y_size=15.0)
+    apply_gegl(lay_sp, "gegl:motion-blur-linear", length=8.0, angle=0.0)
+    spatter = bytearray(lay_sp.get_buffer().get(Gegl.Rectangle.new(0, 0, w, h), 1.0, "Y' u8", Gegl.AbyssPolicy.LOOP))
+    img_spatter.delete()
+
+    rgba = bytearray(w * h * 4)
+    coins = 32.0  # 32 stacked-dime crescents per tileable V repeat
+    for y in range(h):
+        v = y / float(h)
+        for x in range(w):
+            u = x / float(w - 1)
+            idx = y * w + x
+            rn = (ripple_noise[idx] / 255.0) - 0.5
+            hn = (haz_swirl[idx] / 255.0) - 0.5
+            sn = spatter[idx] / 255.0
+
+            # Distance from seam centerline (-1..+1 across strip)
+            du = (u - 0.5) * 2.0 + rn * 0.045
+            abs_u = abs(du)
+
+            # Curved crescent phase for stacked-dime weld ripples
+            crescent_v = v * coins - 0.42 * (du / 0.42) ** 2 + rn * 0.18
+            frac_c = crescent_v - math.floor(crescent_v)
+            coin_ridge = 0.72 + 0.28 * math.sin(frac_c * math.tau)
+
+            # Bead body occupies |du| < 0.36
+            bead_mask = max(0.0, min(1.0, (0.38 - abs_u) / 0.11))
+            bead_mask = bead_mask * bead_mask * (3.0 - 2.0 * bead_mask)
+            dome = math.sqrt(max(0.0, 1.0 - min(1.0, (abs_u / 0.37) ** 2)))
+            bead_h = max(0.0, min(1.0, dome * coin_ridge * bead_mask))
+
+            # Heat-affected zone peaks along both weld toes (|du| ~ 0.34..0.72)
+            haz_band = math.exp(-(((abs_u - 0.46 + hn * 0.08) / 0.22) ** 2))
+            haz_val = max(0.0, min(1.0, haz_band * (0.78 + 0.34 * hn)))
+
+            # Feathered strip alpha (solid across bead & inner HAZ, soft fade to 0 at |du| -> 0.96)
+            outer_a = max(0.0, min(1.0, (0.96 - abs_u + hn * 0.06) / 0.26))
+            outer_a = outer_a * outer_a * (3.0 - 2.0 * outer_a)
+            alpha = max(bead_mask, outer_a * 0.92)
+
+            j = idx * 4
+            rgba[j] = int(bead_h * 255.0)
+            rgba[j + 1] = int(haz_val * 255.0)
+            rgba[j + 2] = int(max(0.0, min(1.0, sn * 0.85 + 0.15 * coin_ridge)) * 255.0)
+            rgba[j + 3] = int(max(0.0, min(1.0, alpha)) * 255.0)
+
+    save_rgba_via_gimp(
+        RUNTIME_TEX / "weld_seam_bead.png",
+        w,
+        h,
+        bytes(rgba),
+        post_filters=[("gegl:gaussian-blur", {"std_dev_x": 0.55, "std_dev_y": 0.55})],
+    )
+
+
 if not (WORK_TEX / "cockpit_grime.png").exists():
     build_cockpit_base_maps()
 if not (RUNTIME_TEX / "hull_blaster_scars.png").exists():
@@ -566,5 +639,7 @@ if not (RUNTIME_TEX / "intro_orbit_panorama.png").exists():
     build_intro_photoreal_maps()
 if not (RUNTIME_TEX / "hull_high_detail.png").exists():
     build_high_ship_detail_map()
-build_repair_weld_mask()
+if not (RUNTIME_TEX / "hull_repair_weld_mask.png").exists():
+    build_repair_weld_mask()
+build_weld_seam_bead()
 print("ALL GIMP 3.2.8 TEXTURES GENERATED SUCCESSFULLY!")

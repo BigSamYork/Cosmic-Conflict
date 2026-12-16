@@ -64,6 +64,8 @@ var player_berth_key: String = ""
 var player_berth_half_extents := Vector3.ZERO
 var docked_view_active: bool = false
 var docked_session_start: float = 0.0
+var repair_session_age: float = 0.0
+var had_docked_visit: bool = false
 var age: float = 0.0
 static var reduced_effects: bool = false
 static var graphics_quality: int = 1
@@ -247,6 +249,8 @@ func add_clinic_reeds() -> void:
 	StageArt.shadow(planter, Vector3.DOWN * 1.6, Vector2(1.55, 0.72))
 
 func _update_berth_light() -> void:
+	if berth_light == null:
+		return
 	var occupied := docked_view_active and player_berth_ship != null
 	berth_light.visible = occupied and graphics_quality == 2
 	berth_light.shadow_enabled = berth_light.visible
@@ -255,6 +259,8 @@ func apply_graphics_quality(level: int) -> void:
 	graphics_quality = clampi(level, 0, 2)
 	_update_berth_light()
 	reduced_effects = graphics_quality == 0
+	if humanoid_crew != null:
+		humanoid_crew.apply_quality(graphics_quality, reduced_effects)
 	for i in range(hangar_lights.size()):
 		var lamp := hangar_lights[i]
 		if high_accent_lights.has(lamp):
@@ -302,23 +308,37 @@ func _add_point_light(at: Vector3, tint: Color, energy: float, radius: float, fi
 		add_child(kit.instance())
 	return light
 
-func _apply_battle_scars(surface: MeshInstance3D, seed_offset: float) -> void:
+func _apply_battle_scars(surface: MeshInstance3D, seed_offset: float, humanoid_two_scar: bool = false) -> void:
 	var scar := ShaderMaterial.new()
 	scar.shader = SCAR_SHADER
 	scar.set_shader_parameter(&"cold", true)
 	var bounds := surface.mesh.get_aabb()
 	var c := bounds.get_center()
 	var s := bounds.size * 0.28
-	var strikes := PackedVector4Array([
-		Vector4(c.x - s.x * 0.5, c.y + s.y * 0.35, c.z - s.z * 0.3, maxf(1.4, s.length() * 0.34)),
-		Vector4(c.x + s.x * 0.4, c.y + s.y * 0.25, c.z + s.z * 0.25, maxf(1.2, s.length() * 0.28)),
-		Vector4(c.x + sin(seed_offset) * s.x * 0.3, c.y + s.y * 0.4, c.z, maxf(1.1, s.length() * 0.24)),
-	])
-	var axes := PackedVector3Array([
-		Vector3(0.35, 0.82, -0.45).normalized(),
-		Vector3(-0.42, 0.78, 0.46).normalized(),
-		Vector3(0.15, 0.94, 0.31).normalized(),
-	])
+	var strikes: PackedVector4Array
+	var axes: PackedVector3Array
+	if humanoid_two_scar:
+		strikes = PackedVector4Array([
+			Vector4(-1.12, 1.54, -1.86, 0.80),
+			Vector4(1.14, 1.02, 0.52, 1.18),
+			Vector4(0.0, 0.0, 0.0, 0.0),
+		])
+		axes = PackedVector3Array([
+			Vector3(0.20, 0.92, -0.33).normalized(),
+			Vector3(-0.14, 0.96, 0.24).normalized(),
+			Vector3.UP,
+		])
+	else:
+		strikes = PackedVector4Array([
+			Vector4(c.x - s.x * 0.5, c.y + s.y * 0.35, c.z - s.z * 0.3, maxf(1.4, s.length() * 0.34)),
+			Vector4(c.x + s.x * 0.4, c.y + s.y * 0.25, c.z + s.z * 0.25, maxf(1.2, s.length() * 0.28)),
+			Vector4(c.x + sin(seed_offset) * s.x * 0.3, c.y + s.y * 0.4, c.z, maxf(1.1, s.length() * 0.24)),
+		])
+		axes = PackedVector3Array([
+			Vector3(0.35, 0.82, -0.45).normalized(),
+			Vector3(-0.42, 0.78, 0.46).normalized(),
+			Vector3(0.15, 0.94, 0.31).normalized(),
+		])
 	scar.set_shader_parameter("strikes", strikes)
 	scar.set_shader_parameter("axes", axes)
 	surface.material_overlay = scar
@@ -333,6 +353,7 @@ func _stripped_hull(mesh: Mesh) -> MeshInstance3D:
 func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	var hull_id: String = spec["hull"]
 	var cut_side := 1.0 if (idx % 2 == 0) else -1.0
+	var is_humanoid_slip := side < 0.0 and idx == 3
 	var meshes := RepairHull.sections(hull_id, cut_side, float(spec["cut"]))
 	var bay_pos: Vector3 = spec["pos"]
 	var slip := Node3D.new()
@@ -348,12 +369,12 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	var box := StageArt.bounds(meshes[0], craft.basis)
 	craft.position.y = 0.91 - box.position.y
 	var body := _stripped_hull(meshes[0])
-	_apply_battle_scars(body, idx * 3.7 + side)
+	_apply_battle_scars(body, idx * 3.7 + side, is_humanoid_slip)
 	craft.add_child(body)
-	StageArt.fitting(craft, "rib%d" % idx, RepairHull.torn_edge.bind(meshes[0], cut_side, true))
+	var rib_node := StageArt.fitting(craft, "rib%d" % idx, RepairHull.torn_edge.bind(meshes[0], cut_side, true))
 	slip.add_child(craft)
 	repair_ships.append(craft)
-	StageArt.fitting(slip, "stand%d_%d" % [idx, side], RepairHull.support_stand.bind(meshes[0], craft.transform))
+	var stand_node := StageArt.fitting(slip, "stand%d_%d" % [idx, side], RepairHull.support_stand.bind(meshes[0], craft.transform))
 	var occlusion := StageArt.shadow(slip, Vector3.ZERO, Vector2(box.size.x * 0.79, box.size.z * 0.67))
 	occlusion.rotation.y = craft.rotation.y
 
@@ -366,16 +387,20 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	var long_load := piece.size.z > 12
 	var center := Vector3(cut_side * (8.58 if long_load else 7.24), 0, 0.6 if long_load else 9.14)
 	var cart_count := 2 if long_load else 1
+	var dolly_nodes: Array[Node3D] = []
+	var dolly_shadows: Array[Node3D] = []
 	for i in cart_count:
 		var pos := center + Vector3.BACK * ((float(i) - 0.5) * piece.size.z * 0.5 if long_load else 0.0)
 		var cart := StageArt.fitting(slip, "dolly", Fittings.dolly)
 		cart.position = pos
 		cart.scale.x = maxf(0.683, piece.size.x / 4.2)
 		cart.scale.z = maxf(1.0, piece.size.z / (5.26 * cart_count))
-		StageArt.shadow(slip, pos, Vector2(2.96 * cart.scale.x, 3.7 * cart.scale.z))
+		var cart_sh := StageArt.shadow(slip, pos, Vector2(2.96 * cart.scale.x, 3.7 * cart.scale.z))
+		dolly_nodes.append(cart)
+		dolly_shadows.append(cart_sh)
 	severed.position = center - piece.get_center()
 	severed.position.y = 0.745 - piece.position.y
-	StageArt.fitting(severed, "torn%d" % idx, RepairHull.torn_edge.bind(meshes[1], -cut_side, false))
+	var torn_node := StageArt.fitting(severed, "torn%d" % idx, RepairHull.torn_edge.bind(meshes[1], -cut_side, false))
 	slip.add_child(severed)
 	var load_pose := Transform3D(severed.basis, severed.position - center)
 	var blocks := StageArt.fitting(slip, "supports%d" % idx, RepairHull.saddles.bind(meshes[1], load_pose, piece.size))
@@ -387,7 +412,6 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 
 	var intact_edge := absf(box.position.x if cut_side > 0 else box.end.x)
 	var stand_x := -cut_side * clampf(intact_edge + 1.89, 7.42, 8.47)
-	var is_humanoid_slip := side < 0.0 and idx == 3
 	var scaffold := StageArt.fitting(
 		slip,
 		"humanoid_tower" if is_humanoid_slip else "service_tower",
@@ -408,11 +432,6 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	StageArt.contacts(lift, [Vector3(1.35, 0, -1.67), Vector3(1.35, 0, 1.67),
 			Vector3(-1.35, 0, -1.67), Vector3(-1.35, 0, 1.67)], Vector2(0.66, 0.85))
 	var entry := {"node": lift, "phase": idx * 1.3 + (0.9 if side > 0 else 0.0)}
-	if is_humanoid_slip:
-		humanoid_crew = HumanoidCrew.new()
-		slip.add_child(humanoid_crew)
-		humanoid_crew.setup(slip, craft, stand_x)
-		humanoid_robot = humanoid_crew.pelvis
 	scissor_lifts.append(entry)
 
 	_add_point_light(slip.position + Vector3(-cut_side * 4.2, 6.76, 12.9),
@@ -421,13 +440,38 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	var phase := idx * 1.65 + (0.0 if side < 0.0 else 2.2)
 	var bot := Service.manipulator(slip, cut_side, point, phase)
 	repair_robots.append(bot)
+	var arc_entry: Dictionary = {}
 	if bool(spec["weld"]):
 		var flash := _add_point_light(slip.position + point + Vector3.UP * 0.082, Color("#b6deff"), 1.85, 9.8)
 		var sparks := Service.weld(cut_side)
 		sparks.position = point
 		slip.add_child(sparks)
-		weld_arcs.append({"light": flash, "sparks": sparks, "phase": phase})
-	repair_drones.append(Service.inspector(slip, craft, cut_side, phase * 1.12))
+		arc_entry = {"light": flash, "sparks": sparks, "phase": phase}
+		weld_arcs.append(arc_entry)
+	var drone_entry := Service.inspector(slip, craft, cut_side, phase * 1.12)
+	repair_drones.append(drone_entry)
+
+	if is_humanoid_slip:
+		humanoid_crew = HumanoidCrew.new()
+		slip.add_child(humanoid_crew)
+		humanoid_crew.setup(slip, craft, stand_x, {
+			"station": self,
+			"hull_material": bay_worn,
+			"meshes": meshes,
+			"severed": severed,
+			"rib_node": rib_node,
+			"torn_node": torn_node,
+			"stand_node": stand_node,
+			"occlusion": occlusion,
+			"dolly_nodes": dolly_nodes,
+			"dolly_shadows": dolly_shadows,
+			"saddle_blocks": blocks,
+			"lift_entry": entry,
+			"welding_bot": bot,
+			"weld_arc": arc_entry,
+			"inspector_drone": drone_entry,
+		})
+		humanoid_robot = humanoid_crew.pelvis
 
 func _build_floor_oil_pools() -> void:
 	# X and Z are under the inner edge of each maintenance platform.
@@ -737,6 +781,11 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 	docked_view_active = active
 	if became_active:
 		docked_session_start = age
+		if had_docked_visit:
+			repair_session_age = 0.0
+			if humanoid_crew != null:
+				humanoid_crew.reset_sequence(reduced_effects)
+		had_docked_visit = true
 		for entry in traffic_ships:
 			entry["landed"] = false
 	for entry in traffic_ships:
@@ -1166,6 +1215,7 @@ func check_motion_clearances() -> Dictionary:
 
 func advance(delta: float) -> void:
 	age += delta
+	repair_session_age += delta
 	for lift in lifts:
 		lift.advance(delta)
 	for s_lift in scissor_lifts:
@@ -1190,10 +1240,6 @@ func advance(delta: float) -> void:
 		cables.scale.y = -cables.position.y
 	for bot in repair_robots:
 		Service.advance_arm(bot, age)
-	if humanoid_crew != null:
-		humanoid_crew.advance_to(age, reduced_effects)
-	elif humanoid_arm != null:
-		humanoid_arm.rotation = Vector3(-0.052 + sin(age * 1.8) * 0.04, sin(age * 0.72) * 0.16, 0.0)
 	_advance_berth_repair(delta)
 	for dr in repair_drones:
 		Service.advance_inspector(dr, age, reduced_effects)
@@ -1213,6 +1259,10 @@ func advance(delta: float) -> void:
 		gun_heads[i].rotation = Vector3(0.85 + sin(age * 0.35 + i) * 0.25, sin(age * 0.25 + i) * 0.8, 0)
 	for arc in weld_arcs:
 		Service.advance_weld(arc["sparks"], arc["light"], age + float(arc["phase"]), reduced_effects)
+	if humanoid_crew != null:
+		humanoid_crew.advance_to(repair_session_age, reduced_effects)
+	elif humanoid_arm != null:
+		humanoid_arm.rotation = Vector3(-0.052 + sin(age * 1.8) * 0.04, sin(age * 0.72) * 0.16, 0.0)
 	if graphics_quality >= 2:
 		for b_i in range(runway_beacons.size()):
 			var wave := 0.5 + 0.5 * sin(age * 4.2 - float(b_i % 5) * 0.85)

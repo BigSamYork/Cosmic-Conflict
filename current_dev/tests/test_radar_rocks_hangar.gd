@@ -276,16 +276,18 @@ func verify_equipment(station: StationHangar) -> void:
 		quiet = quiet and not drone["beam"].visible
 	check(quiet, "Reduced effects suppresses welding arcs and inspection beams")
 
-	# 720-Frame Humanoid Super-Robot Motion & Collision Study + Live Berth Damage Repair Study
+	# 5,900-Frame (295s) Humanoid Super-Robot Full-Limb Triangle Collision, Repair, Join & Launch Study
 	station.apply_graphics_quality(2)
 	check(station.humanoid_crew != null, "Astra Hangar deploys the articulated telescoping humanoid repair android")
 	if station.humanoid_crew != null:
 		var study := station.humanoid_crew.evaluate_motion_and_collisions()
-		print("HUMANOID_STUDY: max_speed=%.2fm/s stretch=%.2fm obs_clr=%.2fm plat_margin=%.2fm up_rungs=%d down_rungs=%d ship_top=%d wrench=%d welder=%d jetpack_on=%d leak_err=%d" % [
+		print("HUMANOID_STUDY: max_speed=%.2fm/s stretch=%.2fm obs_clr=%.2fm plat_margin=%.2fm hull_hits=%d bot_clr=%.2fm drone_clr=%.2fm door_err=%d locs=%d" % [
 			study["max_speed"], study["max_total_stretch"], study["min_obstacle_clearance"], study["min_platform_margin"],
-			study["climb_up_rung_hits"], study["climb_down_rung_hits"], study["ship_top_samples"],
-			study["wrench_samples"], study["welder_samples"], study["jetpack_on_samples"], study["jetpack_leak_errors"]
+			study["hull_limb_collisions"], study["min_welding_bot_clearance"], study["min_drone_clearance"],
+			study["door_clip_errors"], study["pad_locations_visited"]
 		])
+		if int(study["hull_limb_collisions"]) > 0:
+			print("HUMANOID_HULL_HITS: first=%s by_phase=%s" % [study["first_hull_collision"], str(study["hull_hit_phases"])])
 		check(float(study["max_speed"]) < 4.2 and float(study["max_total_stretch"]) > 0.90,
 			"Humanoid android moves smoothly without teleports and stretches >0.9m (arms+torso+legs) to grab high parts")
 		check(int(study["climb_up_rung_hits"]) >= 12 and int(study["climb_down_rung_hits"]) >= 10 and int(study["ship_top_samples"]) >= 80,
@@ -296,6 +298,22 @@ func verify_equipment(station: StationHangar) -> void:
 			"Humanoid jetpack Mach-diamond exhaust glows strictly during jetpack flight and stays off otherwise")
 		check(float(study["min_obstacle_clearance"]) > 0.05 and float(study["min_platform_margin"]) > 2.0,
 			"Collision study proves humanoid android never walks or flies through scaffold posts, scissor lift, rack, or platform edges")
+		check(int(study["hull_limb_collisions"]) == 0 and float(study["min_welding_bot_clearance"]) > 1.5 and float(study["min_drone_clearance"]) > 1.4 and int(study["door_clip_errors"]) == 0,
+			"Full-limb triangle study proves zero leg/arm hull clipping and zero collisions with welding robot, drone, or station door")
+		check(int(study["pad_locations_visited"]) == 3 and bool(study["white_patch_persisted"]) and bool(study["scars_cleared"]) and bool(study["seams_complete"]),
+			"Humanoid fetches parts from 3 pad locations, keeps white patch, and perimeter-welds & morphs 2 hull-matching patches with weld seams")
+		print("HUMANOID_MOTION: skate=%.2fm/s skate_frames=%d arm_joint=%.2fm/s leg_joint=%.2fm/s yaw_rate=%.2frad/s reach_err=%.3fm torso_hits=%d shin_gap=%.3fm" % [
+			study["max_planted_skate"], study["skate_frames"], study["max_arm_joint_speed"], study["max_leg_joint_speed"],
+			study["max_yaw_rate"], study["max_hand_reach_error"], study["torso_hull_hits"], study["min_shin_gap"]
+		])
+		check(float(study["max_planted_skate"]) < 0.75 and int(study["skate_frames"]) <= 24,
+			"Planted boots never skate: feet stay on their plants until they swing (walk, shuffle, pivot and ladder)")
+		check(float(study["max_arm_joint_speed"]) < 8.0 and float(study["max_leg_joint_speed"]) < 10.0 and float(study["max_yaw_rate"]) < 9.5,
+			"No joint pops or heading snaps between choreography phases (stateless transition blending)")
+		check(float(study["max_hand_reach_error"]) < 0.25 and int(study["torso_hull_hits"]) == 0 and float(study["min_shin_gap"]) > 0.10,
+			"Hands reach their tool/part targets, torso and head never enter the hull, and the legs never cross")
+		check(bool(study["equipment_mounted"]) and float(study["halves_join_error"]) < 0.001 and bool(study["departed_cleanly"]),
+			"Humanoid mounts rotating cabin marine radar & 2 front guns, joins & welds ship halves, enters station door, and ship flies out of hangar")
 
 	station.set_docked_view(true, "rook", 1)
 	station.set_player_hull_damage(0.60)

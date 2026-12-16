@@ -683,7 +683,145 @@ def build_humanoid_crew_kit() -> None:
     for hz in (-0.24, 0.24):
         patch.add(make_cyl_between((-0.16, 0.078, hz), (0.16, 0.078, hz), 0.016), "frame", 0.008)
     patch.export_glb(GROUND_OUT / "hangar_hull_patch.glb")
-    print("Built all 14 humanoid android, jetpack, suction, tool-belt, rack & patch .glb assets!")
+
+    # 15. Pad Location 2: Hull-Skin Easel & Marine-Radar Calibration Bench
+    bench2 = FreeCADAssembly("hangar_radar_skin_bench", "hangar_industrial")
+    skid2 = make_loft_sections(
+        [
+            oct_xz(0.0, 0.0, 0.0, 0.68, 0.88, 0.72),
+            oct_xz(0.0, 0.11, 0.0, 0.66, 0.86, 0.72),
+        ]
+    )
+    bench2.add(skid2, "seam", 0.02)
+    for sz in (-0.84, 0.84):
+        bench2.add(make_centered_box(1.24, 0.075, 0.09, 0.0, 0.11, sz), "paint", 0.02)
+    # Forward (-Z) angled hull-skin easel with bronze pneumatic clamps (z = -0.44)
+    for z_leg in (-0.72, -0.16):
+        bench2.add(make_cyl_between((-0.44, 0.10, z_leg), (-0.14, 1.24, z_leg), 0.042), "frame", 0.015)
+        bench2.add(make_cyl_between((0.40, 0.10, z_leg), (-0.12, 1.24, z_leg), 0.042), "frame", 0.015)
+        bench2.add(make_cyl_between((-0.34, 0.56, z_leg), (0.14, 0.56, z_leg), 0.032), "steel", 0.015)
+    bench2.add(make_centered_box(0.18, 0.07, 0.78, -0.26, 0.52, -0.44), "steel", 0.015)
+    bench2.add(make_centered_box(0.09, 0.11, 0.74, -0.14, 1.16, -0.44), "paint", 0.015)
+    bench2.add(make_cyl_y(0.036, 0.18, -0.26, 0.34, -0.44), "copper", 0.012)
+    # Aft (+Z) raised octagonal calibration pedestal for Marine-Style Radar (top at y = 0.96m, z = +0.44)
+    ped2 = make_loft_sections(
+        [
+            oct_xz(0.0, 0.10, 0.44, 0.44, 0.38, 0.62),
+            oct_xz(0.0, 0.90, 0.44, 0.38, 0.34, 0.62),
+        ]
+    )
+    bench2.add(ped2, "frame", 0.02)
+    bench2.add(make_centered_box(0.86, 0.07, 0.74, 0.0, 0.935, 0.44), "steel", 0.018)
+    bench2.add(make_cyl_y(0.28, 0.03, 0.0, 0.96, 0.44), "copper", 0.015)
+    bench2.add(make_centered_box(0.04, 0.12, 0.32, -0.41, 0.58, 0.44), "light", 0.012)
+    bench2.export_glb(GROUND_OUT / "hangar_radar_skin_bench.glb")
+
+    # 16. Pad Location 3: Heavy Ordnance & Hull-Armor Skid (sculpted U-yokes for 2 front guns + side plate rack)
+    skid3 = FreeCADAssembly("hangar_ordnance_skid", "hangar_industrial")
+    base3 = make_loft_sections(
+        [
+            oct_xz(0.0, 0.0, 0.0, 1.16, 0.78, 0.76),
+            oct_xz(0.0, 0.12, 0.0, 1.14, 0.76, 0.76),
+        ]
+    )
+    skid3.add(base3, "seam", 0.02)
+    for sx in (-1.10, 1.10):
+        skid3.add(make_centered_box(0.10, 0.08, 1.44, sx, 0.12, 0.0), "paint", 0.02)
+    # Sculpted semicircular cannon cradles at x = -0.68 and x = +0.08
+    for gx in (-0.68, 0.08):
+        for gz in (-0.44, 0.36):
+            yoke_blk = make_centered_box(0.48, 0.76, 0.13, gx, 0.48, gz)
+            cut_cyl = make_cyl_z(0.17, 0.30, gx, 0.86, gz - 0.15)
+            skid3.add(yoke_blk.cut(cut_cyl), "frame", 0.015)
+            skid3.add(make_cyl_y(0.032, 0.24, gx - 0.19, 0.62, gz), "copper", 0.012)
+            skid3.add(make_cyl_y(0.032, 0.24, gx + 0.19, 0.62, gz), "copper", 0.012)
+        skid3.add(make_centered_box(0.16, 0.10, 0.92, gx, 0.24, -0.04), "steel", 0.015)
+        skid3.add(make_centered_box(0.36, 0.05, 0.12, gx, 0.42, 0.44), "paint", 0.015)
+    # Right side (x = +0.78): Hull-plate A-frame cradle for Patch #3
+    for gz in (-0.50, 0.46):
+        skid3.add(make_cyl_between((0.56, 0.11, gz), (0.84, 1.14, gz), 0.038), "frame", 0.015)
+        skid3.add(make_cyl_between((1.02, 0.11, gz), (0.86, 1.14, gz), 0.038), "frame", 0.015)
+    skid3.add(make_centered_box(0.24, 0.07, 1.06, 0.70, 0.54, -0.02), "steel", 0.015)
+    skid3.add(make_centered_box(0.09, 0.10, 1.02, 0.85, 1.08, -0.02), "paint", 0.015)
+    skid3.export_glb(GROUND_OUT / "hangar_ordnance_skid.glb")
+
+    # 17. Shipboard Armored Bow Gun Turret Barbette & Recoil Saddle
+    gmount = FreeCADAssembly("hangar_bow_gun_mount", "android_robotics")
+    barbette = make_loft_sections(
+        [
+            oct_xz(0.0, -0.24, 0.06, 0.34, 0.52, 0.58),
+            oct_xz(0.0, -0.06, 0.06, 0.30, 0.46, 0.58),
+            oct_xz(0.0, 0.04, 0.04, 0.24, 0.36, 0.62),
+        ]
+    )
+    gmount.add(barbette, "frame", 0.012)
+    gmount.add(make_cyl_y(0.22, 0.08, 0.0, 0.02, 0.02), "steel", 0.01)
+    gmount.add_mirrored_x(make_cyl_z(0.042, 0.42, 0.17, 0.06, -0.18), "copper", 0.01)
+    for bx in (0.24,):
+        for bz in (-0.30, 0.38):
+            gmount.add_mirrored_x(make_cyl_y(0.026, 0.045, bx, -0.07, bz), "steel", 0.008)
+    gmount.export_glb(GROUND_OUT / "hangar_bow_gun_mount.glb")
+
+    # 18. Astra Station Crew Airlock Bulkhead Portal & Vestibule (clear opening z in [-0.88, +0.88], y in [0.06, 2.58])
+    airlock = FreeCADAssembly("hangar_airlock_frame", "hangar_industrial")
+    # Sloped non-slip pad threshold ramp
+    ramp = make_loft_sections(
+        [
+            [(-0.48, 0.0, -1.65), (0.48, 0.0, -1.65), (0.48, 0.0, 1.65), (-0.48, 0.0, 1.65)],
+            [(-0.42, 0.06, -1.58), (0.34, 0.06, -1.58), (0.34, 0.06, 1.58), (-0.42, 0.06, 1.58)],
+        ]
+    )
+    airlock.add(ramp, "steel", 0.02)
+    airlock.add(make_centered_box(0.12, 0.025, 3.10, 0.38, 0.055, 0.0), "paint", 0.015)
+    # Left & Right chamfered octagonal blast-door jamb towers (z = ±1.36)
+    for sz in (-1.0, 1.0):
+        jamb = make_loft_sections(
+            [
+                oct_xz(-0.16, 0.0, sz * 1.38, 0.42, 0.50, 0.62),
+                oct_xz(-0.16, 2.72, sz * 1.38, 0.40, 0.48, 0.62),
+            ]
+        )
+        airlock.add(jamb, "stripe", 0.02)
+        airlock.add(make_centered_box(0.14, 2.52, 0.18, 0.24, 1.34, sz * 0.98), "paint", 0.015)
+        airlock.add(make_cyl_y(0.036, 2.46, 0.24, 0.12, sz * 1.24), "copper", 0.015)
+    # Overhead chamfered lintel & status bezel
+    lintel = make_loft_sections(
+        [
+            oct_xz(-0.18, 2.60, 0.0, 0.46, 1.92, 0.72),
+            oct_xz(-0.18, 3.42, 0.0, 0.42, 1.84, 0.72),
+        ]
+    )
+    airlock.add(lintel, "frame", 0.025)
+    airlock.add(make_centered_box(0.10, 0.28, 1.86, 0.25, 2.98, 0.0), "seam", 0.015)
+    # Enclosed illuminated interior vestibule tunnel (x = -0.45 .. -8.80)
+    airlock.add(make_centered_box(8.50, 0.10, 3.40, -4.65, 0.03, 0.0), "seam", 0.03)
+    airlock.add(make_centered_box(8.50, 0.22, 3.56, -4.65, 3.24, 0.0), "frame", 0.03)
+    for sz in (-1.0, 1.0):
+        airlock.add(make_centered_box(8.50, 3.16, 0.24, -4.65, 1.62, sz * 1.68), "stripe", 0.03)
+    for r_i in range(6):
+        rx = -1.15 - r_i * 1.28
+        airlock.add(make_centered_box(0.28, 0.02, 2.15, rx, 0.085, 0.0), "steel", 0.02)
+        airlock.add(make_centered_box(0.22, 0.05, 1.32, rx, 3.08, 0.0), "light", 0.02)
+        for sz in (-1.0, 1.0):
+            airlock.add(make_centered_box(0.20, 2.88, 0.14, rx, 1.54, sz * 1.48), "frame", 0.02)
+    airlock.add(make_centered_box(0.28, 3.20, 3.50, -8.85, 1.62, 0.0), "seam", 0.03)
+    airlock.export_glb(GROUND_OUT / "hangar_airlock_frame.glb")
+
+    # 19. Interlocking Sci-Fi Parting Blast Door Leaf (spans z in [-0.90, 0.0], y in [0.06, 2.60])
+    leaf = FreeCADAssembly("hangar_airlock_leaf", "hangar_industrial")
+    panel_body = make_centered_box(0.14, 2.54, 0.86, 0.0, 1.33, -0.46)
+    win_cut = make_centered_box(0.24, 0.52, 0.22, 0.0, 1.76, -0.44)
+    leaf.add(panel_body.cut(win_cut), "stripe", 0.015)
+    leaf.add(make_centered_box(0.04, 0.50, 0.20, 0.0, 1.76, -0.44), "glass", 0.01)
+    leaf.add(make_centered_box(0.16, 0.22, 0.78, 0.0, 1.16, -0.46), "paint", 0.012)
+    # Interlocking beveled center seal & copper locking cylinders along z = -0.03..0.0
+    leaf.add(make_centered_box(0.15, 2.54, 0.06, 0.0, 1.33, -0.03), "seam", 0.012)
+    for ly in (0.68, 1.36, 2.04):
+        leaf.add(make_cyl_z(0.030, 0.28, 0.065, ly, -0.32), "copper", 0.01)
+        leaf.add(make_centered_box(0.16, 0.14, 0.06, 0.0, ly, -0.01), "steel", 0.01)
+    leaf.export_glb(GROUND_OUT / "hangar_airlock_leaf.glb")
+
+    print("Built all 19 humanoid android, jetpack, suction, tool-belt, benches, gun mount, airlock & patch .glb assets!")
 
 
 def main() -> None:
