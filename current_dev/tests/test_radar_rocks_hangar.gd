@@ -312,6 +312,31 @@ func verify_equipment(station: StationHangar) -> void:
 			"No joint pops or heading snaps between choreography phases (stateless transition blending)")
 		check(float(study["max_hand_reach_error"]) < 0.25 and int(study["torso_hull_hits"]) == 0 and float(study["min_shin_gap"]) > 0.10,
 			"Hands reach their tool/part targets, torso and head never enter the hull, and the legs never cross")
+		print("HUMANOID_CARRY: min_part_head_gap=%.3fm arm_peak_at=%s shin_min_at=%s" % [float(study["min_part_head_gap"]), str(study["max_arm_joint_at"]), str(study["min_shin_at"])])
+		check(float(study["min_part_head_gap"]) > 0.24,
+			"Carried panels, radar and guns are held out at arm's length, clear of the android's head")
+		var rs := station.humanoid_crew.evaluate_resupply()
+		print("HUMANOID_RESUPPLY: duration=%.1fs cycle=%.1fs reach_viol=%d zone_viol=%d load_hits=%d roll_hits=%d restock_err=%.4fm hook_speed=%.2fm/s first=%s" % [
+			station.humanoid_crew.resupply.duration, station.humanoid_crew.cycle_length(), rs["reach_violations"], rs["zone_violations"],
+			rs["load_hits"], rs["roll_hits"], rs["restock_error"], rs["max_hook_speed"], rs["first_hit"]
+		])
+		check(int(rs["reach_violations"]) == 0 and int(rs["zone_violations"]) == 0 and float(rs["max_hook_speed"]) < 4.8,
+			"Crane 1 restocks the pad within its trolley reach and its gantry-bounded runway zone at steady crane speeds")
+		check(int(rs["load_hits"]) == 0 and int(rs["roll_hits"]) == 0 and bool(rs["lid_open_seen"]) and bool(rs["turbine_parked_seen"]),
+			"Crate parts, hull halves and bundles clear the crate, lid, parked turbine, pad fixtures and each other; the dolly roll-out is clear")
+		check(float(rs["restock_error"]) < 0.001,
+			"After the crane resupply every part and both hull halves sit exactly in their start-of-shift positions")
+		var hc2 := station.humanoid_crew
+		var exit_start := HumanoidCrew.SEQUENCE_DURATION + hc2.interlude_length()
+		hc2.advance_to(exit_start + 0.5, false)
+		var hidden_before := not (hc2.pelvis as Node3D).visible
+		hc2.advance_to(exit_start + HumanoidCrew.EXIT_DUR * 0.6, false)
+		var walking_out := (hc2.pelvis as Node3D).visible and hc2.current_phase == "walk_out_to_ladder"
+		hc2.advance_to(exit_start + HumanoidCrew.EXIT_DUR + 3.0, false)
+		var repeats := hc2.current_phase == "stretch_grab_patch1"
+		check(hidden_before and walking_out and repeats,
+			"After the resupply the android walks back out through the airlock and repeats the full repair")
+		hc2.advance_to(0.0, false)
 		check(bool(study["equipment_mounted"]) and float(study["halves_join_error"]) < 0.001 and bool(study["departed_cleanly"]),
 			"Humanoid mounts rotating cabin marine radar & 2 front guns, joins & welds ship halves, enters station door, and ship flies out of hangar")
 
@@ -380,8 +405,8 @@ func run() -> void:
 		var surface := broken.get_child(0) as MeshInstance3D
 		if surface != null and surface.material_overlay != null:
 			scarred_repairs += 1
-	check(station.repair_ships.size() == 8 and repair_clear and scarred_repairs == 8, "Eight battle-damaged ships (four per side) line the landing approach without encroaching on the flight lane")
-	check(station.humanoid_robot != null and station.scissor_lifts.size() == 8 and station.oil_leaks.size() == 5, "Hangar includes scissor lifts, reflective oil pools and one humanoid repair robot")
+	check(station.repair_ships.size() == 7 and repair_clear and scarred_repairs == 7 and station.supply_crate != null, "Seven battle-damaged ships line the landing approach (Stbd bay 3 holds the supply crate) without encroaching on the flight lane")
+	check(station.humanoid_robot != null and station.scissor_lifts.size() == 7 and station.oil_leaks.size() == 5, "Hangar includes scissor lifts, reflective oil pools and one humanoid repair robot")
 	check(station.hangar_lights.size() >= 20 and station.weld_arcs.size() >= 4, "Hangar concourse and repair bays include multi-bay OmniLight3D point lighting and active welding arcs")
 	var dome_before: Basis = station.radar_domes[0].basis
 	var marine_before: Basis = station.marine_radars[0].basis

@@ -8,11 +8,17 @@ const MACH_SHADER := preload("res://shaders/mach_plume.gdshader")
 
 # Full non-looping multi-minute repair, hull-joining, station-entry & launch timeline (248.0s = 4m 08s)
 const SEQUENCE_DURATION := 292.0
+# Repeating cycle after the first repair: idle -> crane resupply -> idle -> door exit -> repair.
+const IDLE_GAP := 30.0
+const EXIT_DUR := 28.5
+const SEVERED_ROLL := 12.0
 const DECK_Y := 2.435
 const RUNGS := 8
 const RUNG_STEP := 0.305
 const RADAR_SCALE := 0.30
 const POSE_BLEND := 0.5
+const HEAD_CLEARANCE := 0.27  # head-centre to carried-part surface
+const CHEST_CLEARANCE := 0.30  # chest-centre to carried-part surface
 const LOC2_GRAB_T := 55.935
 const PATCH3_WELD_T0 := 113.8
 const PATCH3_DECK_STANCE := Vector2(-0.18, -2.62)
@@ -94,6 +100,13 @@ var weld_seam_1: Dictionary = {}
 var weld_seam_2: Dictionary = {}
 var weld_seam_3: Dictionary = {}
 var center_join_seam: Dictionary = {}
+var carry_boxes := {}  # carried prop -> local mesh bounds, for head/chest clearance
+var rack_home := {}    # rack prop -> crew-local stocked transform
+var resupply: CraneResupply
+var supply_crate: SupplyCrate
+var sev_staging_xf := Transform3D.IDENTITY  # slip-local severed pose where the crane can set it down
+var sev_roll := Vector2.INF                  # window clock [start, end] of the dolly roll-out
+var dolly_in := Vector2(4.0, 14.0)           # dollies roll inboard to the staging spot
 var seam_hover_table := PackedVector3Array()  # ship-local jetpack hover pelvis path along the join seam
 
 var mounted_radar_root: Node3D
@@ -188,7 +201,8 @@ func setup(p_slip: Node3D, p_craft: Node3D, p_stand_x: float, context: Dictionar
 	ladder_z = scaffold_pos.z + 2.96
 	loc1_pos = Vector3(stand_x + 2.18, 0.0, -0.45)
 	loc2_pos = Vector3(6.65, 0.0, -9.0)
-	loc3_pos = Vector3(-3.80, 0.0, -12.25)
+	# Inboard enough that the bridge crane hook (|x| <= 36.8m station-wide) can restock the skid.
+	loc3_pos = Vector3(1.00, 0.0, -12.25)
 	door_pos = Vector3(-13.34, 0.22, -13.20)
 
 	station_ref = context.get("station") as Node3D
@@ -239,6 +253,10 @@ func setup(p_slip: Node3D, p_craft: Node3D, p_stand_x: float, context: Dictionar
 
 	_sample_ship_work_sites()
 	_build_props_and_robot()
+	for c_node: Node3D in [carried_white_patch, carried_hull_patch2, carried_hull_patch3, carried_radar, carried_gun]:
+		carry_boxes[c_node] = _local_mesh_bounds(c_node)
+	for r_node: Node3D in [rack_white_patch, rack_hull_patch2, rack_hull_patch3, rack_marine_radar, rack_gun1, rack_gun2]:
+		rack_home[r_node] = r_node.transform
 	advance_to(0.0, false)
 
 func apply_quality(quality_level: int, reduced: bool) -> void:
@@ -298,6 +316,45 @@ func _seam_hover_local(prog: float) -> Vector3:
 	var f := clampf(prog, 0.0, 1.0) * float(SEAM_HOVER_SAMPLES)
 	var i := mini(int(floorf(f)), SEAM_HOVER_SAMPLES - 1)
 	return seam_hover_table[i].lerp(seam_hover_table[i + 1], f - float(i))
+
+static func _local_mesh_bounds(n: Node3D) -> AABB:
+	var out := AABB()
+	var first := true
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		var rel := Transform3D.IDENTITY
+		var walk: Node = mi
+		while walk != n:
+			rel = (walk as Node3D).transform * rel
+			walk = walk.get_parent()
+		var bb := rel * mi.mesh.get_aabb()
+		out = bb if first else out.merge(bb)
+		first = false
+	return out
+
+# Carried prop pose: chest harness <-> extended hands (blended), then seated onto its rack/installed pose.
+func _carry_transform(c_node: Node3D, torso_xf: Transform3D, lh: Vector3, rh: Vector3, carry_hand_w: float, seat_w: float, seat_xf: Transform3D, harness_push: Vector3) -> Transform3D:
+	var flat := c_node == carried_radar or c_node == carried_gun
+	var hand_xf := Transform3D(pelvis.basis * Basis(Vector3.RIGHT, 0.0 if flat else PI * 0.42), (lh + rh) * 0.5)
+	var chest_xf := torso_xf * Transform3D(Basis(Vector3.RIGHT, 0.0 if c_node == carried_radar else PI * 0.5), Vector3(0.0, 0.18, -0.24))
+	chest_xf.origin += harness_push
+	var xf := chest_xf.interpolate_with(hand_xf, carry_hand_w)
+	if seat_w > 0.0:
+		xf = xf.interpolate_with(seat_xf, seat_w)
+	return xf
+
+# World-space step (along `out_dir`) that moves a carried part (local bounds `box` at `xf`) towards
+# keeping its surface `clear` metres from `center`; zero once clear.
+static func _clearance_push(xf: Transform3D, box: AABB, center: Vector3, clear: float, out_dir: Vector3) -> Vector3:
+	var p := xf.affine_inverse() * center
+	var q := p.clamp(box.position, box.end)
+	var d := p.distance_to(q)
+	if d >= clear:
+		return Vector3.ZERO
+	# Always slide forward-and-up (parts are carried in front): a fixed direction keeps the solve
+	# continuous frame to frame instead of flipping between box faces.
+	return out_dir * minf(clear - d + 0.01, 0.10)
 
 func _sample_ship_work_sites() -> void:
 	var s1 := _sample_local_surface(body_tri, -0.45, -3.88)
@@ -887,7 +944,7 @@ func _walk_feet(pos_a: Vector3, pos_b: Vector3, u: float, deck_h: float, steps: 
 func _walk_waypoints(pts: Array[Vector3], u: float, deck_h: float, _steps_per_seg: int, yaw_start: float = NAN, yaw_end: float = NAN) -> Dictionary:
 	var cum := _polyline_cum(pts)
 	var total := maxf(0.05, cum[cum.size() - 1])
-	var win := clampf(0.35 / total, 0.0, 0.2)
+	var win := clampf(0.9 / total, 0.0, 0.25)  # rounds corners over ~1.8m so heading changes stay gradual
 	var line_fn := func(v: float) -> Vector3: return _polyline_point(pts, cum, v)
 	var travel_yaw_fn := func(v: float) -> float:
 		var a := _polyline_point(pts, cum, maxf(0.0, v - win))
@@ -1361,7 +1418,7 @@ static func _timeline(t: float) -> Dictionary:
 # Stateless, so scrubbing / resetting the repair clock stays exact.
 func _blended_pose(t: float, depth: int) -> Dictionary:
 	var pose := _choreography_pose(t)
-	if t <= POSE_BLEND or depth >= 3:
+	if t - POSE_BLEND < -EXIT_DUR or depth >= 3:
 		return pose
 	var lo := t - POSE_BLEND
 	var key: String = pose["key"]
@@ -1420,10 +1477,40 @@ func _blend_pose(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
 			out["seat_xf"] = a["seat_xf"]
 	return out
 
+func interlude_length() -> float:
+	return IDLE_GAP * 2.0 + (resupply.duration if resupply != null else 0.0)
+
+func cycle_length() -> float:
+	return interlude_length() + EXIT_DUR + SEQUENCE_DURATION
+
+## Session clock -> what is happening: the first repair runs from t=0; afterwards the hangar loops
+## idle / crane resupply / idle / door exit (negative repair time) / repair forever.
+func cycle_state(session_age: float) -> Dictionary:
+	var s := maxf(0.0, session_age)
+	if s < SEQUENCE_DURATION or resupply == null:
+		return {"mode": "repair", "t": s}
+	var u := fmod(s - SEQUENCE_DURATION, cycle_length())
+	if u < interlude_length():
+		return {"mode": "interlude", "t": u}
+	return {"mode": "repair", "t": u - interlude_length() - EXIT_DUR}
+
 func advance_to(session_age: float, reduced: bool) -> void:
-	var t := maxf(0.0, session_age)
-	last_session_age = t
+	last_session_age = maxf(0.0, session_age)
 	last_reduced = reduced
+	var cs := cycle_state(last_session_age)
+	if cs["mode"] == "interlude":
+		_advance_interlude(cs["t"], reduced)
+		return
+	_advance_repair(cs["t"], reduced)
+	if resupply != null:
+		resupply.rest()
+		_restock_racks()
+
+func _restock_racks() -> void:
+	for n: Node3D in rack_home:
+		n.transform = rack_home[n]
+
+func _advance_repair(t: float, reduced: bool) -> void:
 
 	_update_supporting_robots_and_ship(t, reduced)
 
@@ -1494,14 +1581,16 @@ func advance_to(session_age: float, reduced: bool) -> void:
 	rack_gun1.visible = t < 164.2
 	rack_gun2.visible = t < 184.4
 
-	# Station Crew Airlock Door (opens at 264.0s, closes behind robot at 269.6..271.4s!)
-	if t < 264.0:
+	# Station Crew Airlock Door: opens for the exit walk (t < 0) and again at 264.0s for the return.
+	if t < 0.0:
+		door_open_amount = smoothstep(-EXIT_DUR + 0.2, -EXIT_DUR + 1.8, t) * (1.0 - smoothstep(-EXIT_DUR + 8.4, -EXIT_DUR + 10.0, t))
+	elif t < 264.0:
 		door_open_amount = 0.0
 	elif t < 269.6:
 		door_open_amount = smoothstep(264.0, 265.6, t)
 	else:
 		door_open_amount = 1.0 - smoothstep(269.6, 271.4, t)
-	RepairKit.set_door_state(station_door, door_open_amount, t >= 263.8, reduced)
+	RepairKit.set_door_state(station_door, door_open_amount, t >= 263.8 or (t < -EXIT_DUR + 10.5), reduced)
 
 	var pose := _blended_pose(t, 0)
 	_adopt_pose(pose)
@@ -1516,6 +1605,8 @@ func advance_to(session_age: float, reduced: bool) -> void:
 	var wrench_spin: float = pose["spin"]
 	var active_carry_node: Node3D = pose["carry"]
 	var carry_hand_w: float = pose["carry_hand_w"]
+	var seat_w: float = pose["seat_w"]
+	var seat_xf: Transform3D = pose["seat_xf"]
 	var spark_pos: Vector3 = pose["spark"]
 	if spark_pos.is_finite():
 		weld_sparks.position = spark_pos
@@ -1538,6 +1629,24 @@ func advance_to(session_age: float, reduced: bool) -> void:
 	_solve_leg(1, hip_r, right_foot_world, rf_nrm, body_fwd, leg_extension)
 
 	var torso_xf := pelvis.transform * torso.transform
+	# Keep every carried part clear of the head and chest: extend the arms (or the harness) to suit.
+	var harness_push := Vector3.ZERO
+	if active_carry_node != null and not robot_inside_station and seat_w < 0.999:
+		var head_c := torso_xf * (head.transform * Vector3(0.0, 0.14, -0.02))
+		var chest_c := torso_xf * Vector3(0.0, 0.24, 0.02)
+		var out_dir := (body_fwd * 0.9 + Vector3.UP * 0.3).normalized()
+		var box: AABB = carry_boxes[active_carry_node]
+		for _iter in 12:
+			var xf := _carry_transform(active_carry_node, torso_xf, left_hand_world, right_hand_world, carry_hand_w, seat_w, seat_xf, harness_push)
+			var push := _clearance_push(xf, box, head_c, HEAD_CLEARANCE, out_dir)
+			if push == Vector3.ZERO:
+				push = _clearance_push(xf, box, chest_c, CHEST_CLEARANCE, out_dir)
+			if push == Vector3.ZERO:
+				break
+			var free_w := 1.0 - seat_w
+			left_hand_world += push * carry_hand_w * free_w
+			right_hand_world += push * carry_hand_w * free_w
+			harness_push += push * (1.0 - carry_hand_w) * free_w
 	var sh_l := torso_xf * Vector3(-0.275, 0.32, 0.0)
 	var sh_r := torso_xf * Vector3(0.275, 0.32, 0.0)
 	var pole_l := -pelvis.basis.x * 0.65 + (Vector3.UP * 0.72 if wrench_in_hand else Vector3.DOWN * 0.55) - body_fwd * 0.25
@@ -1559,18 +1668,10 @@ func advance_to(session_age: float, reduced: bool) -> void:
 		welder_prop.transform = pelvis.transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.232, 0.19, -0.02))
 
 	# Update carried props: chest harness <-> hands (blended), then seat exactly onto the installed part
-	var seat_w: float = pose["seat_w"]
-	var seat_xf: Transform3D = pose["seat_xf"]
 	for c_node: Node3D in [carried_white_patch, carried_hull_patch2, carried_hull_patch3, carried_radar, carried_gun]:
 		c_node.visible = (c_node == active_carry_node) and (not robot_inside_station)
 		if c_node.visible:
-			var flat := c_node == carried_radar or c_node == carried_gun
-			var hand_xf := Transform3D(pelvis.basis * Basis(Vector3.RIGHT, 0.0 if flat else PI * 0.42), (left_hand_world + right_hand_world) * 0.5)
-			var chest_xf := torso_xf * Transform3D(Basis(Vector3.RIGHT, 0.0 if c_node == carried_radar else PI * 0.5), Vector3(0.0, 0.18, -0.24))
-			var xf := chest_xf.interpolate_with(hand_xf, carry_hand_w)
-			if seat_w > 0.0:
-				xf = xf.interpolate_with(seat_xf, seat_w)
-			c_node.transform = xf
+			c_node.transform = _carry_transform(c_node, torso_xf, left_hand_world, right_hand_world, carry_hand_w, seat_w, seat_xf, harness_push)
 
 	# Update Arc-Welding Sparks & Light
 	if welding_active and (not reduced) and (not robot_inside_station):
@@ -1630,7 +1731,7 @@ func _choreography_pose(t: float) -> Dictionary:
 	wrench_in_hand = false
 	welder_in_hand = false
 	suction_climbing = false
-	robot_inside_station = t >= 269.6
+	robot_inside_station = t >= 269.6 or t < -EXIT_DUR + 1.6
 
 	var pelvis_pos := Vector3(stand_x, 0.86, ladder_z + 0.42)
 	var pelvis_yaw := 0.0
@@ -1650,9 +1751,9 @@ func _choreography_pose(t: float) -> Dictionary:
 	var p_loc1 := Vector3(loc1_pos.x - 1.10, 0.0, loc1_pos.z)
 	var p_loc2_plate := Vector3(5.26, 0.0, loc2_pos.z - 0.44)
 	var p_loc2_radar := Vector3(5.26, 0.0, loc2_pos.z + 0.44)
-	var p_loc3_plate := Vector3(-3.02, 0.0, -10.85)
-	var p_loc3_gun1 := Vector3(-4.48, 0.0, -10.85)
-	var p_loc3_gun2 := Vector3(-3.72, 0.0, -10.85)
+	var p_loc3_plate := loc3_pos + Vector3(0.78, 0.0, 1.40)
+	var p_loc3_gun1 := loc3_pos + Vector3(-0.68, 0.0, 1.40)
+	var p_loc3_gun2 := loc3_pos + Vector3(0.08, 0.0, 1.40)
 	var p_door_wait := Vector3(-11.80, 0.0, door_pos.z)
 	var p_door_inside := Vector3(-17.10, 0.28, door_pos.z)
 
@@ -1673,8 +1774,38 @@ func _choreography_pose(t: float) -> Dictionary:
 	var gun1_stand := _craft_stand_pose(Vector2(-1.08, -5.36), 0.0, body_tri)
 	var gun2_stand := _craft_stand_pose(Vector2(1.08, -5.36), 0.0, body_tri)
 
-	# --- MASTER CHOREOGRAPHY STATE MACHINE (0.0 .. 278.0s) ---
-	if t < 2.4:
+	# --- MASTER CHOREOGRAPHY STATE MACHINE (-EXIT_DUR .. 278.0s) ---
+	if t < 0.0:
+		# Return shift: step out of the airlock, down the anti-slip ramp and around the pad edge to the
+		# ladder foot, arriving exactly in the t = 0 pose of the repair narrative.
+		var tau := t + EXIT_DUR
+		var ramp_x := func(x: float) -> float: return _door_ramp_height(x)
+		var w: Dictionary
+		if tau < 2.4:
+			current_phase = "exit_station_door"
+			pose_branch = "inside"
+			w = _ground_stand_dict(p_door_inside, -PI * 0.5, _door_ramp_height(p_door_inside.x))
+		elif tau < 6.4:
+			current_phase = "exit_station_door"
+			pose_branch = "ramp"
+			w = _walk_feet(p_door_inside, p_door_wait, (tau - 2.4) / 4.0, 0.0, 5, -PI * 0.5, -PI * 0.5, false, ramp_x)
+			lf_nrm = w["lf_nrm"]
+			rf_nrm = w["rf_nrm"]
+		else:
+			current_phase = "walk_out_to_ladder"
+			var exit_pts: Array[Vector3] = [p_door_wait, Vector3(-9.0, 0.0, -14.2), Vector3(4.6, 0.0, -14.2), Vector3(5.26, 0.0, -11.0), Vector3(5.26, 0.0, -3.0), Vector3(5.36, 0.0, -1.85), Vector3(5.78, 0.0, -1.18), Vector3(6.45, 0.0, -0.98), p_ladder_foot]
+			w = _walk_waypoints(exit_pts, (tau - 6.4) / (EXIT_DUR - 6.4), 0.0, 6, -PI * 0.5, -PI * 0.5)
+		pelvis_pos = w["pelvis"]
+		pelvis_yaw = w["yaw"]
+		left_foot_world = w["lf"]
+		right_foot_world = w["rf"]
+		var sw_e := _arm_swing(w)
+		left_hand_world = pelvis_pos - (w["right"] as Vector3) * 0.30 + Vector3.UP * 0.08 + (w["fwd"] as Vector3) * sw_e
+		right_hand_world = pelvis_pos + (w["right"] as Vector3) * 0.30 + Vector3.UP * 0.08 - (w["fwd"] as Vector3) * sw_e
+		lh_dir = ((w["fwd"] as Vector3) * 0.35 + Vector3.DOWN).normalized()
+		rh_dir = lh_dir
+
+	elif t < 2.4:
 		current_phase = "walk_to_loc1"
 		var w := _walk_feet(p_ladder_foot, p_loc1, t / 2.4, 0.0, 4, -PI * 0.5, -PI * 0.5, true)
 		pelvis_pos = w["pelvis"]
@@ -1938,7 +2069,7 @@ func _choreography_pose(t: float) -> Dictionary:
 			rh_dir = Vector3.RIGHT
 			if t >= LOC2_GRAB_T:
 				active_carry_node = carried_hull_patch2
-				carry_in_hands = gu < 0.80
+				carry_in_hands = true
 				seat_xf = rack_hull_patch2.transform
 				seat_w = 1.0 - smoothstep(LOC2_GRAB_T, LOC2_GRAB_T + 0.5, t)
 
@@ -1955,8 +2086,13 @@ func _choreography_pose(t: float) -> Dictionary:
 		lf_nrm = jp["lf_nrm"]
 		rf_nrm = jp["rf_nrm"]
 		jetpack_active = jp["jetpack_on"]
-		left_hand_world = pelvis_pos - (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
-		right_hand_world = pelvis_pos + (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
+		# Bulky parts ride in the outstretched hands (head/chest clearance solved before the arm IK).
+		carry_in_hands = true
+		var hold := pelvis_pos + (jp["fwd"] as Vector3) * 0.58 + Vector3.UP * 0.30
+		left_hand_world = hold - (jp["right"] as Vector3) * 0.27
+		right_hand_world = hold + (jp["right"] as Vector3) * 0.27
+		lh_dir = jp["fwd"]
+		rh_dir = jp["fwd"]
 
 	elif t < 68.8:
 		current_phase = "place_and_wrench_patch2"
@@ -2066,7 +2202,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		rh_dir = Vector3.FORWARD
 		if t >= 96.4:
 			active_carry_node = carried_hull_patch3
-			carry_in_hands = u < 0.82
+			carry_in_hands = true
 			seat_xf = rack_hull_patch3.transform
 			seat_w = 1.0 - smoothstep(96.4, 96.4 + 0.5, t)
 
@@ -2083,8 +2219,13 @@ func _choreography_pose(t: float) -> Dictionary:
 		lf_nrm = jp["lf_nrm"]
 		rf_nrm = jp["rf_nrm"]
 		jetpack_active = jp["jetpack_on"]
-		left_hand_world = pelvis_pos - (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
-		right_hand_world = pelvis_pos + (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
+		# Bulky parts ride in the outstretched hands (head/chest clearance solved before the arm IK).
+		carry_in_hands = true
+		var hold := pelvis_pos + (jp["fwd"] as Vector3) * 0.58 + Vector3.UP * 0.30
+		left_hand_world = hold - (jp["right"] as Vector3) * 0.27
+		right_hand_world = hold + (jp["right"] as Vector3) * 0.27
+		lh_dir = jp["fwd"]
+		rh_dir = jp["fwd"]
 
 	elif t < 111.4:
 		current_phase = "place_and_wrench_patch3"
@@ -2205,7 +2346,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		rh_dir = Vector3.RIGHT
 		if t >= 138.8:
 			active_carry_node = carried_radar
-			carry_in_hands = u < 0.82
+			carry_in_hands = true
 			seat_xf = rack_marine_radar.transform
 			seat_w = 1.0 - smoothstep(138.8, 138.8 + 0.5, t)
 
@@ -2222,8 +2363,13 @@ func _choreography_pose(t: float) -> Dictionary:
 		lf_nrm = jp["lf_nrm"]
 		rf_nrm = jp["rf_nrm"]
 		jetpack_active = jp["jetpack_on"]
-		left_hand_world = pelvis_pos - (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
-		right_hand_world = pelvis_pos + (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
+		# Bulky parts ride in the outstretched hands (head/chest clearance solved before the arm IK).
+		carry_in_hands = true
+		var hold := pelvis_pos + (jp["fwd"] as Vector3) * 0.58 + Vector3.UP * 0.30
+		left_hand_world = hold - (jp["right"] as Vector3) * 0.27
+		right_hand_world = hold + (jp["right"] as Vector3) * 0.27
+		lh_dir = jp["fwd"]
+		rh_dir = jp["fwd"]
 
 	elif t < 155.4:
 		current_phase = "mount_cabin_marine_radar"
@@ -2312,7 +2458,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		rh_dir = Vector3.FORWARD
 		if t >= 164.2:
 			active_carry_node = carried_gun
-			carry_in_hands = u < 0.80
+			carry_in_hands = true
 			seat_xf = rack_gun1.transform
 			seat_w = 1.0 - smoothstep(164.2, 164.2 + 0.5, t)
 
@@ -2329,8 +2475,13 @@ func _choreography_pose(t: float) -> Dictionary:
 		lf_nrm = jp["lf_nrm"]
 		rf_nrm = jp["rf_nrm"]
 		jetpack_active = jp["jetpack_on"]
-		left_hand_world = pelvis_pos - (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
-		right_hand_world = pelvis_pos + (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
+		# Bulky parts ride in the outstretched hands (head/chest clearance solved before the arm IK).
+		carry_in_hands = true
+		var hold := pelvis_pos + (jp["fwd"] as Vector3) * 0.58 + Vector3.UP * 0.30
+		left_hand_world = hold - (jp["right"] as Vector3) * 0.27
+		right_hand_world = hold + (jp["right"] as Vector3) * 0.27
+		lh_dir = jp["fwd"]
+		rh_dir = jp["fwd"]
 
 	elif t < 176.8:
 		current_phase = "mount_front_gun1"
@@ -2398,7 +2549,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		rh_dir = Vector3.FORWARD
 		if t >= 184.4:
 			active_carry_node = carried_gun
-			carry_in_hands = u < 0.80
+			carry_in_hands = true
 			seat_xf = rack_gun2.transform
 			seat_w = 1.0 - smoothstep(184.4, 184.4 + 0.5, t)
 
@@ -2415,8 +2566,13 @@ func _choreography_pose(t: float) -> Dictionary:
 		lf_nrm = jp["lf_nrm"]
 		rf_nrm = jp["rf_nrm"]
 		jetpack_active = jp["jetpack_on"]
-		left_hand_world = pelvis_pos - (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
-		right_hand_world = pelvis_pos + (jp["right"] as Vector3) * 0.34 + Vector3.UP * 0.12
+		# Bulky parts ride in the outstretched hands (head/chest clearance solved before the arm IK).
+		carry_in_hands = true
+		var hold := pelvis_pos + (jp["fwd"] as Vector3) * 0.58 + Vector3.UP * 0.30
+		left_hand_world = hold - (jp["right"] as Vector3) * 0.27
+		right_hand_world = hold + (jp["right"] as Vector3) * 0.27
+		lh_dir = jp["fwd"]
+		rh_dir = jp["fwd"]
 
 	elif t < 197.2:
 		current_phase = "mount_front_gun2"
@@ -2731,6 +2887,211 @@ func _choreography_pose(t: float) -> Dictionary:
 		"seat_w": seat_w, "seat_xf": seat_xf,
 	}
 
+# ---------------------------------------------------------------------------------------------
+# Crane resupply between repair shifts
+# ---------------------------------------------------------------------------------------------
+
+func setup_resupply(station: StationHangar, crate: SupplyCrate) -> void:
+	supply_crate = crate
+	resupply = CraneResupply.new()
+	resupply.setup(station, self, crate)
+	var slip_xf := slip.transform
+	var crate_xf := (crate.get_parent() as Node3D).transform * crate.transform
+	var floor_y := SupplyCrate.FLOOR_Y
+	var cradle := 0.30
+	var inner := Vector2(SupplyCrate.SIZE.x * 0.5 - SupplyCrate.WALL - 0.20, SupplyCrate.SIZE.z * 0.5 - SupplyCrate.WALL - 0.25)
+
+	# Severed section staging: its centre of mass moved inboard to where the hook can reach (x = +1.0 local).
+	var sev_box := _mesh_vertex_bounds(severed.mesh)
+	var cg_init := sev_init_xf * sev_box.get_center()
+	sev_staging_xf = Transform3D(sev_init_xf.basis, sev_init_xf.origin + Vector3(1.0 - cg_init.x, 0.0, 0.0))
+	var body_box := _mesh_vertex_bounds((craft.get_child(0) as MeshInstance3D).mesh)
+
+	var loads: Array[Dictionary] = []
+	# Halves packed level on timber cradles along the -X wall.
+	var body_pick := Transform3D(Basis.IDENTITY, Vector3(-inner.x - body_box.position.x, floor_y + cradle - body_box.position.y, -body_box.get_center().z))
+	var sev_x0 := body_pick.origin.x + body_box.end.x + 0.40
+	var sev_pick := Transform3D(Basis.IDENTITY, Vector3(sev_x0 - sev_box.position.x, floor_y + cradle - sev_box.position.y, -sev_box.get_center().z))
+	for pair: Array in [[body_pick, body_box], [sev_pick, sev_box]]:
+		var pk: Transform3D = pair[0]
+		var bx: AABB = pair[1]
+		var c := pk * bx.get_center()
+		for fz: float in [-0.34, 0.0, 0.34]:
+			crate.add_dunnage(Vector3(c.x, floor_y + cradle * 0.5, c.z + fz * bx.size.z), Vector3(bx.size.x * 0.86, cradle, 0.46))
+	loads.append({"name": "severed", "members": [{"node": severed, "rel": Transform3D.IDENTITY}], "space": slip,
+		"pick": crate_xf * sev_pick, "drop": slip_xf * sev_staging_xf, "box": sev_box, "sling": 3.2,
+		"on_release": _on_severed_release})
+	loads.append({"name": "body", "members": [{"node": craft, "rel": Transform3D.IDENTITY}], "space": slip,
+		"pick": crate_xf * body_pick, "drop": slip_xf * craft_init_xf, "box": body_box, "sling": 3.2})
+
+	# Small parts strip alongside the severed section, packed along Z on dunnage at their station heights.
+	var strip_x0 := sev_pick.origin.x + sev_box.end.x + 0.40
+	var cursor := -inner.y
+	var bundles := [
+		["white_patch", [rack_white_patch], Vector3.ZERO, true],
+		["bench_bundle", [rack_hull_patch2, rack_marine_radar], loc2_pos, false],
+		["skid_bundle", [rack_hull_patch3, rack_gun1, rack_gun2], loc3_pos, false],
+	]
+	for bd: Array in bundles:
+		var members: Array = bd[1]
+		var anchor: Vector3 = bd[2]
+		var flat: bool = bd[3]
+		var group_drop_local := Transform3D(Basis.IDENTITY, anchor) if not flat else (rack_home[members[0]] as Transform3D)
+		var mem: Array[Dictionary] = []
+		var box := AABB()
+		var first := true
+		for n: Node3D in members:
+			var rel := Transform3D.IDENTITY if flat else group_drop_local.affine_inverse() * (rack_home[n] as Transform3D)
+			mem.append({"node": n, "rel": rel})
+			var mb := rel * _local_mesh_bounds(n)
+			box = mb if first else box.merge(mb)
+			first = false
+		var lift_y := floor_y + (0.14 if flat else 0.0)
+		var pick_local := Transform3D(Basis.IDENTITY, Vector3(strip_x0 - box.position.x, lift_y - (box.position.y if flat else 0.0), cursor - box.position.z))
+		cursor += box.size.z + 0.45
+		# Dunnage: a block under every member up to its lowest point, plus slot posts for leaning plates.
+		for m in mem:
+			var mb2: AABB = (pick_local * (m["rel"] as Transform3D)) * _local_mesh_bounds(m["node"] as Node3D)
+			var under := mb2.position.y - floor_y
+			if under > 0.04:
+				crate.add_dunnage(Vector3(mb2.get_center().x, floor_y + under * 0.5, mb2.get_center().z), Vector3(maxf(0.2, mb2.size.x * 0.7), under, maxf(0.2, mb2.size.z * 0.7)))
+			if mb2.size.y > 0.9 and mb2.size.x < 0.55:
+				for sx: float in [-1.0, 1.0]:
+					for sz: float in [-0.38, 0.38]:
+						crate.add_dunnage(Vector3(mb2.get_center().x + sx * (mb2.size.x * 0.5 + 0.06), floor_y + mb2.size.y * 0.36, mb2.get_center().z + sz * mb2.size.z), Vector3(0.08, mb2.size.y * 0.72, 0.12))
+		loads.append({"name": bd[0], "members": mem, "space": self,
+			"pick": crate_xf * pick_local, "drop": slip_xf * group_drop_local, "box": box, "sling": 2.6})
+
+	var turbine_rest := Transform3D(Basis(Vector3.UP, PI * 0.5), crate_xf * Vector3(0.0, 2.22, -SupplyCrate.SIZE.z * 0.5 - 2.3))
+	resupply.plan(loads, turbine_rest)
+
+# Exact geometry bounds (the sectioned hull meshes keep the whole ship's custom AABB).
+static func _mesh_vertex_bounds(mesh: Mesh) -> AABB:
+	var out := AABB()
+	var first := true
+	for si in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(si)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		var count := ids.size() if not ids.is_empty() else verts.size()
+		for k in count:
+			var v := verts[ids[k]] if not ids.is_empty() else verts[k]
+			if first:
+				out = AABB(v, Vector3.ZERO)
+				first = false
+			else:
+				out = out.expand(v)
+	return out
+
+func _on_severed_release(L: Dictionary, t_release: float) -> void:
+	sev_roll = Vector2(t_release + 1.4, t_release + 1.4 + SEVERED_ROLL)
+	for other in resupply.loads:
+		if other["name"] == "body":
+			other["wait_until"] = sev_roll.y + 6.5
+
+## Interlude between shifts: the repaired ship is gone, the robot waits inside the station while crane 1
+## restocks the pad from the supply crate, then the drone and tracked welder return to their posts.
+func _advance_interlude(u: float, reduced: bool) -> void:
+	_advance_repair(-EXIT_DUR, reduced)
+	current_phase = "station_idle" if u < IDLE_GAP else ("crane_resupply" if u < IDLE_GAP + resupply.duration else "resupply_complete")
+	robot_inside_station = true
+	_set_robot_visible(false)
+	foot_shadow.hide()
+	for c_node: Node3D in carry_boxes:
+		c_node.hide()
+	weld_sparks.hide()
+	weld_light.hide()
+	jetpack_plume.hide()
+	jetpack_light.hide()
+	if not weld_arc.is_empty():
+		(weld_arc["sparks"] as Node3D).hide()
+		(weld_arc["light"] as OmniLight3D).light_energy = 0.0
+	var c := u - IDLE_GAP
+	var age0 := (station_ref.get("age") as float) - c if station_ref != null else 0.0
+	var stocked := c >= 0.0
+	var slip_inv := slip.transform.affine_inverse()
+	var hook := Vector3.ZERO
+	if c >= 0.0 and c <= resupply.duration:
+		hook = resupply.apply(c, age0)
+	else:
+		resupply.rest()
+	var cc := clampf(c, 0.0, resupply.duration)
+	for L in resupply.loads:
+		var frame := resupply.load_frame(L, cc, hook) if c <= resupply.duration else (L["drop"] as Transform3D)
+		var space: Node3D = L["space"]
+		var to_space := slip_inv if space == slip else (slip.transform * transform).affine_inverse()
+		for m in L["members"]:
+			var n: Node3D = m["node"]
+			n.transform = to_space * frame * (m["rel"] as Transform3D)
+			n.visible = stocked
+	# Severed section: dollies roll in under the staging spot, receive it, then roll it out to the cut.
+	var dx := sev_staging_xf.origin.x - sev_init_xf.origin.x
+	var roll_in := smoothstep(dolly_in.x, dolly_in.y, cc) if stocked else 0.0
+	var roll_out := smoothstep(sev_roll.x, sev_roll.y, cc) if stocked and sev_roll.x < INF else 0.0
+	var cart_dx := dx * roll_in * (1.0 - roll_out)
+	if stocked and cc >= _load_time("severed", "t_release"):
+		severed.transform = Transform3D(sev_staging_xf.basis, sev_staging_xf.origin - Vector3(dx * roll_out, 0.0, 0.0))
+	for i in dolly_nodes.size():
+		var dz_off := dolly_z_offsets[i] if i < dolly_z_offsets.size() else 0.0
+		var d_pos := Vector3(cart_init_center.x + cart_dx, 0.0, cart_init_center.z + dz_off)
+		dolly_nodes[i].position = d_pos
+		if i < dolly_shadows.size():
+			dolly_shadows[i].position = Vector3(d_pos.x, 0.025, d_pos.z)
+	if saddle_blocks != null:
+		saddle_blocks.position = Vector3(cart_init_center.x + cart_dx, cart_init_center.y, cart_init_center.z)
+		saddle_blocks.visible = true
+	# Support stands fold flat while the dollies pass, then rise to meet the main hull half.
+	if stand_node != null:
+		var fold := smoothstep(dolly_in.x - 3.0, dolly_in.x, cc) if stocked else 0.0
+		var rise := smoothstep(sev_roll.y + 0.5, sev_roll.y + 5.5, cc) if stocked else 0.0
+		stand_node.scale.y = lerpf(lerpf(0.22, 0.03, fold), 1.0, rise)
+	if occlusion_node != null:
+		occlusion_node.visible = stocked and cc >= _load_time("body", "t_release")
+		occlusion_node.position = Vector3(craft.position.x, 0.025, craft.position.z)
+		occlusion_node.rotation.y = craft.rotation.y
+	# Drone stays docked and the welder parked until the crane has finished, then both return to post.
+	var back := u - (IDLE_GAP + resupply.duration)
+	_drone_return(back, reduced)
+	_welder_return(back)
+
+func _load_time(load_name: String, key: String) -> float:
+	for L in resupply.loads:
+		if L["name"] == load_name:
+			return float(L[key])
+	return INF
+
+func _drone_patrol(t: float) -> Array:
+	var d_phase: float = inspector_drone["phase"]
+	var high_center := Vector3(drone_init_base.x, 9.25, drone_init_base.z)
+	var ox := cos(t * 0.67 + d_phase)
+	var oz := sin(t * 0.62 + d_phase)
+	return [high_center + Vector3(ox * 1.55, sin(t * 1.7 + d_phase) * 0.18, oz * 1.50), Vector3(-oz * 0.065, sin(t * 0.6 + d_phase) * 0.35, ox * 0.065)]
+
+func _drone_return(back: float, _reduced: bool) -> void:
+	if inspector_drone.is_empty():
+		return
+	var d_node := inspector_drone["node"] as Node3D
+	(inspector_drone["beam"] as Node3D).hide()
+	var target := _drone_patrol(-EXIT_DUR)
+	var ud := smoothstep(3.0, 19.0, back)
+	var mid_arc := Vector3(-6.2, 9.40, 6.5)
+	d_node.position = drone_dock_pos.lerp(mid_arc, smoothstep(0.0, 0.58, ud)).lerp(target[0] as Vector3, smoothstep(0.45, 1.0, ud))
+	d_node.rotation = Vector3.ZERO.lerp(target[1] as Vector3, ud)
+
+func _welder_return(back: float) -> void:
+	if welding_bot.is_empty():
+		return
+	var ground_y := bot_init_base_pos.y
+	var bot_phase: float = welding_bot["phase"]
+	var park_pos := Vector3(-3.60, ground_y, 10.60)
+	var start_p := Vector3(bot_init_base_pos.x, ground_y, bot_init_base_pos.z + sin(-EXIT_DUR * 0.55 + bot_phase) * 0.82)
+	var v := smoothstep(2.0, 16.0, back)
+	var mid_p := Vector3(-3.60, ground_y, 3.20)
+	var b_pos := park_pos.lerp(mid_p, smoothstep(0.0, 0.55, v)).lerp(start_p, smoothstep(0.45, 1.0, v))
+	var stowed := b_pos + Service.SWIVEL + Service.SHOULDER + Vector3.FORWARD * 1.55 + Vector3.UP * 0.72
+	var lip := craft.transform * RepairHull.lip(body_mesh, -0.28)
+	_solve_tracked_bot(b_pos, 0.0, stowed.lerp(lip, smoothstep(0.78, 1.0, v)))
+
 func _severed_port_chine(z_slip: float) -> Vector3:
 	if severed == null:
 		return Vector3(-4.5, 1.92, z_slip)
@@ -2765,6 +3126,127 @@ static func _seg_dist_to_aabb_xz(p: Vector3, box: AABB) -> float:
 static func _segment_gap(a0: Vector3, a1: Vector3, b0: Vector3, b1: Vector3) -> float:
 	var c := Geometry3D.get_closest_points_between_segments(a0, a1, b0, b1)
 	return c[0].distance_to(c[1])
+
+# Separating-axis overlap of two oriented boxes (local bounds `ab` at `a`, `bb` at `b`; rigid transforms).
+static func obb_overlap(a: Transform3D, ab: AABB, b: Transform3D, bb: AABB) -> bool:
+	var ca := a * ab.get_center()
+	var cb := b * bb.get_center()
+	var ea := ab.size * 0.5
+	var eb := bb.size * 0.5
+	var A: Array[Vector3] = [a.basis.x.normalized(), a.basis.y.normalized(), a.basis.z.normalized()]
+	var B: Array[Vector3] = [b.basis.x.normalized(), b.basis.y.normalized(), b.basis.z.normalized()]
+	var axes: Array[Vector3] = []
+	axes.append_array(A)
+	axes.append_array(B)
+	for i in 3:
+		for j in 3:
+			axes.append(A[i].cross(B[j]))
+	var d := cb - ca
+	for ax in axes:
+		if ax.length_squared() < 1e-8:
+			continue
+		var n := ax.normalized()
+		var ra := absf(A[0].dot(n)) * ea.x + absf(A[1].dot(n)) * ea.y + absf(A[2].dot(n)) * ea.z
+		var rb := absf(B[0].dot(n)) * eb.x + absf(B[1].dot(n)) * eb.y + absf(B[2].dot(n)) * eb.z
+		if absf(d.dot(n)) > ra + rb:
+			return false
+	return true
+
+static func _shrunk(b: AABB, m: float) -> AABB:
+	return AABB(b.position + Vector3.ONE * m, (b.size - Vector3.ONE * 2.0 * m).max(Vector3.ONE * 0.01))
+
+## Motion & collision study of the crane resupply interlude (station-space oriented boxes).
+func evaluate_resupply() -> Dictionary:
+	var saved_age := last_session_age
+	var saved_red := last_reduced
+	var result := {"reach_violations": 0, "zone_violations": 0, "load_hits": 0, "roll_hits": 0, "first_hit": "", "restock_error": 0.0, "lid_open_seen": false, "turbine_parked_seen": false, "max_hook_speed": 0.0}
+	if resupply == null:
+		return result
+	var slip_xf := slip.transform
+	var crew_xf := slip_xf * transform
+	var crate_xf := (supply_crate.get_parent() as Node3D).transform * supply_crate.transform
+	var hx := SupplyCrate.SIZE.x * 0.5
+	var hz := SupplyCrate.SIZE.z * 0.5
+	var fixtures: Array[Dictionary] = []
+	for wall: Array in [[Vector3(-hx + 0.06, SupplyCrate.SIZE.y * 0.5, 0.0), Vector3(0.12, SupplyCrate.SIZE.y, SupplyCrate.SIZE.z)],
+			[Vector3(hx - 0.06, SupplyCrate.SIZE.y * 0.5, 0.0), Vector3(0.12, SupplyCrate.SIZE.y, SupplyCrate.SIZE.z)],
+			[Vector3(0.0, SupplyCrate.SIZE.y * 0.5, -hz + 0.06), Vector3(SupplyCrate.SIZE.x, SupplyCrate.SIZE.y, 0.12)],
+			[Vector3(0.0, SupplyCrate.SIZE.y * 0.5, hz - 0.06), Vector3(SupplyCrate.SIZE.x, SupplyCrate.SIZE.y, 0.12)]]:
+		fixtures.append({"name": "crate wall", "xf": crate_xf, "box": AABB((wall[0] as Vector3) - (wall[1] as Vector3) * 0.5, wall[1])})
+	fixtures.append({"name": "scaffold", "xf": slip_xf, "box": AABB(scaffold_pos + Vector3(-1.45, 0.0, -2.95), Vector3(2.9, 4.4, 5.9))})
+	fixtures.append({"name": "scissor lift", "xf": slip_xf, "box": AABB(Vector3(stand_x - 1.35, 0.0, 3.5 - 2.30), Vector3(2.70, 4.4, 4.60))})
+	fixtures.append({"name": "parts rack", "xf": crew_xf, "box": AABB(Vector3(loc1_pos.x - 0.6, 0.0, loc1_pos.z - 0.8), Vector3(1.2, 2.5, 1.6)), "dest": "white_patch"})
+	fixtures.append({"name": "bench", "xf": crew_xf, "box": AABB(Vector3(loc2_pos.x - 0.68, 0.0, loc2_pos.z - 0.88), Vector3(1.36, 0.95, 1.76)), "dest": "bench_bundle"})
+	fixtures.append({"name": "skid", "xf": crew_xf, "box": AABB(Vector3(loc3_pos.x - 1.16, 0.0, loc3_pos.z - 0.78), Vector3(2.32, 0.70, 1.56)), "dest": "skid_bundle"})
+	fixtures.append({"name": "welding bot", "xf": slip_xf, "box": AABB(Vector3(-3.6 - 1.25, 0.0, 10.6 - 1.45), Vector3(2.5, 2.6, 2.9))})
+	fixtures.append({"name": "drone dock", "xf": slip_xf, "box": AABB(drone_dock_pos + Vector3(-1.1, -0.5, -1.1), Vector3(2.2, 1.6, 2.2))})
+	var turbine_box := _local_mesh_bounds(resupply.turbine)
+	var lid_box := AABB(Vector3(-SupplyCrate.SIZE.x, 0.0, -hz), Vector3(SupplyCrate.SIZE.x, 0.3, SupplyCrate.SIZE.z))
+	var age0 := 0.0
+	var prev_hook := Vector3.INF
+	var c := 0.0
+	const DTC := 0.1
+	while c <= resupply.duration:
+		var hook := resupply.hook_at(c, age0)
+		if absf(hook.x) > CraneResupply.REACH_X + 0.01:
+			result["reach_violations"] = int(result["reach_violations"]) + 1
+		if hook.z < CraneResupply.ZONE_Z.x - 0.01 or hook.z > CraneResupply.ZONE_Z.y + 0.01:
+			result["zone_violations"] = int(result["zone_violations"]) + 1
+		# Planned moves only: the entry/exit blends inherit the overhead patrol's own speed.
+		var planned := c >= float(resupply.keys[1]["t"]) and c <= float(resupply.keys[resupply.keys.size() - 1]["t"])
+		if prev_hook.is_finite() and planned:
+			result["max_hook_speed"] = maxf(float(result["max_hook_speed"]), hook.distance_to(prev_hook) / DTC)
+		prev_hook = hook
+		var lid_amt := smoothstep(resupply.lid_open.x, resupply.lid_open.y, c) * (1.0 - smoothstep(resupply.lid_close.x, resupply.lid_close.y, c))
+		if lid_amt > 0.99:
+			result["lid_open_seen"] = true
+		var lid_xf := crate_xf * Transform3D(Basis(Vector3.BACK, -SupplyCrate.LID_OPEN_ANGLE * smoothstep(0.0, 1.0, lid_amt)), Vector3(hx, SupplyCrate.SIZE.y, 0.0))
+		var parked := c >= resupply.turbine_off and c < resupply.turbine_on
+		if parked:
+			result["turbine_parked_seen"] = true
+		var L := resupply.carried_load(c)
+		if not L.is_empty():
+			var frame := resupply.load_frame(L, c, hook)
+			var lbox := _shrunk(L["box"], 0.08)
+			var hits: Array[String] = []
+			for f in fixtures:
+				if f.get("dest", "") == L["name"]:
+					continue
+				if obb_overlap(frame, lbox, f["xf"], f["box"]):
+					hits.append(f["name"])
+			if lid_amt < 0.98 and obb_overlap(frame, lbox, lid_xf, lid_box):
+				hits.append("crate lid")
+			if parked and obb_overlap(frame, lbox, resupply.turbine_rest, turbine_box):
+				hits.append("parked turbine")
+			for other in resupply.loads:
+				if other == L:
+					continue
+				var o_frame: Transform3D = other["pick"] if c < float(other["t_attach"]) else other["drop"]
+				if other["name"] == "severed" and c >= sev_roll.x:
+					o_frame = slip_xf * Transform3D(sev_staging_xf.basis, sev_staging_xf.origin.lerp(sev_init_xf.origin, smoothstep(sev_roll.x, sev_roll.y, c)))
+				if obb_overlap(frame, lbox, o_frame, _shrunk(other["box"], 0.08)):
+					hits.append(String(other["name"]))
+			if not hits.is_empty():
+				result["load_hits"] = int(result["load_hits"]) + 1
+				if String(result["first_hit"]).is_empty():
+					result["first_hit"] = "c=%.1f %s hits %s" % [c, L["name"], ", ".join(hits)]
+		if c >= sev_roll.x and c <= sev_roll.y:
+			var sev_xf := slip_xf * Transform3D(sev_staging_xf.basis, sev_staging_xf.origin.lerp(sev_init_xf.origin, smoothstep(sev_roll.x, sev_roll.y, c)))
+			var sbox := _shrunk(_mesh_vertex_bounds(severed.mesh), 0.05)
+			for f in fixtures:
+				if f["name"] in ["scaffold", "scissor lift", "welding bot", "drone dock", "skid", "bench"] and obb_overlap(sev_xf, sbox, f["xf"], f["box"]):
+					result["roll_hits"] = int(result["roll_hits"]) + 1
+		c += DTC
+	# The interlude must hand over exactly the stocked start-of-shift layout.
+	advance_to(SEQUENCE_DURATION + interlude_length() - 0.01, false)
+	var err := 0.0
+	for n: Node3D in rack_home:
+		err = maxf(err, n.transform.origin.distance_to((rack_home[n] as Transform3D).origin))
+	err = maxf(err, craft.transform.origin.distance_to(craft_init_xf.origin))
+	err = maxf(err, severed.transform.origin.distance_to(sev_init_xf.origin))
+	result["restock_error"] = err
+	advance_to(saved_age, saved_red)
+	return result
 
 func evaluate_motion_and_collisions() -> Dictionary:
 	# Comprehensive 5,040-frame (252.0s @ dt=0.05s) full-limb triangle-mesh & multi-robot collision study!
@@ -2809,20 +3291,26 @@ func evaluate_motion_and_collisions() -> Dictionary:
 	var max_planted_skate := 0.0
 	var skate_frames := 0
 	var max_arm_joint_speed := 0.0
+	var max_arm_joint_at := ""
 	var max_leg_joint_speed := 0.0
 	var max_yaw_rate := 0.0
 	var max_hand_reach_error := 0.0
 	var torso_hull_hits := 0
 	var min_shin_gap := INF
+	var min_part_head_gap := INF
+	var min_shin_at := ""
 	var prev_joints: Array[Vector3] = []
 	var prev_feet: Array[Vector3] = []
 	var prev2_feet_y := PackedFloat32Array([0.0, 0.0])
 	var prev_yaw := INF
 	const DT := 0.05
-	var total_steps := int(295.0 / DT)
+	var total_steps := int((295.0 + EXIT_DUR) / DT)
 	for i in total_steps:
-		var t_s := float(i) * DT
-		advance_to(t_s, false)
+		var t_s := -EXIT_DUR + float(i) * DT
+		if t_s < 0.0:
+			_advance_repair(t_s, false)
+		else:
+			advance_to(t_s, false)
 		var p := pelvis.position
 		if prev_pos.is_finite() and i > 0 and not robot_inside_station:
 			max_speed = maxf(max_speed, p.distance_to(prev_pos) / DT)
@@ -2833,7 +3321,7 @@ func evaluate_motion_and_collisions() -> Dictionary:
 			loc_visits[1] = true
 		if p.distance_to(Vector3(5.38, p.y, loc2_pos.z)) < 0.65:
 			loc_visits[2] = true
-		if p.distance_to(Vector3(-3.75, p.y, -10.85)) < 0.95:
+		if p.distance_to(Vector3(loc3_pos.x + 0.05, p.y, loc3_pos.z + 1.40)) < 0.95:
 			loc_visits[3] = true
 
 		if installed_patch.visible:
@@ -2904,8 +3392,9 @@ func evaluate_motion_and_collisions() -> Dictionary:
 				var js := joints[j_i].distance_to(prev_joints[j_i]) / DT
 				if j_i < 4:
 					max_leg_joint_speed = maxf(max_leg_joint_speed, js)
-				else:
-					max_arm_joint_speed = maxf(max_arm_joint_speed, js)
+				elif js > max_arm_joint_speed:
+					max_arm_joint_speed = js
+					max_arm_joint_at = "t=%.2f %s joint=%d" % [t_s, current_phase, j_i]
 		prev_joints = joints
 		if prev_yaw != INF:
 			max_yaw_rate = maxf(max_yaw_rate, absf(angle_difference(prev_yaw, pelvis.rotation.y)) / DT)
@@ -2930,9 +3419,17 @@ func evaluate_motion_and_collisions() -> Dictionary:
 		for h_i in 2:
 			var hand_n := arms[h_i]["hand"] as Node3D
 			max_hand_reach_error = maxf(max_hand_reach_error, (hand_n.position + hand_n.basis.z.normalized() * 0.088).distance_to(hand_targets[h_i]))
-		min_shin_gap = minf(min_shin_gap, _segment_gap(legs[0]["knee_pt"], legs[0]["ankle_pt"], legs[1]["knee_pt"], legs[1]["ankle_pt"]))
+		var gap_now := _segment_gap(legs[0]["knee_pt"], legs[0]["ankle_pt"], legs[1]["knee_pt"], legs[1]["ankle_pt"])
+		if gap_now < min_shin_gap:
+			min_shin_gap = gap_now
+			min_shin_at = "t=%.2f %s" % [t_s, current_phase]
 		var t_xf := pelvis.transform * torso.transform
 		var h_xf := t_xf * head.transform
+		for c_node: Node3D in carry_boxes:
+			if c_node.visible:
+				var hp := c_node.transform.affine_inverse() * (h_xf * Vector3(0.0, 0.14, -0.02))
+				var cb: AABB = carry_boxes[c_node]
+				min_part_head_gap = minf(min_part_head_gap, hp.distance_to(hp.clamp(cb.position, cb.end)))
 		for tseg: Array in [[pelvis.position, h_xf.origin], [h_xf.origin, h_xf * Vector3(0.0, 0.22, 0.0)], [t_xf * Vector3(-0.20, 0.30, 0.0), t_xf * Vector3(0.20, 0.30, 0.0)]]:
 			var ta := craft.transform.affine_inverse() * (tseg[0] as Vector3)
 			var tb := craft.transform.affine_inverse() * (tseg[1] as Vector3)
@@ -3060,10 +3557,13 @@ func evaluate_motion_and_collisions() -> Dictionary:
 		"max_planted_skate": max_planted_skate,
 		"skate_frames": skate_frames,
 		"max_arm_joint_speed": max_arm_joint_speed,
+		"max_arm_joint_at": max_arm_joint_at,
 		"max_leg_joint_speed": max_leg_joint_speed,
 		"max_yaw_rate": max_yaw_rate,
 		"max_hand_reach_error": max_hand_reach_error,
 		"torso_hull_hits": torso_hull_hits,
 		"min_shin_gap": min_shin_gap,
+		"min_part_head_gap": min_part_head_gap,
+		"min_shin_at": min_shin_at,
 	}
 
