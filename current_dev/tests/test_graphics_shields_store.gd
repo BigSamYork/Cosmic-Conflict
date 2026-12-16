@@ -409,7 +409,7 @@ func _run() -> void:
 	st.advance(2.4)
 	check(not is_equal_approx((st.bridge_cranes[0]["bridge"] as Node3D).position.z, crane_z0) and not is_equal_approx((st.bridge_cranes[0]["trolley"] as Node3D).position.x, trolley_x0),
 		"Overhead hangar bridge cranes and trolleys actively travel along the concourse")
-	check(st.repair_robots.size() == 8 and st.repair_drones.size() == 8 and st.humanoid_robot != null and not is_equal_approx((st.repair_robots[0]["root"] as Node3D).position.z, bot_z0) and not is_equal_approx((st.repair_robots[0]["turret"] as Node3D).rotation.y, bot_yaw0) and not (st.repair_drones[0]["node"] as Node3D).position.is_equal_approx(drone_pos0),
+	check(st.repair_robots.size() == 7 and st.repair_drones.size() == 7 and st.humanoid_robot != null and not is_equal_approx((st.repair_robots[0]["root"] as Node3D).position.z, bot_z0) and not is_equal_approx((st.repair_robots[0]["turret"] as Node3D).rotation.y, bot_yaw0) and not (st.repair_drones[0]["node"] as Node3D).position.is_equal_approx(drone_pos0),
 		"Eight tracked repair robots, eight hovering drones, and one humanoid robot actively fix damaged ships")
 	check(st.traffic_ships.size() == 4 and (st.traffic_ships[0]["node"] as Node3D).visible and not (st.traffic_ships[0]["node"] as Node3D).position.is_equal_approx(launch_pos0) and not (st.traffic_ships[1]["node"] as Node3D).position.is_equal_approx(dock_pos0),
 		"Other starships actively take off and dock along the hangar flight lanes")

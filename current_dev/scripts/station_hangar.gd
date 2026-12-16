@@ -47,6 +47,9 @@ var traffic_ships: Array[Dictionary] = []
 var humanoid_robot: Node3D
 var humanoid_arm: Node3D
 var humanoid_crew: HumanoidCrew
+# Stbd bay 3 (across from the humanoid pad, the farthest bay crane 1 can reach) holds the supply crate.
+var supply_slip: Node3D
+var supply_crate: SupplyCrate
 var crane_cam_mount: Node3D
 var player_berth_ship: Node3D
 var player_shadow: MeshInstance3D
@@ -209,6 +212,8 @@ func _ready() -> void:
 		mount.add_child(head)
 		gun_heads.append(head)
 	_build_bridge_cranes()
+	if humanoid_crew != null and supply_crate != null:
+		humanoid_crew.setup_resupply(self, supply_crate)
 	_build_floor_oil_pools()
 	_build_flight_traffic()
 	_build_berth_repair_crew()
@@ -350,6 +355,18 @@ func _stripped_hull(mesh: Mesh) -> MeshInstance3D:
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return plate
 
+func _build_supply_bay(slip: Node3D) -> void:
+	slip.name = "SupplyBay_Stbd_3"
+	supply_slip = slip
+	supply_crate = SupplyCrate.new()
+	supply_crate.build()
+	# Inboard half of the deck: every packed part stays inside crane 1's trolley reach (|x| <= 36.6m).
+	supply_crate.position = Vector3(31.0, 0.0, 29.6) - Vector3(slip.position.x, 0.0, slip.position.z)
+	slip.add_child(supply_crate)
+	StageArt.shadow(slip, supply_crate.position, Vector2(SupplyCrate.SIZE.x * 0.52, SupplyCrate.SIZE.z * 0.515), 0.74)
+	# Same bay lamp as the other slips (its fixture stands clear of the crate's footprint).
+	_add_point_light(slip.position + Vector3(4.2, 6.76, 12.9), Color("#ffce98"), 2.85, 36.0, true)
+
 func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	var hull_id: String = spec["hull"]
 	var cut_side := 1.0 if (idx % 2 == 0) else -1.0
@@ -360,6 +377,9 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	slip.name = "RepairBay_%s_%d" % ["Port" if side < 0 else "Stbd", idx]
 	slip.position = Vector3(side * bay_pos.x, bay_pos.y, bay_pos.z)
 	add_child(slip)
+	if side > 0.0 and idx == 3:
+		_build_supply_bay(slip)
+		return
 
 	# Clear the apron even under the banked low wing. Four adjustable jacks
 	# terminate on the skin, measured with the actual roll and yaw applied.
