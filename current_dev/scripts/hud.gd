@@ -19,6 +19,7 @@ signal hall_requested
 signal named_games_requested
 signal hangar_view_toggled(active: bool)
 signal hangar_camera_selected(preset: int)
+signal station_tab_requested(tab: String)
 
 const WHITE := Color("#e5f2f2")
 const Console := preload("res://scripts/flight_console_theme.gd")
@@ -66,6 +67,12 @@ var acid_warning: bool = false
 var autopilot: bool = false
 var transit_seconds: int = 0
 var menu: PanelContainer
+var station_nav: PanelContainer
+var station_status_label: Label
+var market_hull_label: Label
+var market_repair_label: Label
+var market_preview_node: MarketPreview
+var last_preview_damage_bucket: int = -1
 var preview_frames: Dictionary[String, Rect2] = {}
 var message: String = ""
 var message_until: float = 0.0
@@ -110,8 +117,14 @@ var displayed_combo: int = 1
 var displayed_secondary: String = ""
 var displayed_flares: int = -1
 
-func _menu_stack(width: float = 620.0, y: float = 180.0, x: float = 110.0, pad: int = 24, gap: int = 12) -> VBoxContainer:
+func _menu_stack(width: float = 620.0, y: float = 180.0, x: float = 110.0, pad: int = 24, gap: int = 12, keep_station_nav: bool = false) -> VBoxContainer:
 	queue_redraw()
+	if not keep_station_nav and station_nav != null:
+		station_nav.hide()
+		station_status_label = null
+	market_hull_label = null
+	market_repair_label = null
+	market_preview_node = null
 	menu.visible = true
 	for child in menu.get_children():
 		menu.remove_child(child)
@@ -131,18 +144,28 @@ func _menu_stack(width: float = 620.0, y: float = 180.0, x: float = 110.0, pad: 
 	margin.add_child(stack)
 	return stack
 
+func _fit_station_nav() -> void:
+	if station_nav != null and station_nav.visible:
+		station_nav.reset_size()
+		var hud_w := size.x if size.x > 0.0 else 1920.0
+		station_nav.position = Vector2(maxf(856.0, hud_w - station_nav.size.x - 24.0), 14.0)
+
 func _fit_menu() -> void:
 	if menu.visible:
 		menu.reset_size()
 		if mode == "market" and station_tab == "hangar":
-			menu.position.x = maxf(44.0, size.x - menu.size.x - 24.0)
+			var hud_w := size.x if size.x > 0.0 else 1920.0
+			menu.position.x = maxf(856.0, hud_w - menu.size.x - 24.0)
 		queue_redraw()
+	_fit_station_nav()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resized.connect(func() -> void:
 		if mode == "market" and station_tab == "hangar" and menu != null:
-			menu.position.x = maxf(44.0, size.x - menu.size.x - 24.0)
+			var hud_w := size.x if size.x > 0.0 else 1920.0
+			menu.position.x = maxf(856.0, hud_w - menu.size.x - 24.0)
+		_fit_station_nav()
 		queue_redraw())
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	font = ThemeDB.fallback_font
@@ -155,6 +178,12 @@ func _ready() -> void:
 	menu.z_index = 20
 	menu.minimum_size_changed.connect(_fit_menu, CONNECT_DEFERRED)
 	add_child(menu)
+	station_nav = PanelContainer.new()
+	station_nav.name = "StationUpperRightNav"
+	station_nav.z_index = 25
+	station_nav.hide()
+	station_nav.minimum_size_changed.connect(_fit_station_nav, CONNECT_DEFERRED)
+	add_child(station_nav)
 	impact_reflection.name = "CanopyImpact"
 	impact_reflection.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	impact_reflection.show_behind_parent = true
@@ -286,6 +315,9 @@ func scan_flight_deck(pilot: Camera3D, targets: Array[RangeTarget], missiles: Ar
 func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 	mode = next_mode
 	settings = current_settings
+	if station_nav != null:
+		station_nav.hide()
+		station_status_label = null
 	menu.visible = mode != "flight"
 	if not menu.visible:
 		return
@@ -460,56 +492,132 @@ func _card_panel(bg: Color, border: Color, left_accent: int = 3, pad_h: int = 10
 	card.add_theme_stylebox_override("panel", style)
 	return card
 
+func _station_status_text(state: CampaignState) -> String:
+	if state == null:
+		return "0 CR"
+	if state.ship.is_empty() or state.hull_capacity() <= 0.0:
+		return "%d CR · POD" % state.credits
+	var pct := roundi(clampf(100.0 * state.hull / state.hull_capacity(), 0.0, 100.0))
+	return "%d CR · %d%%" % [state.credits, pct]
+
 func _station_key(row: HBoxContainer, caption: String, active: bool, action: Callable) -> Button:
 	var key := _add_button(row, caption, action)
-	key.add_theme_font_size_override("font_size", 16)
+	key.add_theme_font_size_override("font_size", 13)
 	key.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	key.custom_minimum_size.y = 44
+	key.custom_minimum_size.y = 36
 	if active:
 		key.theme_type_variation = &"SelectedKey"
 	return key
 
+func _trigger_station_tab(tab: String, state: CampaignState) -> void:
+	if station_tab_requested.get_connections().size() > 0:
+		station_tab_requested.emit(tab)
+		return
+	# Standalone HUD fallback for isolated layout tests (e.g. test_console_layout.gd)
+	match tab:
+		"market":
+			hangar_view_toggled.emit(false)
+			show_market(state)
+		"stats":
+			hangar_view_toggled.emit(false)
+			show_station_stats(state)
+		"hangar":
+			show_station_hangar(state, hangar_cam_index)
+			hangar_view_toggled.emit(true)
+		"sector":
+			hangar_view_toggled.emit(false)
+			depart_requested.emit()
+		"saves":
+			hangar_view_toggled.emit(false)
+			named_games_requested.emit()
+		"settings":
+			hangar_view_toggled.emit(false)
+			show_station_settings(state, settings)
+		"hall":
+			hangar_view_toggled.emit(false)
+			hall_requested.emit()
+		"title":
+			hangar_view_toggled.emit(false)
+			title_requested.emit()
+
 func _station_tabs(nav: HBoxContainer, state: CampaignState) -> void:
-	_station_key(nav, "ASTRA MARKET", station_tab == "market", func() -> void:
-		hangar_view_toggled.emit(false)
-		show_market(state))
-	_station_key(nav, "STATS", station_tab == "stats", func() -> void:
-		hangar_view_toggled.emit(false)
-		show_station_stats(state))
-	_station_key(nav, "HANGAR", station_tab == "hangar", func() -> void:
-		show_station_hangar(state, hangar_cam_index)
-		hangar_view_toggled.emit(true))
-	_station_key(nav, "SECTOR MAP / DEPART", false, func() -> void:
-		hangar_view_toggled.emit(false)
-		depart_requested.emit())
-	_station_key(nav, "SAVE / LOAD", false, func() -> void:
-		hangar_view_toggled.emit(false)
-		named_games_requested.emit())
-	_station_key(nav, "TITLE", false, func() -> void:
-		hangar_view_toggled.emit(false)
-		title_requested.emit())
+	_station_key(nav, "ASTRA MARKET", station_tab == "market", func() -> void: _trigger_station_tab("market", state))
+	_station_key(nav, "STATS", station_tab == "stats", func() -> void: _trigger_station_tab("stats", state))
+	_station_key(nav, "HANGAR", station_tab == "hangar", func() -> void: _trigger_station_tab("hangar", state))
+	_station_key(nav, "SECTOR MAP", station_tab == "sector", func() -> void: _trigger_station_tab("sector", state))
+	_station_key(nav, "SAVE / LOAD", station_tab == "saves", func() -> void: _trigger_station_tab("saves", state))
+	_station_key(nav, "SETTINGS", station_tab == "settings", func() -> void: _trigger_station_tab("settings", state))
+	_station_key(nav, "HALL OF FAME", station_tab == "hall", func() -> void: _trigger_station_tab("hall", state))
+	_station_key(nav, "TITLE", false, func() -> void: _trigger_station_tab("title", state))
+
+func _show_persistent_station_nav(state: CampaignState) -> void:
+	if state == null or station_nav == null:
+		return
+	for child in station_nav.get_children():
+		station_nav.remove_child(child)
+		child.queue_free()
+	station_nav.visible = true
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 10)
+	margin.add_theme_constant_override("margin_right", 10)
+	margin.add_theme_constant_override("margin_top", 8)
+	margin.add_theme_constant_override("margin_bottom", 8)
+	station_nav.add_child(margin)
+	var nav := _row(margin, 5)
+	var badge := _card_panel(Console.INSET, AMBER if (not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1) else Console.LINE, 2, 10, 4)
+	nav.add_child(badge)
+	station_status_label = _add_label(badge, _station_status_text(state), 14, CYAN if (not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1) else AMBER)
+	station_status_label.add_theme_font_override("font", heading_font)
+	station_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	station_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_station_tabs(nav, state)
+	_fit_station_nav.call_deferred()
+
+func refresh_live_hull(state: CampaignState, repairing: bool) -> void:
+	if state == null:
+		return
+	if is_instance_valid(station_status_label):
+		station_status_label.text = _station_status_text(state)
+		station_status_label.add_theme_color_override("font_color", CYAN if repairing else AMBER)
+	if is_instance_valid(market_hull_label) and not state.ship.is_empty():
+		market_hull_label.text = "%d / %d" % [roundi(state.hull), roundi(state.hull_capacity())]
+	if is_instance_valid(market_repair_label) and not state.ship.is_empty():
+		var pct := roundi(clampf(100.0 * state.hull / maxf(1.0, state.hull_capacity()), 0.0, 100.0))
+		market_repair_label.text = ("HANGAR ROBOTS REPAIRING HULL — %d%%" % pct) if repairing else "HULL INTEGRITY 100%"
+		market_repair_label.add_theme_color_override("font_color", CYAN if repairing else Color("#9bd5bd"))
+	if is_instance_valid(market_preview_node) and not state.ship.is_empty() and state.hull_capacity() > 0.0:
+		var dmg := clampf(1.0 - state.hull / state.hull_capacity(), 0.0, 1.0)
+		var bucket := roundi(dmg * 20.0)
+		if bucket != last_preview_damage_bucket:
+			last_preview_damage_bucket = bucket
+			for c in market_preview_node.get_children():
+				market_preview_node.remove_child(c)
+				c.queue_free()
+			market_preview_node.exhibit(state.ship, state.primary_level, preview_frames, dmg)
 
 func _build_station_header(stack: VBoxContainer, state: CampaignState, error: String = "") -> void:
-	var top := _row(stack, 20)
+	var top := _row(stack, 18)
 	var title := "Astra Market" if station_tab == "market" else "Pilot statistics"
-	_add_label(top, title, 27, WHITE).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_add_label(top, title, 26, WHITE).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var location := _add_label(top, "%s    /    TOUR %d    /    %d OF %d WORLDS" % [
 		SectorCatalog.name_for(state.sector).to_upper(), state.tour,
 		state.cleared_sectors.size(), state.required_sectors.size()], 16, CYAN)
 	location.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	location.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var wallet := _card_panel(Console.INSET, Console.LINE, 1, 16, 5)
-	wallet.custom_minimum_size.x = 182
+	if not state.ship.is_empty() and state.hull_capacity() > 0.0:
+		var repairing := state.hull < state.hull_capacity() - 0.1
+		var pct := roundi(clampf(100.0 * state.hull / state.hull_capacity(), 0.0, 100.0))
+		market_repair_label = _add_label(top, ("HANGAR ROBOTS REPAIRING HULL — %d%%" % pct) if repairing else "HULL INTEGRITY 100%", 15, CYAN if repairing else Color("#9bd5bd"))
+		market_repair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var wallet := _card_panel(Console.INSET, Console.LINE, 1, 14, 4)
+	wallet.custom_minimum_size.x = 160
 	top.add_child(wallet)
-	var balance := _add_label(wallet, "%d CR" % state.credits, 23, AMBER)
+	var balance := _add_label(wallet, "%d CR" % state.credits, 21, AMBER)
 	balance.add_theme_font_override("font", heading_font)
 	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	balance.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var nav := _row(top, 7)
-	nav.custom_minimum_size.x = 840
-	_station_tabs(nav, state)
 
-	var arrival := _row(stack, 18)
+	var arrival := _row(stack, 16)
 	var status := "DOCKED AT ASTRA"
 	if state.last_result == "completed":
 		status = SectorCatalog.name_for(state.sector).to_upper() + " COMPLETE"
@@ -520,13 +628,13 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 		status += "    ·    FIRST RESCUE / +%d CR" % credit
 	if state.assisted:
 		status += "    ·    DEVELOPER-ASSISTED"
-	_add_label(arrival, status, 16, AMBER)
-	var note := "Astra repairs hull and shields for free. Upgrades transfer between ships. Parked ships stay safe on ejection."
+	_add_label(arrival, status, 15, AMBER)
+	var note := "Hangar repair robots restore damaged hulls automatically upon landing. Upgrades transfer across ships."
 	if not error.is_empty():
 		note = error
 	elif state.last_result == "completed":
 		note = "LARK    /    " + SectorCatalog.home_report(state.sector, state.home_manifest, state.vespera_boarding, state.xylo_reeds)
-	var report := _add_label(arrival, note, 16, MUTED if error.is_empty() else Color("#ffac8f"))
+	var report := _add_label(arrival, note, 15, MUTED if error.is_empty() else Color("#ffac8f"))
 	report.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var rule := ColorRect.new()
@@ -557,15 +665,20 @@ func _market_loadout(parent: HBoxContainer, state: CampaignState) -> void:
 		_add_label(head, "HANDLING    %d%%" % roundi(float(spec.response) * 100.0), 15, CYAN).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var preview := MarketPreview.new()
 		catalog.add_child(preview)
-		preview.exhibit(state.ship, state.primary_level, preview_frames)
+		var dmg_frac := clampf(1.0 - state.hull / maxf(1.0, state.hull_capacity()), 0.0, 1.0)
+		last_preview_damage_bucket = roundi(dmg_frac * 20.0)
+		preview.exhibit(state.ship, state.primary_level, preview_frames, dmg_frac)
+		market_preview_node = preview
 		var gauges := _command_grid(catalog, 4)
 		gauges.add_theme_constant_override("v_separation", 3)
-		for metric: Array in [["Hull", state.hull, state.hull_capacity()], ["Shield", state.shields, state.shield_capacity()],
+		for metric: Array in [["Hull", roundi(state.hull), roundi(state.hull_capacity())], ["Shield", roundi(state.shields), roundi(state.shield_capacity())],
 				["Ordnance", state.ammo, spec.ammo], ["Flares", state.flares, CampaignState.FLARE_CAPACITY if state.countermeasures else 0]]:
 			_add_label(gauges, metric[0], 16, MUTED)
 			var level := _add_label(gauges, "%d / %d" % [metric[1], metric[2]], 16, WHITE)
 			level.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if metric[0] == "Hull":
+				market_hull_label = level
 	var secondary := _inset(column, 5, 9)
 	_add_secondary_selector(secondary, state, true)
 	var stock := _inset(column, 6, 10)
@@ -615,7 +728,8 @@ func show_market(state: CampaignState, error: String = "") -> void:
 	campaign = state
 	station_tab = "market"
 	mode = "market"
-	var stack := _menu_stack(1832, 138, 44, 16, 8)
+	_show_persistent_station_nav(state)
+	var stack := _menu_stack(1832, 84, 44, 16, 10, true)
 	_build_station_header(stack, state, error)
 	var body := _row(stack, 14)
 	_market_loadout(body, state)
@@ -885,7 +999,8 @@ func show_station_stats(state: CampaignState) -> void:
 	campaign = state
 	station_tab = "stats"
 	mode = "market"
-	var stack := _menu_stack(1832, 138, 44, 16, 8)
+	_show_persistent_station_nav(state)
+	var stack := _menu_stack(1832, 84, 44, 16, 10, true)
 	_build_station_header(stack, state)
 	var tour := state.tour_totals()
 	var columns := _row(stack, 12)
@@ -907,25 +1022,41 @@ func show_station_stats(state: CampaignState) -> void:
 	if not state.damage_history_complete:
 		_add_label(summary, "Career hull damage counts tracked flights only.", 15, MUTED)
 
+func show_station_settings(state: CampaignState, current_settings: Dictionary) -> void:
+	campaign = state
+	settings = current_settings
+	station_tab = "settings"
+	mode = "market"
+	_show_persistent_station_nav(state)
+	var stack := _menu_stack(920, 104, 84, 24, 12, true)
+	_add_label(stack, "ASTRA STATION    /    SHIP & DISPLAY SYSTEMS", 15, CYAN)
+	_add_label(stack, "Station & flight settings", 32, WHITE)
+	_add_settings(stack)
+	_control_reference(stack)
+
 func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	campaign = state
 	station_tab = "hangar"
 	hangar_cam_index = cam_index
 	mode = "market"
+	if station_nav != null:
+		station_nav.hide()
 	var hud_w := size.x if size.x > 0.0 else 1920.0
-	var width := 1024.0
-	var stack := _menu_stack(width, 22, maxf(44.0, hud_w - width - 24.0), 10, 9)
+	var width := 960.0
+	var stack := _menu_stack(width, 14, maxf(856.0, hud_w - width - 24.0), 10, 7)
 	stack.name = "HangarUpperRightNav"
-	var nav := _row(stack, 7)
-	var balance := _add_label(nav, "%d CR" % state.credits, 18, AMBER)
-	balance.custom_minimum_size.x = 138
-	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	balance.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var nav := _row(stack, 5)
+	var badge := _card_panel(Console.INSET, AMBER if (not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1) else Console.LINE, 2, 10, 4)
+	nav.add_child(badge)
+	station_status_label = _add_label(badge, _station_status_text(state), 14, CYAN if (not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1) else AMBER)
+	station_status_label.add_theme_font_override("font", heading_font)
+	station_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	station_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_station_tabs(nav, state)
 
-	var cameras := _row(stack, 7)
-	var label := _add_label(cameras, "DECK CAMERA", 16, WHITE)
-	label.custom_minimum_size.x = 138
+	var cameras := _row(stack, 6)
+	var label := _add_label(cameras, "DECK CAMERA", 14, CYAN)
+	label.custom_minimum_size.x = 118
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var names := ["[1] OVERVIEW", "[2] CRANE LOAD CAM", "[3] FLIGHT TRAFFIC", "[4] MY SHIP"]
@@ -934,10 +1065,16 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 		_station_key(cameras, names[i], cam_index == i, func() -> void:
 			show_station_hangar(state, preset)
 			hangar_camera_selected.emit(preset))
+	var hint := _add_label(cameras, "· Drag / WASD Pan · Wheel Zoom", 13, MUTED)
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
-func show_named_games(names: PackedStringArray, can_save: bool, status: String, save: Callable, load_slot: Callable, back: Callable) -> void:
+func show_named_games(names: PackedStringArray, can_save: bool, status: String, save: Callable, load_slot: Callable, back: Callable, docked_state: CampaignState = null) -> void:
 	mode = "named_games"
-	var stack := _menu_stack(896, 158, 84, 24, 16)
+	if docked_state != null:
+		campaign = docked_state
+		station_tab = "saves"
+		_show_persistent_station_nav(docked_state)
+	var stack := _menu_stack(896, 112 if docked_state != null else 158, 84, 24, 16, docked_state != null)
 	_add_label(stack, "Named games", 34, WHITE)
 	if not status.is_empty():
 		_add_label(stack, status, 18, AMBER).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -968,7 +1105,11 @@ func show_named_games(names: PackedStringArray, can_save: bool, status: String, 
 
 func show_sector_map(state: CampaignState = null) -> void:
 	mode = "sector"
-	var stack := _menu_stack(1700, 151, 110, 26, 18)
+	if state != null:
+		campaign = state
+		station_tab = "sector"
+		_show_persistent_station_nav(state)
+	var stack := _menu_stack(1700, 92 if state != null else 151, 110, 24, 16, state != null)
 	var head := _row(stack, 24)
 	_add_label(head, "Sector navigation", 34, WHITE)
 	var brief := _add_label(head, "Lark has the distress traffic. Choose the next convoy to reach.", 20, MUTED)
@@ -1132,9 +1273,13 @@ func _hall_row(rows: VBoxContainer, entry: Dictionary, go_back: Callable) -> voi
 	_record_fields(detail, values, false)
 	key.tooltip_text = "%s    /    %s" % [heading, "    /    ".join(values)]
 
-func show_hall_of_fame(records: Array[Dictionary], assisted: bool, back: Callable, toggle: Callable) -> void:
+func show_hall_of_fame(records: Array[Dictionary], assisted: bool, back: Callable, toggle: Callable, docked_state: CampaignState = null) -> void:
 	mode = "hall_of_fame"
-	var stack := _menu_stack(1500, 148, 210, 26, 15)
+	if docked_state != null:
+		campaign = docked_state
+		station_tab = "hall"
+		_show_persistent_station_nav(docked_state)
+	var stack := _menu_stack(1500, 94 if docked_state != null else 148, 210, 26, 15, docked_state != null)
 	var top := _row(stack, 25)
 	_add_label(top, "Hall of Fame", 36, WHITE)
 	var category := _add_label(top, "DEVELOPER-ASSISTED" if assisted else "UNASSISTED", 17, AMBER if assisted else CYAN)

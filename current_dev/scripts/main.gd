@@ -298,6 +298,7 @@ func _ready() -> void:
 	hud.secondary_selected.connect(_select_secondary)
 	hud.hangar_view_toggled.connect(_on_hangar_view_toggled)
 	hud.hangar_camera_selected.connect(_select_hangar_camera)
+	hud.station_tab_requested.connect(_on_station_tab_requested)
 	hud.depart_requested.connect(func() -> void: _open_sector_map(false))
 	hud.sector_selected.connect(_choose_sector)
 	hud.sector_cancelled.connect(func() -> void:
@@ -2632,9 +2633,10 @@ func _process(delta: float) -> void:
 			_show_market()
 	if mode == Mode.TITLE:
 		display_ship.rotate_object_local(Vector3.UP, delta * 0.13)
-	elif mode == Mode.MARKET and station is StationHangar:
+	elif (mode == Mode.MARKET or (mode == Mode.NAMED_GAMES and named_games_origin == Mode.MARKET)) and station is StationHangar:
 		station.advance(delta)
-		if hangar_observation:
+		_advance_docked_repairs(delta)
+		if mode == Mode.MARKET and hangar_observation:
 			var pan_x: float = Input.get_axis("strafe_left", "strafe_right") + Input.get_axis("ui_left", "ui_right")
 			var pan_y: float = Input.get_axis("strafe_down", "strafe_up") + Input.get_axis("ui_down", "ui_up")
 			if absf(pan_x) > 0.01 or absf(pan_y) > 0.01:
@@ -3262,7 +3264,8 @@ func _open_named_games() -> void:
 	_named_games_menu()
 
 func _named_games_menu(status: String = "") -> void:
-	hud.show_named_games(store.slot_names(), is_campaign, status, _save_named_game, _request_named_load, _close_named_games)
+	var docked_state: CampaignState = campaign if (is_campaign and named_games_origin == Mode.MARKET) else null
+	hud.show_named_games(store.slot_names(), is_campaign, status, _save_named_game, _request_named_load, _close_named_games, docked_state)
 
 func _close_named_games() -> void:
 	mode = named_games_origin
@@ -3903,7 +3906,7 @@ func _prepare_station(preserve_belt: bool = false) -> void:
 
 func _complete_docking() -> void:
 	var next: CampaignState = _snapshot()
-	next.dock(true)
+	next.dock(true, automation.is_empty(), flight.hull)
 	if not _save_campaign(next, _complete_docking):
 		return
 	docked = true
@@ -4028,6 +4031,9 @@ func _show_market(error: String = "") -> void:
 		docked = true
 	if station is StationHangar:
 		station.set_docked_view(true, campaign.ship, campaign.primary_level)
+		var max_h := campaign.hull_capacity()
+		var dmg_f := 0.0 if (campaign.ship.is_empty() or max_h <= 0.0) else clampf(1.0 - campaign.hull / max_h, 0.0, 1.0)
+		(station as StationHangar).set_player_hull_damage(dmg_f)
 	camera.far = maxf(VectorArt.VIEW_DISTANCE, 750.0)
 	if phase_log.is_empty() or phase_log[-1] != "market":
 		phase_log.append("market")
@@ -4048,11 +4054,88 @@ func _show_market(error: String = "") -> void:
 	elif hud.station_tab == "stats" and error.is_empty():
 		_on_hangar_view_toggled(false)
 		hud.show_station_stats(campaign)
+	elif hud.station_tab == "settings" and error.is_empty():
+		_on_hangar_view_toggled(false)
+		hud.show_station_settings(campaign, settings)
+	elif hud.station_tab == "sector" and error.is_empty() and not campaign.ship.is_empty():
+		_on_hangar_view_toggled(false)
+		_open_sector_map(false)
+	elif hud.station_tab == "hall" and error.is_empty():
+		_on_hangar_view_toggled(false)
+		_show_hall_of_fame(false)
 	else:
 		_on_hangar_view_toggled(false)
 		hud.show_market(campaign, error)
 		if not error.is_empty():
 			SynthAudio.play_ui(get_tree(), "ui_denied")
+
+func _on_station_tab_requested(tab: String) -> void:
+	if not is_campaign or campaign == null:
+		return
+	if mode == Mode.NAMED_GAMES:
+		mode = Mode.MARKET
+	match tab:
+		"market":
+			hud.station_tab = "market"
+			_on_hangar_view_toggled(false)
+			hud.show_market(campaign)
+		"stats":
+			hud.station_tab = "stats"
+			_on_hangar_view_toggled(false)
+			hud.show_station_stats(campaign)
+		"hangar":
+			hud.station_tab = "hangar"
+			hud.show_station_hangar(campaign, hangar_cam_preset)
+			_on_hangar_view_toggled(true)
+		"sector":
+			_on_hangar_view_toggled(false)
+			_open_sector_map(false)
+		"saves":
+			_on_hangar_view_toggled(false)
+			_open_named_games()
+		"settings":
+			hud.station_tab = "settings"
+			_on_hangar_view_toggled(false)
+			hud.show_station_settings(campaign, settings)
+		"hall":
+			hud.station_tab = "hall"
+			_on_hangar_view_toggled(false)
+			_show_hall_of_fame(false)
+		"title":
+			_on_hangar_view_toggled(false)
+			show_title()
+
+func _advance_docked_repairs(delta: float) -> void:
+	if not is_campaign or campaign == null or campaign.ship.is_empty() or not (station is StationHangar):
+		return
+	var bay := station as StationHangar
+	var max_h := campaign.hull_capacity()
+	if max_h <= 0.0:
+		bay.set_player_hull_damage(0.0)
+		return
+	if campaign.hull >= max_h:
+		if bay.player_damage_fraction > 0.0:
+			bay.set_player_hull_damage(0.0)
+		return
+	bay.set_player_hull_damage(clampf(1.0 - campaign.hull / max_h, 0.0, 1.0))
+	if delta <= 0.0 or not bay.is_berth_repair_welding():
+		return
+	var rate := maxf(6.5, max_h * 0.085)
+	campaign.hull = minf(max_h, campaign.hull + rate * delta)
+	flight.max_hull = max_h
+	flight.hull = campaign.hull
+	var remaining_dmg := clampf(1.0 - campaign.hull / max_h, 0.0, 1.0)
+	bay.set_player_hull_damage(remaining_dmg)
+	var still_repairing := campaign.hull < max_h - 0.01
+	hud.refresh_live_hull(campaign, still_repairing)
+	if not still_repairing:
+		campaign.hull = max_h
+		flight.hull = max_h
+		bay.set_player_hull_damage(0.0)
+		hud.refresh_live_hull(campaign, false)
+		if store != null:
+			store.save_game(campaign)
+		hud.show_message("HANGAR REPAIRS COMPLETE / HULL AT 100%")
 
 func _show_campaign_result() -> void:
 	mode = Mode.CAMPAIGN_COMPLETE
@@ -4149,13 +4232,14 @@ func _begin_next_tour() -> void:
 		hud.show_message("TOUR %d READY / CHOOSE A SECTOR WHEN EQUIPPED" % campaign.tour)
 
 func _show_hall_of_fame(assisted_records: bool = false) -> void:
-	var back: Callable = _show_campaign_result if is_campaign and not campaign.tour_result.is_empty() else show_title
+	var from_docked := is_campaign and campaign != null and campaign.tour_result.is_empty() and mode in [Mode.MARKET, Mode.NAMED_GAMES]
+	var back: Callable = _show_market.bind("") if from_docked else (_show_campaign_result if is_campaign and not campaign.tour_result.is_empty() else show_title)
 	var hall: HallOfFameStore = _hall_store()
 	if hall.load_records() != OK:
 		push_error(hall.message)
 		hud.show_notice("HALL OF FAME NEEDS ATTENTION", hall.message + "\nExisting records have not been changed.", [{"label": "BACK", "action": back}])
 		return
-	hud.show_hall_of_fame(hall.ranked(assisted_records), assisted_records, back, _show_hall_of_fame.bind(not assisted_records))
+	hud.show_hall_of_fame(hall.ranked(assisted_records), assisted_records, back, _show_hall_of_fame.bind(not assisted_records), campaign if from_docked else null)
 
 func _market_purchase(item: String) -> void:
 	var next: CampaignState = campaign.copy()

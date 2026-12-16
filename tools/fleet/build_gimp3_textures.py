@@ -523,6 +523,39 @@ def build_high_ship_detail_map():
     save_rgba_via_gimp(RUNTIME_TEX / "hull_high_detail.png", size, size, source["packed"]())
 
 
+def build_repair_weld_mask():
+    """Author 512x512 seamless progressive ship battle-damage & plasma-weld healing mask in GIMP 3.2.8.
+
+    Channels:
+      R: Multi-scale cellular repair threshold (0..255) so scorched plates & craters heal patch-by-patch as hull % rises
+      G: Fine turbulent arc-weld bead & heat-affected zone noise along the active repair front
+      B: Directional grinding / fresh bare-titanium buffing streaks left behind the weld pass
+      A: Macro plate priority mask
+    """
+    w, h = 512, 512
+    macro = solid_noise_gray(w, h, 9601, 5, 3.5, 3.5, turbulent=False, tileable=True)
+    cells = solid_noise_gray(w, h, 9602, 8, 9.0, 9.0, turbulent=True, tileable=True)
+    bead = solid_noise_gray(w, h, 9603, 10, 16.0, 16.0, turbulent=True, tileable=True)
+
+    img_buff = Gimp.Image.new(w, h, Gimp.ImageBaseType.RGB)
+    lay_buff = Gimp.Layer.new(img_buff, "buff", w, h, Gimp.ImageType.RGBA_IMAGE, 100.0, Gimp.LayerMode.NORMAL)
+    img_buff.insert_layer(lay_buff, None, 0)
+    apply_gegl(lay_buff, "gegl:noise-solid", tileable=True, turbulent=True, seed=9604, detail=7, x_size=14.0, y_size=6.0)
+    apply_gegl(lay_buff, "gegl:motion-blur-linear", length=24.0, angle=35.0)
+    buff = bytearray(lay_buff.get_buffer().get(Gegl.Rectangle.new(0, 0, w, h), 1.0, "Y' u8", Gegl.AbyssPolicy.LOOP))
+    img_buff.delete()
+
+    rgba = bytearray(w * h * 4)
+    for i in range(w * h):
+        thresh = int(min(255, max(0, macro[i] * 0.62 + cells[i] * 0.38)))
+        j = i * 4
+        rgba[j] = thresh
+        rgba[j + 1] = bead[i]
+        rgba[j + 2] = buff[i]
+        rgba[j + 3] = max(2, macro[i])
+    save_rgba_via_gimp(RUNTIME_TEX / "hull_repair_weld_mask.png", w, h, bytes(rgba))
+
+
 if not (WORK_TEX / "cockpit_grime.png").exists():
     build_cockpit_base_maps()
 if not (RUNTIME_TEX / "hull_blaster_scars.png").exists():
@@ -531,5 +564,7 @@ if not (RUNTIME_TEX / "hangar_oil_pool.png").exists():
     build_oil_and_completion_maps()
 if not (RUNTIME_TEX / "intro_orbit_panorama.png").exists():
     build_intro_photoreal_maps()
-build_high_ship_detail_map()
+if not (RUNTIME_TEX / "hull_high_detail.png").exists():
+    build_high_ship_detail_map()
+build_repair_weld_mask()
 print("ALL GIMP 3.2.8 TEXTURES GENERATED SUCCESSFULLY!")

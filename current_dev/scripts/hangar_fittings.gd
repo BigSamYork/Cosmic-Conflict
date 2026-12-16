@@ -89,6 +89,42 @@ static func scaffold() -> IndustrialArt:
 		kit.rod(Vector3(-1.22, y, -2.7), Vector3(1.22, y, -2.7), 0.047, PAINT)
 	return kit
 
+static func humanoid_scaffold() -> IndustrialArt:
+	# Open-top single-stage service scaffold (deck top y = 2.435m) with an unobstructed
+	# +Z ladder hatch (x in [-0.52, +0.52]) and a cantilevered -X ship-boarding bay (z in [+0.25, +1.95]).
+	var kit := IndustrialArt.new()
+	var y_deck := 2.35
+	kit.box(Vector3(0, y_deck, 0), Vector3(2.85, 0.17, 5.9), Color("#536570"), 0.04)
+	# Cantilevered ship-side boarding gangway at z in [+0.35, +1.85], x in [-1.88, -1.35]
+	kit.box(Vector3(-1.60, y_deck, 1.10), Vector3(0.56, 0.15, 1.50), PAINT, 0.03)
+	for x: float in [-1.22, 1.22]:
+		for z: float in [-2.68, 0.0, 2.68]:
+			kit.box(Vector3(x, 0.05, z), Vector3(0.40, 0.10, 0.36), DARK)
+			kit.rod(Vector3(x, 0, z), Vector3(x, 3.55, z), 0.075, SILVER)
+			kit.box(Vector3(x, y_deck, z), Vector3(0.24, 0.33, 0.24), PAINT, 0.04)
+		for dy: float in [0.15, 0.63, 1.08]:
+			if x > 0.0:
+				kit.rail(Vector3(x, y_deck + dy, -2.7), Vector3(x, y_deck + dy, 2.7), Vector2(0.07, 0.10), YELLOW)
+			else:
+				# Leave clean boarding gate open at z in [+0.25, +1.95] facing the ship!
+				kit.rail(Vector3(x, y_deck + dy, -2.7), Vector3(x, y_deck + dy, 0.20), Vector2(0.07, 0.10), YELLOW)
+				kit.rail(Vector3(x, y_deck + dy, 2.00), Vector3(x, y_deck + dy, 2.70), Vector2(0.07, 0.10), YELLOW)
+		kit.rod(Vector3(x, y_deck, 2.7), Vector3(x, 0.0, -2.7), 0.048, IRON)
+		kit.rod(Vector3(x, y_deck, -2.7), Vector3(x, 0.0, 2.7), 0.048, IRON)
+	# Front (-Z) safety rails + rear (+Z) safety rails flanking the central ladder gate
+	for y: float in [2.92, 3.45]:
+		kit.rod(Vector3(-1.22, y, -2.7), Vector3(1.22, y, -2.7), 0.047, PAINT)
+		kit.rod(Vector3(-1.22, y, 2.7), Vector3(-0.52, y, 2.7), 0.047, PAINT)
+		kit.rod(Vector3(0.52, y, 2.7), Vector3(1.22, y, 2.7), 0.047, PAINT)
+	# 8-rung access ladder at z = +2.96 with tall top grab-rails up to y = 3.55m
+	for x: float in [-0.45, 0.45]:
+		kit.rod(Vector3(x, 0, 2.96), Vector3(x, 3.55, 2.96), 0.056, IRON)
+		kit.rod(Vector3(x, 3.55, 2.96), Vector3(x, 3.55, 2.70), 0.052, YELLOW)
+	for i in range(8):
+		var ry := 0.305 * float(i + 1)
+		kit.rod(Vector3(-0.46, ry, 2.96), Vector3(0.46, ry, 2.96), 0.043, SILVER)
+	return kit
+
 static func dolly() -> IndustrialArt:
 	var cart := IndustrialArt.new()
 	for x: float in [-1.75, 1.75]:

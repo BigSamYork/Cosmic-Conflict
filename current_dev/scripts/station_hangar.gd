@@ -17,6 +17,7 @@ const DROP_RADIUS := 0.06
 const DROP_STRETCH := 1.45
 const DROP_RELEASE := DROP_RADIUS * DROP_STRETCH - 0.007
 const PLUME_SHADER := preload("res://shaders/engine_plume.gdshader")
+const MACH_PLUME_SHADER := preload("res://shaders/mach_plume.gdshader")
 const OIL_TEX := preload("res://assets/textures/hangar_oil_pool.png")
 # Top surfaces of the service platforms in astra_terminal.glb.
 const REPAIR_SLIPS := [
@@ -45,6 +46,7 @@ var repair_drones: Array[Dictionary] = []
 var traffic_ships: Array[Dictionary] = []
 var humanoid_robot: Node3D
 var humanoid_arm: Node3D
+var humanoid_crew: HumanoidCrew
 var crane_cam_mount: Node3D
 var player_berth_ship: Node3D
 var player_shadow: MeshInstance3D
@@ -52,6 +54,12 @@ var berth_light: SpotLight3D
 var bay_clean: ShaderMaterial
 var bay_worn: ShaderMaterial
 var bay_pilot: ShaderMaterial
+var bay_pilot_equip: ShaderMaterial
+var player_scar_material: ShaderMaterial
+var player_damage_fraction: float = 0.0
+var berth_repair_progress: float = 0.0
+var berth_repair_bots: Array[Dictionary] = []
+var berth_repair_drone: Dictionary = {}
 var player_berth_key: String = ""
 var player_berth_half_extents := Vector3.ZERO
 var docked_view_active: bool = false
@@ -71,6 +79,7 @@ static func berth_finish(clean: bool) -> ShaderMaterial:
 	finish.set_shader_parameter("hull_grime_tex", FleetArt.HULL_GRIME)
 	finish.set_shader_parameter("hull_scars_tex", FleetArt.HULL_SCARS)
 	finish.set_shader_parameter("hull_detail_tex", FleetArt.HULL_HIGH_DETAIL)
+	finish.set_shader_parameter("hull_repair_mask_tex", FleetArt.HULL_REPAIR_MASK)
 	return finish
 
 func _notification(what: int) -> void:
@@ -82,11 +91,17 @@ func _update_reflections() -> void:
 	bay_clean.set_shader_parameter("bay_from_world", from_world)
 	bay_worn.set_shader_parameter("bay_from_world", from_world)
 	bay_pilot.set_shader_parameter("bay_from_world", from_world)
+	bay_pilot_equip.set_shader_parameter("bay_from_world", from_world)
 
 func _ready() -> void:
 	bay_clean = berth_finish(true)
 	bay_worn = berth_finish(false)
 	bay_pilot = berth_finish(true)
+	bay_pilot_equip = berth_finish(true)
+	player_scar_material = ShaderMaterial.new()
+	player_scar_material.shader = SCAR_SHADER
+	player_scar_material.set_shader_parameter(&"cold", false)
+	player_scar_material.set_shader_parameter(&"repair_fade", 0.0)
 	set_notify_transform(true)
 	_update_reflections()
 	# One of the overhead strips casts a pool of light across the central
@@ -194,6 +209,7 @@ func _ready() -> void:
 	_build_bridge_cranes()
 	_build_floor_oil_pools()
 	_build_flight_traffic()
+	_build_berth_repair_crew()
 	add_child(berth_light)
 	apply_graphics_quality(graphics_quality)
 	advance(0.0)
@@ -371,7 +387,12 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 
 	var intact_edge := absf(box.position.x if cut_side > 0 else box.end.x)
 	var stand_x := -cut_side * clampf(intact_edge + 1.89, 7.42, 8.47)
-	var scaffold := StageArt.fitting(slip, "service_tower", Fittings.scaffold)
+	var is_humanoid_slip := side < 0.0 and idx == 3
+	var scaffold := StageArt.fitting(
+		slip,
+		"humanoid_tower" if is_humanoid_slip else "service_tower",
+		Fittings.humanoid_scaffold if is_humanoid_slip else Fittings.scaffold
+	)
 	scaffold.position = Vector3(stand_x, 0, -4.35)
 	StageArt.shadow(slip, scaffold.position, Vector2(2.46, 4.03), 0.38)
 	var pads := PackedVector3Array()
@@ -387,15 +408,11 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	StageArt.contacts(lift, [Vector3(1.35, 0, -1.67), Vector3(1.35, 0, 1.67),
 			Vector3(-1.35, 0, -1.67), Vector3(-1.35, 0, 1.67)], Vector2(0.66, 0.85))
 	var entry := {"node": lift, "phase": idx * 1.3 + (0.9 if side > 0 else 0.0)}
-	if side < 0.0 and idx == 3:
-		humanoid_robot = FleetArt.model("hangar_humanoid_bot", "ground")
-		humanoid_robot.name = "HumanoidRepairBot"
-		humanoid_robot.position = Vector3(-0.32, 2.4, 0.27)
-		lift.add_child(humanoid_robot)
-		StageArt.contacts(humanoid_robot, [Vector3(0.26, 0, -0.011), Vector3(-0.26, 0, -0.139)], Vector2(0.52, 0.75))
-		humanoid_arm = StageArt.robot_arm(humanoid_robot, false, true)
-		StageArt.fitting(humanoid_robot, "diagnostic_bench", Fittings.bench)
-		entry["rider"] = humanoid_robot
+	if is_humanoid_slip:
+		humanoid_crew = HumanoidCrew.new()
+		slip.add_child(humanoid_crew)
+		humanoid_crew.setup(slip, craft, stand_x)
+		humanoid_robot = humanoid_crew.pelvis
 	scissor_lifts.append(entry)
 
 	_add_point_light(slip.position + Vector3(-cut_side * 4.2, 6.76, 12.9),
@@ -605,6 +622,31 @@ static func set_exhaust(holder: Node3D, throttle: float, clock: float) -> void:
 	for nozzle: Node3D in holder.get_children():
 		nozzle.scale.z = maxf(throttle, 0.05)
 
+static func create_mach_plume_cluster(nozzles: Array[Vector3], dir_z: Vector3, length: float, width_s: float, warm := false) -> Node3D:
+	var holder := Node3D.new()
+	var material := ShaderMaterial.new()
+	material.shader = MACH_PLUME_SHADER
+	material.set_shader_parameter("core_color", Color("#fff5df") if warm else Color("#ebfbff"))
+	material.set_shader_parameter("plume_color", Color("#f28b44") if warm else Color("#3b92eb"))
+	material.set_shader_parameter("diamond_color", Color("#ffe099") if warm else Color("#ffc978"))
+	var mesh := _exhaust_plume_mesh()
+	var rot_basis := Basis.looking_at(-dir_z.normalized(), Vector3.UP)
+	for p in nozzles:
+		var noz := Node3D.new()
+		noz.position = p
+		noz.basis = rot_basis
+		holder.add_child(noz)
+		for layer in 2:
+			var cone := MeshInstance3D.new()
+			cone.mesh = mesh
+			cone.material_override = material
+			var d := width_s * (1.0 if layer == 0 else 0.62)
+			cone.scale = Vector3(d, d, length * (1.0 if layer == 0 else 0.58))
+			cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			noz.add_child(cone)
+	holder.set_meta("gas", material)
+	return holder
+
 func _build_flight_traffic() -> void:
 	# Outbound ships enter from the enclosed aft hangar staging bay (z = -152m, completely off-screen
 	# behind the camera) and fly out into deep space (z = +840m).
@@ -732,7 +774,7 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 			player_berth_half_extents = hull_aabb.size * (0.5 * h_scale)
 			for part: MeshInstance3D in player_berth_ship.find_children("*", "MeshInstance3D", true, false):
 				if part.material_override == FleetArt.hull_material:
-					part.material_override = bay_clean
+					part.material_override = bay_pilot_equip
 				part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			var cabin: Array = CABIN_FIT[ship_id]
 			bay_pilot.set_shader_parameter("seat_crown", cabin[0])
@@ -740,9 +782,211 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 			bay_pilot.set_shader_parameter("cabin_size", cabin[2])
 			player_berth_ship.get_child(0).material_override = bay_pilot
 			add_child(player_berth_ship)
+			_configure_player_scar_sites()
+			_refresh_player_damage_visuals()
+			_retarget_berth_repair_crew()
 	_update_berth_light()
 	if active:
 		_advance_traffic()
+		_advance_berth_repair(0.0)
+
+func _configure_player_scar_sites() -> void:
+	if player_berth_ship == null:
+		return
+	var primary_mi := player_berth_ship.get_child(0) as MeshInstance3D
+	var bounds := primary_mi.mesh.get_aabb()
+	var c := bounds.get_center()
+	var s := bounds.size * 0.28
+	player_scar_material.set_shader_parameter(&"cold", true)
+	player_scar_material.set_shader_parameter("strikes", PackedVector4Array([
+		Vector4(c.x - s.x * 0.62, c.y + s.y * 0.30, c.z - s.z * 0.22, maxf(1.1, s.length() * 0.32)),
+		Vector4(c.x + s.x * 0.58, c.y + s.y * 0.24, c.z + s.z * 0.18, maxf(1.0, s.length() * 0.28)),
+		Vector4(c.x + s.x * 0.10, c.y + s.y * 0.42, c.z - s.z * 0.35, maxf(0.95, s.length() * 0.25)),
+	]))
+	player_scar_material.set_shader_parameter("axes", PackedVector3Array([
+		Vector3(-0.72, 0.62, -0.31).normalized(),
+		Vector3(0.74, 0.58, 0.34).normalized(),
+		Vector3(0.12, 0.94, -0.32).normalized(),
+	]))
+
+func set_player_hull_damage(damage_frac: float) -> void:
+	player_damage_fraction = clampf(damage_frac, 0.0, 1.0)
+	_refresh_player_damage_visuals()
+
+func _refresh_player_damage_visuals() -> void:
+	var dmg := player_damage_fraction if (docked_view_active and player_berth_ship != null) else 0.0
+	bay_pilot.set_shader_parameter("hull_damage_level", dmg)
+	bay_pilot_equip.set_shader_parameter("hull_damage_level", dmg)
+	player_scar_material.set_shader_parameter(&"repair_fade", dmg)
+	if player_berth_ship != null:
+		var hull_mi := player_berth_ship.get_child(0) as MeshInstance3D
+		hull_mi.material_overlay = player_scar_material if dmg > 0.003 else null
+
+func is_berth_repair_welding() -> bool:
+	return docked_view_active and player_berth_ship != null and player_damage_fraction > 0.002 and berth_repair_progress >= 0.82
+
+func _build_berth_repair_crew() -> void:
+	# Dedicated port & starboard tracked welding manipulators + 1 hovering repair drone
+	# stationed along the central berth edge (|x| = 18.4m), rolling in immediately when
+	# the pilot lands with exterior hull damage!
+	var ground_y := FleetArt.mesh_for("hangar_tracked_robot", "ground").get_aabb().position.y
+	var arm_len := 4.4
+	for side_s: float in [-1.0, 1.0]:
+		var tracks := FleetArt.model("hangar_tracked_robot", "ground")
+		tracks.name = "BerthRepairBot_%s" % ("Port" if side_s < 0 else "Stbd")
+		var standby := Vector3(side_s * 18.4, RUNWAY - ground_y, BERTH_Z + side_s * 1.6)
+		tracks.position = standby
+		add_child(tracks)
+		var sh := StageArt.shadow(self, Vector3(standby.x, RUNWAY, standby.z), Vector2(1.8, 1.97))
+		var swivel := StageArt.fitting(tracks, "turntable", Fittings.turntable)
+		swivel.position = Service.SWIVEL
+		var upper := StageArt.fitting(self, "upper%.1f" % arm_len, Fittings.linkage.bind(arm_len, false))
+		var lower := StageArt.fitting(self, "torch%.1f" % arm_len, Fittings.linkage.bind(arm_len, true))
+		var sparks := Service.weld(-side_s)
+		sparks.hide()
+		add_child(sparks)
+		var lamp := OmniLight3D.new()
+		lamp.light_color = Color("#9ee4ff")
+		lamp.light_energy = 0.0
+		lamp.omni_range = 12.0
+		lamp.shadow_enabled = false
+		lamp.hide()
+		add_child(lamp)
+		berth_repair_bots.append({
+			"side": side_s, "root": tracks, "turret": swivel, "arm": upper, "torch": lower,
+			"shadow": sh, "sparks": sparks, "light": lamp, "length": arm_len,
+			"standby": standby, "work_pos": standby, "weld_target": standby + Vector3(-side_s * 3.0, 2.5, 0.0),
+		})
+
+	var drone := StageArt.fitting(self, "inspector", Fittings.drone)
+	drone.name = "BerthRepairDrone"
+	var drone_standby := Vector3(16.2, RUNWAY + 9.2, BERTH_Z - 5.5)
+	drone.position = drone_standby
+	var d_sparks := Service.weld(1.0)
+	d_sparks.hide()
+	add_child(d_sparks)
+	var d_lamp := OmniLight3D.new()
+	d_lamp.light_color = Color("#8ef2da")
+	d_lamp.light_energy = 0.0
+	d_lamp.omni_range = 10.0
+	d_lamp.shadow_enabled = false
+	d_lamp.hide()
+	add_child(d_lamp)
+	berth_repair_drone = {
+		"node": drone, "standby": drone_standby, "sparks": d_sparks, "light": d_lamp,
+		"work_hover": Vector3(0.0, RUNWAY + 6.5, BERTH_Z), "weld_target": Vector3(0.0, RUNWAY + 4.2, BERTH_Z),
+	}
+	_advance_berth_repair(0.0)
+
+func _retarget_berth_repair_crew() -> void:
+	if player_berth_ship == null or berth_repair_bots.is_empty():
+		return
+	var hull_mi := player_berth_ship.get_child(0) as MeshInstance3D
+	var tri := hull_mi.mesh.generate_triangle_mesh()
+	var ship_xf := player_berth_ship.transform
+	var inv_xf := ship_xf.affine_inverse()
+	var mid_y := player_berth_ship.position.y
+	var ground_y: float = berth_repair_bots[0]["standby"].y
+	for entry in berth_repair_bots:
+		var side_s: float = entry["side"]
+		var target_z := BERTH_Z + side_s * 0.8
+		var best_x := player_berth_half_extents.x * 0.92
+		var hit_pt := Vector3(side_s * best_x, ground_y + 1.85, target_z)
+		for dy: float in [-1.35, -0.75, -0.20, 0.35, 0.95, 1.55]:
+			var probe_y := maxf(ground_y + 0.55, mid_y + dy)
+			var ray_from := inv_xf * Vector3(side_s * 26.0, probe_y, target_z)
+			var ray_to := inv_xf * Vector3(0.0, probe_y, target_z)
+			var hit := tri.intersect_segment(ray_from, ray_to)
+			if not hit.is_empty():
+				var wp: Vector3 = ship_xf * Vector3(hit["position"])
+				if absf(wp.x) >= best_x - 0.15:
+					best_x = maxf(best_x, absf(wp.x))
+					hit_pt = wp
+		var clearance_x := maxf(best_x, player_berth_half_extents.x) + 1.95
+		var work_x := side_s * clampf(clearance_x, 4.8, 17.8)
+		entry["work_pos"] = Vector3(work_x, ground_y, hit_pt.z)
+		entry["weld_target"] = Vector3(side_s * minf(absf(hit_pt.x), absf(work_x) - 1.35), clampf(hit_pt.y, ground_y + 1.15, ground_y + 3.45), hit_pt.z)
+
+	var top_pt := Vector3(0.0, player_berth_ship.position.y + player_berth_half_extents.y * 0.75, BERTH_Z - 0.8)
+	var top_hit := tri.intersect_segment(inv_xf * Vector3(0.0, 12.0, BERTH_Z - 0.8), inv_xf * Vector3(0.0, RUNWAY, BERTH_Z - 0.8))
+	if not top_hit.is_empty():
+		top_pt = ship_xf * Vector3(top_hit["position"])
+	berth_repair_drone["weld_target"] = top_pt
+	berth_repair_drone["work_hover"] = top_pt + Vector3(0.0, 2.35, 0.0)
+
+func _advance_berth_repair(delta: float) -> void:
+	if berth_repair_bots.is_empty():
+		return
+	var needs_repair := docked_view_active and player_berth_ship != null and player_damage_fraction > 0.002
+	berth_repair_progress = move_toward(berth_repair_progress, 1.0 if needs_repair else 0.0, delta * (0.90 if needs_repair else 0.65))
+	var u := smoothstep(0.0, 1.0, berth_repair_progress)
+	var active_weld := is_berth_repair_welding()
+
+	for i in berth_repair_bots.size():
+		var bot := berth_repair_bots[i]
+		var side_s: float = bot["side"]
+		var tracks: Node3D = bot["root"]
+		var swivel: Node3D = bot["turret"]
+		var upper: Node3D = bot["arm"]
+		var lower: Node3D = bot["torch"]
+		var sh: Node3D = bot["shadow"]
+		var sparks: MultiMeshInstance3D = bot["sparks"]
+		var lamp: OmniLight3D = bot["light"]
+		var length: float = bot["length"]
+
+		var sweep_z := sin(age * 1.45 + float(i) * 2.1) * 0.85 * u
+		var base_p: Vector3 = (bot["standby"] as Vector3).lerp(bot["work_pos"] as Vector3, u)
+		tracks.position = base_p + Vector3(0.0, 0.0, sweep_z)
+		tracks.rotation.y = lerp_angle(0.0, -side_s * PI * 0.5, u)
+		sh.position = Vector3(tracks.position.x, RUNWAY + 0.02, tracks.position.z)
+
+		var shoulder := tracks.position + Service.SWIVEL + Service.SHOULDER
+		var stowed_tip := shoulder + Vector3(-side_s * 1.35, 1.25, -1.10)
+		var live_tip := (bot["weld_target"] as Vector3) + Vector3(0.0, sin(age * 3.1 + float(i)) * 0.14, sweep_z * 0.75)
+		var target := stowed_tip.lerp(live_tip, smoothstep(0.35, 0.92, berth_repair_progress))
+		var ray := target - shoulder
+		var clamped_len := minf(ray.length(), length * 1.94)
+		var axis := ray.normalized()
+		target = shoulder + axis * clamped_len
+		swivel.rotation.y = atan2(-axis.x, -axis.z) - tracks.rotation.y
+		var offset := sqrt(maxf(0.0, length * length - clamped_len * clamped_len * 0.25))
+		var elbow := shoulder.lerp(target, 0.5) + Vector3.UP.slide(axis).normalized() * offset
+		var up := Vector3.UP.slide(axis).normalized()
+		var normal := up.cross(axis).normalized()
+		for part: Node3D in [upper, lower]:
+			var origin := shoulder if part == upper else elbow
+			var to := elbow if part == upper else target
+			var along := (to - origin).normalized()
+			part.transform = Transform3D(Basis(normal, along.cross(normal), along), origin)
+
+		if active_weld and not reduced_effects:
+			sparks.position = target
+			lamp.position = target + Vector3(side_s * 0.25, 0.18, 0.0)
+			lamp.visible = true
+			Service.advance_weld(sparks, lamp, age * 1.3 + float(i) * 0.57, false)
+		else:
+			sparks.hide()
+			lamp.hide()
+			lamp.light_energy = 0.0
+
+	if not berth_repair_drone.is_empty():
+		var d_node := berth_repair_drone["node"] as Node3D
+		var d_sparks := berth_repair_drone["sparks"] as MultiMeshInstance3D
+		var d_lamp := berth_repair_drone["light"] as OmniLight3D
+		var hover_p := (berth_repair_drone["standby"] as Vector3).lerp(berth_repair_drone["work_hover"] as Vector3, u)
+		var orbit := Vector3(cos(age * 1.3) * 0.95 * u, sin(age * 2.2) * 0.18, sin(age * 1.1) * 1.15 * u)
+		d_node.position = hover_p + orbit
+		d_node.rotation = Vector3(orbit.z * 0.06, sin(age * 0.8) * 0.35, -orbit.x * 0.06)
+		if active_weld and not reduced_effects:
+			var d_tip := (berth_repair_drone["weld_target"] as Vector3) + Vector3(orbit.x * 0.45, 0.04, orbit.z * 0.45)
+			d_sparks.position = d_tip
+			d_lamp.position = d_tip + Vector3(0.0, 0.25, 0.0)
+			d_lamp.visible = true
+			Service.advance_weld(d_sparks, d_lamp, age * 1.45 + 0.35, false)
+		else:
+			d_sparks.hide()
+			d_lamp.hide()
+			d_lamp.light_energy = 0.0
 
 func berth_camera_transform() -> Transform3D:
 	# Frame the hull and landing pads together at the default field of view.
@@ -946,8 +1190,11 @@ func advance(delta: float) -> void:
 		cables.scale.y = -cables.position.y
 	for bot in repair_robots:
 		Service.advance_arm(bot, age)
-	if humanoid_arm != null:
+	if humanoid_crew != null:
+		humanoid_crew.advance_to(age, reduced_effects)
+	elif humanoid_arm != null:
 		humanoid_arm.rotation = Vector3(-0.052 + sin(age * 1.8) * 0.04, sin(age * 0.72) * 0.16, 0.0)
+	_advance_berth_repair(delta)
 	for dr in repair_drones:
 		Service.advance_inspector(dr, age, reduced_effects)
 	if graphics_quality >= 2:

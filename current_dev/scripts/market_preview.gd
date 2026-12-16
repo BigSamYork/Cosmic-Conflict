@@ -17,7 +17,7 @@ func _init() -> void:
 	backdrop.shader = preload("res://shaders/market_studio.gdshader")
 	material = backdrop
 
-func exhibit(id: String, level: int, frames: Dictionary[String, Rect2]) -> void:
+func exhibit(id: String, level: int, frames: Dictionary[String, Rect2], damage_fraction: float = 0.0) -> void:
 	var studio := SubViewport.new()
 	studio.name = "Studio"
 	studio.own_world_3d = true
@@ -38,8 +38,15 @@ func exhibit(id: String, level: int, frames: Dictionary[String, Rect2]) -> void:
 	view.basis = Basis.looking_at(-EYE.normalized())
 	studio.add_child(view)
 	var key := "%s-%d" % [id, level]
+	var dmg_mat: ShaderMaterial = null
+	if damage_fraction > 0.005:
+		dmg_mat = StationHangar.berth_finish(true)
+		dmg_mat.set_shader_parameter("hull_damage_level", clampf(damage_fraction, 0.0, 1.0))
 	for part: MeshInstance3D in hull.find_children("*", "MeshInstance3D", true, false):
-		part.set_instance_shader_parameter(&"parked", true)
+		if dmg_mat != null and part.material_override == FleetArt.hull_material:
+			part.material_override = dmg_mat
+		else:
+			part.set_instance_shader_parameter(&"parked", true)
 	if not frames.has(key):
 		frames[key] = _project_hull(hull, view.basis.inverse())
 	var frame := frames[key]

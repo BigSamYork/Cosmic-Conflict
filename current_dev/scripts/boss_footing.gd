@@ -3,9 +3,10 @@ extends RefCounted
 # Half-track, front and back contact in chassis-local metres.
 const RUNNING_GEAR := {
 	"cryo": Vector3(8.42, 9.624, -15.044),
-	"kharon": Vector3(10.84, 11.44, -14.46),
 }
 const SOLE_HEIGHT := -10.62
+const KHARON_LEG_SCALE := 2.65
+const KHARON_LINK := 5.45 * KHARON_LEG_SCALE
 
 # Half-width, half-length, centre along the course and depth below the
 # pivot of the underside, all in metres. Ignore high, overhanging wings.
@@ -204,3 +205,55 @@ static func stride(legs: Array[Node3D], pose: Transform3D, distance: float, brac
 		var sole_axis := Basis(Quaternion(Vector3.UP, (local.basis * ground.basis.y).normalized()))
 		heel.transform = Transform3D(sole_axis, local * at - sole_axis * sole)
 		_bend(leg, rest, ankle, heel.transform * ankle, Vector3(1, 0.35, -0.145) if marine else rest)
+
+static func _pose_kharon_link(link: Node3D, a: Vector3, b: Vector3, axle: Vector3) -> void:
+	var back := (a - b) / (5.0 * KHARON_LEG_SCALE)
+	link.transform = Transform3D(Basis(axle, back.cross(axle).normalized(), back).scaled_local(Vector3.ONE * KHARON_LEG_SCALE), a)
+
+static func stride_kharon(legs: Array[Dictionary], pose: Transform3D, distance: float, brace: float) -> void:
+	var cycle := 26.0
+	var yaw := atan2(pose.basis.z.x, pose.basis.z.z)
+	var level := Transform3D(Basis(Vector3.UP, yaw), pose.origin)
+	var inv_pose := pose.affine_inverse()
+	for i in legs.size():
+		var entry: Dictionary = legs[i]
+		var thigh: Node3D = entry["thigh"]
+		var shin: Node3D = entry["shin"]
+		var shoe: Node3D = entry["shoe"]
+		var side: float = entry["side"]
+		var fore: float = entry["fore"]
+		var alternate := i == 0 or i == 3
+		var progress := distance / cycle + (0.5 if alternate else 0.0)
+		var phase := fposmod(progress, 1.0)
+		var step := (phase - 0.2 - smoothstep(0.4, 1.0, phase)) * cycle
+		var swing := clampf((phase - 0.4) / 0.6, 0.0, 1.0)
+		var lift := pow(sin(swing * PI), 2.0) * 3.15
+		var nom_foot := level * Vector3(side * (20.8 + brace * 0.6), 0.0, fore * 11.8) + level.basis.z * step
+		var contact: Vector3 = shoe.get_meta(&"foot_plant", Vector3.INF)
+		if contact.y != floorf(progress):
+			contact = Vector3(nom_foot.x, floorf(progress), nom_foot.z)
+			shoe.set_meta(&"foot_plant", contact)
+		var at := contact.lerp(nom_foot, smoothstep(0.4, 0.72, phase))
+		var plane := GroundArt.surface_plane(Vector3(at.x, 0.0, at.z), "kharon", false)
+		var ground_y := GroundArt.surface_height(Vector3(at.x, 0.0, at.z), plane)
+		var foot_world := Vector3(at.x, ground_y, at.z) + plane.normal * (lift - 0.08)
+		var foot_local := inv_pose * foot_world
+		var up_local := (inv_pose.basis * plane.normal).normalized()
+		var fwd_local := Vector3.FORWARD.slide(up_local).normalized()
+		var right_local := up_local.cross(fwd_local).normalized()
+		var shoe_basis := Basis(right_local, up_local, -fwd_local) * Basis(Vector3.RIGHT, sin(swing * TAU) * 0.14 * (lift / 3.15))
+		shoe.transform = Transform3D(shoe_basis.scaled_local(Vector3.ONE * KHARON_LEG_SCALE), foot_local)
+
+		var hip_local := Vector3(side * 3.76 * 3.2, 1.6 - 0.35 * 3.2, -5.8 + fore * 2.35 * 3.2)
+		var ankle_local := foot_local + up_local * (0.95 * KHARON_LEG_SCALE)
+		var span := ankle_local - hip_local
+		var span_len := maxf(0.2, span.length())
+		var axis := span / span_len
+		var outside := Vector3(side, 0.25, fore * 0.22).normalized()
+		var bend_dir := (outside - axis * outside.dot(axis)).normalized()
+		var half := span_len * 0.5
+		var reach := maxf(KHARON_LINK, half + 0.08)
+		var knee_local := hip_local + axis * half + bend_dir * sqrt(maxf(0.0, reach * reach - half * half))
+		var axle := axis.cross(bend_dir).normalized()
+		_pose_kharon_link(thigh, hip_local, knee_local, axle)
+		_pose_kharon_link(shin, knee_local, ankle_local, axle)

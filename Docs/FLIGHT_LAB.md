@@ -18,7 +18,7 @@ press **V** on desktop to let the governor manage cooling.
 - **FreeCAD 26.3 X-Wing Aegis Titan, Intro Command Cruiser & Clean Fleet Finish:** Rebuilt the **Aegis Titan** in FreeCAD 26.3 as a Newtonian X-wing quad-nacelle heavy gunship with a matching multi-pane octagonal interior canopy, redesigned the intro sequence pilot ship as the industrial **Command Cruiser (`UESS Vanguard`)**, and kept intro, station-berthed, and clean patrol ships free of battle damage while preserving blaster scars on combat-damaged hulls and active repair slips.
 - **Photorealistic Happy-Ending Completion Sequence (*Dawn Over Astra*):** Completing all six worlds launches a four-shot photorealistic celebration built with FreeCAD 26.3 architecture and GIMP 3.2.8 sunrise/terrazzo PBR maps (reunited six-convoy armada, honor flyby, Hangar Bay 04 reunion with two warm knocks on the boarding ladder, and the sunlit Observation Promenade Dome—also replayable anytime from the Tour Complete screen).
 - **Three graphics detail levels (`Low`, `Medium`, `High`), off-screen dogfight spawns, 1/3 wide shields & 8-shape asteroids:** Adjust graphics quality on Title/Pause or live via **G**, **[**, and **]**. Dogfight waves now spawn strictly off-screen behind the camera plane, equip both heavy gunships and escorts with wide-standoff curved **1/3 front** shields (rendered gossamer-transparent on **High**), and populate asteroid belts with 8 distinct cratered rock shapes across radii from `2.3 m` to `26 m`.
-- **Single-screen Astra Market, Pilot Stats & High-Detail Hangar Motion Study:** View all 16 items on one non-scrolling screen, inspect your **Stats** dossier, or open **Hangar** (upper-right nav bar) to see `3×`-scale **Aegis Titan** and **Nova Bastion** battleships berthed between 8 repair bays, FreeCAD overhead bridge cranes, hydraulic scissor lifts, tracked & bipedal humanoid repair robots, dripping iridescent floor oil pools and volumetric glowing departure exhausts on **High**, and `[2] Crane Load Cam` mounted directly on the moving crane load.
+- **Persistent Upper-Right Station Nav, Super-Articulated Hangar Android & Live Berth Hull Repair:** Keep the upper-right navigation bar (**Astra Market**, **Stats**, **Hangar**, **Sector Map**, **Save / Load**, **Settings**, **Hall of Fame**, **Title**, plus live `CR · Hull %`) persistent across all docked Astra Station screens. In the hangar, a FreeCAD 26.3 telescoping humanoid android climbs the scaffold ladder, stretches its legs/torso/arms to pull armor plates off an overhead rack, suction-climbs onto a damaged ship, pulls a wrench and plasma welder from its utility belt to bolt and weld repairs, and descends on a twin-bell jetpack with supersonic Mach shock diamonds—while berth repair robots roll out whenever you land damaged, progressively healing exterior battle scars and live `Hull %`.
 
 - **Exterior-matched weathered cockpits & shrouded weapons:** All five ships feature canopies matched to their exterior 3D hulls (circular/elliptical arches on Rook Scout, Aegis Titan, and Nova Bastion; frameless clear bubble canopies on Vector Hawk and Rescue Skiff), weathered with GIMP 3.2.8 soot, hydraulic oil streaks, and scuffed bare-metal bevels while keeping all six live displays crisp. Primary weapons mount inside high-tech shrouded emitter cowlings with no exposed gun barrels in the cockpit view.
 - **Progressive canopy damage, cabin smoke & cabin fire:** As hull integrity drops, dual-ply laminated glass chips, bullseye craters, spiderweb fractures, and 3D frame dents spread across the outer canopy, followed by rising volumetric console smoke (< 80% hull), electrical sparks, and turbulent cabin flames (< 40% hull).
@@ -217,12 +217,12 @@ station music continues. Asteroid artwork now takes less time to generate.
   marks the next strike. Watch for the branching leader and steer clear or
   barrel roll through the discharge. A direct hit can destroy your ship, a manta
   or a platform. A structure that intercepts the bolt can shelter a ship below it.
-  Tempest Walker and Storm Ark are the ground/orbital bosses. The ocean-themed
+  Tempest Gunship (a legless naval hover-gunship with hydro-plasma thruster pods) and Storm Ark are the ground/orbital bosses. The ocean-themed
   orbital escape retains mining, salvage and optional pirates.
 - **Kharon Dunes / desert ruins:** undulating dunes, broken arches, engraved
-  monoliths and scarab fighters. Loose ruin blocks warn for two seconds before
+  monoliths, rotating rectangular open-array marine radars, and scarab fighters. Loose ruin blocks warn for two seconds before
   falling into side lanes; two baseline hits clear one, or avoid it. Contact
-  deals 14 damage once without frost, credits or combo rewards. Sunforge Colossus
+  deals 14 damage once without frost, credits or combo rewards. Sunforge Colossus (a scaled-up four-legged heavy siege walker preserving the left-relay → right-relay → core kill sequence)
   and Obelisk Sovereign guard ground and orbit. Both worlds have the complete
   ground/boss/orbit/boss/escape/docking loop and individual world themes.
 - **Two PLAYER battleships in Astra Market:** Aegis Titan costs 2,400 CR and has
@@ -836,7 +836,7 @@ Developer assistance remains marked for the entire operation, including later to
 - A full Ignis loop: 90-second ground assault, Vulcan Siege Runner boss, 90-second
   orbital battle, Solar Flare Cruiser boss, and 60-second asteroid escape.
 - Boss fights are untimed and beatable with the starting primary weapon. Follow the
-  sector-specific briefing. For example, the Tempest Walker sinks when both
+  sector-specific briefing. For example, the Tempest Gunship sinks when both
   ballast pods rupture, and the Obelisk Sovereign can suffer a magazine chain
   reaction if all six launchers are destroyed.
 - Astra Market provides ships, primary/shield upgrades, a concussion launcher,

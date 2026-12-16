@@ -15,6 +15,7 @@ varying vec3 mesh_position;
 uniform float pulse_strength : hint_range(0.0, 2.0) = 1.0;
 uniform sampler2D hull_grime_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D hull_scars_tex : repeat_enable, filter_linear_mipmap;
+uniform sampler2D hull_repair_mask_tex : repeat_enable, filter_linear_mipmap;
 #include "hull_plating.gdshaderinc"
 
 float surface_grain(vec3 p) {
@@ -176,6 +177,26 @@ void fragment() {
         if (can_weather && graphics_tier > 0.5) {
             patina(local_position, normalize(model_normal), pixel, finish,
                 max(0.0, -model_normal.y), seam, paint, polish, relief);
+        } else if (hull_damage_level > 0.001 && !tissue && finish < 0.38) {
+            vec3 clean_paint = paint;
+            float clean_polish = polish;
+            float clean_relief = relief;
+            patina(local_position, normalize(model_normal), pixel, finish,
+                max(0.0, -model_normal.y), seam, paint, polish, relief);
+            vec3 tw_rep = pow(abs(normalize(model_normal)), vec3(4.0));
+            tw_rep /= max(dot(tw_rep, vec3(1.0)), 0.0001);
+            vec4 r_mask = triplanar_sample(hull_repair_mask_tex, local_position, tw_rep, 0.16, vec2(0.21, 0.37));
+            vec4 extra_scars = triplanar_sample(hull_scars_tex, local_position, tw_rep, 0.14, vec2(0.41, 0.19));
+            // Progressive cellular healing: craters & scorch marks clear patch-by-patch as hull_damage_level -> 0!
+            float cell_dmg = smoothstep(r_mask.r - 0.16, r_mask.r + 0.10, hull_damage_level * 1.08);
+            float scorch = smoothstep(0.22, 0.78, extra_scars.r + extra_scars.b * 0.65) * cell_dmg;
+            vec3 damaged_col = mix(paint, vec3(0.025, 0.020, 0.018), scorch * 0.72);
+            damaged_col = mix(damaged_col, vec3(0.48, 0.52, 0.56), smoothstep(0.55, 0.92, extra_scars.g) * cell_dmg * 0.55);
+            float weld_front = exp(-pow((r_mask.r - hull_damage_level) / 0.055, 2.0)) * step(0.008, hull_damage_level) * step(hull_damage_level, 0.985);
+            paint = mix(clean_paint, damaged_col, cell_dmg);
+            paint = mix(paint, vec3(0.62, 0.68, 0.76), weld_front * (0.35 + 0.35 * r_mask.b));
+            polish = mix(clean_polish, clamp(polish - 0.25 * scorch, 0.06, 0.88), cell_dmg) + weld_front * 0.18;
+            relief = mix(clean_relief, relief - 0.0035 * scorch, cell_dmg);
         }
     }
     polish = clamp(polish, 0.06, 0.91);

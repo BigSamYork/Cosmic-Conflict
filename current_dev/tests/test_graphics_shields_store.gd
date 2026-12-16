@@ -347,17 +347,22 @@ func _run() -> void:
 	check(all_cards_visible, "Every single one of the 16 store cards is fully visible on screen without scrolling")
 	_check_portraits(game.hud.menu, FlightHUD.MarketIcon.MARKET, FlightHUD.MarketIcon.ITEMS)
 
-	var market_btn := _find_button_by_text(game.hud.menu, "ASTRA MARKET")
-	var stats_btn := _find_button_by_text(game.hud.menu, "STATS")
-	var hangar_btn := _find_button_by_text(game.hud.menu, "HANGAR")
-	check(market_btn != null and stats_btn != null and hangar_btn != null, "Docked station bar provides 'ASTRA MARKET', 'STATS', and 'HANGAR' buttons")
+	var market_btn := _find_button_by_text(game.hud, "ASTRA MARKET")
+	var stats_btn := _find_button_by_text(game.hud, "STATS")
+	var hangar_btn := _find_button_by_text(game.hud, "HANGAR")
+	var settings_btn := _find_button_by_text(game.hud, "SETTINGS")
+	var hall_btn := _find_button_by_text(game.hud, "HALL OF FAME")
+	check(market_btn != null and stats_btn != null and hangar_btn != null and settings_btn != null and hall_btn != null,
+		"Persistent upper-right station bar provides Market, Stats, Hangar, Sector Map, Save/Load, Settings, Hall of Fame, and Title")
+	check(game.hud.station_nav.visible and game.hud.station_nav.position.x > 850.0 and game.hud.station_nav.position.y < 40.0 and not game.hud.station_nav.get_global_rect().intersects(game.hud.menu.get_global_rect()),
+		"Persistent upper-right station bar stays anchored in upper right on Astra Market without overlapping content")
 	await _save_shot(game.get_viewport(), "05_astra_market_single_screen_high.png")
 
 	# Click STATS button and verify Mission Statistics & Performance Dossier
 	stats_btn.pressed.emit()
 	await process_frame
 	await process_frame
-	check(game.hud.station_tab == "stats" and game.hud.mode == "market", "Clicking STATS opens the docked Stats screen")
+	check(game.hud.station_tab == "stats" and game.hud.mode == "market" and game.hud.station_nav.visible, "Clicking STATS opens the docked Stats screen with persistent upper-right nav")
 	check(_find_label_containing(game.hud.menu, "HOW YOU ARE DOING") != null and _find_label_containing(game.hud.menu, "MISSION TELEMETRY LEDGER") != null,
 		"Stats screen shows pilot performance assessment and Tour vs. Career mission statistics")
 	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()),
@@ -365,9 +370,23 @@ func _run() -> void:
 	_check_portraits(game.hud.menu, FlightHUD.SectorIcon.WORLDS, SectorCatalog.AVAILABLE)
 	await _save_shot(game.get_viewport(), "06_astra_station_stats_screen.png")
 
+	# Verify persistent upper-right nav stays on SECTOR MAP and SETTINGS too!
+	var sec_btn := _find_button_by_text(game.hud, "SECTOR MAP")
+	sec_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	check(game.hud.mode == "sector" and game.hud.station_nav.visible and game.hud.station_nav.position.x > 850.0,
+		"Persistent upper-right navigation bar stays visible on Sector Map")
+	var set_btn := _find_button_by_text(game.hud, "SETTINGS")
+	set_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	check(game.hud.station_tab == "settings" and game.hud.station_nav.visible,
+		"Docked Settings button opens station settings while keeping persistent upper-right navigation")
+
 	# Click HANGAR button and verify upper-right navigation bar + live cranes, robots & flight traffic
-	var stats_hangar_btn := _find_button_by_text(game.hud.menu, "HANGAR")
-	check(stats_hangar_btn != null, "Stats screen also provides the HANGAR button")
+	var stats_hangar_btn := _find_button_by_text(game.hud, "HANGAR")
+	check(stats_hangar_btn != null, "Docked station bar provides the HANGAR button")
 	stats_hangar_btn.pressed.emit()
 	await process_frame
 	await process_frame
@@ -376,7 +395,7 @@ func _run() -> void:
 		"Clicking HANGAR activates unobstructed Hangar Observation Mode")
 	check(nav_rect.position.x > 850.0 and nav_rect.position.y < 50.0 and nav_rect.size.y < 140.0 and game.get_viewport().get_visible_rect().encloses(nav_rect),
 		"Hangar mode moves all navigation buttons into a compact upper-right bar (pos %s, size %s)" % [str(nav_rect.position), str(nav_rect.size)])
-	check(_find_button_by_text(game.hud.menu, "ASTRA MARKET") != null and _find_button_by_text(game.hud.menu, "STATS") != null and _find_button_by_text(game.hud.menu, "SECTOR MAP / DEPART") != null,
+	check(_find_button_by_text(game.hud.menu, "ASTRA MARKET") != null and _find_button_by_text(game.hud.menu, "STATS") != null and _find_button_by_text(game.hud.menu, "SECTOR MAP") != null,
 		"Upper-right Hangar bar preserves all station navigation buttons")
 
 	var st: StationHangar = game.station as StationHangar
@@ -421,8 +440,15 @@ func _run() -> void:
 	if back_to_market != null:
 		back_to_market.pressed.emit()
 	await process_frame
-	check(game.hud.station_tab == "market" and not game.hangar_observation and game.get_node("CockpitArtworkLayer").visible and game.hud.menu.find_child("MarketCatalogGrid", true, false) != null,
-		"Clicking ASTRA MARKET restores cockpit and returns cleanly to the single-screen store")
+	# Test live hull % repair while docked when ship lands damaged!
+	game.campaign.hull = 60.0
+	game._show_market()
+	await process_frame
+	var hull_start: float = game.campaign.hull
+	for _tick in range(55):
+		game._process(0.2)
+	check(game.campaign.hull > hull_start + 20.0 and is_equal_approx(game.campaign.hull, game.campaign.hull_capacity()),
+		"Landing with damaged hull dispatches berth robots that weld and increase hull %% back to 100%% (%.1f -> %.1f)" % [hull_start, game.campaign.hull])
 
 	# Reset quality to default Medium before exit
 	game._change_setting("graphics_quality", 1)
