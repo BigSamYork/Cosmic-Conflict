@@ -8,6 +8,7 @@ const bool chitin = false;
 const bool terminal = false;
 const bool cardiac_sealed = false;
 const bool battle_scarred = true;
+uniform float hull_damage_level : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 hull_detail_transform = vec4(0.0, 0.0, 0.0, 1.0);
 const vec4 nav_tint = vec4(0.0);
 const vec2 unveil = vec2(0.0);

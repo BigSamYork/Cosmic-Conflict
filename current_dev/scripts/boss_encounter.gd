@@ -45,6 +45,8 @@ var cloak: StealthSignature
 var core_rings: Array[Node3D] = []
 var bio_legs: Array[Node3D] = []
 var tempest_legs: Array[Node3D] = []
+var kharon_legs: Array[Dictionary] = []
+var thalassa_plume: Node3D
 var ocean_age := 0.0
 var collectors: Array[Node3D] = []
 var interlock_opened := false
@@ -65,7 +67,7 @@ const GROUND_MOUNTS := {
 	"vespera": [Vector3(11, 1, 12), Vector3(0, 15, 6)],
 	"xylo": [Vector3(10, 2, 9), Vector3(2.8, 14, 1.6)],
 	"thalassa": [Vector3(12, -2, 13), Vector3(0, 9, 5)],
-	"kharon": [Vector3(11, 3, 12), Vector3(0, 8, 2)],
+	"kharon": [Vector3(11, 3, 12), Vector3(0, 8, 7)],
 }
 const ORBITAL_MOUNTS := {
 	"ignis": [Vector3(12, 0, 40), Vector3(0, -3, 34)],
@@ -101,14 +103,18 @@ func _ready() -> void:
 			model.add_child(leg)
 			bio_legs.append(leg)
 	elif sector == "thalassa" and not orbital:
+		# Pure ocean-skimming gunship: fair over the four side sponsons with hydro-plasma thruster pods (zero walker legs!).
 		for side in [-1.0, 1.0]:
 			for fore in [-1.0, 1.0]:
-				var leg := FleetArt.model("tempest_leg", "ground")
-				leg.position = Vector3(side * 15.8, -0.75, -12.82 if fore > 0 else 5.23)
-				leg.scale = Vector3(side, 1, fore)
-				BossFooting.articulate(leg)
-				model.add_child(leg)
-				tempest_legs.append(leg)
+				var pod := FleetArt.model("thalassa_thruster_pod", "ground")
+				pod.position = Vector3(side * 15.8, -0.75, -12.82 if fore > 0 else 5.23)
+				pod.scale.x = side
+				model.add_child(pod)
+		thalassa_plume = StationHangar.create_mach_plume_cluster([
+			Vector3(-15.95, -0.70, 10.3), Vector3(15.95, -0.70, 10.3),
+			Vector3(-15.95, -0.70, -7.7), Vector3(15.95, -0.70, -7.7)
+		], Vector3.BACK, 7.5, 2.2, false)
+		model.add_child(thalassa_plume)
 	if sector == "vespera" and not orbital:
 		# Two lower races and a high crown leave the central module clear
 		# throughout the tilt of both outer rings.
@@ -122,11 +128,18 @@ func _ready() -> void:
 		drill.position = Vector3(0, 8, 14)
 		model.add_child(drill)
 	if sector == "kharon" and not orbital:
-		for side in [-1.0, 1.0]:
-			var lens := FleetArt.model("solar_collector", "ground")
-			lens.position = Vector3(side * 11.3, 10, -11)
-			model.add_child(lens)
-			collectors.append(lens)
+		# Attach 4 scaled-up articulated Kharon Piledriver walker legs (thigh + shin + shoe)!
+		for i in 4:
+			var side := -1.0 if i < 2 else 1.0
+			var fore := -1.0 if i % 2 == 0 else 1.0
+			var thigh := FleetArt.model("kharon_driver_thigh", "ground")
+			var shin := FleetArt.model("kharon_driver_shin", "ground")
+			var shoe := FleetArt.model("kharon_driver_shoe", "ground")
+			model.add_child(thigh)
+			model.add_child(shin)
+			model.add_child(shoe)
+			kharon_legs.append({"thigh": thigh, "shin": shin, "shoe": shoe, "side": side, "fore": fore})
+		BossFooting.stride_kharon(kharon_legs, Transform3D(Basis.IDENTITY, Vector3.UP * 9.5), 0.0, 0.0)
 	FleetArt.add_pilot_hull(model)
 	body = StaticBody3D.new()
 	body.collision_layer = 1
@@ -204,6 +217,7 @@ func _ready() -> void:
 		cloak.attach(model)
 	for side in [-1.0, 1.0]:
 		var radar := BossRadar.new()
+		radar.sector = sector
 		radar.biological = sector == "xylo"
 		radar.position = radar_mount(side)
 		var scan_height: float = radar.position.y + 9
@@ -363,9 +377,13 @@ func _animate_drive(delta: float) -> void:
 	for i in range(collectors.size()):
 		collectors[i].rotation.y = drive_phase * (0.8 if i == 0 else -0.8)
 		collectors[i].rotation.z = sin(drive_phase * 0.42) * 0.16 + attack_brace * (0.30 if i == 0 else -0.30)
-	if not pursuing and not (bio_legs.is_empty() and tempest_legs.is_empty()):
+	if not pursuing and not (bio_legs.is_empty() and tempest_legs.is_empty() and kharon_legs.is_empty()):
 		var preview := Transform3D(Basis.IDENTITY, Vector3.UP * 9.5)
 		_step_legs(preview, drive_phase * 5.0)
+	if thalassa_plume != null:
+		thalassa_plume.visible = death_time < 0.0 and not StationHangar.reduced_effects
+		if thalassa_plume.visible:
+			StationHangar.set_exhaust(thalassa_plume, 0.92 + 0.22 * aggression, visual_age)
 	if drill != null:
 		drill.rotation.z = fposmod(drive_phase * 2.8, TAU)
 		drill.position.z = 14.0 - attack_brace * 2.8
@@ -775,7 +793,7 @@ func objective() -> String:
 		"xylo":
 			return "SILENCE THREE SPORE SPITTERS / %d OF 3" % _lost(turrets) if orbital else "RUPTURE BOTH AMBER SPORE SACS"
 		"thalassa":
-			return "BREAK ONE GENERATOR AND TWO LAUNCHERS / %d OF 2" % mini(2, _lost(turrets)) if orbital else "RUPTURE BOTH BALLAST PODS TO SINK THE WALKER"
+			return "BREAK ONE GENERATOR AND TWO LAUNCHERS / %d OF 2" % mini(2, _lost(turrets)) if orbital else "RUPTURE BOTH BALLAST PODS TO SINK THE GUNSHIP"
 		_:
 			if orbital:
 				return "GENERATORS THEN CORE / OR DETONATE ALL SIX MAGAZINES"
@@ -839,12 +857,15 @@ func _update_pursuit() -> void:
 	var pose := ground_course.affine_inverse() * global_transform
 	if death_time < 0.0 and sector in BossFooting.RUNNING_GEAR:
 		BossFooting.suspension(model, body, sector, pose)
-	elif death_time < 0.0 and not (bio_legs.is_empty() and tempest_legs.is_empty()):
+	elif death_time < 0.0 and not (bio_legs.is_empty() and tempest_legs.is_empty() and kharon_legs.is_empty()):
 		_step_legs(pose, distance)
 	var opacity := 1.0 - smoothstep(0.82, 1.47, death_time) if model.is_visible_in_tree() else 0.0
 	BossFooting.project_contact(get_instance_id(), sector, pose, ocean_age, opacity)
 
 func _step_legs(pose: Transform3D, distance: float) -> void:
+	if not kharon_legs.is_empty():
+		BossFooting.stride_kharon(kharon_legs, pose, distance, attack_brace)
+		return
 	var marine := not tempest_legs.is_empty()
 	BossFooting.stride(tempest_legs if marine else bio_legs, pose, distance, attack_brace, marine, ocean_age)
 

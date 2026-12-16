@@ -26,8 +26,9 @@ func run() -> void:
 		verify_wreck_seams(sector)
 		if sector in BossEncounter.BossFooting.RUNNING_GEAR:
 			verify_suspension(sector)
-		elif sector in ["thalassa", "xylo"]:
+		elif sector == "xylo":
 			verify_stride(sector)
+	verify_thalassa_ship_and_kharon_walker()
 	verify_turret()
 	await process_frame
 	print("SIEGE_TACTICS_FAILURES=", failures)
@@ -389,6 +390,51 @@ func verify_wreck_seams(sector: String) -> void:
 			check(shared >= 8 and high-low > 0.1 and low < DestructibleTower.JOINTS[band] and high > DestructibleTower.JOINTS[band],
 				"%s band %d shares a torn rim with its neighbor" % [sector, band])
 		previous = current
+
+func verify_thalassa_ship_and_kharon_walker() -> void:
+	# 1. Thalassa Reach Ground Boss must be a pure ship (zero walker legs) with hydro-thruster pods & Mach plumes
+	var thalassa_boss := BossEncounter.new()
+	thalassa_boss.sector = "thalassa"
+	thalassa_boss.orbital = false
+	root.add_child(thalassa_boss)
+	check(thalassa_boss.tempest_legs.is_empty() and thalassa_boss.thalassa_plume != null and thalassa_boss.model.get_child_count() >= 5,
+		"Thalassa Reach ground boss is a pure ship with zero walker legs and four thruster pods")
+	thalassa_boss.free()
+
+	# 2. Kharon Dunes Ground Boss must be the scaled-up 4-legged Kharon walker with 4 missile launchers,
+	#    2 rotating rectangular marine radars, and the exact 3-stage relay->relay->core kill sequence!
+	var kharon_boss := BossEncounter.new()
+	kharon_boss.sector = "kharon"
+	kharon_boss.orbital = false
+	root.add_child(kharon_boss)
+	var course := Transform3D(Basis.from_euler(Vector3(-0.14, 0.35, 0.12)), Vector3(-120, 18, 45))
+	kharon_boss.configure_pursuit(Transform3D.IDENTITY, 3500, course)
+	check(kharon_boss.kharon_legs.size() == 4 and kharon_boss.turrets.size() == 4 and kharon_boss.radars.size() == 2,
+		"Kharon Dunes ground boss is an articulated 4-legged walker armed with 4 missile launchers and 2 radars")
+	var marine_bar_ok := true
+	for r in kharon_boss.radars:
+		marine_bar_ok = marine_bar_ok and r.scanner.get_child(0).name == "kharon_marine_radar_bar"
+	var rad_rot0 := kharon_boss.radars[0].scanner.rotation.y
+	var stance_samples := 0
+	var swing_samples := 0
+	for step in 90:
+		kharon_boss.age = 29.0 + step / 45.0
+		kharon_boss.advance_visuals(1.0 / 45.0)
+		kharon_boss._update_pursuit()
+		for leg_entry in kharon_boss.kharon_legs:
+			var shoe := leg_entry["shoe"] as Node3D
+			var f_course := course.affine_inverse() * shoe.global_position
+			var plane := GroundArt.surface_plane(Vector3(f_course.x, 0.0, f_course.z), "kharon", false)
+			var g_y := GroundArt.surface_height(Vector3(f_course.x, 0.0, f_course.z), plane)
+			if absf(f_course.y - (g_y - 0.08)) < 0.12:
+				stance_samples += 1
+			elif f_course.y > g_y + 1.0:
+				swing_samples += 1
+	check(marine_bar_ok and not is_equal_approx(kharon_boss.radars[0].scanner.rotation.y, rad_rot0),
+		"Kharon walker boss mounts continuously rotating rectangular open-array marine radars")
+	check(stance_samples >= 40 and swing_samples >= 20,
+		"Kharon walker boss legs plant on the desert road and lift through swing recovery")
+	kharon_boss.free()
 
 func verify_turret() -> void:
 	var gun := BossTurret.new()

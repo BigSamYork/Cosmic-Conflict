@@ -11,7 +11,15 @@ func _ready() -> void:
 	armor = maximum_armor
 	face_offset = Vector3(0, mast_height, 0)
 	add_child(EncounterArt.radar_mast(mast_height, biological))
-	scanner = FleetArt.model("sensory_fan" if biological else "fleet_dish", "ground")
+	if sector == "kharon" and not biological:
+		var housing := FleetArt.model("kharon_marine_radar_base", "ground")
+		housing.position = face_offset
+		housing.scale = Vector3.ONE * 1.45
+		add_child(housing)
+		scanner = FleetArt.model("kharon_marine_radar_bar", "ground")
+		scanner.scale = Vector3.ONE * 1.45
+	else:
+		scanner = FleetArt.model("sensory_fan" if biological else "fleet_dish", "ground")
 	scanner.position = face_offset
 	add_child(scanner)
 	var collider := CollisionShape3D.new()

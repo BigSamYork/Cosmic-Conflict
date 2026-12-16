@@ -229,10 +229,77 @@ static func pylon(sector: String) -> Node3D:
 static func turret_base(sector: String) -> Node3D:
 	return FleetArt.model("mount_" + sector, "ground")
 
+static var kharon_boss_mesh: ArrayMesh
+
+static func _append_transformed_mesh(src: Mesh, xform: Transform3D, out_verts: PackedVector3Array, out_norms: PackedVector3Array, out_uvs: PackedVector2Array, out_cols: PackedColorArray, out_idx: PackedInt32Array) -> void:
+	var arrays := src.surface_get_arrays(0)
+	var v: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var u: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var c: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var base := out_verts.size()
+	var n_basis := xform.basis.inverse().transposed()
+	for i in v.size():
+		out_verts.append(xform * v[i])
+		out_norms.append((n_basis * n[i]).normalized() if i < n.size() else Vector3.UP)
+		out_uvs.append(u[i] if i < u.size() else Vector2.ZERO)
+		out_cols.append(c[i] if i < c.size() else Color.WHITE)
+	for index in idx:
+		out_idx.append(base + index)
+
+static func kharon_boss_walker() -> Node3D:
+	if kharon_boss_mesh == null:
+		var verts := PackedVector3Array()
+		var norms := PackedVector3Array()
+		var uvs := PackedVector2Array()
+		var cols := PackedColorArray()
+		var indices := PackedInt32Array()
+		# Reuse the Kharon Piledriver walker chassis & pile-ram, scaled up 3.2x / 2.0x and
+		# fused with the heavy FreeCAD weapon-sponson & missile-deck battle harness!
+		_append_transformed_mesh(
+			FleetArt.mesh_for("kharon_driver_chassis", "ground"),
+			Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 3.2), Vector3(0.0, 1.6, -5.8)),
+			verts, norms, uvs, cols, indices
+		)
+		_append_transformed_mesh(
+			FleetArt.mesh_for("kharon_driver_ram", "ground"),
+			Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * 2.0), Vector3(0.0, -4.8, -5.8)),
+			verts, norms, uvs, cols, indices
+		)
+		_append_transformed_mesh(
+			FleetArt.mesh_for("kharon_boss_harness", "ground"),
+			Transform3D.IDENTITY,
+			verts, norms, uvs, cols, indices
+		)
+		var merged := []
+		merged.resize(Mesh.ARRAY_MAX)
+		merged[Mesh.ARRAY_VERTEX] = verts
+		merged[Mesh.ARRAY_NORMAL] = norms
+		merged[Mesh.ARRAY_TEX_UV] = uvs
+		merged[Mesh.ARRAY_COLOR] = cols
+		merged[Mesh.ARRAY_INDEX] = indices
+		kharon_boss_mesh = ArrayMesh.new()
+		kharon_boss_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, merged)
+		kharon_boss_mesh.set_meta("fragment_vertices", verts)
+		kharon_boss_mesh.set_meta("fragment_indices", indices)
+		kharon_boss_mesh.set_meta("fragment_colors", cols)
+	var root := Node3D.new()
+	var hull := MeshInstance3D.new()
+	hull.name = "kharon_boss_walker"
+	hull.mesh = kharon_boss_mesh
+	hull.material_override = FleetArt.hull_material
+	hull.set_instance_shader_parameter(&"weathered", true)
+	hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(hull)
+	return root
+
 static func boss(sector: String, orbital: bool) -> Node3D:
 	if orbital:
 		return FleetArt.model("ark" if sector == "thalassa" else "sovereign")
-	return FleetArt.model("tempest_walker" if sector == "thalassa" else "sunforge_colossus", "ground")
+	if sector == "kharon":
+		return kharon_boss_walker()
+	return FleetArt.model("tempest_walker", "ground")
 
 static func player_ship(id: String, primary_level: int = 0) -> Node3D:
 	var model := FleetArt.model(id if CampaignState.SHIPS.has(id) else "rook")

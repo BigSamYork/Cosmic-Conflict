@@ -22,7 +22,13 @@ func _ready() -> void:
 	if sector == "thalassa":
 		foot = 0.0
 	add_child(EncounterArt.radar_mast(11.0, biological, foot))
-	dish = EncounterArt.radar_dish(biological)
+	if sector == "kharon" and not biological:
+		var housing := FleetArt.model("kharon_marine_radar_base", "ground")
+		housing.position.y = 11.0
+		add_child(housing)
+		dish = FleetArt.model("kharon_marine_radar_bar", "ground")
+	else:
+		dish = EncounterArt.radar_dish(biological)
 	dish.position.y = 11
 	add_child(dish)
 	FleetArt.add_pilot_hull(self)

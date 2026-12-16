@@ -10,6 +10,7 @@ uniform bool chitin = false;
 const bool terminal = false;
 const bool cardiac_sealed = false;
 const bool battle_scarred = false;
+const float hull_damage_level = 0.0;
 const vec4 hull_detail_transform = vec4(0.0, 0.0, 0.0, 1.0);
 uniform vec4 nav_tint : source_color = vec4(0.0);
 // Projector height offset and illuminated side. All other shared scenery

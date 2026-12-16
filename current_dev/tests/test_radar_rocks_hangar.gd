@@ -190,7 +190,7 @@ func verify_equipment(station: StationHangar) -> void:
 	var folding := false
 	var extending := false
 	var plume_fit := true
-	var lift := station.humanoid_robot.get_parent().get_child(0) as MeshInstance3D
+	var lift := (station.scissor_lifts[0]["node"] as Node3D).get_child(0) as MeshInstance3D
 	check(lift.mesh.get_blend_shape_count() == 1 and lift.mesh.get_blend_shape_name(0) == &"Elevation",
 			"The lift has a driven elevation pose")
 	station.apply_graphics_quality(2)
@@ -230,9 +230,6 @@ func verify_equipment(station: StationHangar) -> void:
 		var load_view := station.get_crane_load_camera_transform().affine_inverse()
 		var carrier: Node3D = station.bridge_cranes[0]["hook"]
 		framed = framed and fits_default_view(load_view * carrier.global_transform, load_box)
-		if lift.mesh.get_blend_shape_count() == 1:
-			var gap := station.humanoid_robot.position.y - lerpf(2.4, 3.5, lift.get_blend_shape_value(0))
-			deck_error = maxf(deck_error, absf(gap))
 		for robot in station.repair_drones:
 			var beam: Node3D = robot["beam"]
 			var drone: Node3D = robot["node"]
@@ -278,6 +275,59 @@ func verify_equipment(station: StationHangar) -> void:
 	for drone in station.repair_drones:
 		quiet = quiet and not drone["beam"].visible
 	check(quiet, "Reduced effects suppresses welding arcs and inspection beams")
+
+	# 5,900-Frame (295s) Humanoid Super-Robot Full-Limb Triangle Collision, Repair, Join & Launch Study
+	station.apply_graphics_quality(2)
+	check(station.humanoid_crew != null, "Astra Hangar deploys the articulated telescoping humanoid repair android")
+	if station.humanoid_crew != null:
+		var study := station.humanoid_crew.evaluate_motion_and_collisions()
+		print("HUMANOID_STUDY: max_speed=%.2fm/s stretch=%.2fm obs_clr=%.2fm plat_margin=%.2fm hull_hits=%d bot_clr=%.2fm drone_clr=%.2fm door_err=%d locs=%d" % [
+			study["max_speed"], study["max_total_stretch"], study["min_obstacle_clearance"], study["min_platform_margin"],
+			study["hull_limb_collisions"], study["min_welding_bot_clearance"], study["min_drone_clearance"],
+			study["door_clip_errors"], study["pad_locations_visited"]
+		])
+		if int(study["hull_limb_collisions"]) > 0:
+			print("HUMANOID_HULL_HITS: first=%s by_phase=%s" % [study["first_hull_collision"], str(study["hull_hit_phases"])])
+		check(float(study["max_speed"]) < 4.2 and float(study["max_total_stretch"]) > 0.90,
+			"Humanoid android moves smoothly without teleports and stretches >0.9m (arms+torso+legs) to grab high parts")
+		check(int(study["climb_up_rung_hits"]) >= 12 and int(study["climb_down_rung_hits"]) >= 10 and int(study["ship_top_samples"]) >= 80,
+			"Humanoid android climbs up and down scaffold rungs and suction-climbs onto the top of the ship")
+		check(int(study["wrench_samples"]) >= 30 and int(study["welder_samples"]) >= 30,
+			"Humanoid android draws both the wrench and plasma welder from its tool belt and holsters them after work")
+		check(int(study["jetpack_on_samples"]) >= 50 and int(study["jetpack_leak_errors"]) == 0,
+			"Humanoid jetpack Mach-diamond exhaust glows strictly during jetpack flight and stays off otherwise")
+		check(float(study["min_obstacle_clearance"]) > 0.05 and float(study["min_platform_margin"]) > 2.0,
+			"Collision study proves humanoid android never walks or flies through scaffold posts, scissor lift, rack, or platform edges")
+		check(int(study["hull_limb_collisions"]) == 0 and float(study["min_welding_bot_clearance"]) > 1.5 and float(study["min_drone_clearance"]) > 1.4 and int(study["door_clip_errors"]) == 0,
+			"Full-limb triangle study proves zero leg/arm hull clipping and zero collisions with welding robot, drone, or station door")
+		check(int(study["pad_locations_visited"]) == 3 and bool(study["white_patch_persisted"]) and bool(study["scars_cleared"]) and bool(study["seams_complete"]),
+			"Humanoid fetches parts from 3 pad locations, keeps white patch, and perimeter-welds & morphs 2 hull-matching patches with weld seams")
+		print("HUMANOID_MOTION: skate=%.2fm/s skate_frames=%d arm_joint=%.2fm/s leg_joint=%.2fm/s yaw_rate=%.2frad/s reach_err=%.3fm torso_hits=%d shin_gap=%.3fm" % [
+			study["max_planted_skate"], study["skate_frames"], study["max_arm_joint_speed"], study["max_leg_joint_speed"],
+			study["max_yaw_rate"], study["max_hand_reach_error"], study["torso_hull_hits"], study["min_shin_gap"]
+		])
+		check(float(study["max_planted_skate"]) < 0.75 and int(study["skate_frames"]) <= 24,
+			"Planted boots never skate: feet stay on their plants until they swing (walk, shuffle, pivot and ladder)")
+		check(float(study["max_arm_joint_speed"]) < 8.0 and float(study["max_leg_joint_speed"]) < 10.0 and float(study["max_yaw_rate"]) < 9.5,
+			"No joint pops or heading snaps between choreography phases (stateless transition blending)")
+		check(float(study["max_hand_reach_error"]) < 0.25 and int(study["torso_hull_hits"]) == 0 and float(study["min_shin_gap"]) > 0.10,
+			"Hands reach their tool/part targets, torso and head never enter the hull, and the legs never cross")
+		check(bool(study["equipment_mounted"]) and float(study["halves_join_error"]) < 0.001 and bool(study["departed_cleanly"]),
+			"Humanoid mounts rotating cabin marine radar & 2 front guns, joins & welds ship halves, enters station door, and ship flies out of hangar")
+
+	station.set_docked_view(true, "rook", 1)
+	station.set_player_hull_damage(0.60)
+	for _s in range(10):
+		station.advance(0.2)
+	var hull_mi := station.player_berth_ship.get_child(0) as MeshInstance3D
+	check(station.is_berth_repair_welding() and hull_mi.material_overlay != null and (station.berth_repair_bots[0]["sparks"] as Node3D).visible,
+		"Damaged player ship shows exterior battle scars and berth repair robots immediately roll in and weld")
+	station.set_player_hull_damage(0.0)
+	for _s in range(12):
+		station.advance(0.2)
+	check(not station.is_berth_repair_welding() and hull_mi.material_overlay == null and not (station.berth_repair_bots[0]["sparks"] as Node3D).visible,
+		"Once hull reaches 100%, exterior ship scars vanish and berth repair robots shut off welding and retract")
+
 	station.set_docked_view(false)
 	station.apply_graphics_quality(1)
 
@@ -292,6 +342,15 @@ func run() -> void:
 	radar.animate(8)
 	check(radar.dish.basis.is_equal_approx(stopped), "Destroyed ground radars stop rotating")
 	radar.queue_free()
+	var kharon_radar := RadarDish.new()
+	kharon_radar.sector = "kharon"
+	root.add_child(kharon_radar)
+	kharon_radar.animate(0.0)
+	var k_rot0 := kharon_radar.dish.rotation.y
+	kharon_radar.animate(3.2)
+	check(kharon_radar.dish.get_child(0).name == "kharon_marine_radar_bar" and absf(kharon_radar.dish.rotation.y - k_rot0) > 1.5,
+		"Kharon ground radar uses a continuously rotating rectangular open-array marine radar")
+	kharon_radar.queue_free()
 	for orbital in [false, true]:
 		var boss := BossEncounter.new()
 		boss.orbital = orbital

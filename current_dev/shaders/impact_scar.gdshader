@@ -8,6 +8,7 @@ uniform bool organic = false;
 uniform bool cold = false;
 uniform bool orbital = false;
 uniform bool cloaked = false;
+uniform float repair_fade : hint_range(0.0, 1.0) = 1.0;
 varying vec3 surface;
 varying vec3 down;
 
@@ -83,5 +84,5 @@ void fragment() {
 		opacity = 1.0 - smoothstep(0.40, 1.04, d);
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? pow(stain, vec3(1.0 / 2.2)) : stain;
-	ALPHA = opacity * 0.95;
+	ALPHA = opacity * 0.95 * repair_fade;
 }

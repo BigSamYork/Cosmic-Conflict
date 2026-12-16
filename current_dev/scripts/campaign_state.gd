@@ -131,7 +131,7 @@ func break_combo() -> void:
 func collect_mineral() -> void:
 	stats["minerals"] += 1
 
-func dock(completed: bool) -> void:
+func dock(completed: bool, progressive_repair: bool = false, landed_hull: float = -1.0) -> void:
 	if settled_sortie_id != sortie_id:
 		debrief = EMPTY_DEBRIEF.duplicate()
 		debrief["shots"] = stats["shots"] - sortie_start_shots
@@ -153,7 +153,11 @@ func dock(completed: bool) -> void:
 		last_result = "completed" if completed else "ejected"
 	phase = "market"
 	break_combo()
-	hull = hull_capacity()
+	if progressive_repair and completed and not ship.is_empty():
+		var incoming := landed_hull if landed_hull >= 0.0 else hull
+		hull = clampf(incoming, 1.0, hull_capacity())
+	else:
+		hull = hull_capacity()
 	shields = shield_capacity()
 	if completed and tour_complete() and tour_result.is_empty():
 		homecoming_pending = tour == 1 and required_sectors.size() == SectorCatalog.AVAILABLE.size()
@@ -369,12 +373,16 @@ func purchase(item: String) -> String:
 		headlight = true
 	elif item == "armor":
 		hull_armor_level += 1
+		hull = hull_capacity()
 	elif item == "countermeasures":
 		countermeasures = true
 		flares = FLARE_CAPACITY
 	elif item == "flare_reload":
 		flares = FLARE_CAPACITY
-	hull = hull_capacity()
+	if SHIPS.has(item):
+		hull = hull_capacity()
+	else:
+		hull = clampf(hull, 0.0, hull_capacity())
 	shields = shield_capacity()
 	return ""
 
