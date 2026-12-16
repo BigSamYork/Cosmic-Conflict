@@ -1,6 +1,9 @@
 class_name RuinFall
 extends FallingIce
 
+func _warning_kind() -> int:
+	return Deposit.Kind.KEYSTONE
+
 func support_model() -> Node3D:
 	var side: float = signf(lane.x)
 	var model := FleetArt.model("ruin_corbel", "ground")

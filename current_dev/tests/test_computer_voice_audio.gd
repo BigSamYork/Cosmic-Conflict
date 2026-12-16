@@ -1,5 +1,7 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
+
 var failures: int = 0
 var preview_path: String = ""
 
@@ -65,6 +67,7 @@ func run() -> void:
 	voice.queue_free()
 	await process_frame
 	await verify_edited_audio()
+	await NativeRender.wait_for_mix(self)
 	print("COMPUTER_VOICE_AUDIO_FAILURES=", failures)
 	quit(failures)
 

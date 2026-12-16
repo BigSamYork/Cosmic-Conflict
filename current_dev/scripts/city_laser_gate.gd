@@ -1,6 +1,8 @@
 class_name CityLaserGate
 extends Node3D
 
+const Discharge := preload("res://scripts/discharge_art.gd")
+const COLORS := [VesperaArt.NEON, VesperaArt.SIGNAL]
 const CYCLE: float = 8.0
 const WARNING: float = 2.0
 const ACTIVE: float = 3.0
@@ -9,32 +11,26 @@ const OUTER: float = 17.3
 const BEAM_RADIUS: float = 0.22
 const DAMAGE: float = 18.0
 var emitters: Array[GateEmitter] = []
-var beams: Array[Node3D] = []
-var warnings: Array[Node3D] = []
+var beams: Array[MeshInstance3D] = []
+var warnings: Array[MeshInstance3D] = []
 var age: float = 0
 var phase: float = 0
 var struck: bool = false
 
 func _ready() -> void:
-	for side in [-1.0, 1.0]:
+	for side: float in [-1.0, 1.0]:
 		var emitter := GateEmitter.new()
 		emitter.position.x = side * 18.2
 		emitter.disabled.connect(_refresh)
+		emitter.jammed.connect(_refresh)
 		add_child(emitter)
 		emitters.append(emitter)
-		var active_lines := PackedVector3Array()
-		var warning_lines := PackedVector3Array()
-		for row in range(11):
-			var y: float = -8 + row * 2
-			active_lines.append_array(PackedVector3Array([Vector3(side * SAFE_HALF_WIDTH, y, 0), Vector3(side * OUTER, y, 0)]))
-			for dash in range(6):
-				var x: float = SAFE_HALF_WIDTH + dash * 2
-				warning_lines.append_array(PackedVector3Array([Vector3(side * x, y, 0), Vector3(side * (x + 0.75), y, 0)]))
-		var beam: MeshInstance3D = VectorArt.lines(active_lines, VesperaArt.NEON if side < 0 else VesperaArt.SIGNAL)
-		add_child(beam)
+		var beam := Discharge.gate_bank(COLORS[beams.size()], BEAM_RADIUS * 1.32, false)
+		var warning := Discharge.gate_bank(Color("#ffad44"), BEAM_RADIUS * 1.32, true)
+		for bank in [beam, warning]:
+			Discharge.align(bank, Vector3.RIGHT * side * OUTER, Vector3.RIGHT * side * SAFE_HALF_WIDTH)
+			add_child(bank)
 		beams.append(beam)
-		var warning: MeshInstance3D = VectorArt.lines(warning_lines, VectorArt.AMBER)
-		add_child(warning)
 		warnings.append(warning)
 	_refresh()
 
@@ -74,9 +70,15 @@ func advance(delta: float, previous_pilot: Vector3, pilot: Vector3, radius: floa
 
 func _refresh() -> void:
 	for i in range(beams.size()):
-		var available: bool = not emitters[i].destroyed
-		var cycle: float = fposmod(age + phase + i * 4, CYCLE)
-		beams[i].visible = available and emitters[i].jam_remaining <= 0 and active_at(age, i)
-		warnings[i].visible = available and (cycle < WARNING or emitters[i].jam_remaining > 0) and fmod(age, 0.3) < 0.22
-		beams[i].position.y = sin(age * 1.5 + i) * 0.45
-		warnings[i].position.y = beams[i].position.y
+		var available := not emitters[i].destroyed and emitters[i].jam_remaining <= 0.0
+		var cycle := fposmod(age + phase + i * 4, CYCLE)
+		beams[i].visible = available and active_at(age, i)
+		warnings[i].visible = available and cycle < WARNING
+		var shift := sin(age * 1.5 + i) * 0.45
+		beams[i].position.y = shift
+		warnings[i].position.y = shift
+		if beams[i].visible:
+			Discharge.drive(beams[i], cycle, 1.38)
+		elif warnings[i].visible:
+			Discharge.drive(warnings[i], cycle, 1.09)
+		emitters[i].illuminate(cycle, beams[i].visible, warnings[i].visible, COLORS[i], shift)

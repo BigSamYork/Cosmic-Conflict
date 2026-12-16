@@ -37,13 +37,7 @@ static func hydra() -> Node3D:
 static func drone_bay() -> Node3D:
 	return FleetArt.model("boss_drone_hangar")
 
+const FieldBurst := preload("res://scripts/field_burst.gd")
+
 static func frost_plume() -> Node3D:
-	var cached: Node3D = VectorArt.cached_model("cryo_frost_plume")
-	if cached != null:
-		return cached
-	var batch := GeometryBatch.new()
-	for i in range(9):
-		var angle: float = i * 2.4
-		batch.crystal(Vector3(cos(angle) * 2.5, 1 + (i % 3) * 4, sin(angle) * 2.5), 0.35, 2.5, ICE)
-		batch.line(Vector3(cos(angle) * 3, 0.3, sin(angle) * 3), Vector3(cos(angle + 0.6) * 1.7, 14, sin(angle + 0.6) * 1.7), STEEL)
-	return VectorArt.remember_model("cryo_frost_plume", batch.build())
+	return FieldBurst.new(FieldBurst.Medium.FROST)

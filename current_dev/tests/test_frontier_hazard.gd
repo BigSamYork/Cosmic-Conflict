@@ -12,6 +12,18 @@ func check(condition: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+func check_paw_contacts(beast) -> void:
+	# Test the pad geometry on the ice, independently of the wrist markers.
+	for paw: Node3D in [beast.wrists[0], beast.wrists[1], beast.heels[0], beast.heels[1]]:
+		var bottom := INF
+		for part: MeshInstance3D in paw.get_children():
+			if part.material_override == beast.fur:
+				continue
+			var points: PackedVector3Array = part.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for vertex in points:
+				bottom = minf(bottom, (part.global_transform * vertex).y)
+		check(absf(bottom) < 0.028, "Each weight-bearing paw touches the ice at impact")
+
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture-dir="):
@@ -57,6 +69,7 @@ func run() -> void:
 					check(left.y > 16, "Mauler raises its paws above the flight lane before impact")
 				elif age == 2.5:
 					check(not beast.powder.visible, "The opening cloud clears before the strike")
+					check_paw_contacts(beast)
 					var right: Vector3 = beast.wrists[1].global_position
 					var strike := left.lerp(right, 0.5)
 					check(Vector2(strike.x, strike.z).length() < 0.1 and strike.y < 1.1 and left.distance_to(right) > 4, "Both giant paws bracket the marked strike on the ice")
@@ -81,6 +94,12 @@ func run() -> void:
 					check(nose.length() < 0.4, "Railcar hits the gameplay contact point on time")
 				elif age == 3.38:
 					check(nose.y < 2.0 and Vector2(nose.x, nose.z).length() > 9.0, "Wreck skids beyond impact")
+				if age >= 3.38:
+					var bottom := INF
+					var skin: PackedVector3Array = event.carriage.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+					for point in skin:
+						bottom = minf(bottom, (event.carriage.transform * point).y)
+					check(bottom > -0.052 and bottom < 0.057, "The rolled carriage settles onto an actual wheel or sill")
 				camera.position = Vector3(20, 8, 38)
 				camera.look_at(Vector3(0, 7, 0) if age >= 2.5 else Vector3(-5, 16, -5))
 			if not capture_dir.is_empty():
@@ -89,8 +108,22 @@ func run() -> void:
 				check(root.get_texture().get_image().save_png(file) == OK, "Capture written")
 		event.advance_event(2.9, true)
 		check(not event.light.visible and event.cloud.multimesh.visible_instance_count < event.CLOUDS, "Reduced mode limits light and particles")
+		check(event.fragments.multimesh.visible_instance_count == 16 and event.cloud.multimesh.visible_instance_count == 9,
+			"Reduced ice and metal use the existing fragment and cloud limits")
 		event.advance_event(5.5, false)
 		check(not event.visible, "Event ends cleanly")
 		event.free()
+	var slope := Hazard.new()
+	slope.terrain_mounted = true
+	slope.position = VectorArt.ground_point(15.7, 570)
+	root.add_child(slope)
+	var cracks: PackedVector3Array = slope.scar.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var gap := 0.0
+	for vertex in cracks:
+		var world_point := slope.transform * vertex
+		var terrain := GroundArt.surface_height(world_point, GroundArt.surface_plane(world_point, "cryo", true))
+		gap = maxf(gap, absf(world_point.y - terrain - 0.052))
+	check(cracks.size() > 200 and gap < 0.002, "Branched ice seams follow the sloping ground to within 2 mm")
+	slope.free()
 	print("FRONTIER_EVENT_FAILURES=", failures)
 	quit(failures)

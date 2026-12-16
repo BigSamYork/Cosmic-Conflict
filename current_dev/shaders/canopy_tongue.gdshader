@@ -24,42 +24,45 @@ vec3 wrist_axis() {
 }
 
 vec3 centerline(float s) {
-	vec3 through = normalize(gate-mouth+vec3(0.0001));
+	// Both curves are tangent to the puncture. Their control lengths scale
+	// with extension, so the tip can retract all the way back to the glass.
+	float approach = length(gate-mouth);
+	vec3 through = normalize(gate-mouth+vec3(0.0,0.0,approach*0.41+0.0001));
 	if (s < 0.36) {
 		float t = s/0.36;
-		vec3 surface = cubic(mouth, mouth+vec3(0,0.036,0.44)*length(gate-mouth),
-			gate-through*length(gate-mouth)*0.26, gate, t);
-		return surface + vec3(0.023,0.071,0.0)*sin(PI*t)*sin(PI*t)*sin(5.0*t-pulse*4.4)*opened*sway;
+		float bell = sin(PI*t);
+		vec3 surface = cubic(mouth, mouth+vec3(0,0.036,0.42)*approach,
+			gate-through*approach*0.32, gate, t);
+		return surface + vec3(0.023,0.057,0.0)*bell*bell*sin(5.0*t-pulse*4.4)*opened*sway;
 	}
 	float t = (s-0.36)/0.64;
-	float d0 = max(0.001,eye.z-gate.z);
-	float d1 = max(0.001,eye.z-tip.z);
-	vec2 start = (gate-eye).xy/d0;
-	vec2 finish = (tip-eye).xy/d1;
-	vec2 dir = normalize(finish-start+vec2(0.00001,0.0));
+	float reach = length(tip-gate);
+	vec3 curve = cubic(gate, gate+through*reach*0.31, tip-wrist_axis()*reach*0.26, tip, t);
+	vec2 dir = normalize((tip-gate).xy+vec2(0.00001,0.0));
+	float bell = sin(PI*t);
+	float wave = sin(6.43*t-pulse*3.35)*bell*bell;
 	vec2 side = vec2(-dir.y,dir.x);
-	// Bend across the pilot's sight line so that foreshortening cannot turn
-	// the soft wave into a sharp elbow when the wrist approaches the lens.
-	float wave = sin(t*8.4-pulse*4.8)*sin(PI*t)*sin(PI*t);
-	float amplitude = min(length(finish-start)*0.30,0.15)*opened*sway;
-	vec2 sight = mix(start,finish,t)+side*amplitude*wave;
-	float depth = mix(d0,d1,t*(0.9+0.1*t));
-	return eye+vec3(sight*depth,-depth);
+	curve.xy += side*min(reach*0.13,0.21)*wave*opened*sway;
+	return curve;
 }
 
 vec3 hook(float s) {
 	vec3 forward = wrist_axis();
 	vec3 right = normalize(cross(vec3(0,1,0),forward));
 	vec3 up = cross(forward,right);
-	float angle = claw_index*PI*0.5+0.46+0.47*sin(pulse*2.0)*sway;
-	angle += 0.72*s*s + 0.09*sin(claw_index*4.0+pulse*3.0);
+	float flex = sin(4.71*claw_index+0.25);
+	float twist = cos(3.61*claw_index+1.05);
+	float angle = claw_index*PI*0.5 + 0.54 + 0.36*sin(pulse*2.0)*sway;
+	angle += twist*0.31 + (0.39+0.41*flex)*s*s + 0.074*sin(claw_index*4.0+pulse*3.0);
 	vec3 spoke = cos(angle)*right+sin(angle)*up;
-	// Each ivory hook opens knuckle first and bends its pointed end back
-	// toward the other three. The four bases remain embedded in the oral bulb.
-	vec3 base = tip+spoke*0.057-forward*0.018;
-	vec3 knuckle = tip+spoke*(0.132+0.068*aperture)+forward*0.012;
-	vec3 elbow = tip+spoke*(0.097+0.16*aperture)+forward*(0.156+0.009*claw_index);
-	vec3 point = tip+spoke*(0.021+0.107*aperture)+forward*(0.168-0.042*aperture);
+	float flare = aperture*(1.0+0.27*twist);
+	float reach = 1.0+0.18*flex+0.07*twist;
+	// The short inner ramus folds first. A broader outer tine wraps it at
+	// closure. All four roots stay buried within the muscular cuff.
+	vec3 base = tip+spoke*0.045-forward*0.036;
+	vec3 knuckle = tip+spoke*(0.119+0.063*flare)+forward*0.014;
+	vec3 elbow = tip+spoke*(0.102+0.154*flare)+forward*0.193*reach;
+	vec3 point = tip+spoke*(0.024+0.089*flare)+forward*(0.17-0.035*flare)*reach;
 	return cubic(base,knuckle,elbow,point,s);
 }
 
@@ -79,7 +82,8 @@ void vertex() {
 	float radius;
 	if (claw_index < 0.0) {
 		float stretch = s / 0.84;
-		radius = mix(0.088,0.046,stretch)*(1.0+0.081*sin(stretch*65.0-pulse*6.0));
+		float tendon = sin(6.0*angle+0.74*sin(4.0*angle)+stretch*4.0);
+		radius = mix(0.088,0.046,stretch)*(1.0+0.039*sin(stretch*45.0-pulse*6.0)+0.058*tendon);
 		radius += 0.046*(1.0-smoothstep(0.0,0.19,stretch));
 		radius += 0.042*smoothstep(0.72,0.84,s);
 		// Fold the last sixteen rings over the lip and back into the throat.
@@ -97,42 +101,55 @@ void vertex() {
 		}
 		if (stretch > 0.36) { radius *= opened; }
 	} else {
-		radius = (mix(0.033,0.0007,pow(s,1.66))+0.021*(1.0-smoothstep(0.0,0.32,s)))*opened;
-		radius *= 1.0 + 0.32*exp(-140.0*(s-0.31)*(s-0.31)) + 0.055*sin(56.0*s);
+		float knuckle = 0.265+0.064*sin(3.6*claw_index);
+		radius = mix(0.037,0.0004,pow(s,1.38))+0.024*(1.0-smoothstep(0.0,0.31,s));
+		radius *= 1.0+0.26*exp(-148.0*(s-knuckle)*(s-knuckle))+0.059*cos(3.0*angle);
+		radius *= (1.0+0.14*cos(4.6*claw_index))*opened;
 		center = mix(tip,center,opened);
 	}
 	VERTEX = center+normal*radius;
 	if (claw_index >= 0.0 || s < 0.84) { fold_normal = MODELVIEW_NORMAL_MATRIX*normal; }
 }
 
+#include "canopy_tissue.gdshaderinc"
+
 void fragment() {
-	vec3 n = normalize(fold_normal);
-	float cord = pow(abs(cos(UV.x*TAU*3.0 + 1.1*sin(lengthwise*13.0-pulse*1.7))),6.0);
-	vec3 flesh = mix(vec3(0.063,0.006,0.018),vec3(0.51,0.087,0.076),0.24+cord*0.65);
-	float papilla = length((fract(vec2(UV.x*2.0,lengthwise*16.0)+0.5)-0.5)*vec2(2.8,1.0));
-	flesh *= 0.76+0.24*smoothstep(0.05,0.17,papilla);
-	// Keep the wet grain running along the shaft as it stretches through the pane.
-	float fold = UV.x*TAU*13.0+lengthwise*7.0+1.6*sin(lengthwise*37.0-pulse*3.0);
-	float fiber = sin(fold+0.7*sin(UV.x*TAU*5.0+lengthwise*91.0));
-	float wrinkle = sin(5.0*fold+1.2*sin(lengthwise*143.0));
-	flesh *= 0.93+0.11*fiber+0.08*wrinkle;
-	n = normalize(n+vec3(0.048*fiber,0.028*wrinkle,0.0));
-	if (claw_index >= 0.0) {
-		float ridges = 0.5+0.5*cos(UV.x*TAU*7.0+lengthwise*5.0);
-		flesh = mix(flesh,vec3(0.67,0.38,0.18),smoothstep(0.30,0.63,lengthwise));
-		flesh = mix(flesh,vec3(1.0,0.86,0.59),smoothstep(0.49,0.86,lengthwise));
-		flesh *= 0.61+0.39*ridges;
-	} else if (lengthwise > 0.84) {
-		float r = (lengthwise-0.84)/0.16;
-		float cusp = abs(fract(UV.x*13.0+0.23*sin(UV.x*TAU*5.0))-0.5);
-		float enamel = smoothstep(0.46,0.58,r)*(1.0-smoothstep(0.72,0.79,r+0.78*cusp));
-		flesh = mix(flesh,vec3(0.018,0.001,0.004),smoothstep(0.31,0.64,r));
-		flesh = mix(flesh,vec3(0.76,0.41,0.21),enamel);
+	// Use a circular sample domain so fibres wrap cleanly at the tube seam.
+	float a = UV.x*TAU;
+	float u = lengthwise;
+	float root = smoothstep(0.0,0.24,u);
+	vec3 rest = vec3(cos(a),sin(a),u)+claw_index*0.3;
+	float folds = tissue(rest*vec3(4.8,4.8,7.1));
+	float fleck = tissue(rest*vec3(13.9,13.9,66.0)+folds);
+	float cord = 0.5+0.5*sin(a*7.0+2.4*u+2.94*folds);
+	float fibre = sin(36.0*a+u*22.0+5.6*fleck+4.0*folds);
+	vec3 flesh = mix(vec3(0.094,0.014,0.021),vec3(0.394,0.074,0.048),0.46*folds+0.38*cord);
+	float recess = 1.0;
+	float horn = 0.0;
+	if (claw_index>=0.0) {
+		horn = smoothstep(0.31,0.59,u+(folds-0.5)*0.24);
+		vec3 keratin = mix(vec3(0.196,0.107,0.054),vec3(0.626,0.478,0.271),smoothstep(0.39,0.87,u));
+		flesh = mix(flesh,keratin*(0.64+0.28*fleck+0.18*cord),horn);
+		recess = 0.46+0.54*root;
+	} else {
+		float lip = smoothstep(0.855,0.91,u);
+		float dark = smoothstep(0.891,0.955,u);
+		flesh = mix(flesh,vec3(0.504,0.148,0.101)*(0.59+0.36*cord),lip);
+		flesh = mix(flesh,vec3(0.014,0.0014,0.002),dark);
+		recess = (0.19+0.81*root)*(1.0-0.57*dark);
 	}
+	flesh *= 0.78+0.32*fleck+0.08*fibre;
+	vec3 n = normalize(fold_normal);
+	if (dot(n,VIEW)<0.0) { n = -n; }
+	vec3 facet = cross(dFdx(VERTEX),dFdy(VERTEX));
+	facet *= inversesqrt(max(dot(facet,facet),1e-18));
+	n = normalize(mix(n, dot(facet,VIEW)<0.0 ? -facet : facet, 0.39));
+	n = skin_normal(VERTEX,n,0.00012*cord+0.00009*fleck+0.000018*fibre);
 	vec3 key = normalize(vec3(-0.46,0.68,0.65));
-	float gloss = pow(max(dot(n,normalize(key+VIEW)),0.0),49.0)*(0.63+0.22*fiber);
-	vec3 col = flesh*(0.43+0.65*max(dot(n,key),0.0))+vec3(0.95,0.82,0.78)*gloss;
-	col += vec3(0.27,0.59,0.65)*pow(1.0-clamp(abs(dot(n,VIEW)),0.0,1.0),4.0)*0.49;
-	if (claw_index < 0.0) { col *= 0.14+0.86*smoothstep(0.0,0.22,lengthwise); }
+	float gloss = pow(max(dot(n,normalize(key+VIEW)),0.0),mix(69.0,41.0,horn))*(0.27+0.31*fleck);
+	float fresnel = pow(1.0-clamp(abs(dot(n,VIEW)),0.0,1.0),4.0);
+	vec3 col = flesh*(0.32+0.85*max(dot(n,key),0.0));
+	col += (vec3(0.98,0.86,0.78)*gloss+vec3(0.083,0.122,0.148)*fresnel)*(1.0-0.47*horn);
+	col *= recess;
 	ALBEDO = OUTPUT_IS_SRGB ? pow(col,vec3(1.0/2.2)) : col;
 }

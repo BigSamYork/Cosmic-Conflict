@@ -174,14 +174,22 @@ func totals() -> Dictionary:
 		result[key] = get(key)
 	return result
 
+# JSON rounds fractional damage, so a later tour can otherwise subtract
+# two reloaded totals and disagree with its frozen debrief. Record damage
+# to a millionth of a point. Live hull and shield values are unaffected.
+static func _recorded_damage(points: float) -> float:
+	return roundf(points * 1_000_000.0) / 1_000_000.0
+
 func tour_totals() -> Dictionary:
 	var result: Dictionary = totals()
 	for key: String in result:
 		result[key] -= tour_start.get(key, 0)
+	result["hull_damage"] = _recorded_damage(result["hull_damage"])
 	result["best_streak"] = tour_best_streak
 	return result
 
 func _seal_tour() -> void:
+	hull_damage = maxf(_recorded_damage(hull_damage), tour_start.get("hull_damage", 0.0))
 	var loadout: Dictionary = {"ship": ship, "power_mode": power_mode, "selected_secondary": selected_secondary}
 	for key in CampaignHonors.LOADOUT_COUNTERS + CampaignHonors.LOADOUT_FLAGS:
 		loadout[key] = get(key)
@@ -404,7 +412,7 @@ func to_dict() -> Dictionary:
 		"tour_result": tour_result.duplicate(true), "required_sectors": required_sectors.duplicate()}
 
 func copy() -> CampaignState:
-	var result := CampaignState.new()
+	var result := new()
 	var error: String = result.restore(to_dict())
 	assert(error.is_empty(), error)
 	return result
@@ -691,7 +699,10 @@ func restore(source: Dictionary) -> String:
 		tour_result = CampaignHonors.normalized_record(tour_result)
 		if phase != "market" or not tour_complete() or CampaignHonors.record_sectors(tour_result) != required_sectors or tour_result["operation_id"] != operation_id or tour_result["tour"] != tour:
 			return "Completed tour does not match the campaign checkpoint."
-		if tour_result["totals"] != tour_totals() or tour_result["lifetime"] != totals() or tour_result["assisted"] != assisted or tour_result["damage_complete"] != tour_damage_complete or tour_result["lifetime_damage_complete"] != damage_history_complete:
+		# Older saves can carry extra decimals. Leave the original record intact.
+		var frozen: Dictionary = tour_result["totals"].duplicate()
+		frozen["hull_damage"] = _recorded_damage(frozen["hull_damage"])
+		if frozen != tour_totals() or tour_result["lifetime"] != totals() or tour_result["assisted"] != assisted or tour_result["damage_complete"] != tour_damage_complete or tour_result["lifetime_damage_complete"] != damage_history_complete:
 			return "Completed tour statistics do not match the frozen result."
 		for key: String in tour_result["loadout"]:
 			if tour_result["loadout"][key] != get(key):

@@ -1,6 +1,7 @@
 class_name LaserWeb
 extends Node3D
 
+const Discharge := preload("res://scripts/discharge_art.gd")
 const WARNING_TIME: float = 1.2
 const LIFETIME: float = 7.0
 const HALF_WIDTH: float = 8.5
@@ -20,16 +21,21 @@ func _ready() -> void:
 		node.disabled.connect(disarm)
 		add_child(node)
 		nodes.append(node)
-	var line := PackedVector3Array([Vector3.LEFT * HALF_WIDTH, Vector3.RIGHT * HALF_WIDTH])
-	beam = VectorArt.lines(line, VectorArt.HOSTILE)
-	add_child(beam)
-	var dashes := PackedVector3Array()
-	for i in range(12):
-		var x: float = -HALF_WIDTH + i * HALF_WIDTH / 6.0
-		dashes.append_array(PackedVector3Array([Vector3(x, 0, 0), Vector3(x + 0.7, 0, 0)]))
-	warning = VectorArt.lines(dashes, VectorArt.AMBER)
-	add_child(warning)
-	beam.hide()
+	var start := nodes[0].transform * WebNode.PORT
+	var end := nodes[1].transform * WebNode.PORT
+	beam = Discharge.channel(WebNode.RED, BEAM_RADIUS * 1.30, Discharge.Shape.GATE)
+	warning = Discharge.channel(WebNode.AMBER, BEAM_RADIUS * 1.30, Discharge.Shape.PILOT)
+	for channel in [beam, warning]:
+		Discharge.align(channel, start, end)
+		add_child(channel)
+	_refresh()
+
+func _refresh() -> void:
+	beam.visible = age >= WARNING_TIME
+	warning.visible = not beam.visible
+	Discharge.drive(beam if beam.visible else warning, age, 1.68 if beam.visible else 1.15)
+	for node in nodes:
+		node.illuminate(age, beam.visible)
 
 func disarm() -> void:
 	disabled = true
@@ -57,8 +63,7 @@ func advance(delta: float, previous_pilot: Vector3, pilot: Vector3, pilot_radius
 	if age >= LIFETIME:
 		disarm()
 		return false
-	beam.visible = age >= WARNING_TIME
-	warning.visible = age < WARNING_TIME and fmod(age, 0.25) < 0.18
+	_refresh()
 	return false
 
 func complete() -> bool:

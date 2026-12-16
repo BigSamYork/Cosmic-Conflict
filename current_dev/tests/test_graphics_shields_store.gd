@@ -1,5 +1,6 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
 const MainScene: PackedScene = preload("res://main.tscn")
 
 var failures: int = 0
@@ -58,6 +59,34 @@ func _save_shot(vp: Viewport, filename: String) -> void:
 	var img := vp.get_texture().get_image()
 	if img != null:
 		img.save_png(screenshot_dir.path_join(filename))
+
+func _check_portraits(menu: Control, atlas: Texture2D, keys: Array[String]) -> void:
+	var shown: Array[String] = []
+	for node in menu.find_children("*", "Control", true, false):
+		if node is FlightHUD.MarketIcon:
+			shown.append(node.kind)
+		elif node is FlightHUD.SectorIcon:
+			shown.append(node.sector)
+	check(shown == keys, "All catalogue portraits are in the expected card order")
+	var source := Image.new()
+	var path := atlas.resource_path
+	var decoded := source.load_png_from_buffer(FileAccess.get_file_as_bytes(path))
+	var tile := FlightHUD.CataloguePortrait.TILE
+	var columns := floori(float(source.get_width()) / tile)
+	if decoded != OK or columns == 0 or source.get_size().x * source.get_size().y != keys.size() * tile * tile:
+		check(false, "Catalogue atlas has one square tile per item in " + path)
+		return
+	var unique := {}
+	var gutter := Rect2i(4, 4, tile - 8, tile - 8)
+	for i in keys.size():
+		var cell := Vector2i(i % columns, floori(float(i) / columns))
+		var icon := source.get_region(Rect2i(cell * tile, Vector2i.ONE * tile))
+		var used := icon.get_used_rect()
+		check(used.size.x > tile * 0.5 and used.size.y > tile * 0.5 and gutter.encloses(used),
+			"Catalogue portrait fills its slot with no bleed into adjacent cards for " + keys[i])
+		icon.resize(36, 36, Image.INTERPOLATE_LANCZOS)
+		unique[hash(icon.get_data())] = true
+	check(unique.size() == keys.size(), "Each item has distinctive artwork in " + path)
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -159,7 +188,7 @@ func _run() -> void:
 	_press_key(game, KEY_G)
 	check(int(game.settings["graphics_quality"]) == 1, "'G' cycles Low -> Medium")
 
-	# 3. Verify curved 2/3 enemy shields on Medium & High vs flat plate on Low
+	# 3. Verify curved forward-third shields on Medium & High vs flat plate on Low
 	game.campaign = CampaignState.new()
 	game.campaign.sector = "thalassa"
 	game.campaign.phase = "ground"
@@ -221,6 +250,19 @@ func _run() -> void:
 	check(high_mesh != null and high_faces > med_faces,
 		"High graphics increases curved 1/3 enemy shield tessellation (%d faces > %d faces)" % [high_faces, med_faces])
 	await _save_shot(game.get_viewport(), "03_thalassa_high_ultra_curved_shield.png")
+	var offset := Vector3(1.8, 0.5, 0.0)
+	shielded_foe.flash_shield(shielded_foe.to_global(hull_center + offset), shielded_foe.global_basis.z)
+	var contact: Vector3 = shielded_foe.shield_dome_material.get_shader_parameter(&"hit_position")
+	var axes := EnemyFighter._shield_axes(hull_bounds, 2)
+	var direction := (contact - hull_center) / axes
+	check(direction.z <= -1.0 / 3.0 and is_equal_approx(direction.length(), 1.0)
+			and is_equal_approx(contact.x, hull_center.x + offset.x) and is_equal_approx(contact.y, hull_center.y + offset.y),
+		"An offset strike lights the projected position on the forward cap")
+	shielded_foe.shield_flash = 0.08
+	shielded_foe._update_shield()
+	check(shielded_foe.shield_visual.scale.is_equal_approx(Vector3.ONE)
+			and is_equal_approx(shielded_foe.shield_dome_material.get_shader_parameter(&"hit_flash"), 0.4),
+		"The impact fades locally without expanding the shield")
 	game.set_process(true)
 	game.set_physics_process(true)
 
@@ -303,6 +345,7 @@ func _run() -> void:
 			if not game.get_viewport().get_visible_rect().encloses((card as Control).get_global_rect()):
 				all_cards_visible = false
 	check(all_cards_visible, "Every single one of the 16 store cards is fully visible on screen without scrolling")
+	_check_portraits(game.hud.menu, FlightHUD.MarketIcon.MARKET, FlightHUD.MarketIcon.ITEMS)
 
 	var market_btn := _find_button_by_text(game.hud.menu, "ASTRA MARKET")
 	var stats_btn := _find_button_by_text(game.hud.menu, "STATS")
@@ -319,6 +362,7 @@ func _run() -> void:
 		"Stats screen shows pilot performance assessment and Tour vs. Career mission statistics")
 	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()),
 		"Docked Stats screen fits wholly inside 1920x1080")
+	_check_portraits(game.hud.menu, FlightHUD.SectorIcon.WORLDS, SectorCatalog.AVAILABLE)
 	await _save_shot(game.get_viewport(), "06_astra_station_stats_screen.png")
 
 	# Click HANGAR button and verify upper-right navigation bar + live cranes, robots & flight traffic
@@ -384,9 +428,7 @@ func _run() -> void:
 	game._change_setting("graphics_quality", 1)
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 	print("GRAPHICS_SHIELDS_STORE_FAILURES=", failures)
 	quit(failures)
 

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
+
 var failures: int = 0
 
 func _initialize() -> void:
@@ -82,8 +84,7 @@ func run() -> void:
 	game._update_contacts()
 	check(game.thermal_sweeps.size() == 1 and game.hud.thermal_warning, "Boss projector starts a visible charged sweep warning")
 	if game.thermal_sweeps.is_empty():
-		game.queue_free()
-		await process_frame
+		await NativeRender.close_game(game)
 		quit(1)
 		return
 	await game._capture("thermal-sweep-warning.png")
@@ -103,9 +104,7 @@ func run() -> void:
 	game._advance_debris(0.5)
 	game._advance_explosions(0.8)
 	await game._capture("thermal-projector-destroyed.png")
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 	print("THERMAL_RENDER_FAILURES=", failures)
 	quit(failures)
 

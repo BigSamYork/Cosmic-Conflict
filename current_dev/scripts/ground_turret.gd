@@ -3,6 +3,7 @@ extends RangeTarget
 
 signal missile_requested(origin: Vector3, direction: Vector3)
 
+const Discharge := preload("res://scripts/discharge_art.gd")
 const ATTACK_RANGE: float = 360.0
 const FIRE_INTERVAL: float = 2.8
 const WARNING_TIME: float = 0.9
@@ -14,17 +15,22 @@ var launches: int = 0
 var fire_interval: float = FIRE_INTERVAL
 var tracking_jammed: float = 0.0
 var sector: String = "ignis"
+var mount: Node3D
+var mooring: Vector3
+
+const SOCKET := Vector3(0, 1.298, 0)
+const FREEBOARD := 1.72
 
 func _ready() -> void:
 	transform = FlightState.rail_frame(travel)
 	position = (FrontierArt.floor_point(lane.x, travel, sector) if FrontierArt.is_frontier(sector) else XyloArt.floor_point(lane.x, travel) if sector == "xylo" else VesperaArt.floor_point(lane.x, travel) if sector == "vespera" else VectorArt.ground_point(lane.x, travel)) + Vector3.UP * 1.1
 	collision_mask = 0
-	add_child(FrontierArt.turret_base(sector) if FrontierArt.is_frontier(sector) else XyloArt.spitter_base() if sector == "xylo" else VesperaArt.turret_base() if sector == "vespera" else CryoArt.tank_base() if sector == "cryo" else VectorArt.turret_base())
+	mount = FrontierArt.turret_base(sector) if FrontierArt.is_frontier(sector) else XyloArt.spitter_base() if sector == "xylo" else VesperaArt.turret_base() if sector == "vespera" else CryoArt.tank_base() if sector == "cryo" else VectorArt.turret_base()
+	add_child(mount)
 	head = XyloArt.spitter_head() if sector == "xylo" else VectorArt.turret_head()
 	head.position.y = 2.0
 	add_child(head)
-	beacon = VectorArt.box(Vector3(0.7, 0.18, 0.7), VectorArt.HOSTILE)
-	beacon.position = Vector3(0, 0.9, -0.4)
+	beacon = Discharge.paired_ports(sector == "xylo")
 	head.add_child(beacon)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -33,6 +39,61 @@ func _ready() -> void:
 	collider.shape = shape
 	add_child(collider)
 	reset()
+
+func seat_mount(branching: bool) -> void:
+	# The side route applies its transform after _ready. Sample the final
+	# course position, including the triangle split of the active mesh tier.
+	var half_span := Vector2(2.47, 2.4) if sector == "cryo" else Vector2(2.0, 2.0)
+	if sector == "thalassa":
+		mooring = position
+		ride_swell(0.0)
+		var hulls := PackedVector3Array([Vector3(-2.43, -FREEBOARD, 0), Vector3(2.43, -FREEBOARD, 0)])
+		StageArt.contacts(mount, hulls, Vector2(1.96, 4.67), 0.52)
+		return
+	var plane := GroundArt.surface_plane(position, sector, branching)
+	var corners := PackedVector3Array()
+	if sector in ["ignis", "cryo", "kharon"]:
+		var normal := plane.normal
+		for x: float in [-half_span.x, half_span.x]:
+			for z: float in [-half_span.y, half_span.y]:
+				var foot := Vector3(x, -1.1, z)
+				corners.append(foot)
+				normal += GroundArt.surface_plane(transform * foot, sector, branching).normal
+		# Tilt the chassis around the rounded bearing, leaving the head free
+		# to traverse. Its socket center stays at the same local height.
+		mount.basis = Basis(Quaternion(Vector3.UP, basis.inverse() * normal.normalized()))
+		mount.position = SOCKET - mount.basis * SOCKET
+		head.basis = mount.basis
+		var support := INF
+		for foot: Vector3 in corners:
+			var offset := basis * (mount.transform * foot)
+			var p := position + offset
+			var height := GroundArt.surface_height(p, GroundArt.surface_plane(p, sector, branching))
+			support = minf(support, height - offset.y)
+		position.y = support
+	# Project the load-bearing points separately so a bend in a slope never
+	# leaves the outboard feet unshaded. Batch the whole footprint together.
+	corners.append(Vector3(0, -1.1, 0))
+	var shadows := StageArt.contacts(self, corners, Vector2.ONE, 0.65)
+	for i in corners.size():
+		var point := transform * (mount.transform * corners[i])
+		plane = GroundArt.surface_plane(point, sector, branching)
+		point.y = GroundArt.surface_height(point, plane)
+		var radii := Vector2(1.47, 2.56) if sector == "cryo" else Vector2(1.84, 1.84)
+		if i == corners.size() - 1:
+			radii = Vector2(4.84, 5.16)
+		var face := StageArt.contact_frame(transform.affine_inverse() * point, basis.inverse() * plane.normal, radii)
+		shadows.multimesh.set_instance_transform(i, face)
+
+func ride_swell(seconds: float) -> void:
+	if sector != "thalassa" or destroyed:
+		return
+	var surface := FrontierArt.sea_frame(mooring, seconds)
+	# Keep the waterline moving with the tile and the swivel upright as
+	# the two pontoons roll. The collider follows the same moving socket.
+	mount.basis = Basis(Quaternion(Vector3.UP, basis.inverse() * surface.basis.y))
+	mount.position = SOCKET - mount.basis * SOCKET
+	position = surface.origin + surface.basis.y * (FREEBOARD + SOCKET.y) - basis * SOCKET
 
 func animate(_time: float) -> void:
 	pass
@@ -65,9 +126,13 @@ func advance(delta: float, pilot: Vector3, pilot_velocity: Vector3 = Vector3.ZER
 		beacon.hide()
 		return
 	var aim: Vector3 = EnemyMissile.aim_direction(head.global_position, pilot, pilot_velocity)
-	head.look_at(head.global_position + aim * 100.0, Vector3.UP)
+	# Roll around the sight line with the bearing. Keeping the head level
+	# on a steep canyon wall would sweep its shoulder into the uphill track.
+	head.look_at(head.global_position + aim * 100.0, mount.global_basis.y)
 	cooldown -= delta
-	beacon.visible = cooldown <= WARNING_TIME
+	beacon.visible = cooldown > 0.0 and cooldown <= WARNING_TIME
+	if beacon.visible:
+		Discharge.charge(beacon, 1.0 - cooldown / WARNING_TIME)
 	if cooldown <= 0.0:
 		var side: float = -1.0 if launches % 2 == 0 else 1.0
 		var origin: Vector3 = head.to_global(Vector3(side * 0.95, 0, -4.6))

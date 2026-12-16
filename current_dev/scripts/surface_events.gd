@@ -113,12 +113,14 @@ func _start(game) -> void:
 		effect.sector = sector
 	if sector == "cryo":
 		effect.creature_encounter = kind == "cryo_creature"
+		effect.terrain_mounted = true
+		effect.branching = game.ground_branch != null
 		at.y -= VectorArt.canyon_clearance(at, game.ground_branch != null, true, 0.0) + 0.35
 	elif sector == "kharon":
 		effect.walker_encounter = kind == "kharon_walker"
+		effect.walker_branching = game.ground_branch != null
 		if effect.walker_encounter:
-			var lane := at.x - FlightState.rail_point(-at.z).x
-			at.y = FrontierArt.floor_point(lane, -at.z, sector).y
+			at.y = GroundArt.surface_height(at, GroundArt.surface_plane(at, sector, effect.walker_branching))
 	elif sector == "vespera":
 		at.y = -1.0
 	elif sector == "ignis" and not game.heat_vents.is_empty():

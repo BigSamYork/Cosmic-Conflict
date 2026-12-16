@@ -3,6 +3,9 @@ extends Node3D
 # One attack owns its charge, visible flight paths, and collision window. Its
 # coordinate frame follows the flight rail so a locked lane can be dodged.
 enum Pattern { LANCE, RAKE, PINCER, FAN, RIPPLE, BLOOM, HELIX }
+const Discharge := preload("res://scripts/discharge_art.gd")
+const Payload := preload("res://scripts/boss_payload.gd")
+const Spray := preload("res://scripts/impact_spray.gd")
 const ARSENAL := {
 	"ignis": [
 		[["SIEGE SHELLS", Pattern.RIPPLE], ["FURNACE RAKE", Pattern.RAKE], ["INCENDIARY CLUSTER", Pattern.BLOOM]],
@@ -42,7 +45,12 @@ var locked_lane: Vector3
 var fired_from: Vector3
 var previous_pilot: Vector3
 var struck := false
-var charge_ring: MeshInstance3D
+var source_light: MeshInstance3D
+var charged_port := -1
+var surface_offset := 0.85
+var blind := false
+var emergency := false
+var rupture: Spray
 var guides: Array[MeshInstance3D] = []
 var shots: Array[Node3D] = []
 var spent: Array[bool] = []
@@ -60,6 +68,13 @@ func configure(sector: String, orbital: bool, stage: int, volley: int, source: B
 	full_damage = 9.0 if radar_losses == 2 else 10.0 + stage * 2.0
 	update_power(broken_feeds)
 	emitter = source
+	if emitter is ThermalEmitter:
+		surface_offset = FleetArt.mesh_for("boss_thermal_lens").get_aabb().end.z + 0.14
+	elif emitter is BossRadar:
+		surface_offset = 2.3
+	elif emitter is BossTurret and _beam():
+		# Regular volleys can cycle through other ports during the charge.
+		charged_port = emitter.launches
 	ignored_body = hull.get_rid()
 	clockwise = 1.0 if volley % 2 == 0 else -1.0
 	locked_lane = to_local(pilot)
@@ -75,26 +90,15 @@ func configure(sector: String, orbital: bool, stage: int, volley: int, source: B
 		Pattern.BLOOM: count = 5
 	duration = 1.2 if _beam() else RANGE / PULSE_SPEED + _delay(count - 1)
 	var tint: Color = TINTS[sector]
-	var arcs := PackedVector3Array()
-	for i in range(24):
-		if i % 6 == 5:
-			continue
-		for end in [i, i + 1]:
-			var angle: float = end * TAU / 24
-			arcs.append(Vector3(cos(angle), sin(angle), 0))
-	charge_ring = VectorArt.lines(arcs, tint.lightened(0.48))
-	add_child(charge_ring)
-	var guide_points := PackedVector3Array()
-	for i in range(14):
-		var z := -float(i) / 14.0
-		guide_points.append(Vector3(0, 0, z))
-		guide_points.append(Vector3(0, 0, z - 0.035))
-	var guide := VectorArt.lines(guide_points, tint.lerp(Color.WHITE, 0.4))
+	blind = not discharge and radar_losses == 2
+	emergency = discharge
+	source_light = Discharge.glow(tint, 4.0 if discharge else 2.85, 0.08 if sector == "xylo" else 0.26)
+	add_child(source_light)
 	for i in range(count):
-		var track := guide if i == 0 else guide.duplicate() as MeshInstance3D
+		var track := Discharge.channel(tint, 0.42, Discharge.Shape.GUIDE, Discharge.SPECTRA[sector])
 		add_child(track)
 		guides.append(track)
-		var shot := _ordnance(sector, tint)
+		var shot := _ordnance(sector, tint, i)
 		add_child(shot)
 		shots.append(shot)
 		spent.append(false)
@@ -110,33 +114,12 @@ func update_power(broken_feeds: int) -> void:
 func warning() -> String:
 	return attack_name + " / " + DODGE_HINT[pattern]
 
-func _ordnance(sector: String, tint: Color) -> Node3D:
-	if sector == "xylo":
-		return XyloArt.spore_bolt()
-	var key := "boss_weapon_" + sector + ("_beam" if _beam() else "_round")
-	var cached := VectorArt.cached_model(key)
-	if cached != null:
-		return cached
-	var batch := GeometryBatch.new()
+func _ordnance(sector: String, tint: Color, index: int) -> Node3D:
 	if _beam():
-		# A narrow hot core and luminous outer rails leave the cockpit view clear.
-		batch.tube(Vector3(0, 0, -0.5), 0.23, 1, tint, 6)
-		for i in range(3):
-			var edge := Vector3(cos(i * TAU / 3), sin(i * TAU / 3), 0) * 0.45
-			batch.line(edge, edge + Vector3.FORWARD, tint.lightened(0.45))
-	elif sector == "cryo" or sector == "vespera":
-		batch.crystal(Vector3.ZERO, 0.95, 2.3, tint)
-		batch.ring(Vector3.ZERO, 1.12, tint.lightened(0.45))
-	elif sector == "kharon":
-		batch.tube(Vector3.ZERO, 0.6, 3.4, tint, 8, 0.28)
-		batch.ring(Vector3(0, 0, 0.8), 0.8, tint.lightened(0.5))
-	else:
-		batch.ellipsoid(Vector3.ZERO, Vector3(1.04, 1.04, 1.4), tint, 5, 8)
-		batch.ring(Vector3.ZERO, 1.2, tint.lightened(0.5))
-		for i in range(3):
-			var tail := Vector3(cos(i * TAU / 3), sin(i * TAU / 3), 0) * 0.8
-			batch.line(tail, Vector3.BACK * 2.5, tint)
-	return VectorArt.remember_model(key, batch.build())
+		return Discharge.channel(tint, 1.18 if pattern == Pattern.LANCE else 0.93, Discharge.Shape.BEAM, Discharge.SPECTRA[sector])
+	var payload := Payload.new()
+	payload.build(attack_name, tint, Discharge.SPECTRA[sector], index)
+	return payload
 
 func _muzzle() -> Vector3:
 	return to_local(emitter.head.to_global(Vector3(0, 0, -4.2)) if emitter is BossTurret else emitter.aim_point())
@@ -165,9 +148,12 @@ func _offset(index: int, elapsed: float) -> Vector2:
 			return Vector2.ZERO if index == 0 else Vector2.RIGHT.rotated(index * PI * 0.5) * 4.6
 	return Vector2.ZERO
 
-func _axis(index: int, elapsed: float) -> Vector3:
+func _lane(index: int, elapsed: float) -> Vector3:
 	var offset := _offset(index, elapsed)
-	return fired_from.direction_to(locked_lane + Vector3(offset.x, offset.y, 0))
+	return locked_lane + Vector3(offset.x, offset.y, 0)
+
+func _axis(index: int, elapsed: float) -> Vector3:
+	return fired_from.direction_to(_lane(index, elapsed))
 
 func _pulse(index: int, time: float) -> Vector3:
 	var travel := maxf(time - _delay(index), 0) * PULSE_SPEED
@@ -178,21 +164,43 @@ func _pulse(index: int, time: float) -> Vector3:
 		point += Vector3(cos(phase), sin(phase), 0) * 3.7 * spread * minf(1, travel / 15.0)
 	return point
 
+func _illuminate_source(intensity: float) -> void:
+	# The collidable path starts at the mount centre. The visible light
+	# sits on its forward glass or the animated face of a living organ.
+	if not is_instance_valid(emitter) or emitter.destroyed:
+		source_light.hide()
+		return
+	var face := emitter.face_mesh
+	if face != null:
+		source_light.position = to_local(face.to_global(Vector3.BACK * face.get_aabb().end.z))
+	elif emitter is BossTurret:
+		var gun := emitter as BossTurret
+		var port := charged_port if charged_port >= 0 else gun.launches
+		var aperture := Vector3((port % 3 - 1) * 2.0, -0.75 if port % 2 == 0 else 0.75, -4.0)
+		if gun.biological:
+			aperture = Vector3(-0.95 if port % 2 == 0 else 0.95, 0.05, -4.29)
+		source_light.position = to_local(gun.barrel.to_global(aperture))
+	else:
+		source_light.position = fired_from + fired_from.direction_to(locked_lane) * surface_offset
+	source_light.position += fired_from.direction_to(locked_lane) * 0.08
+	Discharge.drive(source_light, age, intensity)
+
 func _draw_warning() -> void:
-	var facing := fired_from.direction_to(locked_lane)
-	charge_ring.position = fired_from + facing * 0.85
-	var radius := lerpf(2.8, 0.85, clampf(age / windup, 0, 1))
-	charge_ring.basis = (Basis.looking_at(facing) * Basis(Vector3.BACK, age * 3.2 * clockwise)).scaled_local(Vector3.ONE * radius)
+	var progress := clampf(age / windup, 0.0, 1.0)
+	var power := 0.45 + progress * progress * 1.85
+	if blind:
+		power *= 0.68 + 0.12 * sin(age * 12.5) + 0.16 * sin(age * 7.0)
+	_illuminate_source(power)
 	for i in range(guides.size()):
 		var guide := guides[i]
 		var direction := _axis(i, 0)
 		if pattern == Pattern.HELIX:
 			direction = fired_from.direction_to(_pulse(i, fired_from.distance_to(locked_lane) / PULSE_SPEED))
-		guide.position = fired_from
-		guide.basis = Basis.looking_at(direction).scaled_local(Vector3(1, 1, maxf(1, fired_from.distance_to(locked_lane) * 0.89)))
-		# Keep the dashed lane visible throughout a decloak or cockpit
-		# interruption. The shrinking ring already communicates the deadline.
-		guide.show()
+		var far_end := fired_from + direction * maxf(1.0, fired_from.distance_to(locked_lane) * 0.89)
+		if _beam():
+			far_end = source_light.position.lerp(_lane(i, 0), 0.89)
+		Discharge.align(guide, source_light.position, far_end)
+		Discharge.drive(guide, age, 0.58 + progress * 0.42)
 
 func advance(delta: float, pilot: Vector3, radius: float) -> bool:
 	var before := age
@@ -206,8 +214,23 @@ func advance(delta: float, pilot: Vector3, radius: float) -> bool:
 		return false
 	# Sweep in rail space, including large frames straddling the firing instant.
 	var begin := maxf(0, before - windup)
-	charge_ring.hide()
 	var finish := clampf(age - windup, 0, duration)
+	var envelope := 1.0 - smoothstep(duration * 0.88, duration, finish)
+	if _beam():
+		_illuminate_source((1.7 + 0.11 * sin(finish * 25.0)) * envelope)
+	elif finish < 0.28:
+		_illuminate_source((3.0 if emergency else 2.0) * (1.0 - smoothstep(0.0, 0.28, finish)))
+	else:
+		source_light.hide()
+	if attack_name == "CARDIAC RUPTURE":
+		if rupture == null:
+			rupture = Spray.new()
+			add_child(rupture)
+			var direction := global_basis * fired_from.direction_to(locked_lane)
+			rupture.build(source_light.global_position, direction.normalized(), Spray.Surface.FLESH, 1.8, PrimaryArt.reduced)
+			rupture.spray_material.set_shader_parameter(&"orbital", emitter.orbital)
+		rupture.advance(finish - begin)
+		rupture.visible = finish < Spray.LIFETIME
 	var steps := maxi(1, ceili((finish - begin) * 45.0))
 	var hit := false
 	for i in range(shots.size()):
@@ -237,12 +260,24 @@ func advance(delta: float, pilot: Vector3, radius: float) -> bool:
 		if _beam():
 			var axis := _axis(i, finish)
 			var block := _cover(fired_from, fired_from + axis * RANGE)
-			var reach := RANGE if block.is_empty() else fired_from.distance_to(to_local(block.position))
-			shot.position = fired_from
-			shot.basis = Basis.looking_at(axis).scaled_local(Vector3(1, 1, maxf(0.001, reach)))
+			# Join the lit aperture to the same lane at pilot depth. Cover and
+			# hits still use the original centreline, including a blocked tip.
+			var start := source_light.position
+			var tip := start + start.direction_to(_lane(i, finish)) * RANGE if block.is_empty() else to_local(block.position)
+			Discharge.align(shot as MeshInstance3D, start, tip)
+			var gain := 0.72 if pattern == Pattern.PINCER else 1.0
+			Discharge.drive_beam(shot, finish, gain * (0.25 + 0.75 * envelope))
 		else:
 			shot.position = _pulse(i, finish)
-			shot.basis = Basis.looking_at(_axis(i, finish)) * Basis(Vector3.BACK, finish * 3 + i)
+			# A spiral curves toward the pilot. Aim the visible wake down
+			# its tangent without changing the sampled collision path.
+			var tangent := _axis(i, finish)
+			if pattern == Pattern.HELIX:
+				tangent = shot.position.direction_to(_pulse(i, finish + 0.001))
+			var spin := finish * (0.8 + i * 0.37) * clockwise + i * 2.39996
+			shot.basis = Basis.looking_at(tangent) * Basis(Vector3.BACK, spin)
+			if shot.visible:
+				(shot as Payload).animate(finish - _delay(i))
 	previous_pilot = current
 	return hit
 

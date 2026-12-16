@@ -1313,16 +1313,12 @@ Inno Setup 6 is required to compile the installer. Its compiler path can be
 supplied with `build.ps1 -Iscc 'C:\path\to\ISCC.exe'`. Existing cached tools support
 offline build/test use. Bootstrap requires internet when checking remote entries.
 
-To regenerate the GIMP 3.2.8 weathering/damage/smoke-fire textures, normal-mapped
-cockpit & shrouded-gun overlays, expanded Astra Hangar `.glb`, and exterior-matched
-cockpit foredecks from source:
-
-```powershell
-& "$env:LOCALAPPDATA\Programs\GIMP 3\bin\gimp-console-3.2.exe" -i -d -f --batch-interpreter=python-fu-eval -b "exec(open('tools/fleet/build_gimp3_textures.py', encoding='utf-8').read())" --quit
-python .\tools\fleet\build_astra_hangar_glb.py
-python .\tools\fleet\build_cockpits_and_guns.py --assets-dir .\current_dev\assets
-& '.\.tools\godot\Godot_v4.7.2-stable_win64_console.exe' --rendering-method gl_compatibility --rendering-driver opengl3 --path '.\current_dev' --script "$PWD\tools\fleet\render_cockpit_foredecks.gd"
-```
+The [artwork guide](art-review/authoring.md) covers the editable Blender
+libraries, GIMP source maps, in-game exports and Godot render checks.
+Use the ground catalog to rebuild a hangar assembly. Run the foredeck and
+catalog renders again after changing the playable ships. See the
+[visual review](ART_REVIEW.md) for matched views and the
+[file index](art-review/sources.md) to find the review for a specific asset.
 
 #### Android
 
@@ -1359,10 +1355,13 @@ artifact and continues to publish the desktop releases.
 Native render validation supports `-- --smoke-test` or `-- --benchmark`.
 `-- --campaign-test` flies all six sectors and twelve bosses, then exercises the
 final debrief, retirement, exact reload, separate assisted records, next-tour
-reset and another departure. It uses an isolated campaign and adjacent Hall of
-Fame, never normal records. Add `--validation-tour=5 --validation-ship=emergency`
-to play the capped-health campaign with a baseline Rescue Skiff; earlier-tour
-counters are an explicitly labeled validation fixture, not fake gameplay results.
+reset and another departure. On the standard ground route the test pilot
+uses independent strafe inputs to stay in the flight lane while aiming at
+targets along its banks and moving away from surface warnings. Collision and
+damage checks stay active. It uses an isolated campaign and adjacent Hall of
+Fame. Add `--validation-tour=5 --validation-ship=emergency` to play the
+capped-health campaign with a baseline Rescue Skiff. The test identifies
+earlier-tour counters as fixture data.
 This accelerated functional test is not performance evidence. The focused/native
 screen test is `--script res://tests/test_campaign_completion.gd`; native runs can
 use `-- --capture-dir=C:\existing\folder` to retain the new screens.

@@ -5,7 +5,36 @@ var failures: int = 0
 func _initialize() -> void:
 	call_deferred("run")
 
+func verify_exhaust() -> void:
+	for organic: bool in [false, true]:
+		var pilot := PirateSkirmisher.new()
+		pilot.biological = organic
+		root.add_child(pilot)
+		pilot.advance(0.37, Vector3.ZERO, Vector3.ZERO)
+		var steady := pilot.wakes.size() == 2
+		var lengths := PackedFloat32Array()
+		var roots := PackedVector3Array()
+		for wake in pilot.wakes:
+			var at := pilot.to_local(wake.global_position)
+			roots.append(at)
+			lengths.append(wake.scale.z)
+			if organic:
+				steady = steady and at.z > 1.00 and at.z < 1.12 and absf(at.x) < 0.16
+			else:
+				steady = steady and FleetArt.engine_ports("pirate").has(wake.position)
+		steady = steady and roots.size() == 2 and roots[0].distance_to(roots[1]) > 0.1
+		pilot.stun()
+		pilot.advance(0.23, Vector3.ZERO, Vector3.ZERO)
+		var dim := true
+		for i in pilot.wakes.size():
+			var wake := pilot.wakes[i]
+			dim = dim and wake.scale.z < lengths[i] * 0.4
+			steady = steady and pilot.to_local(wake.global_position).distance_to(roots[i]) < 0.001
+		check(steady and dim, "Both exhaust roots remain seated and their wakes shorten during stun, organic=%s" % organic)
+		pilot.free()
+
 func run() -> void:
+	verify_exhaust()
 	for fps in [30, 45, 60]:
 		var web := LaserWeb.new()
 		root.add_child(web)
@@ -29,6 +58,18 @@ func run() -> void:
 		web.queue_free()
 	var boundary := LaserWeb.new()
 	root.add_child(boundary)
+	var radius := 0.0
+	for node in boundary.nodes:
+		var barrel := node.get_child(0).get_child(0) as MeshInstance3D
+		for point: Vector3 in barrel.mesh.get_meta(&"fragment_vertices"):
+			radius = maxf(radius, point.length())
+	check(radius <= WebNode.CLEARANCE, "The web gimbals fit their spherical contacts")
+	var left := boundary.nodes[0].to_global(WebNode.PORT)
+	var right := boundary.nodes[1].to_global(WebNode.PORT)
+	check(boundary.warning.transform.is_equal_approx(boundary.beam.transform) and
+		boundary.beam.global_position.distance_to(left) < 0.001 and
+		boundary.beam.to_global(Vector3.FORWARD).distance_to(right) < 0.001,
+		"Pilot pulses and active beam both terminate at the recessed lenses")
 	boundary.age = 1.0
 	check(not boundary.advance(0.4, Vector3(0, 0, 1), Vector3(0, 0, -5), 0.1), "Crossing before arming is safe even if the same frame ends after arming")
 	boundary.age = LaserWeb.LIFETIME - 0.1
@@ -75,7 +116,7 @@ func run() -> void:
 	check(pirate.expired and pirate.collision_layer == 0 and not pirate.visible, "Escaping pirates retire without a bounty or lingering collider")
 	belt.queue_free()
 	await process_frame
-	var scene: PackedScene = load("res://main.tscn")
+	var scene: PackedScene = preload("res://main.tscn")
 	var game: Node3D = scene.instantiate()
 	root.add_child(game)
 	await process_frame

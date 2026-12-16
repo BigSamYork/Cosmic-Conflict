@@ -8,11 +8,91 @@ func _initialize() -> void:
 func run() -> void:
 	verify_migration()
 	verify_branch_city()
+	verify_viaduct()
+	verify_streams()
 	await verify_gates()
 	await verify_flight()
 	await process_frame
 	print("VESPERA_TEST_FAILURES=", failures)
 	quit(failures)
+
+func verify_viaduct() -> void:
+	var elevated := true
+	var separated := true
+	var supported := true
+	var suspended := 0
+	var crossings := 0
+	for block in range(-1, 25):
+		var tile := VesperaArt.terrain_chunk(block * 128.0, true)
+		var mesh := (tile.get_child(0) as MeshInstance3D).mesh
+		var faces := mesh.get_faces()
+		var shoes := {}
+		for i in range(0, faces.size(), 3):
+			var low := Vector2(INF, INF)
+			var high := Vector2(-INF, -INF)
+			for j in 3:
+				var v := faces[i + j]
+				var dx := v.x - FlightState.rail_point(-v.z).x
+				var p := Vector2(dx, v.y)
+				low = low.min(p)
+				high = high.max(p)
+				if v.y < 25.0:
+					var split := GroundRoute.frame(-v.z).affine_inverse() * v
+					elevated = elevated and minf(absf(dx), absf(split.x)) > FlightState.WIDE_HALF_WIDTH
+				if v.y <= -1.0:
+					shoes[Vector2i(roundi(v.z / 64.0), signi(roundi(dx)))] = true
+			# Sweep the banked cabins between supports, including along the
+			# curved switch where a hanging rod might enter the opposite lane.
+			var nearest := 0.0 if low.x * high.x < 0.0 else minf(absf(low.x), absf(high.x))
+			var farthest := maxf(absf(low.x), absf(high.x))
+			if nearest < 25.45 and farthest > 20.55:
+				separated = separated and (high.y < 32.85 or low.y > 37.23)
+			if nearest < 29.45 and farthest > 24.55:
+				separated = separated and (high.y < 37.65 or low.y > 42.03)
+		supported = supported and shoes.size() == 4
+		suspended += int(mesh.get_aabb().end.y >= 49.0)
+		crossings += int(mesh.get_aabb().end.y >= 54.0)
+		tile.free()
+	check(elevated, "The suspended tracks keep both steering lanes clear at every pier")
+	check(supported and suspended == 26 and crossings > 0, "All gantries and street bridges bear on grounded piers")
+	check(separated, "Deck edges and suspenders leave both traffic streams unobstructed")
+
+func verify_streams() -> void:
+	var traffic := CityTraffic.new()
+	var replay := CityTraffic.new()
+	root.add_child(traffic)
+	root.add_child(replay)
+	var body := FleetArt.mesh_for("traffic").get_aabb()
+	var margin := INF
+	var minimum := INF
+	var maximum := 0.0
+	var repeatable := true
+	var inside := true
+	for step: float in [0.0, 0.1, 3.6, 33.0, 91.2, 178.1]:
+		var distance := (traffic.age + step) * FlightState.SPEED
+		traffic.advance(step, distance)
+		replay.advance(step * 0.5, distance)
+		replay.advance(step * 0.5, distance)
+		for i in CityTraffic.COUNT:
+			var pose := traffic.poses[i]
+			repeatable = repeatable and pose.is_equal_approx(replay.poses[i])
+			for j in 8:
+				var vertex := pose * body.get_endpoint(j)
+				var side := absf(vertex.x - FlightState.rail_point(-vertex.z).x)
+				margin = minf(margin, minf(30.0 - side, 52.0 - vertex.y))
+				var upper := i % 2 == 1
+				inside = inside and absf(side - (27.0 if upper else 23.0)) < 2.45
+				inside = inside and vertex.y > (37.65 if upper else 32.85) and vertex.y < (42.03 if upper else 37.23)
+			var next := traffic.poses[(i + 4) % CityTraffic.COUNT]
+			var gap := fposmod(pose.origin.z - next.origin.z, CityTraffic.STREAM_LENGTH)
+			minimum = minf(minimum, gap)
+			maximum = maxf(maximum, gap)
+	check(margin > 0.0, "All 80 banked cabs clear the city walls and bridges by %.2f metres" % margin)
+	check(inside, "All 80 banked cabs fit the reserved moving clearance above both guideways")
+	check(minimum > 86.0 and maximum - minimum > 61.0 and repeatable,
+		"Traffic intervals vary by the same amount across repeated flights and frame rates")
+	traffic.free()
+	replay.free()
 
 func verify_migration() -> void:
 	var old := CampaignState.new()
@@ -82,17 +162,28 @@ func verify_gates() -> void:
 		var gate := CityLaserGate.new()
 		root.add_child(gate)
 		gate.global_transform = course
+		check(gate.warnings[0].visible and gate.beams[1].visible, "Independent rows retain the four second phase offset")
+		var seated := true
 		var hits: int = 0
 		for i in range(fps * 10):
 			var z: float = 20 - float(i) / fps * 5
+			for side in 2:
+				var sign_x := -1.0 if side == 0 else 1.0
+				var start := Vector3(gate.OUTER * sign_x, sin(gate.age * 1.5 + side) * 0.45, 0)
+				var finish := Vector3(gate.SAFE_HALF_WIDTH * sign_x, start.y, 0)
+				var head := gate.beams[side].transform
+				seated = seated and head.origin.distance_to(start) < 0.001 and (head * Vector3.FORWARD).distance_to(finish) < 0.001
+				seated = seated and head.is_equal_approx(gate.warnings[side].transform)
 			hits += int(gate.advance(1.0 / fps, course * Vector3(0, 0, z), course * Vector3(0, 0, z - 5.0 / fps), 0.6))
 		check(hits == 0, "The central lane stays clear through every laser-gate state at %d Hz on a transformed course" % fps)
+		check(seated, "The pilot and active banks stay on the shifting apertures and clear the safe half-width")
 		gate.age = 2.5
 		gate.struck = false
 		check(gate.advance(0.1, course * Vector3(-9, 0, 4), course * Vector3(-9, 0, -4), 0.6), "Swept side-lane crossings hit a real active beam at %d Hz" % fps)
 		check(not gate.advance(0.1, course * Vector3(-9, 0, 4), course * Vector3(-9, 0, -4), 0.6), "A gate crossing cannot inflict repeated frame-based hits")
 		gate.struck = false
 		gate.emitters[0].jam()
+		check(not gate.beams[0].visible and not gate.warnings[0].visible, "A jam immediately extinguishes both states of the affected bank")
 		check(not gate.advance(0.1, course * Vector3(-9, 0, 4), course * Vector3(-9, 0, -4), 0.6), "EMP-jammed gate emitters do not deal damage")
 		gate.emitters[0].receive_hit(4)
 		gate.age = 2.5

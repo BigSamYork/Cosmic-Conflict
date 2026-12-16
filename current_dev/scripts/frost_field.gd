@@ -1,6 +1,8 @@
 class_name FrostField
 extends Node3D
 
+const Deposit := preload("res://scripts/field_deposit.gd")
+const Bed := preload("res://scripts/vent_bed.gd")
 const CYCLE: float = 7.0
 const WARNING: float = 1.5
 const ACTIVE: float = 2.0
@@ -12,23 +14,28 @@ var phase: float = 0.0
 var struck_cycle: int = -1
 var plume: Node3D
 var ring: Node3D
+var terrain_mounted := false
 var contact_height: float = HEIGHT
 
 func _ready() -> void:
-	var batch := GeometryBatch.new()
-	var points := PackedVector3Array()
-	for i in range(32):
-		var angle: float = i * TAU / 32
-		points.append(Vector3(cos(angle) * RADIUS, 0.2, sin(angle) * RADIUS))
-	batch.outline(points, CryoArt.ICE)
-	for i in range(5):
-		var angle: float = i * TAU / 5
-		batch.crystal(Vector3(cos(angle) * 3, 0, sin(angle) * 3), 0.5, 1.5, CryoArt.STEEL)
-	ring = batch.build()
+	_install(Deposit.Kind.FROST, CryoArt.frost_plume())
+
+func _install(kind: int, source: Node3D) -> void:
+	rotation.y = phase * 1.21
+	add_child(Bed.formation(kind, RADIUS, phase, _floor_at))
+	ring = Deposit.footprint(RADIUS, _floor_at, kind, phase)
 	add_child(ring)
-	plume = CryoArt.frost_plume()
+	plume = source
+	plume.position.y = _floor_at(Vector3.ZERO)
+	plume.scale.y = maxf(1.0, contact_height - plume.position.y)
 	add_child(plume)
 	_update_visual()
+
+func _floor_at(local: Vector3) -> float:
+	if not terrain_mounted:
+		return 0.0
+	var world := transform * local
+	return GroundArt.surface_height(world, GroundArt.surface_plane(world, "cryo", true)) - position.y
 
 func active(at: float) -> bool:
 	var cycle: float = fposmod(at + phase, CYCLE)
@@ -61,5 +68,11 @@ func advance(delta: float, previous_pilot: Vector3, pilot: Vector3) -> bool:
 
 func _update_visual() -> void:
 	plume.visible = active(age)
-	plume.rotation.y = (age + phase) * 0.7
-	ring.visible = warning() or active(age)
+	if plume.visible:
+		plume.advance(age + phase)
+	if warning() or plume.visible:
+		var cycle := fposmod(age + phase, CYCLE)
+		var pulse := 0.091 * sin(cycle * 10.6) + 0.046 * sin(cycle * 16.1)
+		Deposit.illuminate(ring as MeshInstance3D, 1.02 + pulse + 0.084 * smoothstep(0.0, WARNING, cycle))
+	else:
+		Deposit.illuminate(ring as MeshInstance3D, 0.0)

@@ -3,6 +3,7 @@ extends RangeTarget
 
 var radius: float = 2.5
 var mineral: bool = false
+var glacial := false
 var indestructible: bool = false
 var volatile: bool = false
 var variant: int = 0
@@ -41,8 +42,17 @@ func _ready() -> void:
 		position += Vector3(lane.x, lane.y, 0)
 	animate(0.0)
 
+func composition() -> AsteroidArt.Kind:
+	if mineral:
+		return AsteroidArt.Kind.ORE
+	if volatile:
+		return AsteroidArt.Kind.VOLATILE
+	return AsteroidArt.Kind.IRON if indestructible else AsteroidArt.Kind.STONE
+
 func create_model() -> Node3D:
-	return AsteroidArt.create(variant, tint())
+	if fragment:
+		return AsteroidArt.shard(variant, AsteroidArt.material_for(variant, tint(), glacial, composition()))
+	return AsteroidArt.create(variant, tint(), false, glacial, composition())
 
 func refresh_quality() -> void:
 	if destroyed or appearance == null:

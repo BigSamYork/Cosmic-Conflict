@@ -3,6 +3,7 @@ extends RangeTarget
 
 signal fractured(tower: DestructibleTower)
 const JOINTS := [-5.5, -2.6, 1.55]
+const FOOTPRINT := Vector2(1.6, 2.0)
 static var collision_meshes: Dictionary[String, Shape3D] = {}
 var pivot := Node3D.new()
 var stump := Node3D.new()
@@ -23,6 +24,13 @@ func _ready() -> void:
 	add_child(stump)
 	intact = GroundArt.tower(sector)
 	pivot.add_child(intact)
+	# The fixed footing stays with the terrain even if the whole tower
+	# topples. Keep it out of the three independently breakable hulls.
+	var grade := GroundArt.footing_heights(transform, sector, FOOTPRINT)
+	if grade.x <= JOINTS[0] + 0.06:
+		var base := GroundArt.foundation(self, sector, FOOTPRINT, grade, JOINTS[0] - 0.04)
+		if base != null:
+			FleetArt.add_pilot_hull(base)
 	# Use the actual exported silhouette, including tips, struts and overhangs.
 	if not collision_meshes.has(sector):
 		var shape := FleetArt.mesh_for("tower_" + sector, "ground").create_trimesh_shape()

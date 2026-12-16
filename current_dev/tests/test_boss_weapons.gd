@@ -40,6 +40,7 @@ func run() -> void:
 						check(hits == (0 if dodge else 1), "%s at %d Hz / dodge %s / hits %d" % [attack.attack_name, fps, dodge, hits])
 						attack.free()
 	check(tested.size() == Attack.Pattern.size(), "Every attack trajectory is exercised")
+	check_pincer_mount(rig, weapon, hull, pilot)
 	var cover := StaticBody3D.new()
 	rig.add_child(cover)
 	cover.position.z = -42
@@ -73,6 +74,28 @@ func run() -> void:
 	await process_frame
 	print("BOSS_WEAPON_FAILURES=", failures)
 	quit(failures)
+
+func check_pincer_mount(rig: Node3D, weapon: BossTurret, hull: StaticBody3D, pilot: Vector3) -> void:
+	var attack := Attack.new()
+	rig.add_child(attack)
+	attack.configure("ignis", true, 2, 0, weapon, hull, pilot)
+	var port := attack.source_light.position
+	var origin := attack.fired_from
+	for guide in attack.guides:
+		check(guide.position.is_equal_approx(port), "Each pincer guide starts at the lit port")
+	# An overlapping launch advances the turret index during the charge.
+	weapon.launches += 1
+	attack.advance(attack.windup + 0.33, pilot, 0.6)
+	check(attack.fired_from.is_equal_approx(origin), "The collision origin stays on the mount centre")
+	check(attack.source_light.position.is_equal_approx(port), "The charged port stays lit until discharge")
+	for i in attack.shots.size():
+		var beam := attack.shots[i]
+		check(beam.position.is_equal_approx(port), "The active pincer remains attached to the charging port")
+		var target := attack.locked_lane + Vector3.RIGHT * (4.975 if i == 0 else -4.975)
+		var point := Geometry3D.get_closest_point_to_segment(target, beam.position, beam.position - beam.basis.z)
+		check(point.distance_to(target) < 0.001, "The pincer still crosses the advertised lane at pilot depth")
+	weapon.launches -= 1
+	attack.free()
 
 func check_pursuit(orbital: bool) -> void:
 	var boss := BossEncounter.new()

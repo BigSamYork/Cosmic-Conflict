@@ -51,11 +51,20 @@ func run() -> void:
 	var fading := -1
 	var sky: ShaderMaterial = game.get_world_3d().environment.sky.sky_material
 	var shared_flash := false
+	var source_aligned := false
 	for i in range(79):
 		game._advance_storm(1.0 / 30.0, game.camera.global_position)
 		var glow: float = sky.get_shader_parameter("storm_glow")
 		if not shared_flash and glow > 0.1 and is_equal_approx(glow, game.ocean_material.get_shader_parameter("storm_glow")):
 			shared_flash = sky.get_shader_parameter("storm_direction") == game.ocean_material.get_shader_parameter("storm_direction")
+			var cloud: Vector3 = game.ocean_material.get_shader_parameter("storm_cloud")
+			var strike: Vector3 = game.ocean_material.get_shader_parameter("storm_contact")
+			for active: StormLightning in game.lightning_fields:
+				if active.paths.is_empty():
+					continue
+				var trunk := active.paths[0]
+				if cloud.is_equal_approx(active.to_global(trunk[0])) and strike.is_equal_approx(active.to_global(trunk[-1])):
+					source_aligned = true
 		game._advance_debris(1.0 / 30.0)
 		game._advance_explosions(1.0 / 30.0)
 		game._advance_ocean(1.0 / 30.0)
@@ -80,7 +89,7 @@ func run() -> void:
 		if not captures.is_empty():
 			frame.save_png(captures.path_join("strike-%03d.png" % i))
 	check(bright > leader + 15 and returned > fading + 10, "The native bolt brightens on the first and return strokes (%d, %d, %d, %d)" % [leader, bright, fading, returned])
-	check(shared_flash, "Clouds and water reflect the same live strike")
+	check(shared_flash and source_aligned, "Clouds and water reflect the same live channel and contact point")
 	check(not rig.visible and rig.collision_layer == 0 and not game.explosions.is_empty(), "A normal storm cycle detonates its offshore structure in the rendered scene")
 	check(game.sound.voices.any(func(voice: AudioStreamPlayer) -> bool: return voice.stream == preload("res://assets/sfx/thunder_crack.wav")), "A nearby lightning strike plays the supplied Thunder Crack recording")
 	game.settings["reduced_effects"] = true
@@ -92,8 +101,73 @@ func run() -> void:
 	game.sound.stop_all()
 	game.free()
 	await process_frame
+	await verify_water()
 	print("STORM_RENDER_FAILURES=", failures)
 	quit(failures)
+
+func water_frame(view: SubViewport) -> Image:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	return view.get_texture().get_image()
+
+func changed_samples(left: Image, right: Image, threshold: float) -> int:
+	var changed := 0
+	for y in range(0, left.get_height(), 2):
+		for x in range(0, left.get_width(), 2):
+			var delta := left.get_pixel(x, y) - right.get_pixel(x, y)
+			changed += int(absf(delta.r) + absf(delta.g) + absf(delta.b) > threshold)
+	return changed
+
+func verify_water() -> void:
+	# A bare patch with one shallow offshore footprint isolates the water
+	# from cockpit reflections, lightning meshes, moving clouds and wrecks.
+	var view := SubViewport.new()
+	view.size = Vector2i(544, 306)
+	view.own_world_3d = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var camera := Camera3D.new()
+	camera.environment = Environment.new()
+	camera.environment.background_mode = Environment.BG_COLOR
+	camera.environment.background_color = Color("#2c4450")
+	view.add_child(camera)
+	camera.position = Vector3(19, 17, -13)
+	var site := Vector3(9, FrontierArt.SEA_LEVEL, -42)
+	camera.look_at(site)
+	var quality := VectorArt.graphics_quality
+	VectorArt.set_graphics_quality(0)
+	var sea := FrontierArt._sea_surface(0, [Transform3D(Basis.IDENTITY, site)])
+	view.add_child(sea)
+	var water := sea.material_override as ShaderMaterial
+	var start := await water_frame(view)
+	water.set_shader_parameter(&"wave_time", 0.92)
+	var moving := await water_frame(view)
+	check(changed_samples(start, moving, 0.035) > 1200, "Low retains moving waves and ripples")
+	var dark := Image.create_empty(4, 4, false, Image.FORMAT_RGB8)
+	dark.fill(Color.BLACK)
+	water.set_shader_parameter(&"shelf_color", ImageTexture.create_from_image(dark))
+	var deep := await water_frame(view)
+	var shoals := changed_samples(moving, deep, 0.018)
+	check(shoals > 200 and shoals < 20000, "Submerged mineral patches appear only around the offshore footprint (%d samples)" % shoals)
+	water.set_shader_parameter(&"shelf_color", preload("res://assets/ground/thalassa_surface.png"))
+	water.set_shader_parameter(&"storm_contact", site)
+	water.set_shader_parameter(&"storm_cloud", site + Vector3(3, 105, -6))
+	water.set_shader_parameter(&"storm_direction", camera.position.direction_to(site + Vector3(3, 105, -6)))
+	water.set_shader_parameter(&"storm_glow", 1.0)
+	var reflected := await water_frame(view)
+	var lit := changed_samples(moving, reflected, 0.18)
+	check(lit > 150 and lit < 22000, "A local discharge lights only part of the wave field (%d samples)" % lit)
+	var arrival := ShaderMaterial.new()
+	arrival.shader = FrontierArt.WATER_ARRIVAL
+	arrival.set_shader_parameter(&"effect_opacity", 1.0)
+	arrival.set_shader_parameter(&"arrival_curvature", 0.0)
+	arrival.set_shader_parameter(&"wave_time", 0.92)
+	sea.material_override = arrival
+	var handoff := await water_frame(view)
+	var differences := changed_samples(moving, handoff, 0.025)
+	check(differences < 160, "Curved arrival and active water meet without a color jump (%d samples)" % differences)
+	VectorArt.set_graphics_quality(quality)
+	view.free()
 
 func check(ok: bool, message: String) -> void:
 	if ok:

@@ -1,5 +1,7 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
+
 var failures: int = 0
 var capture_dir: String = ""
 
@@ -54,7 +56,7 @@ func verify_effects() -> void:
 			active_pixels += int(active.get_pixel(x, y).v > 0.5)
 		for x in range(928, 992):
 			center_pixels += int(active.get_pixel(x, y).v > 0.1)
-	check(active_pixels > warning_pixels * 1.25, "Active gate beams are visibly fuller than their dashed warning (%d vs %d pixels)" % [active_pixels, warning_pixels])
+	check(active_pixels > warning_pixels * 1.25, "Active gate beams are visibly fuller than their pulsing warning (%d vs %d pixels)" % [active_pixels, warning_pixels])
 	check(center_pixels == 0, "The rendered gate leaves a genuinely empty central flight opening")
 	gate.queue_free()
 	await process_frame
@@ -123,9 +125,7 @@ func verify_city() -> void:
 	await process_frame
 	check(game.hud.menu.get_global_rect().end.x <= game.hud.size.x and game.hud.menu.get_global_rect().end.y <= game.hud.size.y, "The three-sector navigation menu fits the viewport")
 	await game._capture("vespera-sector-map.png")
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 
 func image(filename: String) -> Image:
 	await process_frame

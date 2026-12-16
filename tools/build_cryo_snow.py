@@ -1,51 +1,42 @@
-"""Bake seamless wind-carved snow relief, accumulation and loose spindrift."""
+"""Pack tileable shelf relief, settled snow and loose spindrift for Cryo."""
 
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+from fleet.tile_fields import grid, lattice, smooth
+
 
 def bake():
-    size = 512
-    y, x = np.mgrid[:size, :size] / size
     rng = np.random.default_rng(44091)
+    y, x = grid(768)
+    # All grains follow one prevailing wind. Drift margins can break and
+    # rejoin without curling an entire section of snow around a fixed axis.
+    shift = lattice(rng, x, y, 3, 5)
+    bend = y + 0.045 * shift + 0.008 * lattice(rng, x, y, 8, 13)
+    bank = lattice(rng, x, bend, 4, 9)
+    leeward = lattice(rng, x, bend, 9, 26)
+    ridge = lattice(rng, x, bend, 15, 53)
+    rough = lattice(rng, x, y, 61, 104)
+    grain = lattice(rng, x, y, 319, 388)
+    apron = smooth(-0.62, 0.46, 0.63 * bank + 0.26 * leeward + 0.15 * rough)
+    scallop = smooth(-0.42, 0.76, leeward + 0.29 * ridge + 0.18 * bank)
+    crust = 0.35 * bank + 0.65 * scallop + 0.20 * apron
+    cut = np.roll(crust, -1, axis=0) - np.roll(crust, 1, axis=0)
+    relief = (0.49 + 0.21 * crust + 0.055 * ridge + 0.081 * rough
+              + 0.078 * grain + 0.088 * np.tanh(9.5 * cut))
+    pack = 0.24 + 0.53 * apron + 0.13 * leeward + 0.074 * ridge + 0.033 * rough
 
-    def noise(u, v, columns, rows):
-        grid = rng.random((rows, columns))
-        u, v = u * columns, v * rows
-        i, j = np.floor(u).astype(int), np.floor(v).astype(int)
-        a, b = u - i, v - j
-        a, b = a * a * (3 - 2 * a), b * b * (3 - 2 * b)
-        top = (1 - a) * grid[j % rows, i % columns] + a * grid[j % rows, (i + 1) % columns]
-        bottom = (1 - a) * grid[(j + 1) % rows, i % columns] + a * grid[(j + 1) % rows, (i + 1) % columns]
-        return top * (1 - b) + bottom * b
-
-    # Long, tapered drifts have a steep cut edge and a softer leeward face.
-    bend = 0.11 * noise(x, y, 3, 4) + 0.032 * noise(x, y, 7, 7)
-    drift = noise(x, y + bend, 5, 19)
-    height = drift**1.7 + 0.19 * noise(x, y + bend, 11, 38)
-    relief = 0.57 + 0.30 * height + 6.8 * (np.roll(height, -1, 0) - np.roll(height, 1, 0))
-    pack = 0.70 * noise(x, y + bend, 4, 7) + 0.30 * noise(x, y, 11, 13)
-
-    # Roll trailing powder ribbons back into the lee of scattered eddies.
-    # Wrap distances first so eddies crossing the tile's edge join exactly.
-    u, v = x.copy(), y.copy()
-    for cx, cy, radius, twist in [
-        (0.12, 0.81, 0.19, 3.0), (0.46, 0.53, 0.15, -3.3),
-        (0.79, 0.08, 0.18, 3.4), (0.99, 0.31, 0.11, -2.6),
-    ]:
-        dx, dy = (u - cx + 0.5) % 1 - 0.5, (v - cy + 0.5) % 1 - 0.5
-        weight = np.clip(1 - (dx * dx + dy * dy) / radius**2, 0, 1)
-        angle = twist * weight**2
-        u = u + dx * (np.cos(angle) - 1) - dy * np.sin(angle)
-        v = v + dx * np.sin(angle) + dy * (np.cos(angle) - 1)
-    v += 0.085 * noise(u, v, 4, 5)
-    mist = noise(u, v, 7, 24)
-    strands = noise(u, v, 10, 58)
-    envelope = noise(u, v, 5, 7)
-    spindrift = np.clip((mist * 0.55 + strands * 0.45 - 0.32) * 2.25, 0, 1)
-    spindrift *= np.clip((envelope - 0.20) * 1.8, 0, 1)
+    # The blue channel is independent of the relief and moves over it at
+    # two speeds. Long powder trains thin into small disconnected strands.
+    eddy = y + 0.023 * lattice(rng, x, y, 5, 6) + 0.004 * ridge
+    gust = lattice(rng, x, eddy, 5, 14)
+    streak = lattice(rng, x, eddy, 7, 41)
+    strand = lattice(rng, x, eddy, 17, 93)
+    envelope = smooth(-0.25, 0.66, lattice(rng, x, y, 5, 7) + 0.27 * gust)
+    powder = 0.53 * gust + 0.35 * streak + 0.25 * strand + 0.12 * rough
+    spindrift = smooth(-0.24, 0.65, powder) * envelope
     packed = np.dstack((relief, pack, spindrift))
     target = Path(__file__).resolve().parents[1] / "current_dev/assets/ground/cryo_snow.png"
     Image.fromarray(np.rint(np.clip(packed, 0, 1) * 255).astype("uint8")).save(target, optimize=True)

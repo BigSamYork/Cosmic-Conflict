@@ -95,6 +95,13 @@ func check_sensor_picture() -> void:
 	check(sensors.intercept_seconds < 1.0 and sensors.collision_seconds < 1.0, "Collision prediction distinguishes two independent imminent threats")
 	check(sensors.returns.any(func(e: Dictionary) -> bool: return e.kind == &"salvage" and e.point.y > 0.0), "A pickup behind the cockpit appears aft on the tactical scope")
 	missile.diverted = true
+	var last_scan := sensors.previous_time
+	state.elapsed += 0.02
+	pilot.rotate_z(0.62)
+	sensors.scan(pilot, state, targets, missiles, pickups, [], null, Vector2.ZERO)
+	check(is_equal_approx(sensors.horizon_bank, 0.62) and sensors.previous_time == last_scan and sensors.intercept_seconds < 1.0,
+		"Bank motion reaches the horizon between tactical scans")
+	pilot.rotation = Vector3.ZERO
 	sensors.cycle_range()
 	sensors.scan(pilot, state, targets, missiles, pickups, [], null, Vector2.ZERO)
 	check(sensors.range_m == 720 and is_inf(sensors.intercept_seconds), "Range switch refreshes the scan and diverted ordnance drops out")

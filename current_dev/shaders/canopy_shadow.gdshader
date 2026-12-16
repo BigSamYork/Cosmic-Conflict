@@ -1,26 +1,37 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform float density = 0.0;
-uniform float spread = 1.0;
+uniform vec4 palm;
+uniform vec4 wrist;
+uniform vec4 elbow;
+uniform vec4 joints[20];
+varying vec2 position_on_plane;
 
-float segment(vec2 p, vec2 a, vec2 b) {
-	vec2 ab = b-a;
-	return length(p-a-ab*clamp(dot(p-a,ab)/dot(ab,ab),0.0,1.0));
+void vertex() {
+	position_on_plane = VERTEX.xz;
+}
+
+float penumbra(vec2 p, vec4 a, vec4 b) {
+	vec2 ab = b.xy-a.xy;
+	float t = clamp(dot(p-a.xy,ab)/max(0.0001,dot(ab,ab)),0.0,1.0);
+	vec4 point = mix(a,b,t);
+	float gap = max(0.0,point.z-point.w);
+	float blur = 0.53+min(8.9,gap*0.128);
+	float range = length(p-point.xy)-point.w;
+	float density_falloff = 1.0/(1.0+0.042*gap);
+	return (1.0-smoothstep(-blur*0.47,blur*1.71,range))*density_falloff;
 }
 
 void fragment() {
-	vec2 p = UV*2.0-1.0;
-	float silhouette = length(p/vec2(0.29,0.24))-1.0;
-	float edge = 1.0-smoothstep(-0.56,0.6,silhouette);
-	edge = max(edge,1.0-smoothstep(0.11,0.22,segment(p,vec2(-0.13,-0.09),vec2(-0.93,-0.57))));
-	for(int i=0;i<5;i++) {
-		float a = float(i)*1.135-0.75;
-		vec2 root = vec2(cos(a),sin(a))*0.16;
-		vec2 joint = vec2(cos(a),sin(a))*vec2(0.53,0.45)*spread;
-		vec2 tip = joint+vec2(cos(a+0.64),sin(a+0.64))*0.19*spread;
-		edge = max(edge,1.0-smoothstep(0.016,0.12,segment(p,root,joint)));
-		edge = max(edge,1.0-smoothstep(0.005,0.075,segment(p,joint,tip)));
+	vec2 p = position_on_plane;
+	float ink = max(penumbra(p,elbow,wrist),penumbra(p,palm,palm));
+	for (int i=0; i<5; i++) {
+		int k = i*4;
+		ink = max(ink,penumbra(p,joints[k],joints[k+1]));
+		ink = max(ink,penumbra(p,joints[k+1],joints[k+2]));
+		ink = max(ink,penumbra(p,joints[k+2],joints[k+3]));
 	}
+	vec2 boundary = abs(UV*2.0-1.0);
 	ALBEDO = vec3(0.004,0.007,0.006);
-	ALPHA = edge * density;
+	ALPHA = ink*density*(1.0-smoothstep(0.77,1.0,max(boundary.x,boundary.y)));
 }

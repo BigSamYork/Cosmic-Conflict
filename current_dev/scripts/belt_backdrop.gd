@@ -31,11 +31,21 @@ func build(course: Transform3D, giant_periphery: bool = false, arrival: PackedVe
 			for i in range(BASE_ROCKS_PER_BATCH + PERIPHERAL_ROCKS_PER_BATCH):
 				var peripheral: bool = i >= BASE_ROCKS_PER_BATCH
 				var source_rng: RandomNumberGenerator = peripheral_rng if peripheral else rng
-				var travel: float = section * 480.0 + source_rng.randf_range(0, 480)
-				var angle: float = source_rng.randf_range(0, TAU)
-				var distance: float = source_rng.randf_range(160, 340) if peripheral else source_rng.randf_range(FlightState.WIDE_HALF_WIDTH + 20, 160)
-				var radius: float = source_rng.randf_range(9.2, 26.0) if peripheral else source_rng.randf_range(2.4, 13.8)
-				var at: Vector3 = FlightDirector.asteroid_point(travel) + Vector3(cos(angle) * distance, sin(angle) * distance * (0.65 if peripheral else 1.0), 0)
+				# Stratify depth within each existing batch, then bend the
+				# distribution into loose families with unequal gaps. Keep
+				# the outer field broad enough to frame a wide cockpit.
+				var index := i - BASE_ROCKS_PER_BATCH if peripheral else i
+				var count := PERIPHERAL_ROCKS_PER_BATCH if peripheral else BASE_ROCKS_PER_BATCH
+				var phase := (index + source_rng.randf()) / count
+				var stripe := TAU * phase + 1.41 * section + 0.91 * batch_slot
+				var travel := 480.0 * section + 480.0 * (phase + 0.034 * sin(3.0 * stripe) * sin(PI * phase))
+				var angle := index * 2.39996 + section * 1.71 + batch_slot * 2.07 + source_rng.randf_range(-0.29, 0.29)
+				var cluster := 0.5 + 0.5 * sin(2.0 * angle + stripe)
+				angle += 0.17 * cos(stripe - 2.0 * angle)
+				var distance := source_rng.randf_range(169, 382) + 52.0 * cluster if peripheral else source_rng.randf_range(FlightState.WIDE_HALF_WIDTH + 20, 160)
+				var radius := 7.9 + 20.1 * pow(source_rng.randf(), 1.36) if peripheral else 2.4 + 11.2 * pow(source_rng.randf(), 1.54)
+				var flatten := 0.61 + 0.13 * cluster if peripheral else 1.0
+				var at := FlightDirector.asteroid_point(travel) + Vector3(cos(angle) * distance, sin(angle) * distance * flatten, 0)
 				var rotation := Basis.from_euler(Vector3(source_rng.randf() * TAU, source_rng.randf() * TAU, source_rng.randf() * TAU)).scaled(Vector3.ONE * radius)
 				transforms.append(Transform3D(rotation, at))
 				var velocity: Vector3 = AsteroidArt.tumble_velocity(8000 + rocks.size()) * 0.6
@@ -86,14 +96,20 @@ func _build_cryo(course: Transform3D, transits: Array[PackedVector3Array]) -> vo
 			var speeds := PackedFloat32Array()
 			for i in range(150):
 				var travel: float = section * 480.0 + giant_rng.randf_range(-120, 360)
-				var normal_radius: float = giant_rng.randf_range(9, 20)
-				var radius: float = normal_radius * GIANT_SCALE
-				var angle: float = (i + 0.5) * TAU / 150 + shape * 0.37 + giant_rng.randf_range(-0.025, 0.025)
-				var distance: float = radius * 1.3 + giant_rng.randf_range(FlightState.WIDE_HALF_WIDTH + 10, 125)
+				var size_sample := giant_rng.randf_range(9, 20)
+				var angle := (i + 0.5) * TAU / 150 + shape * 0.37 + giant_rng.randf_range(-0.04, 0.04)
+				var group := sin(3.0 * angle + section * 1.78 - travel * 0.0029)
+				angle += group * 0.074
+				# Larger plates collect in broad alternating banks, behind
+				# the near boulders and outside the full tumbling envelope.
+				var bank := smoothstep(-0.38, 0.94, group)
+				var normal_radius := lerpf(size_sample, 19.8, bank * 0.39)
+				var radius := normal_radius * GIANT_SCALE
+				var distance := radius * 1.3 + giant_rng.randf_range(FlightState.WIDE_HALF_WIDTH + 10, 125) + 12.0 * bank
 				var at: Vector3 = FlightDirector.asteroid_point(travel) + Vector3(cos(angle) * distance, sin(angle) * distance, 0)
 				var rotation := Basis.from_euler(Vector3(giant_rng.randf() * TAU, giant_rng.randf() * TAU, giant_rng.randf() * TAU)).scaled(Vector3.ONE * radius)
 				var velocity: Vector3 = AsteroidArt.tumble_velocity(27000 + rocks.size())
-				var spin: float = giant_rng.randf_range(0.025, 0.23)
+				var spin := giant_rng.randf_range(0.026, 0.23) * lerpf(1.0, 0.83, bank)
 				# The whole tumbling envelope must pass behind the ship before it climbs.
 				if travel + radius * 1.3 > field_end or not clears_exit(at, radius * 1.3) or not _clears_transits(course * at, radius, transits, transit_bounds):
 					continue

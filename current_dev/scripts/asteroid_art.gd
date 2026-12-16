@@ -1,6 +1,8 @@
 class_name AsteroidArt
 extends RefCounted
 
+enum Kind { STONE, ORE, VOLATILE, IRON }
+
 const VARIANTS: int = 8
 const GIANT_VARIANTS: Array[int] = [3, 4]
 const CRATERS := [
@@ -16,7 +18,17 @@ const CRATERS := [
 
 static var _centers: Dictionary[int, PackedVector3Array] = {}
 static var _rim_cutoffs := PackedFloat64Array()
-static var _shade_cutoffs := PackedFloat64Array()
+static var _profiles := {}
+static var _impact_profiles := {}
+static var _shards := {}
+static var _strata := FastNoiseLite.new()
+
+static func _static_init() -> void:
+	_strata.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_strata.seed = 937811
+	_strata.frequency = 2.3
+	_strata.fractal_octaves = 3
+	_strata.fractal_gain = 0.43
 
 static func _crater_centers(variant: int) -> PackedVector3Array:
 	if not _centers.has(variant):
@@ -28,56 +40,89 @@ static func _crater_centers(variant: int) -> PackedVector3Array:
 		if _rim_cutoffs.is_empty():
 			for i in range(CRATERS.size()):
 				_rim_cutoffs.append(cos(crater_radius(i) * 1.3))
-				_shade_cutoffs.append(cos(crater_radius(i) * 0.7))
 	return _centers[variant]
 
+# Use a single seeded field in model space. Coarser meshes sample the same
+# stone as nearby ones and keep the same basins through a quality change.
 static func point(direction: Vector3, variant: int) -> Vector3:
-	var normal: Vector3 = direction.normalized()
-	var radial: float = 0.88 + 0.05 * sin(normal.x * 8.0 + normal.y * 4.0 + variant) + 0.045 * sin(normal.z * 9.0 - normal.y * 5.0)
-	if variant == 2:
-		radial += 0.045 * sin(normal.y * 6.0 + normal.x * 3.0)
+	var relief := _relief(direction.normalized(), variant)
+	return Vector3(relief.x, relief.y, relief.z)
+
+static func _relief(n: Vector3, variant: int) -> Vector4:
+	var crest := 0.0
+	var ridges := _strata.get_noise_3dv(n + Vector3(0.0, 4.13 * variant, 0.0))
+	var chips := _strata.get_noise_3dv(n * 3.65 + Vector3(variant * 0.37, 0.0, 9.61))
+	var radial := 0.918 + 0.136 * ridges + 0.048 * chips
 	var centers := _crater_centers(variant)
-	for i in range(centers.size()):
-		var dot := normal.dot(centers[i])
+	for i in centers.size():
+		var dot := n.dot(centers[i])
 		if dot <= _rim_cutoffs[i]:
 			continue
-		var angle: float = acos(clampf(dot, -1.0, 1.0))
-		var ratio: float = angle / crater_radius(i)
-		if ratio < 1.3:
-			var bowl: float = minf(0.14, crater_radius(i) * 0.5) * (1.0 - smoothstep(0.18, 0.95, ratio))
-			var rim: float = 0.045 * exp(-pow((ratio - 1.0) / 0.16, 2.0))
-			radial += rim - bowl
-	var axes := Vector3(0.82, 1.17, 0.76) if variant == 1 else Vector3(1.1, 0.86, 0.94) if variant == 2 else Vector3(1.0, 0.97, 0.91)
-	if variant == 3:
-		axes = Vector3(1.25, 0.62, 0.7)
-	elif variant == 4:
-		axes = Vector3(1.2, 0.58, 0.67)
-		radial *= 0.74 + 0.26 * absf(normal.x)
-	elif variant == 5:
-		# Contact-binary peanut asteroid: pinched waist with twin bulbous cratered lobes
-		axes = Vector3(1.18, 0.68, 0.72)
-		radial *= 0.66 + 0.36 * normal.x * normal.x
-	elif variant == 6:
-		# Angular sheared monolith / octahedral rocky shard
-		axes = Vector3(0.88, 1.14, 0.78)
-		var facet := maxf(absf(normal.x), maxf(absf(normal.y), absf(normal.z)))
-		radial *= 0.84 + 0.16 * facet
-	elif variant == 7:
-		# Flattened oblate discoid / saucer boulder with equatorial ridge
-		axes = Vector3(1.12, 0.48, 1.08)
-		radial += 0.05 * (1.0 - absf(normal.y))
-	var result: Vector3 = normal * radial * axes
-	if variant == 4:
-		result.z += 0.12 * sin(normal.x * 2.8)
-	elif variant == 5:
-		result.y += 0.08 * sin(normal.x * 2.4)
-	return result
+		var radius := crater_radius(i)
+		var ratio := acos(clampf(dot, -1.0, 1.0)) * (1.0 + 0.13 * chips) / radius
+		var steep := 0.23 if i == 0 else minf(0.11, radius * 0.49)
+		var bowl := steep * (1.0 - smoothstep(0.18, 0.96, ratio))
+		var rim := (0.029 + 0.029 * chips) * exp(-pow((ratio - 1.0) / 0.18, 2.0))
+		radial += rim - bowl
+		crest = maxf(crest, 1.0 - smoothstep(0.07, 0.28, absf(ratio - 1.0)))
+	var p := n * radial
+	match variant:
+		0: # Deep basin above a broken shoulder.
+			p *= Vector3(1.08, 0.998, 0.92)
+			p.x = minf(p.x, 0.83 - 0.16 * p.y + 0.029 * chips)
+			p.z += 0.10 * p.x * p.x
+		1: # Sloping sheared crown and a broad off-centre foot.
+			p *= Vector3(0.90, 1.235, 0.796)
+			p.y = minf(p.y, 0.96 - 0.46 * p.x - 0.12 * p.z + 0.065 * chips)
+			p.x += 0.133 * (1.0 - smoothstep(-0.61, 0.11, p.y))
+			p.z += 0.062 * p.y
+		2: # Bedding is exposed at different levels across the broken flank.
+			p *= Vector3(1.21, 0.85, 0.978)
+			var split := p.x - 0.22 * p.z + 0.05 * ridges
+			var height := 0.47 + 0.134 * smoothstep(-0.6, -0.51, split) + 0.16 * smoothstep(-0.14, -0.07, split)
+			p.y = minf(p.y, height + 0.025 * chips)
+			p.z = minf(p.z, 0.77 + 0.23 * p.x - 0.064 * p.y + 0.028 * chips)
+		3: # Oblate giant. A shelf survives beneath an eroded upper cap.
+			var lip := 1.0 - smoothstep(0.075, 0.36, absf(n.y + 0.16 * n.z + 0.09 * ridges))
+			p *= Vector3(1.20 + 0.127 * lip, 0.717, 0.81 + 0.105 * lip)
+			p.y = minf(p.y, 0.57 - 0.19 * n.x + 0.073 * ridges)
+			p.x += 0.112 * n.y
+		4: # Two accreted masses with a rubble-filled saddle.
+			var neck := smoothstep(0.03, 0.72, absf(n.x - 0.095 + 0.049 * chips))
+			var width := 0.625 + 0.49 * neck - n.x * 0.089
+			p *= Vector3(1.27, 0.729 * width, 0.813 * width)
+			p.z += 0.111 * sin(n.x * 2.91)
+			p.y += 0.084 * n.x
+		5: # Narrow neck and dissimilar lobes of a contact binary.
+			var neck := smoothstep(0.047, 0.61, absf(n.x + 0.147 - 0.056 * ridges))
+			var diameter := 0.34 + neck * 0.57 + 0.14 * n.x
+			p *= Vector3(1.22, diameter, 0.92 * diameter)
+			p.y += 0.174 * n.x + 0.031 * chips
+			p.z -= 0.054 * n.x
+		6: # Two near-planar fractures meet at a sharp, weathered arris.
+			p *= Vector3(1.03, 1.19, 0.97)
+			var shear := Vector3(-0.49, 0.32, 0.81).normalized()
+			var foot := Vector3(0.32, -0.88, 0.38).normalized()
+			p -= shear * maxf(0.0, p.dot(shear) - 0.542 - 0.03 * chips)
+			p -= foot * maxf(0.0, p.dot(foot) - 0.718 - 0.025 * ridges)
+			p.x -= 0.082 * n.y
+		7: # Laminated disc. The upper shelf overhangs a recessed seam.
+			var level := n.y + 0.094 * n.x - 0.061 * chips
+			var ledge := 1.0 - smoothstep(0.09, 0.27, absf(level - 0.18))
+			var groove := 1.0 - smoothstep(0.026, 0.18, absf(level + 0.12))
+			var width := 1.09 + 0.17 * ledge - 0.10 * groove
+			p *= Vector3(width, 0.525, width * 0.91)
+			p.y = clampf(p.y, -0.404 + 0.096 * p.x, 0.42 - 0.057 * p.z + 0.038 * ridges)
+	p = p.limit_length(1.218)
+	return Vector4(p.x, p.y, p.z, crest)
 
 static func crater_center(index: int, variant: int) -> Vector3:
 	return _crater_centers(variant)[index]
 
 static func crater_radius(index: int) -> float:
-	return (0.19 + float(index % 3) * 0.065) if index < 8 else (0.085 + float(index % 3) * 0.02)
+	if index == 0:
+		return 0.38
+	return (0.16 + float(index % 3) * 0.065) if index < 8 else (0.085 + float(index % 3) * 0.02)
 
 static func tumble_velocity(seed_value: int) -> Vector3:
 	var rng := RandomNumberGenerator.new()
@@ -85,132 +130,194 @@ static func tumble_velocity(seed_value: int) -> Vector3:
 	var axis := Vector3(rng.randf_range(-1, 1), rng.randf_range(0.25, 1), rng.randf_range(-1, 1)).normalized()
 	return axis * rng.randf_range(0.06, 0.65) * (-1.0 if rng.randf() < 0.5 else 1.0)
 
-static func _stroke_point(direction: Vector3, vertices: PackedVector3Array, rings: int, sectors: int) -> Vector3:
-	var normal: Vector3 = direction.normalized()
-	var latitude: float = acos(clampf(normal.y, -1, 1)) / PI * rings
-	var longitude: float = fposmod(atan2(normal.z, normal.x), TAU) / TAU * sectors
-	var row: int = mini(rings - 1, floori(latitude))
-	var column: int = mini(sectors - 1, floori(longitude))
-	var u: float = longitude - column
-	var v: float = clampf(latitude - row, 0, 1)
-	var next: int = (column + 1) % sectors
-	var surface: Vector3
-	# Attach lines to the actual triangulated surface, including concave crater walls.
-	if row == 0:
-		surface = vertices[0].lerp(vertices[1 + column].lerp(vertices[1 + next], u), v)
-	elif row == rings - 1:
-		var last: int = 1 + (rings - 2) * sectors
-		surface = vertices[last + column].lerp(vertices[last + next], u).lerp(vertices[-1], v)
-	else:
-		var a: int = 1 + (row - 1) * sectors + column
-		var b: int = 1 + (row - 1) * sectors + next
-		var c: int = a + sectors
-		var d: int = b + sectors
-		if u + v <= 1:
-			surface = vertices[a] * (1.0 - u - v) + vertices[b] * u + vertices[c] * v
-		else:
-			surface = vertices[b] * (1.0 - v) + vertices[d] * (u + v - 1.0) + vertices[c] * (1.0 - u)
-	return surface * 1.003
-
-static func create(variant: int, tint: Color, distant: bool = false, icy: bool = false) -> Node3D:
-	var q: int = VectorArt.graphics_quality
-	var q_suffix: String = "" if q == 1 else (":q%d" % q)
-	var key: String = "crater-rock:%d:%s:%s" % [variant, tint.to_html(), distant] + (":ice" if icy else "") + q_suffix
-	var cached: Node3D = VectorArt.cached_model(key)
+static func create(variant: int, tint: Color, distant := false, icy := false, kind := Kind.STONE) -> Node3D:
+	var quality := VectorArt.graphics_quality
+	var shape := Vector3i(variant, int(distant), quality)
+	var key := "stone:%s:%s:%s:%s" % [shape, tint.to_html(), icy, kind]
+	var cached := VectorArt.cached_model(key)
 	if cached != null:
 		return cached
-	var batch := GeometryBatch.new()
+	if not _profiles.has(shape):
+		_profiles[shape] = _profile(variant, distant, quality)
+	var material := material_for(variant, tint, icy, kind)
+	material.set_shader_parameter(&"distant", distant)
+	var result := Node3D.new()
+	for mesh: ArrayMesh in _profiles[shape]:
+		_add_surface(result, mesh, material)
+	return VectorArt.remember_model(key, result)
+
+# A descending rock has one thermal material across both its exposed
+# fracture crests and weathered shell. Reuse the same contiguous topology.
+static func impact_mesh(variant: int) -> ArrayMesh:
+	var shape := Vector3i(variant, 0, VectorArt.graphics_quality)
+	if not _impact_profiles.has(shape):
+		if not _profiles.has(shape):
+			_profiles[shape] = _profile(variant, false, shape.z)
+		var skin: ArrayMesh = _profiles[shape][0]
+		var crest: ArrayMesh = _profiles[shape][1]
+		var indices: PackedInt32Array = skin.get_meta(&"fragment_indices").duplicate()
+		indices.append_array(crest.get_meta(&"fragment_indices"))
+		_impact_profiles[shape] = _stone_mesh(skin.surface_get_arrays(0), indices)
+	return _impact_profiles[shape]
+
+static func material_for(variant: int, tint: Color, icy: bool, kind: int, fading := false) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/regolith_fragment.gdshader") if fading else preload("res://shaders/regolith.gdshader")
+	material.set_shader_parameter(&"geology", preload("res://assets/ground/regolith.png"))
+	material.set_shader_parameter(&"formation", float(variant))
+	material.set_shader_parameter(&"glacial", icy)
+	material.set_shader_parameter(&"kind", kind)
+	material.set_shader_parameter(&"seam_color", tint)
+	return material
+
+static func _add_surface(model: Node3D, mesh: Mesh, material: Material) -> void:
+	var surface := MeshInstance3D.new()
+	surface.mesh = mesh
+	surface.material_override = material
+	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	model.add_child(surface)
+
+static func _profile(variant: int, distant: bool, quality: int) -> Array:
+	var rings: int = [16, 30, 46][quality]
+	if distant:
+		rings = [10, 18, 25][quality] if variant >= 3 else [8, 14, 21][quality]
+	var sectors := rings * 2
 	var vertices := PackedVector3Array([point(Vector3.UP, variant)])
-	var colors := PackedColorArray([Color("#465d73") if icy else Color("#34313c")])
+	var crests := PackedFloat32Array([0.0])
 	var triangles := PackedInt32Array()
-	var rings: int = (18 if variant >= 3 else 14) if distant else 28
-	var sectors: int = (36 if variant >= 3 else 28) if distant else 56
-	if q == 0:
-		rings = (10 if variant >= 3 else 8) if distant else 14
-		sectors = (20 if variant >= 3 else 16) if distant else 28
-	elif q == 2:
-		rings = (28 if variant >= 3 else 22) if distant else 44
-		sectors = (56 if variant >= 3 else 44) if distant else 88
-	var centers := _crater_centers(variant)
 	for ring in range(1, rings):
-		var theta: float = PI * ring / rings
-		for sector in range(sectors):
-			var phi: float = TAU * sector / sectors
-			var direction := Vector3(sin(theta) * cos(phi), cos(theta), sin(theta) * sin(phi))
-			vertices.append(point(direction, variant))
-			var shading: float = 0.62 + 0.38 * maxf(0.0, direction.dot(Vector3(0.3, 0.6, 0.7).normalized()))
-			for crater in range(CRATERS.size()):
-				if direction.dot(centers[crater]) > _shade_cutoffs[crater]:
-					shading *= 0.7
-					break
-			colors.append((Color("#526877") if icy else Color("#45404a")) * Color(shading, shading, shading, 1))
-	var bottom: int = vertices.size()
+		var theta := PI * ring / rings
+		for sector in sectors:
+			var phi := TAU * sector / sectors
+			var sample := _relief(Vector3(sin(theta) * cos(phi), cos(theta), sin(theta) * sin(phi)), variant)
+			vertices.append(Vector3(sample.x, sample.y, sample.z))
+			crests.append(sample.w)
+	var bottom := vertices.size()
 	vertices.append(point(Vector3.DOWN, variant))
-	colors.append(Color("#293c50") if icy else Color("#24232c"))
-	for sector in range(sectors):
-		var next: int = (sector + 1) % sectors
+	crests.append(0.0)
+	for sector in sectors:
+		var next := (sector + 1) % sectors
 		triangles.append_array(PackedInt32Array([0, 1 + next, 1 + sector]))
-		var last: int = 1 + (rings - 2) * sectors
+		var last := 1 + (rings - 2) * sectors
 		triangles.append_array(PackedInt32Array([bottom, last + sector, last + next]))
 	for ring in range(rings - 2):
-		for sector in range(sectors):
-			var a: int = 1 + ring * sectors + sector
-			var b: int = 1 + ring * sectors + (sector + 1) % sectors
+		for sector in sectors:
+			var a := 1 + ring * sectors + sector
+			var b := 1 + ring * sectors + (sector + 1) % sectors
 			triangles.append_array(PackedInt32Array([a, b, a + sectors, b, b + sectors, a + sectors]))
-	var result := Node3D.new()
-	var hull := VectorArt.solid(vertices, triangles, Color.WHITE, colors)
-	var stone := ShaderMaterial.new()
-	stone.shader = preload("res://shaders/regolith.gdshader")
-	stone.set_shader_parameter("geology", preload("res://assets/ground/regolith.png"))
-	stone.set_shader_parameter("formation", float(variant))
-	stone.set_shader_parameter("glacial", icy)
-	stone.set_shader_parameter("seam_color", tint)
-	hull.material_override = stone
-	result.add_child(hull)
-	for i in range(CRATERS.size()):
-		var center: Vector3 = crater_center(i, variant)
-		var u: Vector3 = center.cross(Vector3.UP).normalized()
-		var v: Vector3 = center.cross(u).normalized()
-		var bands := [1.0] if (q == 0 and distant) else [1.0, 0.64]
-		for band: float in bands:
-			var rim := PackedVector3Array()
-			var angular_radius: float = crater_radius(i) * band
-			var segments: int = (20 if variant >= 3 else 16) if distant else 28
-			if q == 0:
-				segments = 10 if distant else 16
-			elif q == 2:
-				segments = (28 if variant >= 3 else 24) if distant else 40
-			for j in range(segments):
-				var angle: float = TAU * j / segments
-				var local_radius: float = angular_radius * (1.0 + 0.045 * sin(angle * 3.0 + i))
-				var direction: Vector3 = center * cos(local_radius) + (u * cos(angle) + v * sin(angle)) * sin(local_radius)
-				rim.append(_stroke_point(direction, vertices, rings, sectors))
-			batch.outline(rim, tint.darkened(0.59 if band == 1.0 else 0.73))
-		if not distant and q > 0:
-			for spoke in range(5):
-				var angle: float = spoke * TAU / 5 + i
-				var radial: Vector3 = u * cos(angle) + v * sin(angle)
-				var a: Vector3 = center * cos(crater_radius(i)) + radial * sin(crater_radius(i))
-				var b: Vector3 = center * cos(crater_radius(i) * 0.7) + radial * sin(crater_radius(i) * 0.7)
-				batch.line(_stroke_point(a, vertices, rings, sectors), _stroke_point(b, vertices, rings, sectors), tint.darkened(0.73))
-	var crack_count: int = (12 if variant >= 3 else 18) if distant else 32
-	if q == 0:
-		crack_count = 6 if distant else 14
-	elif q == 2:
-		crack_count = (18 if variant >= 3 else 24) if distant else 44
-	for crack in range(crack_count):
-		var start: Vector3 = Vector3(sin(crack * 2.3), cos(crack * 1.7), sin(crack * 0.9 + 0.5)).normalized()
-		var tangent: Vector3 = start.cross(Vector3(0.3, 1, 0.2)).normalized()
-		var previous: Vector3 = _stroke_point(start, vertices, rings, sectors)
-		for segment in range(1, 13):
-			var distance: float = segment * 0.075
-			var normal: Vector3 = (start * cos(distance) + tangent * sin(distance) + start.cross(tangent) * sin(segment * 1.8 + crack) * 0.02).normalized()
-			var current: Vector3 = _stroke_point(normal, vertices, rings, sectors)
-			batch.line(previous, current, tint.darkened(0.58))
-			previous = current
-	var outline: Node3D = batch.build()
-	var strokes: MeshInstance3D = outline.get_child(0)
-	outline.remove_child(strokes)
-	outline.free()
-	result.add_child(strokes)
-	return VectorArt.remember_model(key, result)
+	var skin := PackedInt32Array()
+	var cap_count := vertices.size()
+	var faces := PackedInt32Array()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6117 + variant * 251
+	# Split selected crest facets into jagged crowns. Every foot shares
+	# exact positions with the surrounding surface, even on a very coarse
+	# mesh or on the steepest, most concave wall of a basin.
+	for i in range(0, triangles.size(), 3):
+		var ia := triangles[i]
+		var ib := triangles[i + 1]
+		var ic := triangles[i + 2]
+		var crest := maxf(crests[ia], maxf(crests[ib], crests[ic]))
+		if crest < 0.25 or rng.randf() > 0.49 * crest:
+			skin.append(ia)
+			skin.append(ib)
+			skin.append(ic)
+			continue
+		var a := vertices[ia]
+		var b := vertices[ib]
+		var c := vertices[ic]
+		var foot := a.lerp(b, rng.randf_range(0.36, 0.72)).lerp(c, rng.randf_range(0.18, 0.48))
+		var shortest := minf(a.distance_to(b), minf(a.distance_to(c), b.distance_to(c)))
+		var height := minf(rng.randf_range(0.006, 0.022) * crest, shortest * 0.19)
+		var k := vertices.size()
+		vertices.append((foot + foot.normalized() * height).limit_length(1.245))
+		faces.append_array(PackedInt32Array([ia, ib, k, ib, ic, k, ic, ia, k]))
+	var data := _surface_arrays(vertices, skin + faces, 0.36, cap_count)
+	return [_stone_mesh(data, skin), _stone_mesh(data, faces)]
+
+# UV.x stores local visibility estimated from the adjacent face planes.
+# UV.y distinguishes newly exposed faces from the older weathered crust.
+static func _surface_arrays(vertices: PackedVector3Array, triangles: PackedInt32Array, fresh: float, cap_count: int) -> Array:
+	var normals := PackedVector3Array()
+	var neighbours := PackedVector3Array()
+	var weights := PackedFloat32Array()
+	normals.resize(vertices.size())
+	neighbours.resize(vertices.size())
+	weights.resize(vertices.size())
+	for i in range(0, triangles.size(), 3):
+		var ia := triangles[i]
+		var ib := triangles[i + 1]
+		var ic := triangles[i + 2]
+		var a := vertices[ia]
+		var b := vertices[ib]
+		var c := vertices[ic]
+		var normal := (b - a).cross(c - a)
+		if normal.dot(a + b + c) < 0.0:
+			normal = -normal
+		normals[ia] += normal
+		normals[ib] += normal
+		normals[ic] += normal
+		neighbours[ia] += b + c
+		neighbours[ib] += a + c
+		neighbours[ic] += a + b
+		weights[ia] += 2
+		weights[ib] += 2
+		weights[ic] += 2
+	var uv := PackedVector2Array()
+	var tint := PackedColorArray()
+	for i in vertices.size():
+		var vertex := vertices[i]
+		normals[i] = normals[i].normalized() if not normals[i].is_zero_approx() else vertex.normalized()
+		var concavity := (neighbours[i] / maxf(weights[i], 1.0) - vertex).dot(normals[i])
+		var visibility := 1.0 - 0.67 * smoothstep(0.0, 0.041, concavity)
+		uv.append(Vector2(visibility, fresh if i >= cap_count else 0.0))
+		tint.append(Color(0.21, 0.18, 0.16) * Color(visibility, visibility, visibility))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_COLOR] = tint
+	return arrays
+
+# Both material batches use one continuous set of normals and UVs. A
+# shared rim edge must never introduce a hard lighting seam of its own.
+static func _stone_mesh(arrays: Array, triangles: PackedInt32Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	arrays[Mesh.ARRAY_INDEX] = triangles
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.set_meta(&"fragment_vertices", arrays[Mesh.ARRAY_VERTEX])
+	mesh.set_meta(&"fragment_indices", triangles)
+	mesh.set_meta(&"fragment_colors", arrays[Mesh.ARRAY_COLOR])
+	return mesh
+
+static func shard(variant: int, material: Material) -> Node3D:
+	if not _shards.has(variant):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7911 + variant * 313
+		var sides := 6 + variant % 4
+		var width := rng.randf_range(0.54, 0.89)
+		var thickness := rng.randf_range(0.19, 0.44)
+		var vertices := PackedVector3Array([Vector3(0.07, thickness * 1.24, 0.09)])
+		var indices := PackedInt32Array()
+		for i in sides:
+			var angle := (i + rng.randf_range(-0.24, 0.24)) * TAU / sides
+			var radius := rng.randf_range(0.67, 1.02)
+			vertices.append(Vector3(cos(angle) * radius, thickness * rng.randf_range(0.44, 0.98), sin(angle) * radius * width))
+		# Duplicate the upper ring to keep a hard lip around the fresh cut.
+		for i in sides:
+			vertices.append(vertices[i + 1])
+		for i in sides:
+			var top := vertices[i + 1]
+			vertices.append(Vector3(top.x * rng.randf_range(0.67, 1.12), -thickness * rng.randf_range(0.39, 1.0), top.z + 0.091).limit_length(1.19))
+		vertices.append(Vector3(-0.14, -thickness * 1.22, -0.04))
+		for i in sides:
+			var a := 1 + i
+			var b := 1 + (i + 1) % sides
+			var c := a + sides
+			var d := b + sides
+			indices.append_array(PackedInt32Array([0, a, b, c, d, c + sides, d, d + sides, c + sides, vertices.size() - 1, d + sides, c + sides]))
+		_shards[variant] = _stone_mesh(_surface_arrays(vertices, indices, 1.0, sides + 1), indices)
+	var model := Node3D.new()
+	_add_surface(model, _shards[variant], material)
+	return model

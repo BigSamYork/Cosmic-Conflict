@@ -7,6 +7,8 @@ func _initialize() -> void:
 
 func run() -> void:
 	_check_planetary_ejecta()
+	_check_relay_footings()
+	_check_vent_grounding()
 	var reference_exposure: float = -1.0
 	for fps in [30, 45, 60]:
 		var vent := HeatVent.new()
@@ -146,11 +148,32 @@ func _check_planetary_ejecta() -> void:
 		event.advance_event(0.0,false)
 		if sector == "ignis":
 			check(event.stone.global_position.distance_to(event.source_world) < 0.001, "Volcanic bomb launches from the transformed cone")
+		var follows_course := true
+		for age: float in [0.18, 0.91, 1.54, 2.46]:
+			event.advance_event(age, false)
+			var t := age / event.CONTACT
+			var path := event._trajectory(t + 0.002) - event._trajectory(t - 0.002)
+			var direction := (event.global_basis * path).normalized()
+			var heating: Vector3 = event.stones_ink.get_shader_parameter("velocity")
+			follows_course = follows_course and heating.dot(direction) > 0.999
+			follows_course = follows_course and event.wake.global_basis.z.normalized().dot(direction) > 0.999
+		check(follows_course, "%s windward heating and trailing wake follow the transformed trajectory" % sector)
+		check(event.stone.mesh is ArrayMesh and event.chips.multimesh.mesh is ArrayMesh, "%s has a fractured core and chipped fragments" % sector)
 		event.advance_event(2.49,false)
 		check(event.stone.visible and event.stone.position.length() < 2.0 and not event.scar.visible, "%s incoming body converges on the advertised contact" % sector)
 		event.advance_event(2.5,true)
 		check(not event.stone.visible and event.scar.visible and event.chips.visible and event.light.visible, "%s contact lands on the same tick with reduced effects" % sector)
 		check(event.ground_y < -6.0 and event.scar.mesh.get_aabb().end.y < -4, "%s aerial hit projects the impact scar down to the transformed terrain" % sector)
+		check(event.dust.multimesh.visible_instance_count == 21 and event.chips.multimesh.visible_instance_count == 12,
+			"%s preserves the reduced-density impact budget" % sector)
+		var vertices: PackedVector3Array = event.scar.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var rim: PackedVector2Array = event.scar.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var worst_gap := 0.0
+		for i in vertices.size():
+			var world := event.transform * vertices[i]
+			var soil := GroundArt.surface_height(world, GroundArt.surface_plane(world, sector, true))
+			worst_gap = maxf(worst_gap, absf(world.y - soil - rim[i].y - 0.066))
+		check(worst_gap < 0.004, "%s crater elevation tracks the terrain across the full displaced rim" % sector)
 		event.advance_event(5.5,true)
 		check(not event.dust.visible and not event.light.visible and not event.chips.visible, "%s impact dissipates before retirement" % sector)
 		event.free()
@@ -172,9 +195,76 @@ func _check_planetary_ejecta() -> void:
 	driver.free()
 	course.free()
 
+func _check_relay_footings() -> void:
+	var quality := VectorArt.graphics_quality
+	var rail := GroundRoute.frame(preload("res://scripts/rescue_run.gd").ENTRY)
+	for tier in [0, 1, 2]:
+		VectorArt.set_graphics_quality(tier)
+		var driver := preload("res://scripts/igneous_hazard.gd").new()
+		driver.walker_encounter = true
+		var at := rail * Vector3(9, 0, 0)
+		at.y = GroundArt.surface_height(at, GroundArt.surface_plane(at, "kharon", true))
+		driver.position = at
+		root.add_child(driver)
+		var rig = driver.walker
+		var seated := true
+		var connected := true
+		var planted := 0
+		for frame in 56:
+			rig.advance(frame * 0.1)
+			for i in 4:
+				var upper: Transform3D = rig.upper[i].transform
+				var lower: Transform3D = rig.lower[i].transform
+				var shoe: Node3D = rig.shoes[i]
+				var ankle := shoe.transform * Vector3(0, 0.95, 0)
+				connected = connected and (upper * Vector3(0, 0, -5)).distance_to(lower.origin) < 0.001
+				connected = connected and (lower * Vector3(0, 0, -5)).distance_to(ankle) < 0.001
+				connected = connected and upper.basis.x.dot(lower.basis.x) > 0.999
+				if rig.foot_lifts[i] < 0.001:
+					var p := shoe.global_position
+					var sand := GroundArt.surface_height(p, GroundArt.surface_plane(p, "kharon", true))
+					seated = seated and p.y <= sand and p.y > sand - 0.08
+					planted += 1
+		check(seated and planted >= 112, "Relay walker plants both supporting feet on the branch at tier %d" % tier)
+		check(connected, "Relay walker hinges stay aligned through every phase at tier %d" % tier)
+		driver.free()
+	VectorArt.set_graphics_quality(quality)
+
 func check(condition: bool, description: String) -> void:
 	if condition:
 		print("PASS: ", description)
 	else:
 		push_error("FAIL: " + description)
 		failures += 1
+
+
+func _check_vent_grounding() -> void:
+	var warning_seated := true
+	var apron_seated := true
+	var lip_relief := INF
+	for i in 8:
+		var vent := HeatVent.new()
+		var travel := 450.0 + i * 410 + (50 if i == 4 else 0)
+		vent.phase = i * 1.1
+		vent.terrain_mounted = true
+		vent.position = VectorArt.ground_point(-16.0 if i % 2 == 0 else 16.0, travel)
+		root.add_child(vent)
+		var seam: PackedVector3Array = vent.warning_ring.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for point in seam:
+			var world := vent.transform * point
+			var ground := GroundArt.surface_height(world, GroundArt.surface_plane(world, "ignis", true))
+			var lift := world.y - ground
+			warning_seated = warning_seated and lift > 0.037 and lift < 0.052
+		for point in vent.volcano.rings[0]:
+			var world := vent.transform * point
+			var ground := GroundArt.surface_height(world, GroundArt.surface_plane(world, "ignis", true))
+			apron_seated = apron_seated and absf(ground - world.y - 0.094) < 0.005
+		var low := INF
+		var high := -INF
+		for point in vent.volcano.rings[VolcanoEruption.LIP]:
+			low = minf(low, point.y)
+			high = maxf(high, point.y)
+		lip_relief = minf(lip_relief, high - low)
+		vent.free()
+	check(warning_seated and apron_seated, "All eight vent warnings and buried apron edges conform to the canyon grade")
+	check(lip_relief > 0.38, "Volcanic outlets cut distinct low points into every crater lip")

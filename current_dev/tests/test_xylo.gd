@@ -18,6 +18,9 @@ func connected_skin(mesh: ArrayMesh) -> bool:
 	var surface := MeshDataTool.new()
 	if surface.create_from_surface(mesh, 0) != OK or surface.get_vertex_count() == 0:
 		return false
+	for edge in surface.get_edge_count():
+		if surface.get_edge_faces(edge).size() != 2:
+			return false
 	var visited := PackedByteArray()
 	visited.resize(surface.get_vertex_count())
 	var pending: Array[int] = [0]
@@ -32,6 +35,33 @@ func connected_skin(mesh: ArrayMesh) -> bool:
 				visited[next] = 1
 				pending.append(next)
 	return not visited.has(0)
+
+func fitted_seals(parasite: CanopyParasite) -> bool:
+	# Test the actual imported pressure rings, independent of the mark
+	# coordinates. A moved elbow must never drag its mark across the glass.
+	var arrays := parasite.body.mesh.surface_get_arrays(0)
+	var p: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var sums := PackedVector2Array()
+	var counts := PackedInt32Array()
+	sums.resize(8)
+	counts.resize(8)
+	for i in p.size():
+		if p[i].z <= CanopyParasite.PAD_PLANE or uv[i].y >= 0.4:
+			continue
+		var index := floori(uv[i].y * 10) + (4 if p[i].x > 0 else 0)
+		sums[index] += Vector2(p[i].x, p[i].y)
+		counts[index] += 1
+	for i in 8:
+		var seal := parasite.toe_prints.get_child(i) as MeshInstance3D
+		if counts[i] < 8 or seal.get_instance_shader_parameter(&"pad_index") != float(i):
+			return false
+		var centre := sums[i] / counts[i]
+		if parasite.lean < 0:
+			centre += Vector2(0.345, 0.36)
+		if centre.distance_to(Vector2(seal.position.x, seal.position.y)) > 0.003:
+			return false
+	return true
 
 func verify_migration() -> void:
 	var old := CampaignState.new()
@@ -107,6 +137,24 @@ func verify_guardian() -> void:
 	var guardian := PirateSkirmisher.new()
 	guardian.biological = true
 	root.add_child(guardian)
+	var heavy := EnemyFighter.new()
+	heavy.sector = "xylo"
+	heavy.dogfight = true
+	heavy.heavy = true
+	heavy.velocity = Vector3(6, 0, -10)
+	root.add_child(heavy)
+	heavy.advance(0.25, Vector3.ZERO, Vector3.ZERO)
+	var body := heavy.get_child(0) as Node3D
+	var head_axis := body.global_basis.z.normalized()
+	check(head_axis.dot(heavy.velocity.normalized()) > 0.999,
+		"The dogfight guardian banks and advances head first")
+	var face := body.get_child(0) as MeshInstance3D
+	var envelope := body.transform * face.mesh.get_aabb()
+	check(heavy.shield_bounds.is_equal_approx(envelope) and heavy.shield_blocks(heavy.global_position + head_axis * 20),
+		"The directional field covers the turned guardian")
+	check(heavy.to_local(heavy.laser_port()).z < 0,
+		"The guardian's forward flash follows its head through the turn")
+	heavy.queue_free()
 	var shots: Array[int] = [0]
 	guardian.missile_requested.connect(func(_at: Vector3, _direction: Vector3) -> void: shots[0] += 1)
 	guardian.advance(3, Vector3(0, 0, 50), Vector3.ZERO)
@@ -199,6 +247,7 @@ func verify_world() -> void:
 	check(game.parasites.size() == 1 and game.parasites[0].global_position.is_equal_approx(brood.global_position), "Destroying the egg releases one creature from the explosion")
 	var parasite: CanopyParasite = game.parasites[0]
 	check(connected_skin(parasite.body.mesh), "The imported mouth, mantle, arms and tail form one connected skin")
+	check(fitted_seals(parasite), "Each of the eight suction lips closes on its own wet impression")
 	var hull_before: float = game.flight.hull
 	var shields_before: float = game.flight.shields
 	var damage_before: float = game.campaign.hull_damage
@@ -268,6 +317,7 @@ func verify_world() -> void:
 	game.flight.offset = Vector2.ZERO
 	game._guide_clinic(2.1)
 	check(game.campaign.credits == wallet and game.rescue_convoy.wing_light.visible, "Staying centered leaves the optional escort available")
+	check(game.rescue_convoy.clinic_lamp.visible, "The open escort window lights the inboard clinic socket")
 	game.flight.offset = game.RescueConvoy.ESCORT_OFFSET
 	game._guide_clinic(1.0)
 	game.flight.offset = Vector2.ZERO
@@ -278,6 +328,7 @@ func verify_world() -> void:
 	game._guide_clinic(1.0)
 	game._guide_clinic(2.1)
 	check(game.campaign.credits == wallet + 100 and not game.rescue_convoy.wing_light.visible, "Two continuous seconds escort the clinic and pay once")
+	check(not game.rescue_convoy.clinic_lamp.visible, "The clinic extinguishes its escort light at handoff")
 	game.flight.offset = Vector2.ZERO
 	game.flight.distance = FlightDirector.ASTEROID_SPEED * FlightDirector.ASTEROID_DURATION
 	var final_hull: float = game.flight.hull

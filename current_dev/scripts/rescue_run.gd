@@ -4,6 +4,9 @@ extends Node3D
 ## with the sortie; only a successful docking adds it to Astra's manifest.
 signal cue(id: String)
 signal sound_requested(id: String)
+const Service := preload("res://scripts/service_art.gd")
+const Tags := preload("res://scripts/flight_tags.gd")
+const ROLES := {"ignis":"mold", "cryo":"tender", "xylo":"reeds", "thalassa":"cradle", "kharon":"courier"}
 const OUTCOME_SOUNDS := {
 	"mold": "rescue_mold", "converter": "rescue_converter", "pallet": "rescue_reeds",
 	"cradle": "rescue_tow", "relay": "rescue_relay", "courier": "patrol_freight",
@@ -34,6 +37,8 @@ var prompt := ""
 var cargo: Node3D
 var marker: Label3D
 var battery: GroundTurret
+var battery_tag: Label3D
+var port: Node3D
 var walker_effect: Node3D
 var formation := 0.0
 var wing_light: Marker3D
@@ -41,16 +46,47 @@ var in_formation := false
 var knock_count := 0
 signal knock
 
-func _label(parent: Node3D, text: String) -> Label3D:
-	var label := Label3D.new()
-	label.text = text
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position.y = 4.5
-	label.pixel_size = 0.035
-	label.font_size = 45
-	label.modulate = Color("#99f8ce")
-	parent.add_child(label)
-	return label
+func _equipment(role: String) -> void:
+	cargo = Node3D.new()
+	add_child(cargo)
+	if role != "relay":
+		cargo.add_child(FleetArt.model("survival_pod", "ground") if role == "reeds" else FleetArt.model("traffic"))
+	Service.attach(cargo, role)
+	marker = Tags.make({"mold":"MOLD CARRIER", "tender":"POWER TENDER", "reeds":"AIR REEDS",
+		"cradle":"TOW CRADLE", "courier":"PAD COURIER", "relay":"HARDWIRE RELAY"}[role])
+	cargo.add_child(marker)
+	if role in ["tender", "cradle", "courier"]:
+		wing_light = Marker3D.new()
+		cargo.add_child(wing_light)
+		wing_light.position = WING
+		port = Service.beacon(Service.PORT, Service.PORT_AXIS, 0.27)
+		cargo.add_child(port)
+
+func _base(rail: Transform3D) -> void:
+	# The walker sweeps laterally across the rail at ENTRY. The service
+	# station stays on the near verge, outside the depth of its footfall.
+	var pad := rail * Vector3(-9.0, 0.0, 21.0)
+	var terrain := GroundArt.surface_plane(pad, "kharon", true)
+	pad.y = GroundArt.surface_height(pad, terrain)
+	var ahead := -rail.basis.z
+	ahead.y = 0.0
+	cargo.transform = Transform3D(Basis.looking_at(ahead.normalized()), pad)
+	var contact := StageArt.contacts(cargo, PackedVector3Array([Vector3.ZERO]), Vector2(3.86, 3.39), 0.75)
+	contact.basis = Basis(Quaternion(Vector3.UP, cargo.basis.inverse() * terrain.normal))
+
+func _labels(sector: String, ahead: float, pilot: Vector3) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var occupied := Rect2()
+	var height := 2.84 if sector == "cryo" else 2.31
+	if wing_light != null:
+		occupied = Tags.guide(camera, wing_light.global_position, WING_RADIUS)
+	elif battery_tag != null:
+		occupied = Tags.place(battery_tag, Vector3.UP * 5.46, battery.to_local(pilot).z)
+	elif sector == "xylo":
+		occupied = Tags.guide(camera, cargo.global_position, REED_RADIUS, false)
+	elif walker_effect != null:
+		height = 6.761
+	Tags.place(marker, Vector3.UP * height, ahead, occupied)
 
 func advance(delta: float, previous: Vector3, pilot: Vector3, state: CampaignState, flight: FlightState, route: GroundRoute) -> String:
 	var sector := state.sector
@@ -70,38 +106,32 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, state: CampaignSta
 	var walker_route := sector == "kharon" and route.selected
 	if cargo == null:
 		prompt = OBJECTIVES[sector] if not walker_route else "RELAY / DISABLE THE SIEGE WALKER"
-		cargo = Node3D.new()
-		add_child(cargo)
-		cargo.add_child(FleetArt.model("survival_pod", "ground") if sector == "xylo" else FleetArt.model("traffic"))
-		marker = _label(cargo, {"ignis":"MOLD CARRIER", "cryo":"POWER TENDER", "xylo":"AIR REEDS", "thalassa":"TOW CRADLE", "kharon":"PAD COURIER"}.get(sector))
-		if sector in ["cryo", "thalassa", "kharon"] and not walker_route:
-			wing_light = Marker3D.new()
-			cargo.add_child(wing_light)
-			wing_light.position = WING
+		_equipment("relay" if walker_route else ROLES[sector])
 		if sector == "ignis":
 			battery = GroundTurret.new()
 			battery.sector = sector
 			battery.travel = ENTRY
 			add_child(battery)
 			battery.transform = rail.translated_local(Vector3(-10, -2, 0))
-			_label(battery, "DISABLE")
+			battery_tag = Tags.make("DISABLE", Tags.AMBER)
+			battery.add_child(battery_tag)
+			add_child(Service.insulated_pier(battery.transform))
 		if walker_route:
 			walker_effect = preload("res://scripts/igneous_hazard.gd").new()
 			walker_effect.sector = sector
 			walker_effect.walker_encounter = true
 			add_child(walker_effect)
 			var at := rail.translated_local(Vector3(9, 0, 0)).origin
-			at.y = FrontierArt.floor_point(at.x - FlightState.rail_point(-at.z).x, -at.z, sector).y
+			at.y = GroundArt.surface_height(at, GroundArt.surface_plane(at, sector, true))
 			walker_effect.position = at
-			marker.text = "HARDWIRE RELAY"
+			_base(rail)
 	var traveled := clampf(distance - ENTRY + 12, 0, 215)
 	var along := ENTRY if sector == "xylo" or walker_route else ENTRY + traveled
 	var frame := GroundRoute.frame(along) if route.selected else FlightState.rail_frame(along)
-	cargo.transform = frame.translated_local(Vector3(6, 2, 0))
+	if not walker_route:
+		cargo.transform = frame.translated_local(Vector3(6, 2, 0))
 	var local := cargo.to_local(pilot)
-	# Bound the projected name as the pilot draws alongside the craft.
-	marker.visible = local.z > 5.0
-	marker.pixel_size = minf(0.035, 0.00065 * maxf(0, local.z))
+	_labels(sector, local.z, pilot)
 	if walker_route:
 		walker_effect.advance_event(clampf((distance - ENTRY + 330) / 90, 0, 5.5), false)
 		if walker_effect.walker.destroyed and walker_effect.walker.last_age >= walker_effect.walker.disabled_at + 0.7:
@@ -115,6 +145,7 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, state: CampaignSta
 	else:
 		var offset := local - WING
 		in_formation = Vector2(offset.x, offset.y).length() <= WING_RADIUS and absf(offset.z) < 20.0
+		Service.pulse(port, flight.elapsed, 1.38 if in_formation else 0.93 + 0.21 * sin(flight.elapsed * 4.73))
 		if in_formation:
 			formation += delta
 		else:

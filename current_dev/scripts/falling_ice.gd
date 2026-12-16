@@ -3,17 +3,22 @@ extends RangeTarget
 
 signal landed(ice: FallingIce)
 
+const Deposit := preload("res://scripts/field_deposit.gd")
+const Warning := preload("res://scripts/fall_warning.gd")
 const WARNING_TIME: float = 2.0
 const TRIGGER_DISTANCE: float = 140.0
 const DROP_HEIGHT: float = 36.0
 const GRAVITY: float = 28.0
 const RADIUS: float = 2.8
 const DAMAGE: float = 14.0
+# The perimeter covers the 2.8 m strike and a 0.6 m pilot.
+const MARKER_RADIUS := 3.4
 var age: float = 0.0
 var started: bool = false
 var expired: bool = false
 var contacted: bool = false
-var marker: Node3D
+var marker: Warning
+var branching := true
 
 func support_model() -> Node3D:
 	var side: float = signf(lane.x)
@@ -33,23 +38,30 @@ func _ready() -> void:
 	armor = 2
 	var origin: Vector3 = FlightState.rail_point(travel)
 	position = Vector3(origin.x + lane.x, DROP_HEIGHT, origin.z)
-	add_child(falling_model())
+	var block := falling_model()
+	add_child(block)
 	var collider := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = RADIUS
 	collider.shape = sphere
 	add_child(collider)
-	var warning := GeometryBatch.new()
-	var ring := PackedVector3Array()
-	for i in range(32):
-		var angle: float = i * TAU / 32
-		ring.append(Vector3(cos(angle) * 3.4, 0.15, sin(angle) * 3.4))
-	warning.outline(ring, VectorArt.AMBER)
-	for side in [-1.0, 1.0]:
-		warning.line(Vector3(side * 2, 4, 0), Vector3(0, 1, 0), VectorArt.AMBER)
-	marker = warning.build()
+	marker = Warning.new(block, MARKER_RADIUS, _warning_kind(), roundi(travel), _floor_at)
 	add_child(marker)
 	_update_pose()
+
+func _warning_kind() -> int:
+	return Deposit.Kind.CALVING
+
+func _floor_at(p: Vector3) -> float:
+	var world := Vector3(position.x + p.x, 0, position.z + p.z)
+	var sector := "cryo" if _warning_kind() == Deposit.Kind.CALVING else "kharon"
+	return GroundArt.surface_height(world, GroundArt.surface_plane(world, sector, branching))
+
+func receive_hit(damage: int = 1) -> bool:
+	var removed := super.receive_hit(damage)
+	if removed and marker != null:
+		marker.hide()
+	return removed
 
 func animate(_time: float) -> void:
 	pass
@@ -101,4 +113,5 @@ func _update_pose() -> void:
 	position.y = maxf(RADIUS, DROP_HEIGHT - 0.5 * GRAVITY * pow(maxf(0, age - WARNING_TIME), 2))
 	marker.position.y = -position.y
 	marker.visible = started and not expired and not destroyed
-	marker.scale = Vector3.ONE * (1.0 + 0.08 * sin(age * 8))
+	if marker.visible:
+		marker.advance(age, position.y, DROP_HEIGHT, GRAVITY)

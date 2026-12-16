@@ -5,6 +5,10 @@ var meshes: Array[MultiMesh] = []
 var age: float = 0
 var poses: Array[Transform3D] = []
 const COUNT: int = 80
+const STREAM_LENGTH := 5200.0
+const PITCH := STREAM_LENGTH / (COUNT / 4.0)
+# Start distance, drift phase, natural frequency and cabin size.
+var departures := PackedVector4Array()
 
 func _ready() -> void:
 	var model: Node3D = VesperaArt.traffic_pod()
@@ -20,6 +24,14 @@ func _ready() -> void:
 		add_child(instance)
 		meshes.append(mesh)
 	model.free()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x56455350
+	for i in COUNT:
+		# Keep the same mean spacing, including across the loop boundary.
+		# Independent offsets leave at least 86 metres between neighbours.
+		var slot := floorf(i / 4.0) * PITCH + (i % 4) * 71.0
+		departures.append(Vector4(slot + rng.randf_range(-81.0, 81.0),
+			rng.randf_range(0.0, TAU), rng.randf_range(0.32, 0.62), rng.randf_range(0.91, 1.0)))
 	advance(0, 0)
 
 func advance(delta: float, pilot_travel: float) -> void:
@@ -28,11 +40,23 @@ func advance(delta: float, pilot_travel: float) -> void:
 	for i in range(COUNT):
 		var lane: int = i % 4
 		var reverse: bool = lane % 2 == 1
-		var travel: float = fposmod((i / 4) * 260.0 + lane * 71 + age * (-21 if reverse else 26) - pilot_travel + 1300, 5200) + pilot_travel - 1300
-		var point: Vector3 = FlightState.rail_point(travel)
-		point.x += (-1 if lane < 2 else 1) * (23 + lane % 2 * 4)
-		point.y = 35 + (lane % 2) * 4 + sin(age * 0.5 + i) * 0.8
-		var pose := Transform3D(Basis(Vector3.UP, PI if reverse else 0), point)
+		var track := departures[i]
+		var phase := track.y + age * track.z
+		var speed := -21.0 if reverse else 26.0
+		var distance := track.x + speed * age + 5.91 * sin(phase * 0.67)
+		var travel := fposmod(distance - pilot_travel + 1300.0, STREAM_LENGTH) + pilot_travel - 1300.0
+		var bend := travel * 0.0035
+		var sway := cos(phase * 0.84 + track.y)
+		var point := FlightState.rail_point(travel)
+		point.x += (-1 if lane < 2 else 1) * (27.0 if reverse else 23.0) + sway * 0.318
+		point.y = (39.8 if reverse else 35.0) + sin(phase) * 0.54 + cos(phase * 0.49) * 0.16
+		# Follow the curve tangent, roll into the bend, and keep the two
+		# opposing streams vertically separated through crossing turns.
+		var yaw := -atan(0.056 * cos(bend)) + (PI if reverse else 0.0)
+		var pitch := atan2(0.54 * track.z * cos(phase), absf(speed))
+		var bank := (-0.074 * sin(bend) - 0.034 * sway) * (-1.0 if reverse else 1.0)
+		var attitude := Basis.from_euler(Vector3(pitch, yaw, -bank)).scaled(Vector3.ONE * track.w)
+		var pose := Transform3D(attitude, point)
 		poses.append(pose)
 		for mesh in meshes:
 			mesh.set_instance_transform(i, pose)

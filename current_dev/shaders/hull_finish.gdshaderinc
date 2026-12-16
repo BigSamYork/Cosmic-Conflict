@@ -1,5 +1,8 @@
 global uniform vec3 sector_ambient;
 global uniform float graphics_tier;
+global uniform vec3 sector_key;
+#include "palette.gdshaderinc"
+#include "arrival_detail.gdshaderinc"
 render_mode ambient_light_disabled, diffuse_lambert, cull_disabled;
 
 // A broad key and cool reflected light hold the armor's shape in space.
@@ -12,7 +15,7 @@ varying vec3 mesh_position;
 uniform float pulse_strength : hint_range(0.0, 2.0) = 1.0;
 uniform sampler2D hull_grime_tex : repeat_enable, filter_linear_mipmap;
 uniform sampler2D hull_scars_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D hull_detail_tex : repeat_enable, filter_linear_mipmap;
+#include "hull_plating.gdshaderinc"
 
 float surface_grain(vec3 p) {
     vec3 cell = floor(p);
@@ -24,20 +27,11 @@ float surface_grain(vec3 p) {
     return mix(mix(values.x, values.y, f.y), mix(values.z, values.w, f.y), f.z);
 }
 
-// Project onto Astra's expanded banks of overhead work lights in station space.
-// Strips run across the grand concourse and repair slips without a reflection pass.
-vec3 deck_reflection(vec3 p, vec3 ray, float polish) {
-    float travel = (42.0 - p.y) / max(ray.y, 0.01);
-    vec2 ceiling = p.xz + travel * ray.xz;
-    float across = min(min(abs(abs(ceiling.x) - 26.0), abs(abs(ceiling.x) - 52.0)), abs(abs(ceiling.x) - 74.0));
-    float along = abs(mod(ceiling.y, 20.0) - 10.0);
-    float blur = mix(0.095, 0.025, polish) * travel;
-    float strip = (1.0 - smoothstep(0.3, 1.1 + blur, across)) *
-        (1.0 - smoothstep(4.2, 5.2 + blur, along));
-    float inside = 1.0 - smoothstep(140.0, 195.0, abs(ceiling.y - 25.0));
-    vec3 lamp = ceiling.x < 0.0 ? vec3(0.42, 0.78, 1.0) : vec3(1.0, 0.63, 0.31);
-    return lamp * strip * inside * smoothstep(0.02, 0.22, ray.y) * (0.62 / (1.0 + blur));
-}
+#ifdef SCENERY_FINISH
+#include "scenery_finish.gdshaderinc"
+#endif
+
+#include "hangar_lighting.gdshaderinc"
 
 vec4 triplanar_sample(sampler2D tex, vec3 pos, vec3 weights, float scale, vec2 shift) {
     // Align texture Y with ship fore-aft axis (local Z) so oil and soot streak aft.
@@ -52,270 +46,306 @@ void vertex() {
     model_normal = NORMAL;
     local_position = VERTEX * abs(hull_detail_transform.w) + hull_detail_transform.xyz;
     mesh_position = VERTEX;
+#ifdef BERTH_FINISH
+    fixture_point = (bay_from_world * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
     if (living_shell) {
         float breath = sin(TIME * 1.65 + VERTEX.y * 2.0 + float(INSTANCE_ID));
         VERTEX.xz *= 1.0 + 0.018 * breath * pulse_strength;
+    }
+    VERTEX = arrival_detail(VERTEX, MODEL_MATRIX);
+}
+
+
+// Packed masks contain fractions of a surface, not additional light. In particular,
+// a grazing view of an old impact should never look like a fresh luminous hit.
+void patina(vec3 pos, vec3 axis, float pixel, float finish, float underside, float seam,
+        inout vec3 pigment, inout float polish, inout float relief) {
+    vec3 w = pow(abs(axis), vec3(4.0));
+    w /= max(dot(w, vec3(1.0)), 0.0001);
+    float scale = terminal ? 0.029 : 0.142;
+    float resolved = 1.0 - smoothstep(0.008, 0.068, pixel * scale);
+    vec4 dirt = triplanar_sample(hull_grime_tex, pos, w, scale, vec2(0.13, 0.29));
+    float steel = smoothstep(0.24, 0.28, finish);
+    float frame = 1.0 - smoothstep(0.004, 0.009, abs(finish - 0.18));
+    float recess = clamp(0.22 + 0.53 * frame + 0.32 * underside + 0.18 * steel + 0.50 * seam, 0.0, 1.0);
+    float deposit = smoothstep(0.32, 0.61, dirt.r) * resolved;
+    float oil = smoothstep(0.45, 0.68, dirt.g) * resolved * recess;
+    float rust = smoothstep(0.54, 0.72, dirt.a) * deposit;
+    pigment *= 1.0 - 0.38 * recess * deposit - 0.19 * oil;
+    pigment *= mix(vec3(1.0), vec3(1.05, 0.77, 0.62), rust * recess);
+    polish += oil * 0.24 - deposit * 0.20;
+    float abrasion = smoothstep(0.57, 0.83, dirt.b) * resolved;
+    pigment = mix(pigment, vec3(0.32, 0.34, 0.36), abrasion * (0.11 + 0.16 * frame));
+    relief += (0.0007 * dirt.b - 0.0006 * deposit) * resolved;
+    // Maintenance equipment gets age and oil, but no repeated impact marks.
+    if (battle_scarred && !terminal && finish < 0.34) {
+        // A single projection softens to a neutral value in the coarsest mips.
+        // Modulate groups of impacts, rather than repeating the entire stamp.
+        vec4 scar = triplanar_sample(hull_scars_tex, pos, w, 0.125, vec2(0.18, 0.72));
+        float patch = smoothstep(0.44, 0.78, surface_grain(pos * 0.68 + 1.21));
+        float age = resolved * patch * (weathered ? 0.88 : 0.52);
+        float pit = smoothstep(0.28, 0.87, scar.r) * age;
+        float carbon = smoothstep(0.27, 0.65, scar.b) * age;
+        float chip = smoothstep(0.57, 0.96, scar.g) * age * (0.14 + 0.8 * scar.r);
+        float oxide = smoothstep(0.58, 0.94, scar.a) * carbon;
+        pigment *= vec3(1.0) - vec3(0.33, 0.39, 0.43) * carbon - vec3(0.03, 0.09, 0.11) * oxide;
+        pigment = mix(pigment, vec3(0.27, 0.265, 0.25), chip * 0.45);
+        pigment = mix(pigment, vec3(0.012, 0.010, 0.009), pit);
+        polish += 0.20 * chip - 0.26 * carbon;
+        relief += 0.0015 * chip - 0.0045 * pit;
     }
 }
 
 void fragment() {
     vec3 n = normalize(hull_normal) * (FRONT_FACING ? 1.0 : -1.0);
     vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-    vec3 key = vec3(-0.46, 0.81, 0.36);
-    float facing = clamp(dot(n, eye), 0.0, 1.0);
-    float rim = pow(1.0 - facing, 3.0);
+    vec3 key = normalize(sector_key);
+    float pixel = length(fwidth(local_position));
+#ifdef SCENERY_FINISH
+    if (!chitin && !living_shell && UV.y < 0.45 && UV.x < 0.69) {
+        scenery_finish(local_position, n, eye, transpose(MODEL_NORMAL_MATRIX),
+                COLOR.rgb, UV, EMISSION, ALBEDO, ROUGHNESS, SPECULAR);
+    } else {
+#endif
+    // Ribs behind the intact cardiac seal share the parent mesh and collision.
     float finish = UV.x;
-    // The open wound and its inner ribs are part of the same collision mesh as
-    // the carapace. The intact hull panels cover them until the interlock fails.
     if (finish > 0.535 && finish < 0.625) {
         if (cardiac_sealed) { discard; }
         finish = 0.14;
     }
-    float glass = 1.0 - smoothstep(0.01, 0.03, abs(finish - 0.44));
-    float metal = smoothstep(0.19, 0.29, finish);
-    float pixel = length(fwidth(local_position));
-    float detail = 1.0 - smoothstep(0.025, 0.22, pixel);
-    float polish = mix(0.47, 0.79, metal);
-    float highlight = clamp(dot(n, normalize(eye + key)), 0.0, 1.0);
-    vec3 reflect_dir = reflect(-eye, n);
-    float sky_band = smoothstep(-0.12, 0.08, reflect_dir.y) * (1.0 - smoothstep(0.28, 0.57, reflect_dir.y));
-    vec3 paint = COLOR.rgb;
     bool tissue = living_shell || chitin;
+    bool can_weather = hull_detail_transform.w >= 0.0 && !tissue && finish < 0.4;
+    float glass = tissue ? 0.0 : 1.0 - smoothstep(0.01, 0.03, abs(finish - 0.44));
+    float metal = smoothstep(0.19, 0.29, finish) * (1.0 - glass);
+    float polish = mix(0.39, 0.69, metal);
+    float detail = 1.0 - smoothstep(0.024, 0.24, pixel);
+    vec3 paint = COLOR.rgb;
+    float relief = 0.0;
+    float vascular = 0.0;
+    vec3 bevel = vec3(0.0);
+    float seam = 0.0;
     if (tissue) {
-        // The larger creatures need larger vascular structures. Filter the
-        // dark capillaries when their spacing drops below a screen pixel.
-        vec3 p = local_position * (chitin ? 0.22 : 1.0);
-        float fleck = surface_grain(p * 6.5);
-        float membrane = surface_grain(p * vec3(5.0, 1.6, 4.0) + 0.7 * fleck);
-        float vein = 1.0 - smoothstep(0.012, 0.072, abs(membrane - 0.48));
-        float resolved = 1.0 - smoothstep(0.15, 0.9, pixel * (chitin ? 1.0 : 4.5));
-        paint *= mix(vec3(0.92), (0.68 + 0.54 * fleck) * mix(vec3(1.0), vec3(0.64, 0.24, 0.32), vein), resolved);
-        polish = mix(0.80, 0.52 + 0.46 * membrane, resolved);
-    } else if (finish > 0.11 && finish < 0.4 && detail > 0.0) {
-        // Abrasion follows the alloy's rolling direction. Painted panels
-        // keep a softer highlight than exposed steel and copper.
-        float brushed = surface_grain(local_position * vec3(2.4, 16.0, 5.3)) - 0.5;
-        polish += brushed * detail * 0.42;
-        paint *= 1.0 + brushed * detail * 0.13;
-    }
-    if (finish > 0.8 && nav_tint.a > 0.0) {
-        paint = nav_tint.rgb * 1.85;
-    }
-    bool pristine_hull = hull_detail_transform.w < 0.0;
-    if (weathered && !pristine_hull && !tissue && finish < 0.40) {
-        float deposit = surface_grain(local_position * vec3(2.6, 0.68, 2.6));
-        float coarse = surface_grain(local_position * 0.75);
-        polish *= 1.0 - 0.50 * deposit;
-        paint *= 0.77 + 0.42 * coarse;
-        paint *= mix(1.0, 0.75 + 0.40 * deposit, detail);
-    }
-    // High Graphics Tier: GIMP 3.2.8 1024x1024 sleek spacecraft aztec armor plating, recessed panel seams,
-    // inspection hatches & pre-baked analytical triplanar bevel normals (zero dFdx/dFdy artifacts!).
-    float scar_crater_glow = 0.0;
-    float scar_rim_boost = 0.0;
-    float hull_seam_ao = 0.0;
-    float hi_bevel_glint = 0.0;
-    vec3 hi_bevel_model = vec3(0.0);
-    if (graphics_tier > 1.5 && !tissue && finish < 0.69 && glass < 0.5) {
-        vec3 tw_hi = pow(abs(normalize(model_normal)), vec3(4.0));
-        tw_hi /= max(tw_hi.x + tw_hi.y + tw_hi.z, 0.0001);
-        float mesh_px = length(fwidth(mesh_position));
-        float hi_fade = 1.0 - smoothstep(0.06, 0.72, mesh_px);
-        float p_scale = terminal ? 0.028 : (battle_scarred ? 0.19 : 0.16);
-
-        vec4 sx_d = texture(hull_detail_tex, mesh_position.yz * p_scale + vec2(0.07, 0.19));
-        vec4 sy_d = texture(hull_detail_tex, mesh_position.xz * p_scale + vec2(0.096, 0.26));
-        vec4 sz_d = texture(hull_detail_tex, mesh_position.xy * p_scale - vec2(0.051, 0.139));
-        vec4 hd = sx_d * tw_hi.x + sy_d * tw_hi.y + sz_d * tw_hi.z;
-
-        hull_seam_ao = clamp((1.0 - hd.r) * hi_fade, 0.0, 1.0);
-        float aztec = (hd.g - 0.50) * hi_fade;
-
-        // Shuttle-style ceramic thermal-protection tile grid on ceramic hull noses & heat shields
-        if (!terminal && abs(finish - 0.12) < 0.025) {
-            vec2 tps_uv = abs(fract(mesh_position.xz * 3.4 + mesh_position.y * 1.7) - 0.5);
-            float tps_seam = (1.0 - smoothstep(0.40, 0.48, max(tps_uv.x, tps_uv.y))) * hi_fade;
-            hull_seam_ao = max(hull_seam_ao, tps_seam * 0.85);
+        // Evaluate the pigment before the breathing deformation so the membrane
+        // does not slide along the ribs. Capillaries fade before they alias.
+        float scale = chitin ? 0.32 : 1.18;
+        vec3 p = local_position * scale;
+        float coarse = surface_grain(p * 2.1);
+        float fiber = surface_grain(p * vec3(8.0, 3.0, 4.2) + coarse);
+        float pore = surface_grain(p * vec3(21.0, 10.0, 15.0));
+        float visibility = 1.0 - smoothstep(0.026, 0.18, pixel * scale);
+        float grit = surface_grain(p * vec3(38.0, 20.0, 34.0) + 1.7 * fiber);
+        float branch = surface_grain(p * vec3(14.0, 4.2, 10.0) + 0.48 * coarse + pore * 0.14);
+        float trace = abs(0.74 * fiber + 0.20 * pore + 0.06 * grit - 0.49);
+        float branch_trace = abs(branch + 0.06 * grit - 0.49);
+        float width = fwidth(trace);
+        float cut = mix(0.012, 0.032, smoothstep(0.3, 0.74, branch));
+        float thin = 1.0 - smoothstep(0.0, cut + 0.7 * width, trace);
+        thin *= 1.0 - smoothstep(0.015, 0.085, width);
+        float tributary = (1.0 - smoothstep(0.0, 0.044, branch_trace)) *
+            (1.0 - smoothstep(0.02, 0.21, trace)) * smoothstep(0.2, 0.66, pore);
+        vascular = (thin * (0.41 + 0.52 * pore) + 0.51 * tributary) * visibility;
+        paint *= mix(vec3(0.94), vec3(0.72, 0.35, 0.34), vascular);
+        paint *= 0.78 + 0.45 * coarse + (pore - 0.5) * 0.29 * visibility;
+        polish = mix(0.36, 0.71, vascular) + 0.12 * fiber;
+        relief = (0.009 * fiber - 0.004 * thin + 0.001 * pore) * visibility / scale;
+    } else if (finish < 0.4) {
+        // Clean factory paint still has a skin. Sample before the wear pass,
+        // independently of the per-instance dirt and damage coordinates.
+        if (graphics_tier > 1.5 && panel_material(finish)) {
+            float scale = terminal ? 0.028 : (battle_scarred ? 0.19 : 0.16);
+            float strength = terminal ? 0.34 : (battle_scarred ? 1.0 : 0.64);
+            float satin;
+            panel_response(mesh_position, normalize(model_normal), finish, scale, seam, satin, bevel);
+            bevel *= strength;
+            seam *= strength;
+            paint *= (1.0 - 0.41 * seam) * (1.0 + 0.32 * satin * strength);
+            polish += 0.50 * satin * strength - 0.19 * seam;
         }
-
-        float seam_str = terminal ? 0.16 : (battle_scarred ? 0.50 : 0.34);
-        float aztec_str = terminal ? 0.10 : (battle_scarred ? 0.36 : 0.22);
-        paint *= 1.0 - seam_str * hull_seam_ao;
-        paint *= 1.0 + aztec * aztec_str;
-        polish = clamp(polish * (1.0 - 0.48 * hull_seam_ao) + aztec * (battle_scarred ? 0.36 : 0.24), 0.06, 0.96);
-
-        // Reconstruct smooth 3D model-space bevel normal from pre-baked (B=nu, A=nv) triplanar slopes
-        vec2 bx = (sx_d.ba - 0.5) * 2.0;
-        vec2 by = (sy_d.ba - 0.5) * 2.0;
-        vec2 bz = (sz_d.ba - 0.5) * 2.0;
-        vec3 raw_bevel = (
-            vec3(0.0, bx.x, bx.y) * tw_hi.x +
-            vec3(by.x, 0.0, by.y) * tw_hi.y +
-            vec3(bz.x, bz.y, 0.0) * tw_hi.z
-        );
-        hi_bevel_glint = clamp(length(raw_bevel) * 1.35, 0.0, 1.0) * hi_fade * (terminal ? 0.0 : (battle_scarred ? 1.0 : 0.45));
-        hi_bevel_model = raw_bevel * hi_fade * (terminal ? 0.14 : (battle_scarred ? 0.50 : 0.32));
-    }
-    // GIMP 3.2.8 hull dirt, hydraulic grease streaks, chipped paint & scorched blaster scars
-    // on battle-worn mechanical ships (skipped when pristine_hull is enabled).
-    if (graphics_tier > 0.5 && !pristine_hull && !tissue && finish < 0.69 && glass < 0.5) {
-        vec3 tw = pow(abs(normalize(model_normal)), vec3(4.0));
-        tw /= max(tw.x + tw.y + tw.z, 0.0001);
-        float g_scale = terminal ? 0.026 : 0.165;
-        vec4 grime = triplanar_sample(hull_grime_tex, local_position, tw, g_scale, vec2(0.13, 0.29));
-        vec4 grime_macro = triplanar_sample(hull_grime_tex, local_position, tw, g_scale * 0.29, vec2(0.61, 0.47));
-        float detail_fade = 1.0 - smoothstep(0.08, 0.85, pixel);
-
-        // Carbon soot & panel dirt (heavier in frame seams and High-tier armor plate grooves)
-        float seam_bias = (finish < 0.19 ? 1.32 : 1.0) + hull_seam_ao * 0.40;
-        float soot = clamp((grime.r * 0.62 + grime_macro.r * 0.52 - 0.22) * seam_bias, 0.0, 1.0);
-        float oil_streak = smoothstep(0.42, 0.78, grime.g) * detail_fade;
-        float warm_rust = smoothstep(0.50, 0.84, grime.a);
-
-        paint *= 1.0 - 0.38 * soot - 0.30 * oil_streak;
-        paint = mix(paint, paint * vec3(0.72, 0.58, 0.46) + vec3(0.028, 0.018, 0.010), warm_rust * soot * 0.50);
-        polish *= 1.0 - 0.45 * soot + 0.18 * oil_streak;
-
-        // Chipped paint & micrometeorite bare-alloy scuffs along hull edges
-        float edge_wear = smoothstep(0.58, 0.86, grime.b) * detail_fade * (0.35 + 0.65 * rim);
-        paint = mix(paint, vec3(0.54, 0.60, 0.66), edge_wear * 0.40);
-        polish = clamp(polish + edge_wear * 0.26, 0.05, 0.96);
-
-        // Scorched blaster impacts & plasma burn grazes on ship exteriors (excluded on indoor cranes/scenery)
-        if (!terminal && battle_scarred && finish < 0.40) {
-            // Break symmetry between port and starboard hull halves
-            vec2 side_shift = local_position.x < 0.0 ? vec2(0.37, 0.19) : vec2(0.81, 0.63);
-            vec4 scars_a = triplanar_sample(hull_scars_tex, local_position, tw, 0.115, side_shift);
-            vec4 scars_b = triplanar_sample(hull_scars_tex, local_position * 0.53 + vec3(3.7, -2.1, 5.3), tw, 0.085, side_shift.yx);
-            vec4 scars = max(scars_a, scars_b * 0.92) * mix(0.45, 1.0, detail_fade);
-
-            float pit = scars.r;
-            float spall_rim = scars.g;
-            float blast_soot = scars.b;
-            float heat_halo = smoothstep(0.08, 0.65, scars.a);
-
-            // Trailing carbon blast plume & scorched oxidation ring
-            paint *= 1.0 - 0.72 * blast_soot;
-            vec3 temper_tint = mix(vec3(0.44, 0.26, 0.12), vec3(0.22, 0.28, 0.48), grime.a);
-            paint = mix(paint, paint * temper_tint * 2.2, heat_halo * 0.52);
-            // Bright spalled bare-metal crater rim + radial splash rays
-            paint = mix(paint, vec3(0.68, 0.74, 0.81), spall_rim * 0.76);
-            // Deep blackened vaporized blaster pit
-            paint = mix(paint, vec3(0.014, 0.012, 0.015), smoothstep(0.15, 0.65, pit));
-            polish = mix(polish, 0.85, spall_rim * 0.65);
-            polish *= 1.0 - 0.75 * max(blast_soot, pit);
-            scar_rim_boost = spall_rim * detail_fade;
-            scar_crater_glow = smoothstep(0.48, 0.92, pit) * detail_fade;
+        if (graphics_tier > 0.5 && detail > 0.0) {
+            float brush = surface_grain(local_position * vec3(3.8, 39.0, 6.7)) - 0.5;
+            polish += brush * detail * (0.10 + metal * 0.27);
+            paint *= 1.0 + brush * detail * 0.08;
+            relief = brush * detail * 0.00048;
+        }
+        if (can_weather && weathered) {
+            float wash = surface_grain(local_position * vec3(0.68, 0.24, 0.67));
+            paint *= 0.86 + 0.21 * wash;
+            polish -= 0.15 * wash;
+        }
+        if (can_weather && graphics_tier > 0.5) {
+            patina(local_position, normalize(model_normal), pixel, finish,
+                max(0.0, -model_normal.y), seam, paint, polish, relief);
         }
     }
-    if (graphics_tier > 1.5 && finish < 0.69 && glass < 0.5) {
-        n = normalize(n + MODEL_NORMAL_MATRIX * hi_bevel_model);
-        NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
-        facing = clamp(dot(n, eye), 0.0, 1.0);
-        rim = pow(1.0 - facing, 3.0);
-        highlight = clamp(dot(n, normalize(eye + key)), 0.0, 1.0);
-        reflect_dir = reflect(-eye, n);
-        sky_band = smoothstep(-0.12, 0.08, reflect_dir.y) * (1.0 - smoothstep(0.28, 0.57, reflect_dir.y));
+    polish = clamp(polish, 0.06, 0.91);
+    if (graphics_tier > 1.5 && finish < 0.4) {
+        // Reconstruct the slope in model space. Suppress extreme derivatives at
+        // grazing facets and silhouette discontinuities.
+        vec3 dx = dFdx(local_position);
+        vec3 dy = dFdy(local_position);
+        vec3 grad = (dx * dFdx(relief) + dy * dFdy(relief)) /
+            max(dot(dx, dx) + dot(dy, dy), 0.000002);
+        grad -= model_normal * dot(grad, model_normal);
+        float k = min(1.0, 0.18 / max(0.001, length(grad)));
+        vec3 slope = (bevel - grad * k) * (FRONT_FACING ? 1.0 : -1.0);
+        n = normalize(n + MODEL_NORMAL_MATRIX * slope / max(0.01, length(MODEL_NORMAL_MATRIX * model_normal)));
+        NORMAL = normalize(mat3(VIEW_MATRIX) * n);
     }
-    // glTF COLOR_0 is linear. Compatibility writes its unshaded result to sRGB.
-    float shine = pow(highlight, mix(14.0, 112.0, polish * polish));
-    vec3 color = paint * (0.30 + 0.80 * max(0.0, dot(n, key)) + 0.14 * max(n.y, 0.0));
-    vec3 reflected = mix(vec3(0.66, 0.82, 0.97), vec3(0.43) + paint, metal * (1.0 - glass));
-    color += reflected * (shine * (0.08 + 0.51 * polish) + rim * (0.018 + 0.065 * polish));
-    // A narrow cold source behind the ship catches only the clearcoat.
-    float edge = clamp(dot(reflect_dir, vec3(0.62, 0.31, -0.72)), 0.0, 1.0);
-    color += vec3(0.28, 0.69, 1.0) * pow(edge, 54.0) * polish * (0.19 + rim);
-    color += sky_band * paint * metal * 0.19;
-    color += vec3(0.55, 0.68, 0.82) * scar_rim_boost * (0.22 + 0.48 * highlight);
-    color += vec3(0.62, 0.76, 0.90) * hi_bevel_glint * (0.04 + 0.16 * pow(highlight, 8.0));
-    color += vec3(0.72, 0.20, 0.03) * scar_crater_glow * 0.28;
-    if (glass > 0.0 && !tissue) {
-        float horizon = 1.0 - smoothstep(0.0, 0.045, abs(reflect_dir.y - 0.065));
-        float fresnel = 0.26 + 0.74 * rim;
-        color *= 0.74;
-        color += fresnel * (sky_band * vec3(0.14, 0.52, 0.76) +
-            horizon * vec3(0.53, 0.86, 1.0) + vec3(0.06, 0.13, 0.22));
-        if (graphics_tier > 1.5) {
-            // High tier: dichroic gold-cyan aerospace canopy coating & crisp starlight specular!
-            float sun_glint = pow(clamp(dot(reflect_dir, normalize(vec3(-0.44, 0.35, -1.0))), 0.0, 1.0), 96.0);
-            vec3 dichroic = mix(vec3(0.20, 0.78, 1.0), vec3(1.0, 0.76, 0.38), pow(1.0 - facing, 2.0));
-            color += dichroic * fresnel * 0.28 + vec3(1.0, 0.95, 0.86) * sun_glint * 1.35;
+
+    float facing = clamp(dot(n, eye), 0.0, 1.0);
+    float rim = pow(1.0 - facing, 4.0);
+    float daylight = max(0.0, dot(n, key));
+    vec3 ray = reflect(-eye, n);
+    vec3 half_dir = normalize(eye + key + vec3(0.00001));
+    float highlight = max(dot(n, half_dir), 0.0);
+    float lobe = pow(highlight, mix(15.0, 154.0, polish * polish));
+    float sky = smoothstep(-0.45, 0.74, ray.y);
+    float upness = 0.5 + 0.5 * n.y;
+    vec3 reflected = mix(vec3(0.068, 0.057, 0.049), vec3(0.24, 0.33, 0.45), sky);
+    vec3 bounce = mix(vec3(0.16, 0.135, 0.12), vec3(0.38, 0.455, 0.53), upness);
+    vec3 key_light = vec3(1.0, 0.946, 0.86);
+    vec3 color = paint * (bounce + key_light * daylight * 0.85);
+    vec3 reflection_tint = mix(vec3(1.0), paint * 0.75 + 0.29, metal);
+    color += reflection_tint * (key_light * lobe * (0.033 + 0.39 * polish * polish)
+        + reflected * (0.023 + 0.128 * metal + 0.38 * rim) * polish);
+#ifdef BERTH_FINISH
+    vec3 room_ray = normalize(mat3(bay_from_world) * ray);
+    float apron = smoothstep(144.0, 162.0, fixture_point.z);
+    color *= mix(0.65 + 0.13 * upness, 1.0, apron);
+    if (graphics_tier > 0.5 && glass < 0.5) {
+        vec3 strips = deck_reflection(fixture_point, room_ray, min(0.9, 0.3 + polish * 0.69));
+        color += strips * (1.0 - apron) * (0.075 + metal * 0.29 + 0.86 * rim);
+    }
+#endif
+    if (glass > 0.0) {
+        // An absorptive pane over a dark cabin. A narrow glint moves with the
+        // key light, while the sky and sill remain broad, dim reflections.
+        float fresnel = 0.058 + 0.91 * pow(1.0 - facing, 5.0);
+        float glint = pow(max(0.0, dot(key, ray)), 178.0);
+        float sill = 1.0 - smoothstep(-0.54, 0.32, ray.y);
+        vec3 cabin = mix(vec3(0.004, 0.008, 0.012), paint * vec3(0.042, 0.083, 0.12), 0.52);
+        vec3 window = cabin * (0.67 + 0.44 * daylight) + reflected * (fresnel + 0.022);
+        window += mix(vec3(0.009, 0.007, 0.005), vec3(0.004, 0.013, 0.021), 1.0 - sill);
+        float horizon = ray.y - 0.045 + 0.19 * ray.x - 0.09 * ray.z;
+        float blur = max(0.018, fwidth(horizon));
+        float limb = 1.0 - smoothstep(0.0, 0.027 + blur, abs(horizon));
+        float air = smoothstep(-blur, 0.08 + blur, horizon) * exp(-3.5 * abs(horizon));
+        window += (vec3(0.46, 0.67, 0.90) * limb / (1.0 + 28.0 * blur) +
+            vec3(0.19, 0.44, 0.77) * air) * (0.21 + 0.79 * fresnel);
+        float streak = dot(ray, normalize(vec3(0.52, 0.74, 0.42)));
+        window += vec3(0.26, 0.38, 0.48) * pow(max(streak, 0.0), 28.0);
+        window += key_light * glint * (0.53 + 0.78 * fresnel);
+#ifdef BERTH_FINISH
+        if (graphics_tier > 1.5 && seat_crown.w > 0.0 && abs(mesh_position.x - seat_crown.x) < hood_edge.w * 2.0) {
+            vec3 look = transpose(mat3(MODEL_MATRIX)) * -eye;
+            cabin += cockpit_inset(mesh_position, normalize(look), facing, pixel);
         }
+        window = mix(hangar_glass(fixture_point, room_ray, cabin, facing), window, apron);
+#endif
+        color = mix(color, window, glass);
+        paint = mix(paint, cabin, glass);
     } else if (tissue) {
-        float wet = pow(highlight, 171.0) + 0.14 * sky_band * rim;
-        color += vec3(0.86, 0.95, 0.82) * wet * polish + vec3(0.092, 0.013, 0.008) * rim;
-    } else if (graphics_tier > 1.5 && finish < 0.69) {
-        // High tier: aerospace dual-lobe clearcoat & procedural sky/nebula environment reflection!
-        float clearcoat_fresnel = 0.04 + 0.96 * pow(1.0 - facing, 4.5);
-        float nebula_ref = 0.5 + 0.5 * sin(reflect_dir.x * 5.2 + reflect_dir.z * 3.7) * cos(reflect_dir.y * 6.4);
-        vec3 env_sky = mix(vec3(0.05, 0.10, 0.18), vec3(0.32, 0.58, 0.82), clamp(reflect_dir.y * 0.5 + 0.5, 0.0, 1.0));
-        env_sky += vec3(0.26, 0.14, 0.34) * nebula_ref * smoothstep(-0.2, 0.5, reflect_dir.y);
-        float coat_spec = pow(highlight, 190.0) * (0.35 + 0.65 * polish);
-        color += env_sky * clearcoat_fresnel * polish * (0.28 + 0.35 * metal) + vec3(0.88, 0.95, 1.0) * coat_spec * 0.55;
-        color += vec3(1.0, 0.34, 0.06) * scar_crater_glow * 0.42;
-    }
-    // Lubricant gathers in frame recesses and on bare steel. Local coordinates
-    // keep leaks attached to moving turrets, parked ships and station equipment.
-    bool frame = abs(finish - 0.18) < 0.008;
-    if (graphics_tier > 0.5 && !tissue && (frame || abs(finish - 0.29) < 0.008)) {
-        float residue = surface_grain(local_position * vec3(1.3, 0.27, 1.3));
-        float grains = surface_grain(local_position * 0.38);
-        float film = smoothstep(0.59, 0.74, residue * 0.66 + grains * 0.34);
-        vec3 interference = 0.5 + 0.5 * cos(6.283 * (residue * 1.9 + facing * 0.46 + vec3(0.07, 0.40, 0.73)));
-        color = mix(color, color * 0.52 + (interference * 0.074 + vec3(0.011)) * (0.25 + rim + 0.6 * sky_band) + shine * 0.31, film);
+        float back = max(0.0, -dot(n, key));
+        if (abs(finish - 0.205) < 0.003) {
+            float cosine = abs(dot(n, eye));
+            float sheen = pow(1.0 - clamp(cosine, 0.0, 1.0), 2.7);
+            float transmission = max(dot(-n, key), 0.0);
+            float thin = surface_grain(local_position * vec3(11.0, 3.2, 7.5));
+            float strands = smoothstep(0.53, 0.82, surface_grain(local_position * vec3(12.0, 21.0, 68.0))) *
+                (1.0 - smoothstep(0.004, 0.043, pixel));
+            vec3 film = mix(vec3(0.09, 0.124, 0.18), vec3(0.066, 0.186, 0.179), thin);
+            color += film * (0.34 + 0.66 * sheen) * (0.54 + 0.46 * daylight + 0.39 * strands);
+            color += vec3(0.137, 0.058, 0.024) * transmission * (1.0 - 0.57 * vascular);
+            polish = 0.71 - 0.12 * strands;
+        }
+        float moist = pow(highlight, 104.0) * (0.076 + 0.22 * vascular);
+        color += vec3(0.97, 0.91, 0.78) * moist;
+        color += (paint * vec3(0.35, 0.18, 0.14) + vec3(0.04, 0.008, 0.004)) * rim * (0.38 + back);
     }
     if (terminal && finish < 0.69 && abs(local_position.x) < 92.0 &&
             local_position.y < 44.0 && local_position.y > -28.5) {
         float inside = 1.0 - smoothstep(135.0, 195.0, abs(local_position.z - 25.0));
-        // Darker baseline shadow in the cavernous interior so OmniLight3D point lights carve rich pools of light
-        color *= mix(vec3(1.0), vec3(0.28, 0.35, 0.43), inside);
-        if (graphics_tier > 0.5) {
-            vec3 ray = transpose(mat3(MODEL_MATRIX)) * reflect_dir;
-            if (local_position.y < 8.0 && ray.y > 0.02) {
-                float ref_boost = graphics_tier > 1.5 ? 0.78 : 0.45;
-                color += deck_reflection(local_position, ray, polish) * (ref_boost + rim);
-                if (graphics_tier > 1.5) {
-                    // High tier: polished hangar floor also reflects emerald/cyan runway guide strips!
-                    float r_strip = 1.0 - smoothstep(0.6, 3.8, abs(abs(local_position.x) - 12.5));
-                    color += vec3(0.22, 0.85, 0.68) * r_strip * inside * (0.18 + 0.35 * rim);
-                }
-            }
+        color *= mix(vec3(1.0), vec3(0.38, 0.44, 0.50), inside);
+        if (graphics_tier > 0.5 && local_position.y < 8.0) {
+            vec3 local_ray = transpose(mat3(MODEL_MATRIX)) * ray;
+            color += deck_reflection(local_position, local_ray, polish) * (0.42 + 0.65 * rim);
+            float runway = 1.0 - smoothstep(0.2, 2.7, abs(abs(local_position.x) - 12.5));
+            color += vec3(0.12, 0.47, 0.38) * runway * inside * (0.08 + 0.36 * rim);
         }
     }
     if (finish > 0.69 && finish < 0.78) {
-        if (parked) {
-            discard;
-        }
+        if (parked) { discard; }
+        // The opaque nozzle surface represents only the dense flow at the root.
+        // Longer plumes are drawn separately in the hangar and cinematic shots.
         float tail = clamp(UV.y, 0.0, 1.0);
-        float flow = TIME * pulse_strength;
-        float cells = 0.5 + 0.5 * cos(tail * (21.0 + tail * 6.0) - flow * 6.0);
-        float shock = cells * cells * cells * (1.0 - tail);
-        vec3 plasma = mix(vec3(0.09, 0.32, 0.80), paint, (1.0 - tail) * 0.9);
-        color = plasma * (0.38 + cells * 0.5 + 0.43 * rim);
-        color += vec3(0.77, 0.88, 1.0) * (1.65 * pow(1.0 - tail, 3.0) + 0.92 * shock);
-        if (graphics_tier > 1.5) {
-            float mach = pow(0.5 + 0.5 * sin(tail * 42.0 - flow * 14.0), 5.0) * (1.0 - tail);
-            color += vec3(0.62, 0.52, 1.0) * mach * 1.15 + vec3(0.85, 0.96, 1.0) * pow(1.0 - tail, 5.0) * 0.85;
-        }
+        float hot = 1.0 - tail;
+        float cells = 0.5 + 0.5 * cos(16.0 * tail - TIME * 4.0 * pulse_strength);
+        float attenuation = hot * (1.0 - 0.84 * rim) * (0.79 + 0.21 * cells * hot);
+        vec3 gas = mix(vec3(0.09, 0.18, 0.31), paint, hot * 0.63);
+        color = gas * attenuation + vec3(0.83, 0.92, 1.0) * hot * hot * attenuation * 1.39;
+        // Looking into the nozzle, the thinning gas reveals the incandescent
+        // throat behind it. Side views see the taper running out of light.
+        float axial = smoothstep(0.24, 0.94, dot(eye, normalize(MODEL_MATRIX[2].xyz)));
+        float core = 1.0 - smoothstep(0.015, 0.285, tail);
+        float shock = exp(-35.0 * abs(tail - 0.215));
+        float warm = smoothstep(0.0, 0.22, paint.r - 2.0 * paint.b);
+        vec3 sheath = mix(vec3(0.12, 0.39, 0.69), vec3(0.72, 0.14, 0.045), warm);
+        vec3 throat = mix(vec3(0.065, 0.045, 0.034), sheath,
+            1.0 - smoothstep(0.19, 0.4, tail));
+        throat += (sheath * 0.8 + 0.13) * shock * (0.76 + 0.24 * cells);
+        throat = mix(throat, mix(vec3(1.15, 1.31, 1.42), vec3(1.42, 1.24, 1.02), warm), core);
+        color = mix(color, throat, axial);
+        if (hot < 0.085 && axial < 0.10) { discard; }
+        paint *= 0.08;
     } else if (finish > 0.8) {
-        float phase = local_position.x * 1.7 + local_position.z * 0.8;
-        float pulse = sin(TIME * 3.4 + phase) * 0.09;
+        if (nav_tint.a > 0.0) { paint = nav_tint.rgb; }
+        float flash = 1.0;
         if (finish > 0.9) {
-            pulse = -0.38 + 0.6 * smoothstep(0.76, 0.97, sin(TIME * 2.7 + phase * 0.1));
+            float cycle = sin(TIME * 2.7 + local_position.z * 0.08);
+            flash = mix(1.0, 0.36 + 0.87 * smoothstep(0.68, 0.96, cycle), min(pulse_strength, 1.0));
         }
-        color = paint * (1.45 + pulse * pulse_strength);
+        color = (paint * (0.87 + 0.36 * facing) + vec3(0.083) * pow(facing, 7.0)) * flash;
+#ifdef SCENERY_FINISH
+        if (abs(gate_motion.y) > 0.5) {
+            // Sweep the focal plane through the eleven real slits. The
+            // outboard service lights only show the low-level return.
+            float along = mod(local_position.y + 9.0, 2.0) - 1.0 - gate_motion.x;
+            float across = local_position.z;
+            float energized = smoothstep(0.072, 0.24, max(paint.r, max(paint.g, paint.b)));
+            float focus = exp(-along * along * 68.0 - across * across * 139.0) * energized;
+            float inside = smoothstep(0.84, 0.928, local_position.x * gate_motion.y);
+            float transmission = 0.19 + inside * (0.12 + focus * 1.86);
+            color *= transmission;
+        }
+#endif
+        paint *= 0.15;
+    } else {
+        color *= sector_ambient;
     }
-    if (finish < 0.69) { color *= sector_ambient; }
-    // The collapsed cloak vents from the spine towards both wing tips.
-    // Keep this on the solid hull so the silhouette and hit marks agree.
-    if (unveil.x > 0.0) {
-        vec3 p = local_position / unveil.y;
-        float wave = abs(p.x) + 0.035 * sin(14.0 * p.z + 7.0 * p.y) - 1.2 * (1.0 - unveil.x);
-        color += vec3(1.0, 0.082, 0.023) * unveil.x * (0.44 * rim + exp(-8.0 * abs(wave)));
-        color += vec3(0.64, 0.81, 0.98) * unveil.x * (1.0 - smoothstep(0.0, 0.041, abs(wave)));
+    if (unveil.x > 0.0 && finish < 0.69) {
+        vec3 p = local_position / max(unveil.y, 0.001);
+        float scatter = surface_grain(p * vec3(5.0, 13.0, 7.0));
+        float wave = abs(p.x) + 0.13 * (scatter - 0.5) - 1.15 * (1.0 - unveil.x);
+        float band = exp(-abs(wave) * 18.0) * unveil.x;
+        color += mix(vec3(0.39, 0.14, 0.055), vec3(0.19, 0.36, 0.48), rim) * band;
+        color += vec3(0.15, 0.24, 0.29) * rim * unveil.x * (0.4 + scatter);
     }
-    EMISSION = OUTPUT_IS_SRGB ? pow(max(color, vec3(0.0)), vec3(1.0 / 2.2)) : color;
-    ALBEDO = paint;
-    ROUGHNESS = mix(0.84 - 0.56 * polish, 0.21, glass);
-    SPECULAR = finish < 0.69 ? 0.11 + 0.26 * polish : 0.0;
+#ifdef SCENERY_FINISH
+    if (hive_background) {
+        color *= 1.0 - 0.62 * smoothstep(85.0, 580.0, length(VERTEX));
+    }
+#endif
+    color = highlight_rolloff(max(color, vec3(0.0)));
+    EMISSION = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;
+    ALBEDO = paint * mix(0.72, 0.38, metal);
+    // Imported pigment is linear. Compatibility evaluates real lights in
+    // sRGB, so dark metal needs the same conversion as the baked key above.
+    if (OUTPUT_IS_SRGB) { ALBEDO = pow(max(vec3(0.0), ALBEDO), vec3(1.0 / 2.2)); }
+    ROUGHNESS = mix(0.9 - 0.61 * polish, 0.14, glass);
+    SPECULAR = finish < 0.69 ? 0.11 + 0.24 * polish : 0.0;
+#ifdef SCENERY_FINISH
+    }
+#endif
+    detail_haze(length(VERTEX), ALBEDO, EMISSION, SPECULAR);
 }

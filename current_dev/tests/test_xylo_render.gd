@@ -1,5 +1,7 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
+
 var failures: int = 0
 var capture_dir: String = ""
 
@@ -275,9 +277,7 @@ func verify_swamp() -> void:
 	game.sound.stop_all()
 	game._apply_pilot_damage("CANOPY IMPACT", game.flight.max_hull * 0.04, true)
 	check(game.sound.voices.all(func(voice: AudioStreamPlayer) -> bool: return voice.stream != preload("res://assets/sfx/canopy_fracture.wav")), "Damage to an already cracked pane does not replay its shatter")
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 
 func image(filename: String) -> Image:
 	await process_frame

@@ -47,7 +47,9 @@ func measure_profiles() -> void:
 		for level in range(3):
 			var effect: Node3D
 			if level == 0:
-				effect = VectorArt.lines(PackedVector3Array([Vector3(-7, 0, -25), Vector3(7, 0, -25)]), Color("#ffc284"))
+				var pulse := PrimaryArt.segment(0)
+				preload("res://scripts/discharge_art.gd").align(pulse, Vector3(-7, 0, -25), Vector3(7, 0, -25))
+				effect = pulse
 				scene.add_child(effect)
 			elif level == 1:
 				var bolt := PlasmaBolt.new()

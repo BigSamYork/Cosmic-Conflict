@@ -7,6 +7,7 @@ signal special_hit(attack_name: String, damage: float)
 const BossAttack := preload("res://scripts/boss_attack.gd")
 const PURSUIT_START := 480.0
 const PURSUIT_TIME_CONSTANT := 9.0
+const BossFooting := preload("res://scripts/boss_footing.gd")
 var rage_stage := 0
 var aggression := 0.0
 var last_armor := -1
@@ -44,6 +45,7 @@ var cloak: StealthSignature
 var core_rings: Array[Node3D] = []
 var bio_legs: Array[Node3D] = []
 var tempest_legs: Array[Node3D] = []
+var ocean_age := 0.0
 var collectors: Array[Node3D] = []
 var interlock_opened := false
 var wreck_direction := 1.0
@@ -51,6 +53,7 @@ var mounted_at_failure: Array[Transform3D] = []
 var vent_time := 0.0
 var vent_started := false
 var breaches: Dictionary[BossPart, MultiMeshInstance3D] = {}
+var breach_ports: Dictionary[BossPart, Node3D] = {}
 static var breach_mesh: MultiMesh
 static var breach_material := ShaderMaterial.new()
 
@@ -85,26 +88,33 @@ func _ready() -> void:
 		model = CryoArt.hydra() if orbital else CryoArt.bore_mech()
 	else:
 		model = EncounterArt.battleship() if orbital else EncounterArt.siege_runner()
+	var has_gear := not orbital and sector in BossFooting.RUNNING_GEAR
+	if has_gear:
+		BossFooting.articulate(model)
 	add_child(model)
 	if sector == "xylo" and not orbital:
 		for side in [-1.0, 1.0]:
 			var leg: Node3D = XyloArt.goliath_leg()
 			leg.position = Vector3(side * 7.5, -2, -3)
 			leg.scale.x = side
+			BossFooting.articulate(leg)
 			model.add_child(leg)
 			bio_legs.append(leg)
 	elif sector == "thalassa" and not orbital:
 		for side in [-1.0, 1.0]:
 			for fore in [-1.0, 1.0]:
 				var leg := FleetArt.model("tempest_leg", "ground")
-				leg.position = Vector3(side * 12.1, -0.75, -11.4 if fore > 0 else 10.5)
+				leg.position = Vector3(side * 15.8, -0.75, -12.82 if fore > 0 else 5.23)
 				leg.scale = Vector3(side, 1, fore)
+				BossFooting.articulate(leg)
 				model.add_child(leg)
 				tempest_legs.append(leg)
 	if sector == "vespera" and not orbital:
-		for i in range(3):
+		# Two lower races and a high crown leave the central module clear
+		# throughout the tilt of both outer rings.
+		for height: float in [5.6, 9.3, 22.97]:
 			var ring: Node3D = VesperaArt.core_ring()
-			ring.position = Vector3(0, 6 + i * 7, -4)
+			ring.position = Vector3(0, height, -4)
 			model.add_child(ring)
 			core_rings.append(ring)
 	if sector == "cryo" and not orbital:
@@ -127,6 +137,12 @@ func _ready() -> void:
 	collider.shape = hull.mesh.get_meta("pilot_hull")
 	collider.transform = hull.transform
 	body.add_child(collider)
+	if has_gear:
+		for i in [1, 2]:
+			var gear := model.get_child(i) as MeshInstance3D
+			var shoe := CollisionShape3D.new()
+			shoe.shape = gear.mesh.get_meta(&"pilot_hull")
+			body.add_child(shoe)
 	add_child(body)
 	var mounts: Array = ORBITAL_MOUNTS[sector] if orbital else GROUND_MOUNTS[sector]
 	for side in [-1.0, 1.0]:
@@ -308,6 +324,13 @@ func _update_breach(part: BossPart) -> void:
 		plume.set_instance_shader_parameter(&"jet_axis", jet_axis)
 		if not part.destroyed and part.last_blood_contact.is_finite():
 			plume.position = part.last_blood_contact
+			plume.set_instance_shader_parameter(&"opening", Vector3.ZERO)
+	if not part.destroyed and breach_ports.has(part) and not part.last_blood_contact.is_finite():
+		# The simulation pivot remains at the aim point. Track the casing
+		# independently, including swivelling heads and moving scanner faces.
+		var port := breach_ports[part]
+		plume.set_instance_shader_parameter(&"opening", plume.to_local(port.global_position))
+		plume.set_instance_shader_parameter(&"jet_axis", (plume.global_basis.inverse() * -port.global_basis.z).normalized())
 	if part.destroyed and plume.get_parent() == part:
 		var mount := _exposed_mount(part)
 		plume.reparent(model, false)
@@ -315,6 +338,12 @@ func _update_breach(part: BossPart) -> void:
 		if plume.visible:
 			plume.position = mount
 		plume.set_instance_shader_parameter(&"heart_phase", -1.0)
+		plume.set_instance_shader_parameter(&"ruptured", true)
+		plume.set_instance_shader_parameter(&"opening", Vector3.ZERO)
+		if not part.biological:
+			plume.set_instance_shader_parameter(&"opened_at", visual_age)
+			var normal := Vector3.UP if part is BossRadar or part is BossTurret else Vector3.BACK
+			plume.set_instance_shader_parameter(&"jet_axis", normal)
 	plume.set_instance_shader_parameter(&"breach_time", visual_age)
 
 func _animate_drive(delta: float) -> void:
@@ -334,16 +363,9 @@ func _animate_drive(delta: float) -> void:
 	for i in range(collectors.size()):
 		collectors[i].rotation.y = drive_phase * (0.8 if i == 0 else -0.8)
 		collectors[i].rotation.z = sin(drive_phase * 0.42) * 0.16 + attack_brace * (0.30 if i == 0 else -0.30)
-	for i in range(bio_legs.size()):
-		var side := -1.0 if i == 0 else 1.0
-		var stride := sin(drive_phase * 2.4 + i * PI) * (0.18 + aggression * 0.035)
-		var spread := side * (0.20 * attack_brace + 0.035 * aggression)
-		bio_legs[i].basis = Basis.from_euler(Vector3(stride, 0, spread)).scaled_local(Vector3(side, 1, 1))
-	for i in range(tempest_legs.size()):
-		var stride := sin(drive_phase * 1.7) * (1.0 if i == 0 or i == 3 else -1.0)
-		var mirror := Vector3(-1 if i < 2 else 1, 1, -1 if i % 2 == 0 else 1)
-		var spread := mirror.x * (attack_brace * 0.11 + float(parts[int(i >= 2)].destroyed) * 0.12)
-		tempest_legs[i].basis = Basis.from_euler(Vector3(stride * 0.09, 0, spread)).scaled_local(mirror)
+	if not pursuing and not (bio_legs.is_empty() and tempest_legs.is_empty()):
+		var preview := Transform3D(Basis.IDENTITY, Vector3.UP * 9.5)
+		_step_legs(preview, drive_phase * 5.0)
 	if drill != null:
 		drill.rotation.z = fposmod(drive_phase * 2.8, TAU)
 		drill.position.z = 14.0 - attack_brace * 2.8
@@ -366,11 +388,11 @@ func _open_breach(part: BossPart) -> void:
 		breach_mesh.transform_format = MultiMesh.TRANSFORM_3D
 		breach_mesh.use_custom_data = true
 		breach_mesh.mesh = QuadMesh.new()
-		breach_mesh.instance_count = 9
-		breach_mesh.custom_aabb = AABB(Vector3(-9, -15, -9), Vector3(18, 26, 18))
-		for i in range(9):
+		breach_mesh.instance_count = 14
+		breach_mesh.custom_aabb = AABB(Vector3.ONE * -18.0, Vector3.ONE * 36.0)
+		for i in breach_mesh.instance_count:
 			breach_mesh.set_instance_transform(i, Transform3D.IDENTITY)
-			breach_mesh.set_instance_custom_data(i, Color(i / 9.0, 0, 0, 1))
+			breach_mesh.set_instance_custom_data(i, Color(float(i) / breach_mesh.instance_count, fmod(0.618034 * i, 1.0), 0, 1))
 	var plume := MultiMeshInstance3D.new()
 	plume.multimesh = breach_mesh
 	plume.material_override = breach_material
@@ -381,6 +403,20 @@ func _open_breach(part: BossPart) -> void:
 	part.add_child(plume)
 	plume.global_position = part.aim_point()
 	breaches[part] = plume
+	if part.destroyed or (part.biological and (part.core or part.last_blood_contact.is_finite())):
+		return
+	var outward := Vector3(0.18, 0.42, 1.0)
+	if part is BossTurret:
+		outward = Vector3(0.2, 1.0, 0.1)
+	var contact := part.surface_contact(part.aim_point(), part.global_basis * -outward)
+	if contact.is_empty():
+		return
+	var port := Node3D.new()
+	contact.surface.add_child(port)
+	var normal: Vector3 = contact.normal
+	port.global_position = contact.position + normal * 0.055
+	port.global_basis = Basis.looking_at(normal, Vector3.RIGHT if absf(normal.y) > 0.99 else Vector3.UP)
+	breach_ports[part] = port
 
 func advance(delta: float, pilot: Vector3, velocity: Vector3, pilot_radius: float = 0.6) -> void:
 	var weapon_time: float = maxf(0.0, delta - stun_remaining)
@@ -403,6 +439,7 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3, pilot_radius: floa
 			parts[i].transform = model.transform * mounted_at_failure[i]
 		if death_time >= 1.5:
 			model.hide()
+			BossFooting.clear_contact(get_instance_id())
 			for part in parts:
 				part.hide()
 		return
@@ -745,6 +782,8 @@ func objective() -> String:
 			return "RIGHT RELAY EXPOSED / BREAK IT" if parts[0].destroyed else "BREAK THE LEFT RELAY FIRST"
 
 func configure_pursuit(entry: Transform3D, canyon_distance: float = 0.0, ground_origin: Transform3D = Transform3D.IDENTITY) -> void:
+	if orbital:
+		BossFooting.clear_contact(BossFooting.shadow_owner)
 	pursuing = true
 	course = entry
 	canyon_start = canyon_distance
@@ -753,6 +792,9 @@ func configure_pursuit(entry: Transform3D, canyon_distance: float = 0.0, ground_
 	for part in parts:
 		part.unlocked = false
 	_update_pursuit()
+
+func _exit_tree() -> void:
+	BossFooting.clear_contact(get_instance_id())
 
 func _pursuit_minimum() -> float:
 	return 112.5 if orbital else 82.5
@@ -792,6 +834,19 @@ func _update_pursuit() -> void:
 		var flooded_side := int(parts[1].destroyed) - int(parts[0].destroyed)
 		rotate_object_local(Vector3.FORWARD, flooded_side * 0.095)
 	rotate_object_local(Vector3.RIGHT, attack_brace * (0.12 if sector == "xylo" else 0.045))
+	if orbital:
+		return
+	var pose := ground_course.affine_inverse() * global_transform
+	if death_time < 0.0 and sector in BossFooting.RUNNING_GEAR:
+		BossFooting.suspension(model, body, sector, pose)
+	elif death_time < 0.0 and not (bio_legs.is_empty() and tempest_legs.is_empty()):
+		_step_legs(pose, distance)
+	var opacity := 1.0 - smoothstep(0.82, 1.47, death_time) if model.is_visible_in_tree() else 0.0
+	BossFooting.project_contact(get_instance_id(), sector, pose, ocean_age, opacity)
+
+func _step_legs(pose: Transform3D, distance: float) -> void:
+	var marine := not tempest_legs.is_empty()
+	BossFooting.stride(tempest_legs if marine else bio_legs, pose, distance, attack_brace, marine, ocean_age)
 
 func begin_destruction() -> void:
 	if death_time >= 0.0:

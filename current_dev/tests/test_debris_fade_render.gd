@@ -25,6 +25,21 @@ func run() -> void:
 	var camera := Camera3D.new()
 	stage.add_child(camera)
 	camera.make_current()
+	var target := RangeTarget.new()
+	stage.add_child(target)
+	target.position = Vector3(0, 0, -11)
+	var hit := target.mark_impact(target.global_position + Vector3(1.14, 0, 3), Vector3.FORWARD, false, 2)
+	var chip := BreakupEffect.new()
+	stage.add_child(chip)
+	chip.build(target, false, Color.WHITE)
+	var piece: Transform3D = chip.pieces[0]["transform"]
+	var local := piece.affine_inverse() * chip.to_local(hit.get("position", Vector3.ZERO))
+	check(chip.pieces.size() == 1 and absf(local.z) < 0.01 and minf(local.x, local.y) >= -0.334 and local.x + local.y <= 0.334,
+		"A single torn plate comes from the struck triangle")
+	check(chip.solid_instances.multimesh.mesh.get_aabb().size.z > 0.0 and chip.line_instances.multimesh.mesh.get_aabb().size.z > 0.0,
+		"Both the painted caps and folded side have visible depth")
+	chip.free()
+	target.free()
 	var ship: Node3D = EncounterArt.strike_fighter()
 	ship.position = Vector3(0, 0, -22)
 	stage.add_child(ship)

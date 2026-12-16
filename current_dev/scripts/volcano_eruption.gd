@@ -2,12 +2,26 @@ class_name VolcanoEruption
 extends Node3D
 
 const CRATER_HEIGHT: float = 3.65
-const PROFILE: Array[Vector2] = [Vector2(4.3, 0), Vector2(3.35, 0.8), Vector2(2.35, 2.1), Vector2(1.05, 4.2), Vector2(0.64, 4.0), Vector2(0.5, 3.3)]
+const Rock := preload("res://scripts/industrial_art.gd")
+const Stone := preload("res://scripts/impact_stone.gd")
+const BASALT := preload("res://shaders/volcanic_basalt.gdshader")
+const SIDES := 48
+const LIP := 7
+const OUTLETS: Array[float] = [0.197, 1.44, 2.176, 3.417, 4.185, 5.451]
+const PROFILE: Array[Vector2] = [
+	Vector2(4.82, 0.0), Vector2(4.49, 0.13), Vector2(4.04, 0.42),
+	Vector2(3.51, 0.84), Vector2(2.81, 1.43), Vector2(2.16, 2.25),
+	Vector2(1.53, 3.22), Vector2(1.059, 4.18), Vector2(0.732, 3.807),
+	Vector2(0.489, 3.36),
+]
 const SMOKE_COUNT: int = 30
 const CINDER_COUNT: int = 16
+static var basalt: ShaderMaterial
+static var cinder: ShaderMaterial
 static var smoke_mesh: QuadMesh
 static var smoke_material: ShaderMaterial
 
+var rings: Array[PackedVector3Array] = []
 var cone: Node3D
 var jet: Node3D
 var smoke: MultiMeshInstance3D
@@ -44,70 +58,72 @@ func _ready() -> void:
 	smoke = _instances(smoke_mesh, ash_material(), SMOKE_COUNT)
 	add_child(smoke)
 	var stones := cinder_model()
-	for mesh: MeshInstance3D in stones.get_children():
-		var material: Material = mesh.material_override
-		if material is StandardMaterial3D:
-			material = material.duplicate()
-			material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		var instances: MultiMeshInstance3D = _instances(mesh.mesh, material, CINDER_COUNT)
-		add_child(instances)
-		cinders.append(instances)
+	var stone := stones.get_child(0) as MeshInstance3D
+	var instances := _instances(stone.mesh, stone.material_override, CINDER_COUNT)
+	add_child(instances)
+	cinders.append(instances)
 	stones.free()
 
 func update_visual(time: float, eruption_age: float, active: bool, cooling: float, height: float) -> void:
 	var warming: float = clampf(eruption_age + 1.0, 0, 1) if eruption_age < 0 else 1.0
-	var maturity: float = smoothstep(0.0, 0.85, maxf(0, eruption_age))
 	var ash_alpha: float = (1.0 - smoothstep(0.2, 1.0, cooling)) if eruption_age >= 0 else 0.0
-	var spread: float = lerpf(1.2, 5.3, smoothstep(0.15, 1.25, maxf(0, eruption_age))) + cooling * 1.8
-	var ceiling: float = lerpf(8.0, 24.0, maturity) + cooling * 3.0
 	jet.visible = active
-	jet.scale = Vector3(1.0 + 0.08 * sin(time * 21), height - CRATER_HEIGHT, 1.0 + 0.08 * cos(time * 17))
+	jet.scale = Vector3(1.0, height - CRATER_HEIGHT, 1.0)
+	if active:
+		jet.advance(time)
 	lava_material.set_shader_parameter("activity", (0.12 + warming * 0.32) if eruption_age < 0 else 1.0 - smoothstep(0.1, 1, cooling))
 	lava_material.set_shader_parameter("flow_amount", 0.2 + warming * 0.5 if eruption_age < 0 else minf(1, 0.7 + eruption_age * 0.5))
 	lava_material.set_shader_parameter("flow_time", time)
 	lava_light.light_energy = 0.38 + 0.52 * (warming if eruption_age < 0 else 1.0 - cooling) + 0.03 * sin(time * 2.4)
-	for i in range(SMOKE_COUNT):
-		var at: Vector3
-		var size: Vector3
-		var alpha: float
-		if i < 6:
-			var progress: float = fposmod(time * 0.42 + i / 6.0, 1.0)
-			at = Vector3(sin(time * 0.5 + i) * progress * 0.9, CRATER_HEIGHT + progress * (5.0 + warming * 4.0), progress * 0.7)
-			size = Vector3.ONE * (0.45 + progress * (0.8 + warming * 0.7))
-			alpha = sin(progress * PI) * (0.4 if active else 0.65)
-		elif i < 14:
-			var progress: float = (i - 6) / 7.0
-			at = Vector3(sin(time * 1.5 + i) * 0.35, lerpf(CRATER_HEIGHT, ceiling - 1.0, progress), cos(i * 1.7 + time) * 0.35)
-			size = Vector3(1.7, 1.9, 1.7) * (0.8 + progress * 0.55)
-			alpha = ash_alpha * 0.82
-		else:
-			var index: int = i - 14
-			var angle: float = index * TAU / (12.0 if index < 12 else 4.0) + time * 0.07
-			var radius: float = spread if index < 12 else spread * 0.32
-			at = Vector3(cos(angle) * radius, ceiling + sin(index * 2.7 + time * 0.4) * 0.7, sin(angle) * radius)
-			at.x += maxf(0, eruption_age) * 0.35
-			size = Vector3(2.1, 1.55, 2.1) * (0.55 + maturity * 0.65 + cooling * 0.3)
-			if index >= 12:
-				size *= 1.15
-				at.y += 1.8
-			alpha = ash_alpha * 0.82
-		size.x *= 1.0 + 0.12 * sin(time * 0.8 + i)
-		size.z *= 1.0 + 0.12 * cos(time * 0.7 + i)
-		smoke.multimesh.set_instance_transform(i, Transform3D(Basis.from_euler(Vector3(i * 0.3, time * 0.1 + i * 0.7, sin(time * 0.4 + i) * 0.2)) * Basis.from_scale(size), at))
-		var tint := Color("#847778") if i >= 14 else Color("#675e6a")
-		tint.a = alpha
-		smoke.multimesh.set_instance_color(i, tint)
+	_emit_ash(time, eruption_age, active, cooling, warming, ash_alpha)
 	for i in range(CINDER_COUNT):
 		var age: float = eruption_age - (i % 6) * 0.17
-		var angle: float = i * 2.399
-		var speed: float = 1.8 + (i % 4) * 0.45
-		var at := Vector3(cos(angle) * speed * maxf(0, age), CRATER_HEIGHT + (10 + i % 5) * age - 7 * age * age, sin(angle) * speed * maxf(0, age))
-		var size: float = 0.14 + (i % 3) * 0.06
-		var transform := Transform3D(Basis.from_euler(Vector3(age * 2, angle, age * 3)).scaled(Vector3.ONE * size), at)
-		var alpha: float = (1.0 - smoothstep(1.0, 2.7, age)) if age >= 0 and at.y > 0.2 else 0.0
-		for instances in cinders:
-			instances.multimesh.set_instance_transform(i, transform)
-			instances.multimesh.set_instance_color(i, Color(1, 1, 1, alpha))
+		var angle := i * 2.399
+		var speed := 1.8 + (i % 4) * 0.45
+		var p := Vector3(cos(angle) * speed * maxf(0, age),
+			CRATER_HEIGHT + (10 + i % 5) * age - 7 * age * age, sin(angle) * speed * maxf(0, age))
+		var size := 0.136 + 0.164 * fposmod(i * 0.6813, 1.0)
+		var extent := Vector3(0.81 + 0.26 * sin(i * 0.72), 1.07 + 0.23 * cos(i * 1.26), 0.82) * size
+		var axis := Basis.from_euler(Vector3(age * 2.4, angle + age, age * (3.0 + i * 0.31)))
+		var pose := Transform3D(axis.scaled_local(extent), p)
+		var alpha := (1.0 - smoothstep(1.0, 2.7, age)) if age >= 0 and p.y > 0.2 else 0.0
+		var stones := cinders[0].multimesh
+		stones.set_instance_transform(i, pose)
+		stones.set_instance_color(i, Color(1, 1, 1, alpha))
+
+func _emit_ash(time: float, eruption_age: float, active: bool, cooling: float, warming: float, strength: float) -> void:
+	var count := 18 if PrimaryArt.reduced else SMOKE_COUNT
+	var column := smoke.multimesh
+	column.visible_instance_count = count if strength > 0.01 else 6
+	for i in column.visible_instance_count:
+		var seed := fposmod(i * 0.618034, 1.0)
+		var twist := i * 2.39996
+		var position: Vector3
+		var extent: Vector3
+		var shade: Color
+		if i < 6:
+			var t := fposmod(time * (0.38 + seed * 0.12) + i / 6.0, 1.0)
+			position = Vector3(sin(time * 0.82 + i) * t * 0.63 + t * t, CRATER_HEIGHT + t * (4.7 + warming * 3.82), t * 0.56)
+			extent = Vector3.ONE * (0.39 + t * (0.68 + warming * 0.43))
+			shade = Color("#64565a")
+			shade.a = sin(t * PI) * (0.18 if active else 0.58)
+		else:
+			# Stagger the release around the throat. The leading billows
+			# decelerate and shear downwind, lighter ash peels off their edges.
+			var t := maxf(0.0, eruption_age - 1.937 * fposmod(i * 0.41791, 1.0))
+			var travel := minf(2.6, t)
+			var uplift := (17.113 + 3.231 * seed) * travel - 3.19 * travel * travel
+			var drift := t * t * (1.56 + 0.742 * seed)
+			var branch := twist + time * 0.167
+			var spread := smoothstep(0.07, 1.15, t) * (0.29 + 4.13 * seed)
+			position = Vector3(cos(branch) * spread + drift, CRATER_HEIGHT + uplift, sin(branch) * spread + drift * 0.38)
+			var radius := 0.57 + (1.489 + 0.87 * seed) * smoothstep(0.0, 1.39, t) + cooling * 0.71
+			extent = Vector3(1.0 + 0.19 * sin(branch), 1.21 - 0.34 * smoothstep(0.27, 1.25, t), 1.0) * radius
+			shade = Color("#ac7050").lerp(Color("#786f6b"), smoothstep(0.0, 0.57, t))
+			shade = shade.lerp(Color("#999593"), smoothstep(0.68, 1.83, t) * 0.72)
+			shade.a = (0.763 - seed * 0.239) * smoothstep(0.0, 0.17, t) * (1.0 - smoothstep(1.3, 2.92, t)) * strength
+		column.set_instance_transform(i, Transform3D(Basis.from_scale(extent), position))
+		column.set_instance_color(i, shade)
 
 static func ash_material() -> ShaderMaterial:
 	if smoke_material == null:
@@ -145,109 +161,196 @@ static func _instances(mesh: Mesh, material: Material, count: int) -> MultiMeshI
 	var result := MultiMeshInstance3D.new()
 	result.multimesh = instances
 	result.material_override = material
-	result.custom_aabb = AABB(Vector3(-12, -1, -12), Vector3(24, 40, 24))
+	result.custom_aabb = AABB(Vector3(-14, -1, -14), Vector3(40, 45, 32))
 	result.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return result
 
-static func _cone_point(angle: float, level: int) -> Vector3:
-	var profile: Vector2 = PROFILE[level]
-	var radius: float = profile.x * (1.0 + sin(angle * 5 + 0.4) * 0.06 + cos(angle * 3) * 0.035)
-	return Vector3(cos(angle) * radius, profile.y * (1.0 + 0.04 * sin(angle * 4 + 0.3)), sin(angle) * radius)
-
-static func cone_model() -> Node3D:
-	var cached: Node3D = VectorArt.cached_model("volcanic_cone")
-	if cached != null:
-		return cached
-	var batch := GeometryBatch.new()
-	for level in range(PROFILE.size() - 1):
-		for i in range(32):
-			var angle: float = i * TAU / 32
-			var next: float = (i + 1) * TAU / 32
-			var a: Vector3 = _cone_point(angle, level)
-			var b: Vector3 = _cone_point(next, level)
-			var c: Vector3 = _cone_point(next, level + 1)
-			var d: Vector3 = _cone_point(angle, level + 1)
-			batch.surface(PackedVector3Array([a, b, c, d]), PackedInt32Array([0, 1, 2, 0, 2, 3]), Color("#38282d") if i % 3 == 0 else Color("#251d27"))
-			if i % 4 == 0 or level >= 3:
-				batch.line(a, d, Color("#885e50"))
-			if level >= 3:
-				batch.line(a, b, VectorArt.AMBER if level == 3 else Color("#793c28"))
-			if i % 3 == 0 and level < 3:
-				batch.line(a.lerp(d, 0.25), b.lerp(c, 0.45), Color("#5d4041"))
-	return VectorArt.remember_model("volcanic_cone", batch.build())
-
-static func _slope_point(progress: float, angle: float) -> Vector3:
-	var step: float = minf(progress * 3, 2.9999)
-	var level: int = floori(step)
-	return _cone_point(angle, 3 - level).lerp(_cone_point(angle, 2 - level), step - level) + Vector3.UP * 0.04
-
-# A raised middle and slower edges give each lobe a viscous cross-section.
-# The runout follows the lowest accessible outlet instead of climbing the canyon walls.
-func _lava_mesh() -> ArrayMesh:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for stream in 6:
-		var base_angle := stream * TAU / 6.0
-		var path := PackedVector3Array()
-		for step in 19:
-			var t := step / 18.0
-			var angle := base_angle + 0.11 * sin(t * 6.5 + stream)
-			path.append(_slope_point(t, angle))
-		var head := path[-1]
-		var heading := Vector2(head.x, head.z).normalized()
-		for step in 18:
-			var best := heading
-			var best_cost := INF
-			for turn in [-0.72, -0.36, 0.0, 0.36, 0.72]:
-				var direction := heading.rotated(turn + 0.08 * sin(step * 0.8 + stream))
-				var probe := head + Vector3(direction.x, 0, direction.y) * 0.64
-				var cost := _floor_at(probe) + 0.16 * absf(turn)
-				if cost < best_cost:
-					best_cost = cost
-					best = direction
-			var next := head + Vector3(best.x, 0, best.y) * 0.64
-			next.y = _floor_at(next) + 0.07
-			if next.y > head.y + 0.20:
-				break
-			path.append(next)
-			head = next
-			heading = best
-		# Build all five rails before stitching the cross-sections together.
-		var rows: Array[PackedVector3Array] = []
-		for step in path.size():
-			var delta := path[mini(step+1,path.size()-1)] - path[maxi(0,step-1)]
-			var side := Vector3(delta.z, 0, -delta.x).normalized()
-			var width := 0.22 + 0.56 * smoothstep(0, 20, step) + 0.10 * sin(step * 0.7 + stream)
-			width *= 1.0 - 0.79 * smoothstep(path.size()-5, path.size()-1, step)
-			var row := PackedVector3Array()
-			for col in 5:
-				var cross_channel := (col - 2.0) * 0.5
-				var point := path[step] + side * width * cross_channel
-				if step > 18:
-					point.y = _floor_at(point) + 0.07
-				point.y += (1 - cross_channel * cross_channel) * 0.09
-				row.append(point)
-			rows.append(row)
-		for step in range(path.size()-1):
-			for col in 4:
-				for corner: Vector2i in [Vector2i(0,0), Vector2i(1,0), Vector2i(0,1), Vector2i(1,0), Vector2i(1,1), Vector2i(0,1)]:
-					var x := col + corner.x
-					var y := step + corner.y
-					surface.set_uv(Vector2(x / 4.0, y / 36.0))
-					surface.add_vertex(rows[y][x])
-	return surface.commit()
+func collision_points() -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for row in rings:
+		points.append_array(row)
+	return points
 
 func _floor_at(point: Vector3) -> float:
 	return float(terrain_height.call(point)) if terrain_height.is_valid() else 0.0
 
+func _stone(angle: float, level: int) -> Vector3:
+	var profile := PROFILE[level]
+	var shoulder := cos(angle * 3.0 + 0.7) * 0.41 + sin(angle * 5.0 + 0.33) * 0.59
+	var fissure := sin(angle * 13.0 + level * 0.61) * 0.57 + cos(angle * 19.0 - level * 0.27) * 0.43
+	var grain := 0.71 * shoulder + 0.39 * fissure
+	var radius := profile.x * (1.0 + grain * (0.021 if level <= 1 else 0.082))
+	var point := Vector3(cos(angle) * radius, profile.y, sin(angle) * radius)
+	if level <= 3:
+		var floor_y := _floor_at(point)
+		if level == 0:
+			point.y = floor_y - 0.094
+		elif level == 1:
+			point.y = floor_y + 0.092 + grain * 0.061 - 0.22 * smoothstep(0.32, 1.13, floor_y)
+		else:
+			var lower := floor_y * (0.46 if level == 2 else 0.19)
+			# Bury steep, up-slope sectors instead of raising a wall
+			# to chase the very top of the adjacent canyon face.
+			point.y = maxf(minf(profile.y + 0.429, floor_y + 0.15), point.y + lower + grain * 0.19)
+	else:
+		var notch := 0.0
+		for stream in OUTLETS:
+			var join := maxf(0.0, cos(angle - stream))
+			notch = maxf(notch, pow(join, 72.0))
+		var relief := 0.177 if level <= 7 else 0.084
+		point.y += relief * grain - notch * (0.427 if level == LIP else 0.197)
+	return point
+
+func cone_model() -> Node3D:
+	# Build a unique lower apron for every site. Its outer edge buries
+	# into the actual canyon triangles, even across the fork and its bank.
+	for level in PROFILE.size():
+		var row := PackedVector3Array()
+		for i in SIDES:
+			row.append(_stone(i * TAU / SIDES, level))
+		rings.append(row)
+	var art := Rock.new()
+	for level in PROFILE.size() - 1:
+		for i in SIDES:
+			var next := (i + 1) % SIDES
+			var a := rings[level][i]
+			var b := rings[level][next]
+			var c := rings[level + 1][next]
+			var d := rings[level + 1][i]
+			var deposit := 0.5 + 0.25 * sin(i * 1.31) + 0.25 * cos(i * 0.71 - level * 1.67)
+			var hue := Color("#3c3535").lerp(Color("#5c4942"), deposit)
+			if level >= LIP:
+				hue = hue.darkened(0.45)
+			elif level <= 1:
+				hue = hue.lerp(Color("#77635c"), 0.36)
+			art.triangle(a, b, c, hue, (c - a).cross(b - a).normalized())
+			art.triangle(a, c, d, hue, (d - a).cross(c - a).normalized())
+	# Lightly embedded scree steps break up the lower shoulder and
+	# cast catching faces along the lip without lifting the crater.
+	var count := 37 if VectorArt.graphics_quality == 0 else 87
+	for i in count:
+		var angle := i * 2.39996
+		var layer := 1.22 + 5.49 * fposmod(i * 0.3361, 1.0)
+		var p := _slope(angle, layer)
+		var size := 0.142 + 0.249 * fposmod(i * 0.778, 1.0)
+		var shape := Vector3(size, size * (0.47 + 0.16 * sin(i * 2.7)), size * 0.731)
+		var slope := atan2((_slope(angle, layer + 0.19) - p).y, 0.134)
+		var basis := Basis(Vector3.UP, -angle) * Basis(Vector3.BACK, -slope)
+		Stone.chip(art, p, shape, basis, Color("#544543"), i * 0.437)
+	if basalt == null:
+		basalt = ShaderMaterial.new()
+		basalt.shader = BASALT
+	return art.build(basalt)
+
+func _slope(angle: float, layer: float) -> Vector3:
+	# Barycentric interpolation on exactly the two facets emitted above.
+	# A steeper stream follows the slope even when its banks span a notch.
+	var station := fposmod(angle / TAU, 1.0) * SIDES
+	var i := floori(station) % SIDES
+	var j := (i + 1) % SIDES
+	var level := clampi(floori(layer), 0, rings.size() - 2)
+	var x := station - floorf(station)
+	var y := layer - level
+	var a := rings[level][i]
+	var c := rings[level + 1][j]
+	if x >= y:
+		return a * (1.0 - x) + rings[level][j] * (x - y) + c * y
+	return a * (1.0 - y) + rings[level + 1][i] * (y - x) + c * x
+
+func _course(head: Vector3, heading: Vector2, n: int, stream: int) -> Vector3:
+	var best_cost := INF
+	var candidate := head
+	for turn: float in [-0.61, -0.31, 0.0, 0.31, 0.61]:
+		var direction := heading.rotated(turn + 0.102 * sin(n * 0.84 + stream))
+		var probe := head + Vector3(direction.x, 0, direction.y) * 0.58
+		probe.y = _floor_at(probe)
+		var cost := probe.y + 0.17 * absf(turn)
+		if cost < best_cost:
+			best_cost = cost
+			candidate = probe
+	return candidate
+
+func _lava_mesh() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var coords := PackedVector2Array()
+	var cells := PackedInt32Array()
+	# Close the bottom of the throat with a recessed, radiating melt pool.
+	var center := Vector3.UP * 3.23
+	vertices.append(center)
+	coords.append(Vector2(0.5, -1.0))
+	for i in SIDES:
+		vertices.append(rings[-1][i])
+		coords.append(Vector2(0.0, -1.0))
+		cells.append_array([0, i + 1, (i + 1) % SIDES + 1])
+	var columns := 5 if VectorArt.graphics_quality == 0 else 7
+	for stream in OUTLETS.size():
+		var base := OUTLETS[stream]
+		var head := _slope(base, PROFILE.size() - 1.0)
+		var heading := Vector2(cos(base), sin(base))
+		var width_scale := 0.73 + 0.33 * sin(stream * 4.36)
+		var first := vertices.size()
+		for row in 39:
+			var layer := PROFILE.size() - 1.0 - row * 0.5
+			var theta := base + 0.084 * sin(row * 0.43 + stream) * smoothstep(1.0, 9.0, row)
+			if layer >= 1.0:
+				var slope := _slope(theta, layer)
+				if layer < LIP and (slope.y > head.y + 0.072 or _floor_at(slope) > slope.y + 0.047):
+					break
+				head = slope
+				heading = Vector2(cos(theta), sin(theta))
+			else:
+				var next := _course(head, heading, row, stream)
+				if next.y > head.y + 0.087:
+					break
+				heading = Vector2(next.x - head.x, next.z - head.z).normalized()
+				head = next
+			var cross := Vector3(-heading.y, 0, heading.x)
+			var distance := Vector2(head.x, head.z).length()
+			var width := (0.139 + 0.39 * smoothstep(1.0, 4.86, distance)) * width_scale
+			width *= 1.0 + 0.21 * sin(row * 0.93 + stream) + 0.15 * cos(row * 0.43 + stream)
+			width += 0.384 * exp(-0.086 * pow(row - 17.0 - stream * 0.37, 2.0))
+			width *= 1.0 - 0.81 * smoothstep(33.0, 38.0, row)
+			for col in columns:
+				var u := float(col) / (columns - 1)
+				var offset := 2.0 * u - 1.0
+				var p := head + cross * offset * width
+				if layer >= 1.0:
+					p = _slope(theta + offset * width / maxf(distance, 0.47), layer)
+				else:
+					p.y = _floor_at(p)
+				p.y += 0.031 + 0.071 * (1.0 - offset * offset)
+				vertices.append(p)
+				coords.append(Vector2(u, row / 38.0))
+				if col > 0 and row > 0:
+					var a := first + (row - 1) * columns + col - 1
+					var b := a + columns
+					cells.append_array([a, a + 1, b, b, a + 1, b + 1])
+		# A run that meets an uphill bank cools in a short tongue.
+		var last := vertices.size() - columns
+		for row_offset in 3:
+			var start := last - columns * row_offset
+			if start < first:
+				break
+			var middle := vertices[start + floori(columns * 0.5)]
+			for col in columns:
+				var p := vertices[start + col]
+				vertices[start + col] = p.lerp(middle, [0.764, 0.295, 0.072][row_offset])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = coords
+	arrays[Mesh.ARRAY_INDEX] = cells
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
 static func cinder_model() -> Node3D:
-	var cached: Node3D = VectorArt.cached_model("volcanic_cinder")
+	var cached := VectorArt.cached_model("volcanic_cinder")
 	if cached != null:
 		return cached
-	var batch := GeometryBatch.new()
-	var points := PackedVector3Array([Vector3.UP, Vector3.DOWN * 0.8, Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK])
-	batch.surface(points, PackedInt32Array([0, 2, 4, 0, 4, 3, 0, 3, 5, 0, 5, 2, 1, 4, 2, 1, 3, 4, 1, 5, 3, 1, 2, 5]), Color("#873b22"))
-	for i in range(2, 6):
-		batch.line(points[0], points[i], VectorArt.AMBER)
-		batch.line(points[1], points[i], Color("#db5d32"))
-	return VectorArt.remember_model("volcanic_cinder", batch.build())
+	var art := Rock.new()
+	Stone.chip(art, Vector3.ZERO, Vector3(0.97, 0.85, 1.13), Basis.IDENTITY, Color.WHITE, 0.867)
+	cinder = ShaderMaterial.new()
+	cinder.shader = BASALT
+	cinder.set_shader_parameter(&"airborne", true)
+	return VectorArt.remember_model("volcanic_cinder", art.build(cinder))

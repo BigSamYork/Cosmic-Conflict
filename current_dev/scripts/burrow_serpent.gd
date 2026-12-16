@@ -110,6 +110,9 @@ func advance(game, delta: float, previous_world: Vector3, pilot_world: Vector3) 
 			gape = 0.28 + charge * 0.67
 		else:
 			gape = lerpf(fall_gape, 0.82, smoothstep(0.0, 0.56, age))
+			# The ground pushes the jaw back toward the palate as the
+			# neck settles. Keep the fallen snout above the bank.
+			gape = lerpf(gape, 0.34, smoothstep(FALL_TIME - 0.53, FALL_TIME, age))
 		BurrowSerpentArt.pose(model, centers, facing, gape, [not eyes[0].destroyed, not eyes[1].destroyed], charge)
 		for i in 2:
 			eyes[i].global_position = markers[i].global_position
@@ -225,6 +228,7 @@ func _flatten_reeds(path: PackedVector3Array, radius: float) -> void:
 					tuft.origin.y -= 1200.0
 					bank.multimesh.set_instance_transform(i,tuft)
 					break
+	GroundArt.TerrainContact.new().build(turf_chunk, "xylo", false)
 
 func _dust(game, point: Vector3, size: float) -> void:
 	var spray := ImpactSpray.new()
@@ -328,6 +332,7 @@ func _world_contact(game, a: Vector3, b: Vector3, radius: float, damage: int) ->
 				var placement := batch.multimesh.get_instance_transform(index)
 				placement.origin.y -= 1200.0
 				batch.multimesh.set_instance_transform(index, placement)
+				GroundArt.TerrainContact.new().build(batch.get_parent(), "xylo", false)
 				shape.disabled = true
 				touched = true
 			continue
@@ -364,6 +369,7 @@ static func _make_placements_local(batch: MultiMeshInstance3D) -> void:
 	var source := batch.multimesh
 	var local := MultiMesh.new()
 	local.transform_format = source.transform_format
+	local.use_colors = source.use_colors
 	local.use_custom_data = source.use_custom_data
 	local.mesh = source.mesh
 	local.instance_count = source.instance_count
@@ -371,6 +377,8 @@ static func _make_placements_local(batch: MultiMeshInstance3D) -> void:
 		local.set_meta(key, source.get_meta(key))
 	for i in source.instance_count:
 		local.set_instance_transform(i, source.get_instance_transform(i))
+		if source.use_colors:
+			local.set_instance_color(i, source.get_instance_color(i))
 		if source.use_custom_data:
 			local.set_instance_custom_data(i, source.get_instance_custom_data(i))
 	batch.multimesh = local
@@ -380,11 +388,13 @@ static func _make_beam() -> Node3D:
 	var beam := Node3D.new()
 	for i in 2:
 		var mesh := CylinderMesh.new()
-		mesh.top_radius = 0.105 if i == 0 else 0.38
-		mesh.bottom_radius = mesh.top_radius
+		mesh.top_radius = 0.105 if i == 0 else 0.43
+		mesh.bottom_radius = mesh.top_radius * (1.35 if i == 0 else 0.72)
 		mesh.height = 1.0
-		mesh.radial_segments = 8
+		mesh.radial_segments = 16
 		mesh.rings = 0
+		mesh.cap_top = false
+		mesh.cap_bottom = false
 		var material := ShaderMaterial.new()
 		material.shader = preload("res://shaders/burrow_eye_beam.gdshader")
 		material.set_shader_parameter("corona", i == 1)

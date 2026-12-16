@@ -1,6 +1,7 @@
 extends Node
 
 const SCRIPT_PATH := "res://assets/voice/opening.json"
+const Captions := preload("res://scripts/cinema_overlay.gd")
 const AMBER := Color("#f1bd84")
 const BLUE := Color("#8cdee1")
 const LEAD := 0.16
@@ -52,14 +53,15 @@ func _ready() -> void:
 	if env != null:
 		env.glow_enabled = not reduced
 		if quality >= 2:
-			env.glow_intensity = 1.28
-			env.glow_bloom = 0.16
+			env.glow_intensity = 0.58
+			env.glow_bloom = 0.019
 	var vp := get_viewport()
 	if vp != null:
 		vp.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else (Viewport.MSAA_4X if quality >= 2 else Viewport.MSAA_2X)
 		if RenderingServer.get_current_rendering_method() != "gl_compatibility":
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 	VectorArt.set_graphics_quality(quality)
+	stage.key_light.shadow_enabled = quality > 0
 	voice_on = sound_on and voice_level > 0
 	radio_bus = ComputerVoice.create_radio_bus("LarkOpening-%d" % get_instance_id())
 	dialogue.volume_db = linear_to_db(maxf(0.001, voice_level / 100.0)) - 3.0
@@ -93,7 +95,7 @@ func _next_cue() -> void:
 	$Overlay/Speaker.text = String(actor.name).to_upper()
 	$Overlay/Speaker.modulate = BLUE if cue.speaker == "lark" else AMBER
 	$Overlay/Title.visible = index == 0
-	$Overlay/Caption.text = ""
+	$Overlay.write("")
 	clock = 0.0
 	lead = 1.22 if index == 0 else LEAD if cut else 0.06
 	lead = float(cue.get("lead", lead))
@@ -125,9 +127,9 @@ func _process(delta: float) -> void:
 func _update_frame(delta: float) -> void:
 	clock += delta
 	stage.advance(delta)
-	if $Overlay/Feeds.visible:
+	if $Overlay/Feeds.visible or stage.table_visible():
 		feed_tick += delta
-		if feed_tick >= 0.24:
+		if feed_tick >= (0.24 if reduced else 0.104):
 			for view in feed_views:
 				view.get_child(0).advance(feed_tick)
 				view.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -138,7 +140,7 @@ func _update_frame(delta: float) -> void:
 		if sound_on:
 			hull.play()
 		$Overlay/Speaker.hide()
-		$Overlay/Caption.text = "[Three metallic pings]" if index == 0 else "[Two metallic pings in reply]"
+		$Overlay.write("[Three metallic pings]" if index == 0 else "[Two metallic pings in reply]")
 	if not spoken and clock >= lead:
 		spoken = true
 		$Overlay/Speaker.show()
@@ -150,7 +152,7 @@ func _update_frame(delta: float) -> void:
 		var speech_time := maxf(0, clock - lead)
 		while caption_page + 1 < page_starts.size() and speech_time >= page_starts[caption_page + 1]:
 			caption_page += 1
-			$Overlay/Caption.text = caption_pages[caption_page]
+			$Overlay.write(caption_pages[caption_page])
 			# The relay identifies the forgery as it gives the jump order.
 			if caption_page == 1 and cue.has("source"):
 				$Overlay/Speaker.text = String(cue.source).to_upper()
@@ -169,20 +171,9 @@ func _update_frame(delta: float) -> void:
 		score.volume_db = linear_to_db(maxf(0.0001, music_gain * envelope * dialogue_duck))
 
 func _paginate(line: String, speech_length: float) -> void:
-	caption_pages.clear()
-	page_starts.clear()
+	caption_pages = Captions.portions(line, cues[index].id)
+	page_starts = Captions.cue_times(caption_pages, line.length(), speech_length)
 	caption_page = -1
-	var page := ""
-	var consumed := 0
-	for word in line.split(" ", false):
-		if page.length() + word.length() > 83 or (page.length() >= 29 and page.right(1) in [".", "?", "!"]):
-			caption_pages.append(page)
-			page_starts.append(float(consumed) / line.length() * speech_length)
-			consumed += page.length() + 1
-			page = ""
-		page += ("" if page.is_empty() else " ") + word
-	caption_pages.append(page)
-	page_starts.append(float(consumed) / line.length() * speech_length)
 
 func _show_telemetry(shot: String) -> void:
 	var is_feed: bool = shot in stage.FEEDS
@@ -191,13 +182,13 @@ func _show_telemetry(shot: String) -> void:
 	if need_views and feed_views.is_empty():
 		for i in stage.FEEDS.size():
 			var view := SubViewport.new()
-			view.size = Vector2i(288, 144)
+			view.size = Vector2i(288, 144) if reduced else Vector2i(448, 224)
 			view.own_world_3d = true
 			view.render_target_update_mode = SubViewport.UPDATE_ONCE
 			add_child(view)
 			var feed := STAGE_SCRIPT.new()
 			feed.miniature = true
-			feed.reduced = true
+			feed.reduced = reduced
 			view.add_child(feed)
 			feed.stage(stage.FEEDS[i])
 			feed_views.append(view)

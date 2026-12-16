@@ -11,6 +11,10 @@ var sector: String = "ignis"
 var health_scale: float = 1.0
 var patrol := SurfacePatrol.new()
 const Boarding := preload("res://scripts/vespera_boarding.gd")
+const Lantern := preload("res://scripts/route_lights.gd")
+const GUIDE_HEIGHT := 3.2
+var guides: Array[Node3D] = []
+var moorings := PackedVector3Array()
 signal boarding_cue(id: String)
 signal sound_requested(id: String)
 var boarding: Boarding
@@ -22,16 +26,11 @@ var rescue: RescueRun
 func _ready() -> void:
 	add_child(patrol)
 	patrol.sound_requested.connect(sound_requested.emit)
-	var guides := GeometryBatch.new()
-	# Mark the entrances with solid lamps. The terrain between them stays open.
 	for distance: float in [GroundRoute.FORK + 100.0, GroundRoute.REJOIN - 100.0]:
 		var frame := GroundRoute.frame(distance)
-		for side in [-1.0, 1.0]:
-			var at := frame * Vector3(side * 8.0, 0, 0)
-			at.y = FrontierArt.SEA_LEVEL if sector == "thalassa" else -1.0
-			guides.box(at + Vector3.UP * 0.8, Vector3(0.8, 1.6, 0.8), Color.WHITE, Color("#39434a"))
-			guides.box(at + Vector3.UP * 1.74, Vector3(0.9, 0.28, 0.9), Color.WHITE, VectorArt.AMBER)
-	add_child(VectorArt.solid(guides.vertices, guides.indices, Color.WHITE, guides.face_colors))
+		for side: float in [-1.0, 1.0]:
+			_guide(frame * Vector3(side * 8.0, 0, 0))
+	ride_swell(0.0)
 	for i in range(4):
 		var turret := GroundTurret.new()
 		turret.sector = sector
@@ -42,6 +41,7 @@ func _ready() -> void:
 		turret.transform = GroundRoute.frame(turret.travel)
 		turret.position += turret.basis.x * (-14 if i % 2 == 0 else 14)
 		turret.position.y = 0.1
+		turret.seat_mount(true)
 		turret.armor = ceili(6 * health_scale)
 		turret.fire_interval = 1.9
 		turrets.append(turret)
@@ -64,6 +64,30 @@ func _ready() -> void:
 		supply.transform = GroundRoute.frame(2020.0 + i * 220)
 		add_child(supply)
 		supplies.append(supply)
+
+func _guide(at: Vector3) -> void:
+	var buoy := sector == "thalassa"
+	var plane := GroundArt.surface_plane(at, sector, true)
+	at.y = GroundArt.surface_height(at, plane)
+	var guide := Node3D.new()
+	guide.position = at
+	var tower := Lantern.tower(GUIDE_HEIGHT, buoy, false, plane.normal)
+	var light := Lantern.lens()
+	tower.position.y = GUIDE_HEIGHT
+	light.position.y = GUIDE_HEIGHT
+	guide.add_child(tower)
+	guide.add_child(light)
+	Lantern.drive(light, 0.0, 1.49)
+	var shadow := StageArt.contacts(guide, PackedVector3Array([Vector3.ZERO]), Vector2.ONE * 1.47, 0.62)
+	shadow.basis = Basis(Quaternion(Vector3.UP, plane.normal))
+	add_child(guide)
+	moorings.append(at)
+	guides.append(guide)
+
+func ride_swell(seconds: float) -> void:
+	if sector == "thalassa":
+		for i in guides.size():
+			guides[i].transform = FrontierArt.sea_frame(moorings[i], seconds)
 
 func engages(target: RangeTarget, distance: float) -> bool:
 	if target is GroundTurret and turrets.has(target):

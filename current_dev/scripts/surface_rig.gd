@@ -3,15 +3,16 @@ extends RefCounted
 
 static var rigid_bone_cache: Dictionary = {}
 
-# Convert rigid bone-weighted glTF assemblies (cargo_gantry, field_rover) into
-# per-bone BoneAttachment3D child meshes so VERTEX stays locked in part-local
-# space and triplanar hull/crane textures never swim during skeletal animation.
+# Each rigid part needs its own local coordinates for triplanar wear.
+# Keep a conventional skinned mesh if the source ever uses blended weights.
 static func _extract_rigid_parts(id: String, skel: Skeleton3D, surface: MeshInstance3D) -> Array[Dictionary]:
 	if rigid_bone_cache.has(id):
 		return rigid_bone_cache[id]
 	var parts: Array[Dictionary] = []
 	var mesh := surface.mesh
 	var skin := surface.skin
+	if skin == null or mesh.get_surface_count() != 1:
+		return parts
 	var arrays := mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
@@ -20,50 +21,60 @@ static func _extract_rigid_parts(id: String, skel: Skeleton3D, surface: MeshInst
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	if verts.is_empty() or bones.is_empty() or skin == null:
+	if verts.is_empty() or bones.is_empty() or indices.is_empty():
 		return parts
-	var stride := maxi(1, bones.size() / verts.size())
+	var stride := bones.size() / verts.size()
 	var v_bind := PackedInt32Array()
 	v_bind.resize(verts.size())
 	for vi in range(verts.size()):
-		var best_slot := 0
-		var best_w := -1.0
 		var base := vi * stride
-		for s in range(stride):
-			var w := weights[base + s]
-			if w > best_w:
-				best_w = w
-				best_slot = s
-		v_bind[vi] = bones[base + best_slot]
+		var slot := base
+		while slot < base + stride and weights[slot] < 0.9999:
+			slot += 1
+		if slot == base + stride:
+			return parts
+		v_bind[vi] = bones[slot]
 
-	var tri_groups: Dictionary = {}
+	# Grow reference arrays in place. Copying a packed buffer out of a
+	# dictionary before each append duplicates all prior faces of that part.
+	var tri_groups: Array[Array] = []
+	for slot in skin.get_bind_count():
+		var group: Array[int] = []
+		tri_groups.append(group)
 	for i in range(0, indices.size(), 3):
 		var b_slot := v_bind[indices[i]]
-		var grp: PackedInt32Array = tri_groups.get(b_slot, PackedInt32Array())
-		grp.append_array([indices[i], indices[i + 1], indices[i + 2]])
-		tri_groups[b_slot] = grp
+		if v_bind[indices[i + 1]] != b_slot or v_bind[indices[i + 2]] != b_slot:
+			return parts
+		var group: Array[int] = tri_groups[b_slot]
+		group.append(indices[i])
+		group.append(indices[i + 1])
+		group.append(indices[i + 2])
 
-	for b_slot: int in tri_groups.keys():
+	var remap := PackedInt32Array()
+	remap.resize(verts.size())
+	remap.fill(-1)
+	for b_slot in tri_groups.size():
+		var src_tris: Array[int] = tri_groups[b_slot]
+		if src_tris.is_empty():
+			continue
 		var bone_idx := skin.get_bind_bone(b_slot)
 		var b_name := skin.get_bind_name(b_slot)
 		if bone_idx < 0 and not b_name.is_empty():
 			bone_idx = skel.find_bone(b_name)
 		if bone_idx < 0:
-			bone_idx = clampi(b_slot, 0, skel.get_bone_count() - 1)
+			parts.clear()
+			return parts
 		var bone_label := skel.get_bone_name(bone_idx)
 		var bind_xform := skin.get_bind_pose(b_slot)
 		var nrm_basis := bind_xform.basis.inverse().transposed()
-		var src_tris: PackedInt32Array = tri_groups[b_slot]
-		var remap: Dictionary = {}
 		var p_verts := PackedVector3Array()
 		var p_norms := PackedVector3Array()
 		var p_uvs := PackedVector2Array()
 		var p_cols := PackedColorArray()
 		var p_idx := PackedInt32Array()
 		for old_vi in src_tris:
-			if not remap.has(old_vi):
-				var new_vi := p_verts.size()
-				remap[old_vi] = new_vi
+			if remap[old_vi] == -1:
+				remap[old_vi] = p_verts.size()
 				p_verts.append(bind_xform * verts[old_vi])
 				if not norms.is_empty():
 					p_norms.append((nrm_basis * norms[old_vi]).normalized())
@@ -71,7 +82,7 @@ static func _extract_rigid_parts(id: String, skel: Skeleton3D, surface: MeshInst
 					p_uvs.append(uvs[old_vi])
 				if not cols.is_empty():
 					p_cols.append(cols[old_vi])
-			p_idx.append(int(remap[old_vi]))
+			p_idx.append(remap[old_vi])
 		var sub_arrays: Array = []
 		sub_arrays.resize(Mesh.ARRAY_MAX)
 		sub_arrays[Mesh.ARRAY_VERTEX] = p_verts

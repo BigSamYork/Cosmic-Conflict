@@ -1,6 +1,6 @@
 extends Asteroid
 
-const Igneous := preload("res://scripts/igneous_hazard.gd")
+const Impact := preload("res://scripts/surface_impact.gd")
 var meteor := false
 var drift := Vector3.ZERO
 var age := 0.0
@@ -10,9 +10,9 @@ func _ready() -> void:
 	super._ready()
 	if meteor:
 		var wake := MeshInstance3D.new()
-		wake.mesh = Igneous._wake_mesh()
+		wake.mesh = Impact.wake()
 		wake_material = ShaderMaterial.new()
-		wake_material.shader = Igneous.WAKE
+		wake_material.shader = preload("res://shaders/igneous_wake.gdshader")
 		wake_material.set_shader_parameter("basalt", true)
 		wake.material_override = wake_material
 		wake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -26,3 +26,4 @@ func advance_crossing(delta: float) -> void:
 	animate(age)
 	if meteor:
 		wake_material.set_shader_parameter("phase", age)
+		wake_material.set_shader_parameter("intensity", 0.55 if PrimaryArt.reduced else 1.0)

@@ -34,6 +34,14 @@ common/physics_ticks_per_second=60
 
 [shader_globals]
 
+pursuit_shadow={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pursuit_shape={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 ground_time={
 "type": "float",
 "value": 0.0
@@ -49,6 +57,10 @@ graphics_tier={
 sector_ambient={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
+}
+sector_key={
+"type": "vec3",
+"value": Vector3(-0.46, 0.81, 0.36)
 }
 
 [audio]

@@ -42,15 +42,33 @@ func collision_radius() -> float:
 
 func mark_brood() -> void:
 	protected_brood = true
-	var lamp := Label3D.new()
-	lamp.text = "BROOD / HOLD FIRE"
-	lamp.font_size = 42
-	lamp.pixel_size = 0.032
-	lamp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lamp.modulate = Color("#ff959d")
-	lamp.position.y = radius + 1
-	lamp.visibility_range_end = 200
-	add_child(lamp)
+
+# Project the upper tangent of the entire rotating envelope. The hold-fire
+# notice belongs to the HUD so the shell cannot occlude its own warning.
+func warning_anchor(camera: Camera3D) -> Vector2:
+	var center := camera.to_local(global_position)
+	var range_y := Vector2(center.y, center.z).length()
+	var elevation := atan2(center.y, -center.z)
+	var angular_radius := asin(clampf(collision_radius() / maxf(range_y, 0.001), 0.0, 1.0))
+	var top := camera.unproject_position(global_position)
+	var viewport := camera.get_viewport().get_visible_rect().size
+	if elevation + angular_radius < 1.5:
+		center.y = -center.z * tan(elevation + angular_radius)
+		var projected := camera.unproject_position(camera.to_global(center))
+		# Leave room for the objective panel and its text.
+		if projected.y >= 308.0 and projected.y < viewport.y - 148.0:
+			return projected
+	# Near the objective panel or the edge of the window, follow the
+	# horizontal tangent instead. A fixed offset drifts across the egg as
+	# it grows and leaves the warning in empty space at narrower FOVs.
+	var side := -1.0 if center.x >= 0.0 else 1.0
+	var range_x := Vector2(center.x, center.z).length()
+	var horizontal := asin(clampf(collision_radius() / maxf(range_x, 0.001), 0.0, 1.0))
+	var azimuth := atan2(center.x, -center.z) + side * horizontal
+	center.x = -center.z * tan(clampf(azimuth, -1.5, 1.5))
+	top.x = clampf(camera.unproject_position(camera.to_global(center)).x + 102.0 * side, 118, viewport.x - 118)
+	top.y = clampf(top.y, 338, viewport.y - 178)
+	return top
 
 func tint() -> Color:
 	if infested:

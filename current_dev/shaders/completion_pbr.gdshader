@@ -1,105 +1,121 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 
+#include "hull_plating.gdshaderinc"
 global uniform float graphics_tier;
-uniform sampler2D deck_pbr_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D hull_detail_tex : repeat_enable, filter_linear_mipmap;
-uniform sampler2D sky_panorama : filter_linear_mipmap;
+uniform sampler2D deck_pbr_tex : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float reflection_strength : hint_range(0.0, 1.0) = 0.55;
-uniform float hull_detail_scale : hint_range(0.02, 1.5) = 0.22;
+uniform float tile_size = 0.0;
 uniform bool is_ship_hull = false;
-
-varying vec3 v_local_pos;
-varying vec3 v_local_normal;
-varying vec3 v_world_normal;
-varying float v_finish;
-
-vec2 dir_to_pano_uv(vec3 dir) {
-	vec3 d = normalize(dir);
-	float u = atan(d.x, -d.z) / TAU + 0.5;
-	float v = acos(clamp(d.y, -1.0, 1.0)) / PI;
-	return vec2(fract(u), clamp(v, 0.0, 1.0));
-}
-
-vec4 triplanar_pbr(sampler2D tex, vec3 pos, vec3 nrm, float scale, vec2 shift) {
-	vec3 w = pow(abs(normalize(nrm)), vec3(4.0));
-	w /= max(w.x + w.y + w.z, 0.0001);
-	return texture(tex, pos.yz * scale + shift) * w.x
-		+ texture(tex, pos.xz * scale + shift * 1.37) * w.y
-		+ texture(tex, pos.xy * scale - shift * 0.73) * w.z;
-}
+uniform float hull_detail_scale : hint_range(0.02, 1.5) = 0.19;
+uniform float ring_angle = 0.0;
+uniform bool berthed = false;
+uniform float lamp_power = 1.0;
+varying vec3 local_position;
+varying vec3 local_normal;
+varying vec2 ring_axis;
 
 void vertex() {
-	v_local_pos = VERTEX;
-	v_local_normal = NORMAL;
-	v_world_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
-	v_finish = UV.x;
+	local_position = VERTEX;
+	local_normal = NORMAL;
+	ring_axis = vec2(1.0, 0.0);
+	// The spokes, ribs and windows of the rotating habitat share a pivot.
+	// The collar and the cargo spine stay fixed in ship coordinates.
+	if (ring_angle != 0.0 && abs(UV.y - 0.375) < 0.002) {
+		float c = cos(ring_angle);
+		float s = sin(ring_angle);
+		ring_axis = vec2(c, s);
+		mat2 spin = mat2(vec2(c, s), vec2(-s, c));
+		VERTEX.xy = spin * (VERTEX.xy - vec2(0.0, 0.15)) + vec2(0.0, 0.15);
+		NORMAL.xy = spin * NORMAL.xy;
+	}
 }
 
 void fragment() {
-	vec3 tw = pow(abs(normalize(v_local_normal)), vec3(4.0));
-	tw /= max(tw.x + tw.y + tw.z, 0.0001);
+	vec3 normal = normalize(NORMAL);
+	float finish = UV.x;
+	float edge = pow(1.0 - clamp(abs(dot(normal, VIEW)), 0.0, 1.0), 4.0);
+	vec3 paint = COLOR.rgb;
+	float steel = 1.0 - smoothstep(0.037, 0.067, abs(finish - 0.29));
+	float glass = 1.0 - smoothstep(0.013, 0.032, abs(finish - 0.44));
+	float frame = 1.0 - smoothstep(0.004, 0.012, abs(finish - 0.18));
+	vec3 axes = abs(normalize(local_normal));
+	axes = axes * axes * axes * axes;
+	axes /= max(0.001, dot(axes, vec3(1.0)));
 
-	vec4 pbr = is_ship_hull
-		? triplanar_pbr(deck_pbr_tex, v_local_pos, v_local_normal, hull_detail_scale * 0.55, vec2(0.11, 0.23))
-		: texture(deck_pbr_tex, v_local_pos.xz * 0.14);
-	float grain = (pbr.r - 0.5);
-	float polish_map = pbr.g;
-	float tile_bevel = pbr.b;
-
-	vec3 base_col = COLOR.rgb;
-	if (!is_ship_hull && base_col.r > 0.95 && base_col.g > 0.95 && base_col.b > 0.95) {
-		base_col = vec3(0.14, 0.18, 0.22);
-	}
-	bool is_light = v_finish > 0.80;
-	bool is_glass = abs(v_finish - 0.44) < 0.04;
-	bool is_metal = v_finish > 0.24 && v_finish < 0.36;
-
-	float seam_ao = 0.0;
-	float aztec_var = 0.0;
-	vec3 bevel_model = vec3(0.0);
-	if (is_ship_hull && graphics_tier > 1.5 && !is_light && !is_glass) {
-		float mesh_px = length(fwidth(v_local_pos));
-		float hi_fade = 1.0 - smoothstep(0.06, 0.72, mesh_px);
-		vec4 sx_d = texture(hull_detail_tex, v_local_pos.yz * hull_detail_scale + vec2(0.07, 0.19));
-		vec4 sy_d = texture(hull_detail_tex, v_local_pos.xz * hull_detail_scale + vec2(0.096, 0.26));
-		vec4 sz_d = texture(hull_detail_tex, v_local_pos.xy * hull_detail_scale - vec2(0.051, 0.139));
-		vec4 hd = sx_d * tw.x + sy_d * tw.y + sz_d * tw.z;
-
-		seam_ao = clamp((1.0 - hd.r) * hi_fade, 0.0, 1.0);
-		aztec_var = (hd.g - 0.50) * hi_fade;
-
-		vec2 bx = (sx_d.ba - 0.5) * 2.0;
-		vec2 by = (sy_d.ba - 0.5) * 2.0;
-		vec2 bz = (sz_d.ba - 0.5) * 2.0;
-		bevel_model = (
-			vec3(0.0, bx.x, bx.y) * tw.x +
-			vec3(by.x, 0.0, by.y) * tw.y +
-			vec3(bz.x, bz.y, 0.0) * tw.z
-		) * hi_fade * 0.48;
-	}
-
-	vec3 base_world_n = normalize(v_world_normal) * (FRONT_FACING ? 1.0 : -1.0);
-	vec3 n_world = normalize(base_world_n + MODEL_NORMAL_MATRIX * bevel_model);
-	NORMAL = normalize((VIEW_MATRIX * vec4(n_world, 0.0)).xyz);
-
-	vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	vec3 refl_dir = reflect(-eye, n_world);
-	float facing = clamp(dot(n_world, eye), 0.0, 1.0);
-	float fresnel = 0.04 + 0.96 * pow(1.0 - facing, 4.2);
-
-	vec3 sky_refl = texture(sky_panorama, dir_to_pano_uv(refl_dir)).rgb;
-
-	vec3 hull_albedo = base_col * (0.94 + 0.10 * grain + aztec_var * 0.34) * (0.88 + 0.12 * tile_bevel) * (1.0 - 0.46 * seam_ao);
-
-	ALBEDO = hull_albedo;
-	METALLIC = clamp((is_metal ? 0.88 : 0.26) + max(0.0, aztec_var) * 0.24, 0.0, 0.95);
-	ROUGHNESS = clamp((is_metal ? 0.16 : 0.22) + (0.5 - polish_map) * 0.12 - aztec_var * 0.14 + seam_ao * 0.30, 0.05, 0.86);
-	SPECULAR = 0.68;
-
-	if (is_light) {
-		EMISSION = base_col * 2.4;
+	if (tile_size > 0.0) {
+		// Each texture repeat contains four slabs. Sample the bevel at the
+		// actual tile pitch and filter the joints with the screen footprint.
+		vec2 tile = local_position.xz / tile_size;
+		vec4 wear = texture(deck_pbr_tex, tile * 0.25);
+		vec2 distance_to_joint = 0.5 - abs(fract(tile) - 0.5);
+		vec2 pixel = clamp(fwidth(tile), vec2(0.00001), vec2(1.0));
+		vec2 groove = (1.0 - smoothstep(vec2(0.002), vec2(0.004) + pixel, distance_to_joint))
+				* min(vec2(1.0), 0.007 / pixel);
+		groove *= 1.0 - smoothstep(vec2(0.12), vec2(0.48), pixel);
+		float joint = max(groove.x, groove.y);
+		float ramp = tile_size > 1.5 ? 1.0 : 0.0;
+		vec3 stone = mix(vec3(0.164, 0.180, 0.183), vec3(0.097, 0.110, 0.119), ramp);
+		float weathering = texture(deck_pbr_tex, tile * 0.064 + 0.25).a;
+		float height = 0.0018 * wear.r + 0.0011 * wear.b - 0.005 * joint;
+		// Normal perturbation in the plane of the floor, independent of camera roll.
+		vec2 dx = dFdx(local_position.xz);
+		vec2 dy = dFdy(local_position.xz);
+		float area = dx.x * dy.y - dx.y * dy.x;
+		vec2 slope = (dFdx(height) * dy.yx - dFdy(height) * dx.yx)
+				* vec2(1.0, -1.0) * sign(area) / max(abs(area), 0.000001);
+		slope = clamp(slope, vec2(-0.18), vec2(0.18)) * axes.y;
+		NORMAL = normalize(normal - mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, slope.y));
+		// Worn walking lanes catch broad reflections. The rougher apron
+		// keeps enough diffuse bounce to read the shadows below landing feet.
+		ALBEDO = stone * (0.79 + 0.24 * wear.r + 0.09 * wear.b + 0.32 * weathering) * (1.0 - 0.76 * joint);
+		METALLIC = 0.02;
+		ROUGHNESS = clamp(0.55 + 0.12 * ramp + 0.20 * weathering - 0.23 * wear.g + 0.23 * joint, 0.35, 0.88);
+		SPECULAR = 0.34;
 	} else {
-		EMISSION = sky_refl * fresnel * reflection_strength * (is_ship_hull ? (1.0 - 0.45 * seam_ao) : tile_bevel);
+		// Paint, bare alloy, dark elastomer and laminated viewports. The
+		// environment supplies indirect reflections and the two keys cast light.
+		vec3 uv = local_position * (is_ship_hull ? hull_detail_scale : 0.194);
+		vec3 brushing = axes.x * texture(deck_pbr_tex, uv.yz).rgb
+				+ axes.y * texture(deck_pbr_tex, uv.xz).rgb
+				+ axes.z * texture(deck_pbr_tex, uv.xy).rgb;
+		paint *= (0.928 + 0.17 * brushing.r) * (1.0 - 0.13 * frame);
+		paint = mix(paint, paint * 0.16 + vec3(0.006, 0.013, 0.025), glass);
+		float seam = 0.0;
+		float satin = 0.0;
+		if (is_ship_hull && graphics_tier > 1.5 && panel_material(finish)) {
+			vec3 bevel;
+			vec3 axis = normalize(local_normal);
+			panel_response(local_position, axis, finish, hull_detail_scale, seam, satin, bevel);
+			// The material is sampled on the unrotated ring. Rotate the
+			// resulting bevel with the spokes before evaluating reflected light.
+			vec3 tilted = axis + bevel;
+			tilted.xy = mat2(ring_axis, vec2(-ring_axis.y, ring_axis.x)) * tilted.xy;
+			NORMAL = normalize(mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX * tilted) * (FRONT_FACING ? 1.0 : -1.0);
+			paint *= (1.0 - 0.43 * seam) * (1.0 + 0.37 * satin);
+		}
+		ALBEDO = paint;
+		METALLIC = 0.065 + 0.69 * steel + 0.09 * frame;
+		float rough = 0.465 - 0.118 * steel + 0.17 * frame + (0.5 - brushing.g) * 0.25;
+		ROUGHNESS = mix(clamp(rough + 0.26 * seam - 0.38 * satin, 0.2, 0.93), 0.096, glass);
+		SPECULAR = 0.195 + reflection_strength * 0.34 + glass * 0.09;
+		EMISSION = (vec3(0.014, 0.023, 0.033) + vec3(0.055, 0.077, 0.093) * edge)
+				* reflection_strength * (steel + 1.8 * glass);
+		if (finish > 0.8) {
+			ALBEDO = paint * 0.085;
+			EMISSION = (paint + 0.025) * lamp_power * (1.46 - 0.59 * edge);
+			SPECULAR = 0.04;
+		} else if (finish > 0.69 && finish < 0.78) {
+			if (berthed) { discard; }
+			float flow = 1.0 - clamp(UV.y, 0.0, 1.0);
+			ALBEDO = paint * 0.04;
+			EMISSION = (paint + vec3(0.16, 0.32, 0.45)) * flow * flow * (1.34 - edge);
+		}
+	}
+	// glTF and the generated fittings supply linear vertex colors. The
+	// Compatibility renderer expects sRGB material inputs, even for emission.
+	if (OUTPUT_IS_SRGB) {
+		ALBEDO = pow(max(ALBEDO, vec3(0.0)), vec3(1.0 / 2.2));
+		EMISSION = pow(max(EMISSION, vec3(0.0)), vec3(1.0 / 2.2));
 	}
 }

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const NativeRender := preload("res://tests/native_render.gd")
 const MainScene: PackedScene = preload("res://main.tscn")
 const OpeningStageScript := preload("res://scripts/opening_stage.gd")
 const CompletionScene: PackedScene = preload("res://completion.tscn")
@@ -50,6 +51,10 @@ func _run() -> void:
 		"Intro sequence enables ACES filmic tonemapping and sky radiance reflections")
 	for shot_id in ["aegis", "blockade", "departure", "answer"]:
 		intro_stage.stage(shot_id)
+		var hull: MeshInstance3D = intro_stage.subject.get_child(0)
+		check(hull.material_override is ShaderMaterial and hull.material_override.shader == OpeningStageScript.Cine.PBR,
+			"The lead ship in " + shot_id + " uses the undamaged cinematic material")
+		check_plating(hull, shot_id)
 		var all_pristine := true
 		for node in intro_stage.set_pieces.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
@@ -62,6 +67,12 @@ func _run() -> void:
 			check((intro_stage.subject.get_child(0) as MeshInstance3D).mesh == FleetArt.mesh_for("usv_aegis_colony_ship", "fleet"),
 				"Intro shot 'aegis' uses the new FreeCAD USV Aegis-4 Colony Transport")
 			intro_stage.advance(1.2)
+			var uv: PackedVector2Array = hull.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+			var tagged := 0
+			for point in uv:
+				tagged += int(absf(point.y - 0.375) < 0.002)
+			check(tagged > 0 and tagged < uv.size() and hull.material_override.get_shader_parameter("ring_angle") > 0,
+				"Only the tagged habitat and spokes turn about the transfer hub")
 			await _save_shot(root, "v23_01_intro_aegis_photoreal.png")
 		elif shot_id == "blockade":
 			check((intro_stage.subject.get_child(0) as MeshInstance3D).mesh == FleetArt.mesh_for("blockade_dreadnought", "fleet"),
@@ -72,10 +83,26 @@ func _run() -> void:
 			var subj_mesh := (intro_stage.subject.get_child(0) as MeshInstance3D).mesh
 			check(subj_mesh == FleetArt.mesh_for("intro_cruiser", "fleet"),
 				"Intro sequence pilot ship uses the new FreeCAD Command Cruiser (intro_cruiser.glb)")
+			check(intro_stage.set_pieces.has_node("RailCradle") and intro_stage.vents.size() == 2,
+				"Launch berth includes its supporting cradle and both purge lines")
+			intro_stage.mount_holo_table([])
+			check(not intro_stage.table_visible() and intro_stage.camera.position.is_equal_approx(intro_stage.from),
+				"An empty telemetry set goes straight to the launch view")
 			intro_stage.advance(2.8)
 			await _save_shot(root, "v23_03_intro_departure_photoreal.png")
 		elif shot_id == "answer":
+			var separation := PackedVector3Array()
+			for wing in intro_stage.formation:
+				separation.append(wing.position - intro_stage.subject.position)
 			intro_stage.advance(1.4)
+			var climbing := intro_stage.subject.position.normalized()
+			check(climbing.y > 0.0 and climbing.dot(-intro_stage.subject.basis.z.normalized()) > 0.9999,
+				"Vanguard ascends in the direction of its bow")
+			var in_formation := separation.size() == 2
+			for i in separation.size():
+				var relative := intro_stage.formation[i].position - intro_stage.subject.position
+				in_formation = in_formation and relative.distance_to(separation[i]) < 0.001 and relative.dot(climbing) < 0
+			check(in_formation, "Both escorts keep station behind the cruiser")
 			await _save_shot(root, "v23_04_intro_answer_photoreal.png")
 	intro_stage.free()
 	await process_frame
@@ -203,7 +230,15 @@ func _run() -> void:
 	# Also verify 3.2x Nova Bastion and 2.0x smaller playable ships (Rook Scout & Vector Hawk) + High-tier hull detail texture!
 	var hi_tex := FleetArt.hull_material.get_shader_parameter("hull_detail_tex") as Texture2D
 	check(hi_tex != null and hi_tex.get_width() == 1024 and hi_tex.get_height() == 1024,
-		"High graphics mode binds 1024x1024 GIMP spacecraft aztec plating & bevel detail texture")
+		"High graphics mode binds the 1024x1024 panel and bevel texture")
+	for finish in [FleetArt.scenery, st.bay_clean, st.bay_worn, st.bay_pilot]:
+		check(finish.get_shader_parameter("hull_detail_tex") == FleetArt.HULL_HIGH_DETAIL,
+			"Workshop, pristine and worn berth finishes share the flight panel texture")
+	for id in ["boss_heart", "boss_membrane"]:
+		var organ := FleetArt.model(id)
+		check(organ.get_child(0).get_instance_shader_parameter("chitin") == true,
+			"Living tissue bypasses the panel finish on " + id)
+		organ.free()
 
 	game.campaign._equip_hull("bastion")
 	game.campaign.phase = "market"
@@ -237,9 +272,7 @@ func _run() -> void:
 
 	if FileAccess.file_exists(save_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path))
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await NativeRender.close_game(game)
 
 	# Item 8: Photorealistic Happy-Ending Completion Sequence (all 4 shots!)
 	CompletionSequence.launch_for_campaign("titan", 2, 1, false)
@@ -251,6 +284,14 @@ func _run() -> void:
 	for cue_idx in range(CompletionSequence.CUES.size()):
 		var shot_name := String(CompletionSequence.CUES[cue_idx]["shot"])
 		comp._update_frame(1.1)
+		var line: String = CompletionSequence.CUES[cue_idx]["text"]
+		var lines_ok := " ".join(comp.caption_pages) == line
+		for page in comp.caption_pages:
+			comp.get_node("Overlay").write(page)
+			lines_ok = lines_ok and (comp.get_node("Overlay/Caption") as Label).get_line_count() <= 2
+		if comp.caption_page >= 0:
+			comp.get_node("Overlay").write(comp.caption_pages[comp.caption_page])
+		check(lines_ok, "Complete caption fits in at most two rows for each page of " + shot_name)
 		if not seen_shots.has(shot_name):
 			seen_shots.append(shot_name)
 			await _save_shot(root, "v22_07_completion_%s.png" % shot_name)
@@ -258,12 +299,81 @@ func _run() -> void:
 			comp._next_cue()
 	check(seen_shots == ["armada", "flyby", "touchdown", "promenade"],
 		"Photorealistic completion sequence stages all four happy-ending shots: " + str(seen_shots))
+	check_reunion(comp.stage)
+	comp.hull.stop()
+	comp.score.stop()
+	await create_timer(0.16).timeout
 	comp.free()
 	VectorArt.set_graphics_quality(1)
 	await process_frame
 
 	print("FLEET_HANGAR_COMPLETION_FAILURES=", failures)
 	quit(failures)
+
+func check_plating(hull: MeshInstance3D, shot: String) -> void:
+	var material := hull.material_override as ShaderMaterial
+	check(material != null and material.get_shader_parameter("is_ship_hull") == true
+			and material.get_shader_parameter("hull_detail_tex") == FleetArt.HULL_HIGH_DETAIL
+			and material.get_shader_parameter("hull_detail_scale") > 0.0
+			and material.get_shader_parameter("tile_size") == 0.0,
+			shot + " has a dedicated hull finish with a positive panel scale")
+
+func check_reunion(stage: CompletionStage) -> void:
+	var plates := FleetArt.mesh_for("landing_gear", "ground").get_aabb()
+	for id: String in CampaignState.SHIPS:
+		stage.player_hull = id
+		stage.stage("armada")
+		check_plating(stage.hero_ship.get_child(0), id + " in formation")
+		var visible := stage.wingmen.size() == 6
+		var ships: Array[Node3D] = [stage.flagship, stage.hero_ship]
+		ships.append_array(stage.wingmen)
+		for tick in 24:
+			if tick > 0:
+				stage.advance(11.18 / 23.0)
+			for ship in ships:
+				visible = visible and stage.camera.is_position_in_frustum(ship.global_position)
+		check(visible, "All six convoys and the escort are framed for both cues with " + id)
+		stage.stage("flyby")
+		stage.advance(6.09)
+		check(stage.hero_ship.position.z > -140 and stage.camera.position.z > -140 and stage.wingmen.size() == 3,
+			"The honor flight stays outside the terminal on the last frame with " + id)
+		stage.stage("touchdown")
+		check_plating(stage.hero_ship.get_child(0), id + " at touchdown")
+		check(stage.cloth.get_shader_parameter("is_ship_hull") != true
+				and stage.dock_guest.material_override == stage.cloth,
+				"Passengers keep their own unplated material")
+		var last := INF
+		var clearance_ok := true
+		var hull_box := FleetArt.mesh_for(id).get_aabb()
+		for tick in 67:
+			if tick > 0:
+				stage.advance(0.1)
+			var tread := stage.landing_gear.global_transform * plates
+			var body := stage.hero_ship.global_transform * hull_box
+			clearance_ok = clearance_ok and tread.position.y >= -0.001 and tread.position.y <= last + 0.001
+			clearance_ok = clearance_ok and body.position.y > 0 and body.end.z < stage.dock_guest.position.z - 1.0
+			last = tread.position.y
+		check(clearance_ok and absf(last) < 0.001, id + " settles on its gear and stays behind the pedestrian line")
+		check(stage.palm.get_parent() == stage.forearm and stage.forearm.get_parent() == stage.humanoid_wave_arm
+				and stage.humanoid_wave_arm.get_parent() == stage.humanoid_greeter,
+				"Greeter hand, forearm and shoulder stay linked")
+	stage.stage("promenade")
+	check(stage.set_pieces.has_node("PressureGlazing"), "The gallery has a glazed outer wall")
+	var slab := stage.set_pieces.get_node("FloorSlab") as MeshInstance3D
+	var floor_bounds := slab.transform * slab.get_aabb()
+	check(floor_bounds.position.z < -21.5 and floor_bounds.end.z > 18.5
+			and slab.material_override.get_shader_parameter("tile_size") > 0.0
+			and slab.material_override.get_shader_parameter("is_ship_hull") != true,
+			"Walking tiles extend past the spectators to the observation railing")
+	var positions := PackedVector3Array()
+	for ship in stage.promenade_ships:
+		positions.append(ship.position)
+	stage.advance(7.89)
+	for i in positions.size():
+		var ship := stage.promenade_ships[i]
+		var direction := (ship.position - positions[i]).normalized()
+		check(direction.dot(-ship.basis.z.normalized()) > 0.999 and ship.position.z < -30,
+			"Flypast follows the nose and stays outside the glass")
 
 func check(condition: bool, description: String) -> void:
 	if condition:

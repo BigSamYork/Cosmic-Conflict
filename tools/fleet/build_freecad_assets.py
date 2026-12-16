@@ -1,23 +1,9 @@
-"""FreeCAD 26.3 parametric B-rep solid builder for Cosmic Conflict v1.0.22.
+"""Original FreeCAD parametric layout studies for the station and fleet.
 
-Run with FreeCAD 26.3's bundled Python:
-  "C:\\Users\\lakdu\\AppData\\Local\\Programs\\FreeCAD 26.3\\bin\\python.exe" tools/fleet/build_freecad_assets.py
-
-Generates original, high-detail CAD solid models exported as single-surface glTF 2.0 (.glb)
-meshes compatible with FleetArt.mesh_for(...) and hull_finish.gdshaderinc:
-  1. current_dev/assets/fleet/titan.glb                (Aurora-Starfury-inspired X-wing heavy gunship)
-  2. current_dev/assets/fleet/intro_cruiser.glb        (Ben-Hur-inspired industrial command cruiser/destroyer)
-  3. current_dev/assets/ground/hangar_crane_trolley.glb (Detailed overhead hoist trolley & spreader)
-  4. current_dev/assets/ground/hangar_scissor_lift.glb  (Detailed pantograph hydraulic scissor lift)
-  5. current_dev/assets/ground/hangar_tracked_robot.glb (Detailed tracked industrial welding robot)
-  6. current_dev/assets/ground/hangar_humanoid_bot.glb  (Detailed bipedal humanoid repair robot)
-  7. current_dev/assets/ground/astra_promenade_dome.glb (Curved observation dome for Completion Sequence)
-
-Coordinate convention directly in Godot / glTF space:
-  +X = Starboard (right)
-  +Y = Up (dorsal)
-  -Z = Bow / Forward
-  +Z = Stern / Aft (engine exhausts)
+Run this file with FreeCAD 26.3's bundled Python to inspect the CAD forms
+under Art/freecad-previews/. These layouts use Godot coordinates (+Y up,
+-Z forward). They are separate from the rigged, shaded Blender game meshes
+produced by build_ground_catalog.py and build_fleet.py.
 """
 
 from __future__ import annotations
@@ -32,8 +18,8 @@ import struct
 from pathlib import Path as FsPath
 
 ROOT = FsPath(__file__).resolve().parents[2]
-FLEET_OUT = ROOT / "current_dev" / "assets" / "fleet"
-GROUND_OUT = ROOT / "current_dev" / "assets" / "ground"
+FLEET_OUT = ROOT / "Art" / "freecad-previews" / "fleet"
+GROUND_OUT = ROOT / "Art" / "freecad-previews" / "ground"
 
 LIVERIES = {
     "titan_gunmetal": ("566d83", "e79143", "6fe7ff", "1b3645"),
@@ -1100,6 +1086,8 @@ def build_astra_launch_catapult() -> None:
 
 def main() -> None:
     print("Running FreeCAD", App.Version()[:3], "asset builder...")
+    for folder in (FLEET_OUT, GROUND_OUT):
+        folder.mkdir(parents=True, exist_ok=True)
     build_aegis_titan()
     build_intro_cruiser()
     build_hangar_crane_trolley()

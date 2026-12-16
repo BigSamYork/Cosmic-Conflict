@@ -6,6 +6,7 @@ signal contact(body: CollisionObject3D, at: Vector3, direction: Vector3)
 signal grounded(at: Vector3)
 
 const CHANNEL := preload("res://shaders/storm_channel.gdshader")
+const CORONA := preload("res://shaders/storm_corona.gdshader")
 const STROKES := [0.0, 0.22, 0.53]
 const HEIGHT_M := 105.0
 const VIEW_RANGE := 680.0
@@ -20,17 +21,27 @@ var cycle_id := -1
 var next_stroke := 0
 var channel := MeshInstance3D.new()
 var ink := ShaderMaterial.new()
+var ionization := ShaderMaterial.new()
+var ocean_age := 0.0
 
 func _ready() -> void:
-	var warning_ring := GeometryBatch.new()
-	var rim := PackedVector3Array()
-	for i in range(32):
-		var angle := TAU * i / 32.0
-		rim.append(Vector3(cos(angle) * RADIUS, 0.3, sin(angle) * RADIUS))
-	warning_ring.outline(rim, VectorArt.AMBER)
-	ring = warning_ring.build()
+	var footprint := PlaneMesh.new()
+	footprint.size = Vector2.ONE * (2.62 * RADIUS)
+	footprint.subdivide_depth = 9
+	footprint.subdivide_width = 9
+	var warning := MeshInstance3D.new()
+	ionization.shader = CORONA
+	ionization.set_shader_parameter(&"ripples", preload("res://assets/ground/sea_detail.png"))
+	ionization.render_priority = 2
+	warning.mesh = footprint
+	warning.material_override = ionization
+	warning.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	warning.extra_cull_margin = 3.0
+	ring = warning
 	add_child(ring)
 	ink.shader = CHANNEL
+	# Depth test against the finished screen-traced sea, including its horizon.
+	ink.render_priority = 3
 	channel.material_override = ink
 	channel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plume = channel
@@ -76,6 +87,11 @@ func _prepare(cycle: int) -> void:
 	landing = Vector3(rng.randf_range(-2, 2), -1.0, rng.randf_range(-3, 3))
 	aim_requested.emit(self, cycle)
 	ring.position = landing + Vector3.UP * 1.2
+	var at_sea := position.y + landing.y < -0.6
+	if at_sea:
+		ring.position.y = FrontierArt.SEA_LEVEL - position.y + (0.69 if reduced else 0.29)
+	ionization.set_shader_parameter(&"at_sea", at_sea)
+	ionization.set_shader_parameter(&"site", Vector2(position.x + landing.x, position.z + landing.z))
 	var cloud := Vector3(rng.randf_range(-29, 29), HEIGHT_M, rng.randf_range(-22, 22))
 	var trunk := _channel_points(cloud, landing, 5, rng)
 	paths.assign([trunk])
@@ -149,20 +165,48 @@ func _discharge(pilot: Vector3) -> bool:
 	return hit_pilot
 
 func _upload() -> void:
-	var batch := GeometryBatch.new()
+	# Use a continuous ribbon per branch. Sharing the two edge vertices
+	# through each bend keeps an unbroken current along the actual ray path.
+	var centers := PackedVector3Array()
+	var tangents := PackedVector3Array()
+	var strips := PackedVector2Array()
+	var stages := PackedVector2Array()
+	var triangles := PackedInt32Array()
+	var descent := maxf(0.01, paths[0][0].y - paths[0][-1].y)
 	for branch in range(paths.size()):
 		var points := paths[branch]
-		var tint := Color.WHITE if branch == 0 else Color(0.55, 0.67, 1.0, 0.46)
-		for i in range(1, points.size()):
-			batch.line(points[i - 1], points[i], tint)
-	var strokes := VectorArt.lines(batch.edges, Color.WHITE, batch.edge_colors)
-	channel.mesh = strokes.mesh
-	channel.extra_cull_margin = 3.0
-	strokes.free()
+		var power := 1.0 if branch == 0 else (0.57 if parents[branch] == 0 else 0.31)
+		for i in range(points.size()):
+			var tangent := points[mini(i + 1, points.size() - 1)] - points[maxi(0, i - 1)]
+			var at := centers.size()
+			var along := float(i) / maxf(1, points.size() - 1)
+			var delay := clampf((HEIGHT_M - points[i].y) / descent, 0.0, 1.0)
+			for side in [-1, 1]:
+				centers.append(points[i])
+				tangents.append(tangent.normalized())
+				strips.append(Vector2(along, side))
+				stages.append(Vector2(delay, power))
+			if i > 0:
+				triangles.append_array(PackedInt32Array([at - 2, at - 1, at + 1, at - 2, at + 1, at]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = centers
+	arrays[Mesh.ARRAY_NORMAL] = tangents
+	arrays[Mesh.ARRAY_TEX_UV] = strips
+	arrays[Mesh.ARRAY_TEX_UV2] = stages
+	arrays[Mesh.ARRAY_INDEX] = triangles
+	var strokes := ArrayMesh.new()
+	strokes.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	channel.mesh = strokes
+	channel.extra_cull_margin = 4.0
 
 func _update_visual() -> void:
 	var t := fposmod(age + phase, CYCLE) - WARNING
 	ring.visible = t < 0.0
+	if ring.visible:
+		ionization.set_shader_parameter(&"wave_time", ocean_age)
+		ionization.set_shader_parameter(&"charge", 1.0 + t / WARNING)
+		ionization.set_shader_parameter(&"quiet", reduced)
 	channel.visible = t >= -0.26 and t < 0.85
 	if channel.visible:
 		ink.set_shader_parameter("stroke_age", t)
@@ -173,9 +217,13 @@ func cloud_brightness() -> float:
 		return 0.0
 	var t := fposmod(age + phase, CYCLE) - WARNING
 	if t < 0.0:
-		return 0.12 * smoothstep(-0.26, -0.01, t)
+		return 0.13 * smoothstep(-0.26, -0.015, t)
 	var glow := 0.0
 	for i in range(STROKES.size()):
-		if t >= STROKES[i]:
-			glow += exp(-9.5 * (t - STROKES[i])) / (1.0 + i * 0.6)
-	return glow
+		var elapsed: float = t - STROKES[i]
+		if elapsed >= 0.0:
+			# A sharp discharge illuminates the nearest vapour first.
+			# Scattering from the rest of the cloud outlives the channel.
+			var light := 1.19 * exp(-18.0 * elapsed) + 0.52 * exp(-6.6 * elapsed)
+			glow += light / (1.0 + 0.64 * float(i))
+	return glow * (1.0 - smoothstep(0.66, 0.85, t))

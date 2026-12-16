@@ -8,9 +8,11 @@ const LAND_AT := 5.95
 var floor_offset := 0.0
 var upper: MeshInstance3D
 var forearm: MeshInstance3D
+var wing: MeshInstance3D
 var palm: MeshInstance3D
 var shadow := MeshInstance3D.new()
 var shadow_ink := ShaderMaterial.new()
+var prints := PackedVector4Array()
 var knuckles: Array[Node3D] = []
 var second_joints: Array[Node3D] = []
 var talons: Array[Node3D] = []
@@ -22,30 +24,34 @@ var shake_enabled := true
 func _ready() -> void:
 	upper = Art.part("upper")
 	forearm = Art.part("fore")
+	wing = Art.part("wing")
+	wing.extra_cull_margin = 9.0
 	palm = Art.part("palm")
 	add_child(upper)
 	add_child(forearm)
+	add_child(wing)
 	add_child(palm)
 	# Four hooked digits and one broad, opposable dewclaw.
 	for i in 5:
 		var socket := Node3D.new()
-		var azimuth: float = [-1.40, -0.64, 0.03, 0.77, 2.48][i]
+		var azimuth: float = [-1.61, -0.83, 0.035, 0.871, 2.57][i]
 		var size: float = [0.87, 1.05, 1.11, 0.97, 1.12][i]
-		socket.position = Vector3(sin(azimuth) * 4.10, -0.15, cos(azimuth) * 4.05)
+		socket.position = Vector3(sin(azimuth) * 4.57, -0.15, cos(azimuth) * 4.46)
 		socket.rotation.y = azimuth
 		socket.scale = Vector3.ONE * size
 		palm.add_child(socket)
-		var root := Art.part("root")
+		var root := Art.part("root", i)
 		socket.add_child(root)
 		knuckles.append(root)
-		var joint := Art.part("medial")
+		var joint := Art.part("medial", i)
 		joint.position.y = -4.9
 		root.add_child(joint)
 		second_joints.append(joint)
-		var claw := Art.part("unguis")
+		var claw := Art.part("unguis", i)
 		claw.position.y = -3.7
 		joint.add_child(claw)
 		talons.append(claw)
+	prints.resize(20)
 	var surface := PlaneMesh.new()
 	surface.size = Vector2(72, 68)
 	shadow.mesh = surface
@@ -79,29 +85,50 @@ func advance_event(age: float, reduced: bool) -> void:
 	palm.rotation = Vector3(-0.13 * (1.0 - reaching) - lifting * 0.30, -0.10 + 0.20 * entering - 0.6 * lifting, roll)
 	var wrist := palm.transform * Vector3(0, 1.35, 0)
 	var elbow := wrist + Vector3(-23.0 - 9.0 * reaching, 28.0 - 5.0 * entering, -8.0)
-	var shoulder := elbow + Vector3(-225, 108, -25)
-	_align(upper, elbow, shoulder)
-	_align(forearm, elbow, wrist)
+	_align(upper, elbow, elbow+Art.SHOULDER, Art.UPPER_LENGTH)
+	_align(forearm, elbow, wrist, Art.FORE_LENGTH)
+	wing.position = elbow
+	wing.set_instance_shader_parameter(&"wrist_shift", wrist-elbow-Art.WRIST)
 	for i in knuckles.size():
 		var flick := 0.0 if reduced else sin(age * 4.3 + i * 1.41) * 0.065 * (1.0 - curl)
 		var feel := searching * smoothstep(0.33, 0.84, age - i * 0.106)
-		knuckles[i].rotation.x = lerpf(-0.92, -0.19, curl) + flick + 0.32 * feel - 0.14 * windup
-		second_joints[i].rotation.x = lerpf(-0.05, 0.84, curl) - flick + 0.55 * feel
-		talons[i].rotation.x = lerpf(0.31, 0.91, curl) + 0.51 * feel
+		knuckles[i].rotation.x = lerpf(-0.92, -0.241, curl) + flick + 0.32 * feel - 0.14 * windup
+		second_joints[i].rotation.x = lerpf(-0.05, 0.72+0.033*sin(i*2.6), curl) - flick + 0.55 * feel
+		talons[i].rotation.x = lerpf(0.31, 0.921-0.057*sin(i*2.6), curl) + 0.51 * feel
 	var overhead := maxf(entering, searching) * (1.0 - lifting)
 	var cover := smoothstep(0.12, 1.85, age) if reduced else 0.30 * entering + 0.51 * searching + 0.70 * reaching
 	eclipse = cover * (1.0 - smoothstep(2.95, 5.24, age)) * (0.53 if reduced else 1.0)
-	shadow.position = Vector3(lerpf(-22, 0, reaching) - lifting * 17 + 19 * searching, -floor_offset + 0.13, lerpf(-10, 0, reaching))
-	shadow.rotation.y = -0.36 * searching
-	shadow.scale = Vector3.ONE * (1.0 - 0.4 * reaching)
-	shadow_ink.set_shader_parameter("density", overhead * (0.44 if reduced else 0.71 - 0.29 * windup))
-	shadow_ink.set_shader_parameter("spread", lerpf(1.1, 0.52, curl) - 0.27 * searching)
+	_project_grip(wrist, elbow, overhead * (0.48 if reduced else 0.72 - 0.21 * windup))
 	visible = age >= 0 and age < 5.5
 
-func _align(segment: MeshInstance3D, start: Vector3, end: Vector3) -> void:
+func _align(segment: MeshInstance3D, start: Vector3, end: Vector3, native_length: float) -> void:
 	var axis := end.direction_to(start)
 	var side := axis.cross(Vector3.BACK).normalized()
-	segment.transform = Transform3D(Basis(side, axis * (start.distance_to(end) / 36.0), side.cross(axis).normalized()), start)
+	segment.transform = Transform3D(Basis(side, axis*(start.distance_to(end)/native_length), side.cross(axis).normalized()), start)
+
+func _imprint(point: Vector3, radius: float) -> Vector4:
+	var p := point-shadow.position
+	return Vector4(p.x, p.z, maxf(0.0,p.y), radius)
+
+func _project_grip(wrist: Vector3, elbow: Vector3, density: float) -> void:
+	# Project the same animated joints that close around the craft. The
+	# shadow follows the searching sweep even with reduced motion enabled.
+	shadow.position = Vector3(palm.position.x-5.2, -floor_offset+0.13, palm.position.z-1.3)
+	shadow_ink.set_shader_parameter(&"density", density)
+	shadow_ink.set_shader_parameter(&"palm", _imprint(palm.position, 5.21))
+	shadow_ink.set_shader_parameter(&"wrist", _imprint(wrist, 3.81))
+	shadow_ink.set_shader_parameter(&"elbow", _imprint(elbow, 6.61))
+	for i in knuckles.size():
+		var socket := knuckles[i].get_parent() as Node3D
+		var root := palm.transform * socket.transform * knuckles[i].transform
+		var joint := root * second_joints[i].transform
+		var claw := joint * talons[i].transform
+		var size := socket.scale.x
+		prints[i*4] = _imprint(root.origin, 1.52*size)
+		prints[i*4+1] = _imprint(joint.origin, 1.08*size)
+		prints[i*4+2] = _imprint(claw.origin, 0.82*size)
+		prints[i*4+3] = _imprint(claw*Art.hook_tip(i), 0.19*size)
+	shadow_ink.set_shader_parameter(&"joints", prints)
 
 func grasp_point() -> Vector3:
 	return to_global(hold)

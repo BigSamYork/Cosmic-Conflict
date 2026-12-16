@@ -24,6 +24,7 @@ func _initialize() -> void:
 func run() -> void:
 	verify_recovery()
 	await verify_ice()
+	verify_drop_projection()
 	await verify_gameplay()
 	await verify_backdrop_bounds()
 	verify_recordings()
@@ -92,6 +93,53 @@ func verify_ice() -> void:
 		check(hits == 0, "A falling chunk cannot hit the automatic centerline from lane %.0f" % side)
 	world.queue_free()
 	await process_frame
+
+func verify_drop_projection() -> void:
+	var course := Node3D.new()
+	course.transform = Transform3D(Basis(Vector3.UP, 0.53), Vector3(47, 18, -77))
+	root.add_child(course)
+	for sector: String in ["cryo", "kharon"]:
+		var grounded := true
+		var pulse_locked := true
+		var timed := true
+		for i in 8:
+			var drop: FallingIce = FallingIce.new() if sector == "cryo" else RuinFall.new()
+			drop.travel = 560 + i * 390
+			drop.lane.x = -8.0 if i % 2 == 0 else 8.0
+			course.add_child(drop)
+			var pilot := course.to_global(Vector3(drop.position.x, 11, -drop.travel + 82))
+			drop.advance(0.031, pilot, pilot, 0.6)
+			var reference := drop.marker.global_transform
+			var data := drop.marker.footprint.mesh.surface_get_arrays(0)
+			var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+			var tex: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
+			var small := INF
+			var large := 0.0
+			for j in vertices.size():
+				var p := vertices[j]
+				var distance := Vector2(p.x, p.z).length()
+				if tex[j].y < 1.5:
+					small = minf(small, distance)
+					large = maxf(large, distance)
+				var world := drop.transform * (drop.marker.transform * p)
+				var soil := GroundArt.surface_height(world, GroundArt.surface_plane(world, sector, true))
+				var lift := world.y - soil
+				grounded = grounded and lift > 0.019 and lift < 0.054
+			pulse_locked = pulse_locked and absf((small + large) * 0.5 - 3.4) < 0.001
+			drop.advance(1.966, pilot, pilot, 0.6)
+			timed = timed and drop.warning() and drop.marker.visible and drop.position.y == FallingIce.DROP_HEIGHT
+			drop.advance(0.572, pilot, pilot, 0.6)
+			pulse_locked = pulse_locked and drop.marker.global_transform.is_equal_approx(reference)
+			timed = timed and not drop.warning() and drop.marker.visible and drop.position.y < FallingIce.DROP_HEIGHT
+			if i % 2:
+				drop.receive_hit(2)
+			else:
+				drop.advance(1.1, pilot, pilot, 0.6)
+			timed = timed and not drop.marker.visible
+			drop.free()
+		check(grounded and pulse_locked, "%s retains the 3.4 m boundary on all eight graded sites during descent" % sector)
+		check(timed, "%s projects a full two-second warning and clears on landing or destruction" % sector)
+	course.free()
 
 func verify_gameplay() -> void:
 	var game: Node3D = load("res://main.tscn").instantiate()

@@ -62,6 +62,14 @@ func verify_opacity() -> void:
 	scene.queue_free()
 	await process_frame
 
+func solar_core_width(frame: Image) -> int:
+	var width := 0
+	for x in range(836, 1084):
+		var rgb := frame.get_pixel(x, 540)
+		if rgb.r > 0.93 and rgb.g > 0.90 and rgb.b > 0.79:
+			width += 1
+	return width
+
 func verify_solar_disc() -> void:
 	var scene := Node3D.new()
 	root.add_child(scene)
@@ -71,6 +79,7 @@ func verify_solar_disc() -> void:
 	var sky := Sky.new()
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/sky.gdshader")
+	material.set_shader_parameter("cloud_atlas", preload("res://assets/ground/sector_sky.png"))
 	sky.sky_material = material
 	environment.environment.sky = sky
 	scene.add_child(environment)
@@ -79,6 +88,17 @@ func verify_solar_disc() -> void:
 	scene.add_child(camera)
 	camera.look_at(Vector3(-0.44, 0.25, -1))
 	camera.make_current()
+	var wide := await image("ignis-solar-disc.png")
+	material.set_shader_parameter("icy_mix", 1.0)
+	var cool := await image("cryo-solar-disc.png")
+	var size_ignis := solar_core_width(wide)
+	var size_cryo := solar_core_width(cool)
+	check(size_ignis >= 60 and size_ignis <= 84 and size_cryo >= 48 and size_cryo < size_ignis,
+		"Solar cores at 24 degrees have distinct angular diameters on Ignis and Cryo (%d and %d px)" % [size_ignis, size_cryo])
+	material.set_shader_parameter("icy_mix", 0.0)
+	# Magnify the smaller solar disc to inspect its core and both dusty arcs
+	# at the same pixel scale as the lunar detail checks.
+	camera.fov = 5.4
 	var plain: Image = await image("")
 	material.set_shader_parameter("icy_mix", 1.0)
 	var ice: Image = await image("")
@@ -89,6 +109,7 @@ func verify_solar_disc() -> void:
 	var ringed: Image = await image("kharon-ringed-sun.png")
 	check(changed_pixels(plain, ringed, Rect2i(975, 630, 45, 25)) > 300 and changed_pixels(plain, ringed, Rect2i(900, 435, 40, 25)) == 0,
 		"Kharon's near ring crosses the disc while its far ring stays behind the sun")
+	camera.fov = 24
 	camera.look_at(Vector3(0.62, 0.3, -1))
 	material.set_shader_parameter("desert_mix", 0.0)
 	material.set_shader_parameter("ocean_mix", 1.0)
@@ -102,10 +123,24 @@ func verify_solar_disc() -> void:
 			"Moon blocks the changing sky at reveal %.2f" % reveal)
 	material.set_shader_parameter("ocean_mix", 0.0)
 	material.set_shader_parameter("icy_mix", 1.0)
+	var daylight_ring := await image("")
+	material.set_shader_parameter("planet_visibility", 0.0)
+	var daylight_clear := await image("")
+	check(changed_pixels(daylight_ring, daylight_clear, Rect2i(1260, 642, 80, 44)) > 1800,
+		"The ice ring remains distinct above the bright cloud deck")
+	# Check the same outer arc against orbital black. The flight sky is
+	# substantially brighter than the ring’s old black-level threshold.
+	material.set_shader_parameter("atmosphere_mix", 0.0)
+	material.set_shader_parameter("planet_visibility", 1.0)
 	var frost_ring: Image = await image("cryo-ringed-moon.png")
 	material.set_shader_parameter("planet_visibility", 0.0)
 	var hidden: Image = await image("")
-	check(frost_ring.get_pixel(1316, 669).b > 0.35 and hidden.get_pixel(1316, 669).b < 0.25,
+	var lit_ice := frost_ring.get_pixel(604, 411).b
+	var shaded_ice := frost_ring.get_pixel(1316, 669).b
+	check(lit_ice > 0.45 and lit_ice > shaded_ice * 1.55 and shaded_ice > hidden.get_pixel(1316, 669).b + 0.12,
+		"Cryo-Vex shadows the far arc of its ice rings")
+	check(frost_ring.get_pixel(1300, 704).b > 0.35 and hidden.get_pixel(1300, 704).b < 0.25
+		and hidden.get_pixel(604, 411).b < 0.25 and hidden.get_pixel(1316, 669).b < 0.25,
 		"Cryo-Vex's ice ring extends beyond the lunar limb and hides with the moon")
 	material.set_shader_parameter("icy_mix", 0.0)
 	material.set_shader_parameter("city_mix", 1.0)
@@ -158,7 +193,13 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 	reach(game, "hyperspace", LaunchApproach.HYPERSPACE_DURATION * 0.5)
 	check(not game.launch_approach.planet.visible and game.launch_approach.streaks.visible and not game.launch_approach.plasma.visible,
 		"Hyperspace clears the atmospheric entry effects")
-	await game._capture(destination + "-departure-hyperspace.png")
+	var transit := await image(destination + "-departure-hyperspace.png")
+	game.launch_approach.streaks.hide()
+	var clear := await image("")
+	check(changed_pixels(transit, clear, Rect2i(310, 340, 1300, 315)) > 300 and
+		changed_pixels(transit, clear, Rect2i(928, 508, 64, 64)) < 25,
+		destination + " transit has visible streaks outside the sight")
+	game.launch_approach.streaks.show()
 	reach(game, "planet_descent", 0.5)
 	await game._capture(destination + "-planet-reveal-start.png")
 	reach(game, "planet_descent", 2.5)
@@ -177,13 +218,18 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 		destination + " atmosphere scatters light in the native arrival frame")
 	var alignment_checked: bool = false
 	var plasma_checked := false
-	for fraction in [0.25, 0.44, 0.56, 0.69, 0.75, 0.81, 0.875, 0.97]:
+	for fraction in [0.25, 0.44, 0.56, 0.69, 0.70, 0.75, 0.81, 0.875, 0.97]:
 		var moment: float = FlightDirector.DESCENT_DURATION * fraction
+		if fraction == 0.97:
+			await verify_surface_materials(game, destination)
 		reach(game, "planet_descent", moment)
 		var height: float = (game.director.ground_course.affine_inverse() * game.camera.global_position).y
 		var reveal: float = game.launch_approach.terrain_reveal(game.camera.global_transform)
 		print("ARRIVAL_GEOMETRY sector=%s seconds=%.2f height=%.2f terrain=%.3f curvature=%.3f" % [destination, game.sequence_time, height, reveal, game.launch_approach.curvature])
 		await game._capture("%s-descent-%04d.png" % [destination, roundi(moment * 10)])
+		if fraction == 0.70:
+			check(approach.cloud.visible and float(approach.cloud_material.get_shader_parameter("density")) > 0.99,
+				destination + " cloud core covers the change from orbital to local geometry")
 		if not plasma_checked and approach.plasma.visible and float(approach.plasma_material.get_shader_parameter("heat")) > 0.4:
 			var hot := await image("")
 			approach.plasma.hide()
@@ -198,7 +244,7 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 			await verify_curved_silhouette(game, destination)
 			alignment_checked = true
 	check(alignment_checked, "The %s approach includes a visibly curved terrain reveal before leveling into the canyon" % destination)
-	check(plasma_checked and not approach.plasma.visible and not approach.atmosphere.visible,
+	check(plasma_checked and not approach.plasma.visible and not approach.atmosphere.visible and not approach.cloud.visible,
 		destination + " entry heating ends before the surface handoff")
 	# The comparison spans render frames. Hold the installations' running lights
 	# steady so only the globe's visibility changes between the two captures.
@@ -218,6 +264,32 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 	check(environment.fog_enabled and density > 0.0 and is_equal_approx(density, environment.fog_density)
 		and tint.is_equal_approx(environment.fog_light_color), destination + " descent and flight meet without a fog jump")
 	await game._capture(destination + "-planet-ground-active.png")
+
+func verify_surface_materials(game: Node3D, destination: String) -> void:
+	# Compare at one fixed camera pose and wave phase. A ship moving even
+	# one step forward would conceal a snap in the finish or water shading.
+	reach(game, "planet_descent", 10.42)
+	var approach: LaunchApproach = game.launch_approach
+	check(not approach.ground_sources.is_empty() and approach.curvature < 0.01,
+		destination + " material comparison starts just before the automatic handoff")
+	var pulse: float = FleetArt.hull_material.get_shader_parameter("pulse_strength")
+	FleetArt.set_pulse_strength(0.0)
+	for material: ShaderMaterial in approach.ground_shaders:
+		material.set_shader_parameter("arrival_curvature", 0.0)
+		if material.shader == FleetArt.hull_material.shader or material.shader == FleetArt.scenery.shader:
+			material.set_shader_parameter("pulse_strength", 0.0)
+	var landing := await image(destination + "-terrain-landing.png")
+	approach.restore_ground()
+	var active := await image(destination + "-terrain-active.png")
+	FleetArt.set_pulse_strength(pulse)
+	var changed := 0
+	# Allow for isolated animated lights, vegetation and remote silhouette edges.
+	for y in range(230, 680, 2):
+		for x in range(220, 1700, 2):
+			var delta := active.get_pixel(x, y) - landing.get_pixel(x, y)
+			if maxf(absf(delta.r), maxf(absf(delta.g), absf(delta.b))) > 0.04:
+				changed += 1
+	check(changed < 1665, "%s terrain and structures match in over 99%% of samples (%d changes)" % [destination, changed])
 
 func verify_curved_silhouette(game: Node3D, destination: String) -> void:
 	# Measure geometry under constant illumination. Sortie lighting can be

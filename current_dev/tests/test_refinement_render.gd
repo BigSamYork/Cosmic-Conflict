@@ -100,9 +100,7 @@ func run() -> void:
 	game.campaign.dock(true)
 	game._show_market()
 	await game._capture("expanded-market-ships.png")
-	game.sound.stop_all()
-	game.queue_free()
-	await process_frame
+	await preload("res://tests/native_render.gd").close_game(game)
 	print("REFINEMENT_RENDER_FAILURES=", failures)
 	quit(failures)
 

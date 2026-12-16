@@ -1,4 +1,9 @@
 shader_type spatial;
+// The fleet occupies one surface per mesh. COLOR.rgb holds linear pigment
+// with baked cavity shading, except on glazing, lights and engine flow.
+// UV.x selects the finish from tools/fleet/build_fleet.py. At 0.205 the
+// thin membrane requires chitin or living_shell to enable transmission.
+// UV.y carries local flow or pose coordinates for the relevant finish.
 instance uniform bool parked = false;
 instance uniform bool weathered = false;
 instance uniform bool living_shell = false;

@@ -7,6 +7,8 @@ signal sound_requested(id: String)
 # and finish are swept against the pilot segment so frame rate cannot skip them.
 enum Job { SLALOM, RESCUE, SURVEY, COURIER, ESCORT, REPAIR, COOLANT, CEASEFIRE, RESTART, INTERCEPT }
 
+const PatrolArt := preload("res://scripts/patrol_art.gd")
+const Tags := preload("res://scripts/flight_tags.gd")
 const SCHEDULE := {
 	"ignis": [Job.COOLANT, Job.INTERCEPT, Job.ESCORT],
 	"cryo": [Job.RESCUE, Job.SURVEY, Job.REPAIR],
@@ -40,6 +42,7 @@ var carrier: Node3D
 var storm_hull: StaticBody3D
 const STORM_LAYER := 8
 var lamp: Label3D
+var fittings: PatrolArt
 var stage := 0
 var progress := 0.0
 var checkpoint_hull := 0.0
@@ -84,14 +87,13 @@ func _begin(sector: String, flight_number: int) -> void:
 			carrier.add_child(storm_hull)
 	else:
 		carrier = null
-	lamp = Label3D.new()
-	lamp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lamp.pixel_size = 0.026
-	lamp.font_size = 43
-	lamp.outline_size = 8
-	lamp.modulate = Color("#a4f5d0")
-	lamp.position.y = 4.8
-	lamp.text = LABELS[current]
+	# The existing hulls own the collision envelopes. Mount the service
+	# hardware after creating them and let it inherit the visual scale.
+	fittings = PatrolArt.new()
+	var host := carrier if carrier != null else gate
+	host.add_child(fittings)
+	fittings.configure(current, lane_sign)
+	lamp = Tags.make(LABELS[current])
 	main_model.add_child(lamp)
 	prompt = BRIEFS[current]
 
@@ -117,6 +119,20 @@ func lose_carrier(campaign: CampaignState) -> String:
 func _pose(distance: float, side: float, route: GroundRoute) -> Transform3D:
 	var frame := GroundRoute.frame(distance) if route.selected else FlightState.rail_frame(distance)
 	return frame.translated_local(Vector3(side * 8.2, 2.6, 0))
+
+func _identify(ahead: float, side: float) -> void:
+	var radius := 3.899 * gate.scale.y
+	var top := Vector3.UP * radius
+	var camera := get_viewport().get_camera_3d()
+	if camera != null and ahead > 4.5:
+		# On a close hold the upper rim passes behind the objective panel.
+		# Follow the clear shoulder of the ring, away from the wing craft.
+		var at := main_model.to_global(top)
+		if not camera.is_position_behind(at):
+			var y := camera.unproject_position(at).y / camera.get_viewport().get_visible_rect().size.y
+			var angle := (1.0 - smoothstep(0.276, 0.366, y)) * 1.04
+			top = Vector3(-side * 1.225 * sin(angle), cos(angle), 0.0) * radius
+	Tags.place(lamp, top, ahead)
 
 func _crossed(previous: Vector3, pilot: Vector3) -> bool:
 	var contact := Geometry3D.get_closest_point_to_segment(main_model.global_position, previous, pilot)
@@ -145,8 +161,9 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, campaign: Campaign
 		# Let the pilot approach, then match speed a little ahead for the transfer.
 		mark += clampf(flight.distance - station_distance + 10.0, 0, 230.0)
 	main_model.transform = _pose(mark, side, route)
-	lamp.pixel_size = minf(0.026, 0.0007 * maxf(0, mark - flight.distance))
-	lamp.visible = mark > flight.distance + 3.0
+	var ahead := mark - flight.distance
+	fittings.advance(stage, side, flight.elapsed, progress, ahead)
+	_identify(ahead, side)
 	var range_m := pilot.distance_to(main_model.global_position)
 	if current == Job.SURVEY:
 		return _scan(delta, range_m, campaign, flight)
