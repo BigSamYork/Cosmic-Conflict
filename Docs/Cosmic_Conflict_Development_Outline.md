@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-12-15
 
-**Current verified release:** v1.0.24 - Locked Crane Textures, High-Graphics Aztec Ship Plating, 2x Smaller Hangar Ships, Photorealistic Intro/Completion & 2x Docking
+**Current verified release:** v1.0.25 - 658-Item Fleet, Environment & Effects Visual Realism Rework, Projected Terrain Shadows, Fitted Hulls/Gear/Cranes & Fractional Debrief Precision
 
 **Scope:** Original, single-player, offline 3D space combat game (Windows x64 installer & portable ZIP, universal macOS app bundle, and Android touch build).
 
@@ -59,17 +59,17 @@ Title/trademark clearance remains a distribution task.
 
 ### 1.1 Current delivery boundary
 
-| Area | Verified status in v1.0.21 |
+| Area | Verified status in v1.0.25 |
 | --- | --- |
-| Playable planets | DELIVERED: six complete launch/ground/boss/orbit/boss/survival/docking loops with *Two Knocks Home* rescues and per-world daylight/fog atmospheres |
-| Pilot systems | DELIVERED: WASD + mouse steering, hold-line (`F`), heat & burst governor (`V`), shield surge (`X`), cooling, reactor routing, side-dash (`Shift`) & barrel roll (`B`), combat streaks, live graphics hotkeys (`G`, `[`, `]`) & Pause/Title selector |
+| Playable planets | DELIVERED: six complete launch/ground/boss/orbit/boss/survival/docking loops with *Two Knocks Home* rescues, per-world daylight/fog atmospheres, and projected directional scenery/foliage terrain shadows |
+| Pilot systems | DELIVERED: WASD + mouse steering, hold-line (`F`), heat & burst governor (`V`), shield surge (`X`), cooling, reactor routing, side-dash (`Shift`) & barrel roll (`B`), combat streaks, live graphics hotkeys (`G`, `[`, `]`), Pause/Title selector & `` ` `` Debug Menu (all 5 ships + completion sequence) |
 | Tactical equipment | DELIVERED: Concussion, Swarm, EMP, tactical selection and separate chaff/flares |
-| Encounters | DELIVERED: route preview & 50 CR supply salvage, radars/webs, thermal/frost/acid/spore hazards, Glacier Mauler, Xylo burrow serpent & rebuilt canopy parasite with timed roll escape, curved 2/3-surrounding enemy shields (`Medium`/`High`), 12 escalating voiced bosses, 3-hoop belt bonus, and 15-shield core/pod recovery |
-| Presentation | DELIVERED: 3-tier graphics (`Low` low-poly performance, `Medium` baseline, `High` 4x MSAA + high-poly + bump/clearcoat/280 m ocean SSR + up to 44 hangar lights), exterior-matched weathered PBR cockpits, shrouded primary cowlings, progressive canopy chips/cracks/dents, cabin smoke & fire, GIMP 3.2.8 hull grime & blaster scars, expanded 404 m Astra Hangar with 10 damaged repair ships, moving bridge cranes, repair robots/drones & launching/docking traffic, Chatterbox-Turbo cast & 12 Kevin MacLeod tracks |
-| Progression | DELIVERED: single-screen 16-item `Astra Market`, docked `Stats` dossier & unobstructed `Hangar` observation view, six-world tours, free parked-hull hangar switching across five ships, green **$** credit hoops, 200 CR first-rescue floor, named saves, and debriefs |
+| Encounters | DELIVERED: route preview & 50 CR supply salvage, radars/webs, thermal/frost/acid/spore hazards, articulated Glacier Mauler coat & paws, Xylo burrow serpent & rebuilt canopy parasite with timed roll escape, off-screen dogfight spawns, wide `1/3` front curved enemy shields (`Medium`/`High`), 8-variant asteroid belts, 12 escalating voiced bosses, 3-hoop belt bonus, and 15-shield core/pod recovery |
+| Presentation | DELIVERED: 658-item visual realism rework ([`ART_REVIEW.md`](ART_REVIEW.md)) across 202 `.glb` models, 47 PNG maps & 116 shaders/includes; 3-tier graphics (`Low`, `Medium`, `High` 4x MSAA + Aztec hull plating + bump/clearcoat/280 m ocean SSR + projected surface shadows + volumetric departure exhausts + dripping reflective oil pools); photorealistic *Two Knocks Home* Intro & *Dawn Over Astra* Completion sequences; exterior-matched cockpits & seated landing gear; expanded 404 m Astra Hangar (`3×` battleships, `2×` smaller fighters, 8 widened repair bays, locked-texture cranes/lifts/androids, persistent traffic, mouse-wheel zoom & `2×` docking) |
+| Progression | DELIVERED: single-screen 16-item `Astra Market`, docked `Stats` dossier & unobstructed `Hangar` observation view, six-world tours, free parked-hull hangar switching across five ships, green **$** credit hoops, 200 CR first-rescue floor, named saves, and 6-decimal-precise fractional debriefs |
 | Weapons | DELIVERED: shrouded Twin Pulse, cyclotron Quad Plasma, and harmonic-projector piercing Tachyon Beam |
-| Campaign/endgame | DELIVERED: tour/lifetime statistics, *Second Manifest* homecoming epilogue, ranks/medals, local Hall of Fame, resumable retirement and capped-health repeat tours |
-| Distribution | DELIVERED: GitHub Actions Windows x64 (`Setup.exe` + portable ZIP), universal macOS `.app` ZIP, and Android APK pipeline; 34 automated build checks |
+| Campaign/endgame | DELIVERED: tour/lifetime statistics, *Second Manifest* homecoming epilogue & *Dawn Over Astra* completion sequence, ranks/medals, local Hall of Fame, resumable retirement and capped-health repeat tours |
+| Distribution | DELIVERED: GitHub Actions Windows x64 (`Setup.exe` + portable ZIP), universal macOS `.app` ZIP, and Android APK pipeline; 35 automated build checks + 61 test scripts |
 
 ## 2. Controls, cockpit and combat systems
 
@@ -881,6 +881,13 @@ surface. Native tests cover the intermediate alignment that the earlier
 opaque-globe/late-handoff checks missed, without changing ground gameplay.
 
 ## 10. Verified baseline and future acceptance
+
+### v1.0.25 658-item visual realism rework, projected surface shadows & fractional debrief precision
+
+- **Complete visual realism overhaul (`PR #39`, [`ART_REVIEW.md`](ART_REVIEW.md), [`art-review/sources.md`](art-review/sources.md), [`art-review/authoring.md`](art-review/authoring.md)):** Verified 658 completed art and effects changes across five review rounds per item and 216 comparison sheets, covering `202` reproducibly rebuilt `.glb` assemblies, `47` PNG textures, and `116` shaders & includes.
+- **Fitted fleet hulls, canopies, landing gear & hangar machinery:** Joined wing roots, drive saddles, cockpit glazing, weapon cowlings, and hull-fitted landing gear across all playable and NPC ships; aligned Astra Hangar traveling bridge girders (with unobstructed 1,500-pose hoist cable slots), winch carriages, turbine cradles, scissor lifts, tracked crawlers, and articulated service androids.
+- **Six-world atmospheric & surface realism:** Added directional terrain, street, and foliage shadow projection across slopes and viaducts; seamlessly joined the Cryo ridge and **Glacier Mauler** moving coat, articulated paws, and seated muzzle; rebuilt weapon trails, impact lighting, serpent dual-eye lighting, and damage effects while keeping warning colors and MFD labels legible in motion.
+- **Campaign fractional debrief precision & v1.0.22–v1.0.24 foundation:** Rounds sealed campaign hull-damage totals to six decimal places so fractional damage saves round-trip cleanly across retirement and repeat tours; builds directly atop the `v1.0.22`–`v1.0.24` deliveries (X-wing **Aegis Titan** & **UESS Vanguard** command cruiser, photorealistic *Two Knocks Home* Intro & *Dawn Over Astra* Completion sequences, `1/3` wide dogfight shields & off-screen wave spawns, 8-shape asteroid belts, `` ` `` Debug Menu ship/completion selector, `3×` battleships & `2×` smaller playable ships in Hangar, mouse-wheel zoom, `2×` docking, locked local-space crane textures, and `High`-tier Aztec hull plating).
 
 ### v1.0.21 three-tier graphics, curved 2/3 enemy shields, single-screen Astra Market, Stats & live Hangar
 

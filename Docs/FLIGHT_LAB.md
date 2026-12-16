@@ -1,4 +1,4 @@
-# Cosmic Conflict - Player Guide (v1.0.24)
+# Cosmic Conflict - Player Guide (v1.0.25)
 
 Six complete planetary loops are playable: Ignis Prime, Cryo-Vex, Vespera-9,
 Xylo-Mire, Thalassa Reach and Kharon Dunes. Completing a tour awards a campaign rank and original medal,
@@ -7,7 +7,9 @@ The 75-second training range is non-lethal. Practice freely for 55 seconds,
 then try to intercept a missile with live weapon heat. Use short bursts or
 press **V** on desktop to let the governor manage cooling.
 
-## Latest release highlights (v1.0.19 – v1.0.24)
+## Latest release highlights (v1.0.19 – v1.0.25)
+
+- **Fleet, Environment & Effects Visual Realism Rework (`v1.0.25`):** Completed 658 visual realism improvements across `202` 3D `.glb` models, `47` textures, and `116` shaders & includes ([`ART_REVIEW.md`](ART_REVIEW.md), [`art-review/sources.md`](art-review/sources.md), [`art-review/authoring.md`](art-review/authoring.md)): integrated load-bearing wing roots, drive saddles, cockpit interiors/glazing, and seated landing gear across all hulls; projected directional terrain and foliage shadows across all six surface sectors; joined the **Glacier Mauler**'s moving coat, articulated paws, and seated muzzle; rebuilt flight trails, impact lighting, damage, creature effects, and legible high-contrast warning/instrument labels; aligned Astra Hangar cranes, clear cable hoist slots, scissor lifts, and service androids; and rounded sealed campaign hull-damage totals to six decimal places so fractional debriefs round-trip cleanly across retirement and repeat tours.
 
 - **Locked Hangar Crane Textures, High-Detail Aztec Ship Plating & `2×` Smaller Hangar Ships (`v1.0.24`):** Converted skeletal crane rigs into rigid per-bone attachments and replaced bridge crane girders/loads with FreeCAD 26.3 `.glb` models so every crane texture stays locked to moving crane parts; added a mipmapped `1024×1024` GIMP 3.2.8 spacecraft hull armor-seam, inspection-hatch, Aztec reflectance, and 3D bevel-normal map in **High** graphics mode; and scaled **Rook Scout**, **Vector Hawk**, and **Rescue Skiff** to `2×` size on the central Astra Hangar berth.
 

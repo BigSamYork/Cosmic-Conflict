@@ -1,8 +1,19 @@
-# HANDOFF: Cosmic Conflict — v1.0.24 Locked Crane Textures, High-Detail Ship Plating & 2× Smaller Hangar Ships
+# HANDOFF: Cosmic Conflict — v1.0.25 Visual Realism Rework (658 Improvements), Surface Shadows & Hangar/Fleet Polish
 
-Read this document first when resuming work, alongside [`README.md`](../README.md), [`Docs/FLIGHT_LAB.md`](FLIGHT_LAB.md), and [`Docs/INVESTIGATION_AND_ROADMAP.md`](INVESTIGATION_AND_ROADMAP.md).
+Read this document first when resuming work, alongside [`README.md`](../README.md), [`Docs/FLIGHT_LAB.md`](FLIGHT_LAB.md), [`Docs/ART_REVIEW.md`](ART_REVIEW.md), and [`Docs/INVESTIGATION_AND_ROADMAP.md`](INVESTIGATION_AND_ROADMAP.md).
 
-All user-requested features for `v1.0.24` (building on `v1.0.23`) are **implemented, verified across all 35 automated test suites + 5-ship Hangar Motion Study + exported `--smoke-test` + native OpenGL render suites with 0 errors, packaged into `CosmicConflict-1.0.24-Setup.exe` and `CosmicConflict-1.0.24-Windows-x64.zip`, and published as `v1.0.24` (`Latest`) on GitHub Releases**.
+All user-requested features and PR merges through `v1.0.25` (including merged **PR #39**: *Rework fleet, environments and effects for visual realism*) are **implemented, verified across all 35 automated build suites + native render suites + exported `--smoke-test` with 0 errors, packaged into `CosmicConflict-1.0.25-Setup.exe` and `CosmicConflict-1.0.25-Windows-x64.zip`, and published as `v1.0.25` (`Latest`) on GitHub Releases**.
+
+---
+
+## 0A. Summary of `v1.0.25` Deliveries (`PR #39` + Release Docs & Executables)
+
+1. **658-Item Fleet, Environment & Effects Visual Realism Rework (`PR #39`, [`Docs/ART_REVIEW.md`](ART_REVIEW.md), [`Docs/art-review/sources.md`](art-review/sources.md), [`Docs/art-review/authoring.md`](art-review/authoring.md)):**
+   - Reworked all `202` `.glb` assemblies, `47` runtime PNG textures, and `116` shaders & includes across five visual review rounds and 216 comparison sheets.
+   - Joined load-bearing wing roots, engine saddles, cockpit interiors/glazing, weapon cowlings, and flush seated landing gear across all playable and NPC hulls.
+   - Added directional terrain, street, and foliage shadow projection across all six surface routes; seamlessly joined the Cryo ridge and articulated the **Glacier Mauler**'s moving coat, paws, and muzzle.
+   - Rebuilt weapon trails, impact lighting, damage states, serpent dual-eye lighting, and legible high-contrast MFD warning indicators; aligned Astra Hangar bridge crane hoist cable slots, winch carriages, scissor lifts, tracked crawlers, and service androids.
+   - Rounded sealed campaign hull-damage totals to six decimal places (`7c7829d`) so fractional damage debriefs round-trip cleanly across retirement and repeat tours, and synchronized audio shutdown in native test fixtures.
 
 ---
 
@@ -24,9 +35,11 @@ All user-requested features for `v1.0.24` (building on `v1.0.23`) are **implemen
 
 - **Repository:** `https://github.com/BigSamYork/Cosmic-Conflict`
 - **Local path:** `C:\temp\Cosmic_Conflict`
-- **Current verified release:** `v1.0.24` (`Cosmic Conflict 1.0.24`, marked `Latest` on GitHub Releases)
-  - `CosmicConflict-1.0.24-Setup.exe` (`138,589,537` bytes, SHA-256 `A1E2FAA511C2E41E04CDA229FA4429FDD40EDA50729F0A1771F52539D7E163ED`)
-  - `CosmicConflict-1.0.24-Windows-x64.zip` (`152,456,498` bytes, SHA-256 `3E1C6D3B0D5263F8C90BE88D7627A566252BA570E75B6FB8B9DB523723198DFD`)
+- **Current verified release:** `v1.0.25` (`Cosmic Conflict 1.0.25`, marked `Latest` on GitHub Releases)
+  - `CosmicConflict-1.0.25-Setup.exe` (`171,245,308` bytes, SHA-256 `92F8DC226B95E65E5BFE7D64142CCB6F0BD69860B16EA98C41BAF1615ECB27B0`)
+  - `CosmicConflict-1.0.25-Windows-x64.zip` (`186,606,552` bytes, SHA-256 `23CA5A922D1BF996BFF51DF2A4405DE7F0E27B4C268CA6C4F7C24A9979659510`)
+  - `CosmicConflict-1.0.25-macOS-universal.zip` (`207,132,050` bytes, SHA-256 `ED73D68F6EF7912E953596021EDE177B9B58D073D17B38325194C8D26786B7C0`)
+  - `CosmicConflict-1.0.25-Android-preview.apk` (`181,712,723` bytes, SHA-256 `33F7B9DED086A2D20CFB5082CAFB9043F6A0E76EAA968D913B06EE1800B94F09`)
 - **Pinned toolchain on this PC:**
   - Godot 4.7.2-stable console binary: `C:\temp\Cosmic_Conflict\.tools\godot\Godot_v4.7.2-stable_win64_console.exe`
   - FreeCAD 26.3 Python CAD solid builder: `C:\Users\lakdu\AppData\Local\Programs\FreeCAD 26.3\bin\python.exe` (`tools/fleet/build_freecad_assets.py`)
