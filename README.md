@@ -4,7 +4,7 @@ Cosmic Conflict is a single-player, first-person 3D space combat game built with
 
 **[Download the latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest)** · **[Player Guide](Docs/FLIGHT_LAB.md)** · **[Visual Realism Review](Docs/ART_REVIEW.md)** · **[Illustrated Manual (DOCX)](Docs/Cosmic_Conflict_Player_Manual_v1.0.0.docx)** · **[The Second Manifest](Docs/HORROR_PASS.md)** · **[Development Outline](Docs/Cosmic_Conflict_Development_Outline.md)**
 
-![A Thalassa Reach flyover](Art/Thalassa%20flyover.gif)
+![A Thalassa Reach flyover recorded from the v1.0.26 release build](Art/Thalassa%20flyover.gif)
 
 ## Start flying
 
