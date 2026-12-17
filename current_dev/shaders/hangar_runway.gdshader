@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode ambient_light_disabled, diffuse_lambert, cull_disabled;
 
 global uniform float graphics_tier;
-uniform sampler2D wear_map : repeat_enable, filter_linear_mipmap_anisotropic;
+#include "hangar_wear.gdshaderinc"
 varying vec3 bay_position;
 varying vec3 surface_normal;
 #include "hangar_lighting.gdshaderinc"
@@ -60,6 +60,12 @@ void fragment() {
     vec3 eye = normalize(transpose(mat3(MODEL_MATRIX)) * view_ray);
     vec3 n = normalize(surface_normal);
     if (graphics_tier > 1.5 && n.y > 0.5) {
+        vec4 film = deck_film(p);
+        float shoulder = abs(edge.x - 10.4);
+        float stripe = 1.0 - smoothstep(0.1, 0.15 + pixel.x, shoulder);
+        float chip = smoothstep(0.19, 0.36, film.a);
+        paint = mix(paint, vec3(0.74, 0.45, 0.10), stripe * chip * 0.87);
+        work_tracks(p, film, paint, polish, relief);
         vec2 slope = (dFdx(p) * dFdx(relief) + dFdy(p) * dFdy(relief))
                         / max(0.00001, dot(pixel, pixel));
         n = normalize(n - vec3(slope.x, 0.0, slope.y));
@@ -76,8 +82,12 @@ void fragment() {
         shine += vec3(0.05, 0.24, 0.21) * pool * (0.39 + 0.65 * grazing);
     }
     vec3 color = max(vec3(0.0), paint * vec3(0.54, 0.60, 0.68) + shine);
+    if (graphics_tier > 1.5) {
+        color += shine * (0.7 + polish);
+        color *= 0.79;
+    }
     EMISSION = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;
     ALBEDO = OUTPUT_IS_SRGB ? pow(max(paint, vec3(0.0)), vec3(1.0 / 2.2)) * 0.56 : paint;
-    SPECULAR = 0.24;
-    ROUGHNESS = clamp(0.85 - polish * 0.44, 0.35, 0.9);
+    SPECULAR = graphics_tier > 1.5 ? 0.43 : 0.24;
+    ROUGHNESS = graphics_tier > 1.5 ? clamp(0.87 - polish * 0.74, 0.16, 0.9) : clamp(0.85 - polish * 0.44, 0.35, 0.9);
 }

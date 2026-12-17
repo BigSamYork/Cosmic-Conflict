@@ -30,6 +30,59 @@ static func rails() -> IndustrialArt:
 				kit.box(foot - Vector3.UP * h, Vector3(1.7, 0.24, 1.70), PAINT)
 	return kit
 
+## Dropped twin bearers tie the original ceiling anchors to a clear strip
+## of deck. Both sets of uprights straddle the continuous bridge runway.
+static func drop_track(dz: float) -> IndustrialArt:
+	var kit := IndustrialArt.new()
+	var bays := ceili(absf(dz) / 2.6)
+	for x: float in [-7.8, 7.8]:
+		var base := Vector3(x, 0.94, 0)
+		var end := Vector3(x, 4.8, dz)
+		kit.box(base, Vector3(1.36, 0.18, 2.76), IRON, 0.04)
+		kit.box(end, Vector3(1.3, 0.18, 2.74), IRON, 0.04)
+		for h: float in [1.22, 4.52]:
+			kit.box(Vector3(x, h, dz * 0.5), Vector3(0.52, 0.36, absf(dz) + 0.42), IRON, 0.04)
+		for i in range(bays + 1):
+			var a := Vector3(x, 1.22, dz * i / bays)
+			kit.rail(a, a + Vector3.UP * 3.30, Vector2(0.34, 0.36), IRON)
+			if i < bays:
+				kit.rail(a, a + Vector3(0, 3.30, dz / bays), Vector2(0.22, 0.24), SILVER)
+		if absf(dz) > 4.0:
+			kit.rail(Vector3(x, 4.52, 0), Vector3(x, 21.05, 0), Vector2(0.38, 0.4), IRON)
+			kit.box(Vector3(x, 21.0, 0), Vector3(1.6, 0.32, 1.8), DARK, 0.04)
+		for z: float in [-1, 1]:
+			kit.box(base + Vector3(0, 0.1, z), Vector3(1.12, 0.15, 0.37), PAINT, 0.025)
+			for dx: float in [-0.4, 0.4]:
+				var pin := base + Vector3(dx, 0.16, z)
+				kit.rod(pin, pin + Vector3.UP * 0.10, 0.077, SILVER, STEEL, 6)
+	return kit
+
+static func twistlock_head() -> IndustrialArt:
+	var kit := IndustrialArt.new()
+	kit.box(Vector3(0, 0.35, 0), Vector3(2.85, 0.32, 0.52), PAINT, 0.045)
+	for s: float in [-1, 1]:
+		var p := Vector3(s * 0.86, 0, 0)
+		kit.rod(p, p + Vector3.UP * 0.54, 0.22, IRON, STEEL, 16)
+		kit.rod(p + Vector3.UP * 0.51, p + Vector3.UP * 0.68, 0.125, SILVER, STEEL, 12)
+		kit.box(Vector3(s * 1.34, 0.35, 0), Vector3(0.16, 0.38, 0.56), DARK, 0.025)
+		for z: float in [-0.27, 0.27]:
+			kit.box(Vector3(s * 0.46, 0.35, z), Vector3(0.42, 0.105, 0.04), YELLOW, 0.01)
+	return kit
+
+static func twistlock() -> IndustrialArt:
+	var kit := IndustrialArt.new()
+	kit.box(Vector3(0, 0.09, 0), Vector3(0.68, 0.13, 0.14), YELLOW, 0.025)
+	return kit
+
+static func transfer_marks() -> IndustrialArt:
+	var kit := IndustrialArt.new()
+	for x: float in [-1, 1]:
+		for z: float in [-1, 1]:
+			var corner := Vector3(x * 2.07, 0.009, z * 1.65)
+			kit.box(corner - Vector3.RIGHT * x * 0.4, Vector3(0.9, 0.012, 0.10), YELLOW)
+			kit.box(corner - Vector3.BACK * z * 0.45, Vector3(0.10, 0.012, 0.80), YELLOW)
+	return kit
+
 static func span() -> IndustrialArt:
 	var kit := IndustrialArt.new()
 	for side: float in [-1, 1]:
@@ -136,6 +189,13 @@ static func dolly() -> IndustrialArt:
 	cart.box(Vector3(0, 0.57, 0), Vector3(4.28, 0.22, 5.2), PAINT, 0.069)
 	cart.box(Vector3(0, 0.71, 0), Vector3(3.98, 0.071, 4.93), DARK)
 	return cart
+
+static func task_lens() -> IndustrialArt:
+	var kit := IndustrialArt.new()
+	kit.rod(Vector3.BACK * 0.10, Vector3.ZERO, 0.077, IRON, STEEL, 12)
+	kit.rod(Vector3.BACK * 0.032, Vector3.FORWARD * 0.012, 0.083, YELLOW, STEEL, 12)
+	kit.rod(Vector3.FORWARD * 0.012, Vector3.FORWARD * 0.017, 0.063, Color("#edfbff"), IndustrialArt.LIGHT, 12)
+	return kit
 
 static func turntable() -> IndustrialArt:
 	var kit := IndustrialArt.new()

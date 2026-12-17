@@ -13,6 +13,31 @@ static var filings: MultiMesh
 static var fan: QuadMesh
 static var tint: ShaderMaterial
 
+static func task_light(parent: Node3D, seat: Vector3, reach: float) -> SpotLight3D:
+	var spot := SpotLight3D.new()
+	spot.name = "WeldTaskLight"
+	spot.position = seat
+	spot.light_color = Color("#e1f3ff")
+	spot.light_energy = 2.5
+	spot.spot_range = reach
+	spot.spot_attenuation = 0.48
+	spot.spot_angle = 24.0
+	spot.spot_angle_attenuation = 1.45
+	spot.hide()
+	parent.add_child(spot)
+	StageArt.fitting(spot, "task_lens", Fittings.task_lens)
+	return spot
+
+static func aim_task(spot: SpotLight3D, target: Vector3) -> void:
+	var dir := spot.position.direction_to(target)
+	spot.basis = Basis.looking_at(dir, Vector3.RIGHT if absf(dir.y) > 0.98 else Vector3.UP)
+
+static func torch_light(arm: Node3D, length: float) -> SpotLight3D:
+	# The torch link's local +Z axis always ends at the robot's IK target.
+	var spot := task_light(arm, Vector3(0.13, 0.15, length - 1.14), 2.45)
+	aim_task(spot, Vector3.BACK * length)
+	return spot
+
 static func weld(side: float) -> MultiMeshInstance3D:
 	if filings == null:
 		filings = MultiMesh.new()
@@ -59,6 +84,7 @@ static func manipulator(slip: Node3D, side: float, target: Vector3, phase: float
 	var lower := StageArt.fitting(slip, "torch%.1f" % length, Fittings.linkage.bind(length, true))
 	return {
 		"root": tracks, "turret": swivel, "arm": upper, "torch": lower,
+		"task": torch_light(lower, length),
 		"slip": slip, "base_pos": tracks.position, "shadow": shadow,
 		"target": target, "length": length, "phase": phase,
 	}

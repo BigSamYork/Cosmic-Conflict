@@ -4,10 +4,10 @@ extends Node3D
 const Service := preload("res://scripts/service_tools.gd")
 const RepairHull := preload("res://scripts/repair_hull.gd")
 const RepairKit := preload("res://scripts/humanoid_repair_kit.gd")
+const Departure := preload("res://scripts/repair_departure.gd")
 const MACH_SHADER := preload("res://shaders/mach_plume.gdshader")
 
-# Full non-looping multi-minute repair, hull-joining, station-entry & launch timeline (248.0s = 4m 08s)
-const SEQUENCE_DURATION := 292.0
+const SEQUENCE_DURATION := Departure.GONE + 0.5
 # Repeating cycle after the first repair: idle -> crane resupply -> idle -> door exit -> repair.
 const IDLE_GAP := 30.0
 const EXIT_DUR := 28.5
@@ -22,8 +22,6 @@ const CHEST_CLEARANCE := 0.30  # chest-centre to carried-part surface
 const LOC2_GRAB_T := 55.935
 const PATCH3_WELD_T0 := 113.8
 const PATCH3_DECK_STANCE := Vector2(-0.18, -2.62)
-const SPOOL_T0 := 270.2        # departure engines spool up as the airlock door finishes closing
-const LIFT_THROTTLE := 0.62    # minimum throttle that keeps the plume clearly lit on lift-off
 const RCS_POD := Vector3(0.20, 0.435, 0.19)    # torso-space shoulder pod centre (right side; mirrored left)
 const RCS_NOZZLE := Vector3(0.088, 0.015, 0.0) # pod-space nozzle exit (outboard, tilted up RCS_TILT)
 const RCS_TILT := 0.349
@@ -120,10 +118,7 @@ var mounted_radar_bar: Node3D
 var mounted_gun_port: Node3D
 var mounted_gun_stbd: Node3D
 
-var ship_plume_root: Node3D
-var ship_line_plume: Node3D
-var ship_glow_plume: Node3D
-var ship_glow_light: OmniLight3D
+var departure := Departure.new()
 
 var foot_shadow: MeshInstance3D
 var pelvis: Node3D
@@ -137,6 +132,7 @@ var wrench_prop: Node3D
 var welder_prop: Node3D
 var weld_sparks: MultiMeshInstance3D
 var weld_light: OmniLight3D
+var task_light: SpotLight3D
 var jetpack_plume: Node3D
 var jetpack_light: OmniLight3D
 var rcs_pods: Array[Node3D] = []    # [left, right] shoulder reaction-control pods
@@ -162,7 +158,6 @@ var pose_branch := ""
 var door_open_amount := 0.0
 var halves_join_ratio := 0.0
 var ship_launched := false
-var ship_throttle := 0.0
 var left_foot_world := Vector3.ZERO
 var right_foot_world := Vector3.ZERO
 var left_hand_world := Vector3.ZERO
@@ -273,9 +268,12 @@ func setup(p_slip: Node3D, p_craft: Node3D, p_stand_x: float, context: Dictionar
 func apply_quality(quality_level: int, reduced: bool) -> void:
 	current_quality = quality_level
 	last_reduced = reduced
-	if ship_line_plume != null and ship_glow_plume != null:
-		ship_line_plume.visible = quality_level < 2
-		ship_glow_plume.visible = quality_level >= 2
+	if task_light != null:
+		task_light.visible = quality_level == 2 and weld_sparks.visible
+		if not welding_bot.is_empty() and not weld_arc.is_empty():
+			welding_bot["task"].visible = quality_level == 2 and weld_arc["sparks"].visible
+	if departure.visible and departure.is_inside_tree():
+		departure.apply(cycle_state(last_session_age)["t"], craft.transform, current_quality, reduced)
 
 func reset_sequence(reduced: bool = false) -> void:
 	advance_to(0.0, reduced)
@@ -501,23 +499,9 @@ func _build_props_and_robot() -> void:
 	craft.add_child(mounted_gun_stbd)
 
 	# --- 4. Twin Engine Exhaust Plumes on `craft` for Post-Repair Hangar Departure ---
-	ship_plume_root = Node3D.new()
-	ship_plume_root.name = "RepairedShipPlumes"
-	ship_line_plume = StationHangar.engine_streams("escort", 4.6, false, true)
-	ship_glow_plume = StationHangar.engine_streams("escort", 6.2, false, false)
-	ship_line_plume.visible = current_quality < 2
-	ship_glow_plume.visible = current_quality >= 2
-	ship_plume_root.add_child(ship_line_plume)
-	ship_plume_root.add_child(ship_glow_plume)
-	ship_glow_light = OmniLight3D.new()
-	ship_glow_light.position = Vector3(0.0, 0.15, 7.35)
-	ship_glow_light.light_color = Color("#6be4ff")
-	ship_glow_light.light_energy = 0.0
-	ship_glow_light.omni_range = 26.0
-	ship_glow_light.shadow_enabled = false
-	ship_plume_root.add_child(ship_glow_light)
-	ship_plume_root.hide()
-	craft.add_child(ship_plume_root)
+	departure.build(joined_xf, center_join_seam, [weld_seam_1, weld_seam_2, weld_seam_3])
+	departure.fit_thrusters(craft, severed)
+	craft.add_child(departure)
 
 	# --- 5. Unmounted Stock Parts Sitting Visibly on Pad Stations 1, 2 & 3 + Carried Instances ---
 	rack_white_patch = FleetArt.model("hangar_hull_patch", "ground")
@@ -697,6 +681,8 @@ func _build_props_and_robot() -> void:
 	weld_light.shadow_enabled = false
 	weld_light.hide()
 	add_child(weld_light)
+	task_light = Service.task_light(head, Vector3(0, 0.20, -0.17), 3.6)
+	task_light.light_energy = 1.3
 
 static func _basis_neg_y_along(dir: Vector3, fwd_hint: Vector3) -> Basis:
 	var ny := (-dir).normalized()
@@ -1243,57 +1229,18 @@ func _update_supporting_robots_and_ship(t: float, reduced: bool) -> void:
 	var base_craft_xf := craft_init_xf.interpolate_with(joined_xf, u_craft_lvl)
 	var base_sev_xf := sev_init_xf.interpolate_with(joined_xf, u_join)
 
-	# 2. Post-Repair Warship Hangar Departure (271.5 .. 291.5s, strictly AFTER robot enters station & door closes!)
-	ship_launched = t >= 271.5
-	var ship_in_deep_space := t >= 291.5
+	# 2. Keep both halves rigid through the staggered lift, turn and engine failures.
+	ship_launched = t >= Departure.LIFT
+	var ship_in_deep_space := t >= Departure.GONE
 	craft.visible = not ship_in_deep_space
 	if severed != null:
 		severed.visible = not ship_in_deep_space
 
-	var launch_throttle := 0.0
-	var stand_retract := 1.0
-	var shadow_fade := 1.0
-	# Engines spool up on the pad after the door closes, so the exhaust is lit for the whole departure.
-	if t >= SPOOL_T0 and t < 271.5:
-		launch_throttle = LIFT_THROTTLE * smoothstep(SPOOL_T0, 271.5, t)
-	if t >= 271.5 and t < 291.5:
-		if t < 276.0:
-			var ul := smoothstep(271.5, 276.0, t)
-			var hover_pos := joined_xf.origin.lerp(Vector3(-0.85, 10.20, 0.0), ul)
-			var gentle_roll := sin(ul * PI) * 0.04
-			base_craft_xf = Transform3D(Basis.from_euler(Vector3(0.02 * ul, 0.0, gentle_roll)), hover_pos)
-			launch_throttle = lerpf(LIFT_THROTTLE, 0.74, ul)
-			stand_retract = lerpf(1.0, 0.22, smoothstep(271.5, 274.8, t))
-			shadow_fade = 1.0 - ul
-		elif t < 282.0:
-			var us := smoothstep(276.0, 282.0, t)
-			var lane_slip := Vector3(26.0, 9.80, 16.0)
-			var cur_pos := Vector3(-0.85, 10.20, 0.0).lerp(lane_slip, us)
-			var yaw_turn := lerpf(0.0, PI, us)
-			var bank := -0.18 * sin(us * PI)
-			base_craft_xf = Transform3D(Basis.from_euler(Vector3(-0.03 * sin(us * PI), yaw_turn, bank)), cur_pos)
-			launch_throttle = lerpf(0.74, 1.04, us)
-			stand_retract = 0.22
-			shadow_fade = 0.0
-		else:
-			var ua := (t - 282.0) / 9.5
-			var accel := ua * (0.32 + 0.68 * ua)
-			var z_slip := lerpf(16.0, 856.0, accel)
-			var world_z := slip.position.z + z_slip
-			var outside := smoothstep(240.0, 390.0, world_z)
-			var x_slip := 26.0 - outside * 28.0
-			var y_slip := 9.80 + outside * 34.0
-			base_craft_xf = Transform3D(
-				Basis.from_euler(Vector3(outside * 0.16, PI - outside * 0.16, outside * 0.20)),
-				Vector3(x_slip, y_slip, z_slip)
-			)
-			launch_throttle = 1.04 + 0.18 * smoothstep(0.0, 0.35, ua)
-			stand_retract = 0.22
-			shadow_fade = 0.0
+	var stand_retract := lerpf(1.0, 0.22, smoothstep(Departure.LIFT, Departure.LIFT + 3.3, t))
+	var shadow_fade := 1.0 - smoothstep(Departure.LIFT, Departure.TURN, t)
+	if ship_launched:
+		base_craft_xf = departure.pose(minf(t, Departure.GONE))
 		base_sev_xf = base_craft_xf
-	elif t >= 291.5:
-		stand_retract = 0.22
-		shadow_fade = 0.0
 
 	craft.transform = base_craft_xf
 	if severed != null:
@@ -1329,23 +1276,14 @@ func _update_supporting_robots_and_ship(t: float, reduced: bool) -> void:
 		saddle_blocks.position = cart_cur
 		saddle_blocks.visible = u_join < 0.98
 
-	ship_throttle = launch_throttle
-	ship_plume_root.visible = launch_throttle > 0.01 and not ship_in_deep_space
-	if ship_plume_root.visible:
-		ship_line_plume.visible = current_quality < 2
-		ship_glow_plume.visible = current_quality >= 2
-		StationHangar.set_exhaust(ship_glow_plume if current_quality >= 2 else ship_line_plume, launch_throttle, t if not reduced else 0.0)
-		ship_glow_light.visible = current_quality >= 2 and not reduced
-		ship_glow_light.light_energy = 2.2 * launch_throttle
-	else:
-		ship_glow_light.hide()
-		ship_glow_light.light_energy = 0.0
+	departure.apply(t, craft.transform, current_quality, reduced)
 
 	# 3. Tracked Welding Robot Relocation (moves out from between ship halves at 184.0..194.0s BEFORE join!)
 	if not welding_bot.is_empty():
 		var ground_y := bot_init_base_pos.y
 		var bot_phase: float = welding_bot["phase"]
 		var park_pos := Vector3(-3.60, ground_y, 10.60)
+		welding_bot["task"].visible = current_quality == 2 and not reduced and t < 184.0
 		if t < 184.0:
 			var osc_z := bot_init_base_pos.z + sin(t * 0.55 + bot_phase) * 0.82
 			var b_pos := Vector3(bot_init_base_pos.x, ground_y, osc_z)
@@ -1411,7 +1349,7 @@ func _update_supporting_robots_and_ship(t: float, reduced: bool) -> void:
 			d_node.position = hover_end
 			d_node.rotation = patrol_rot.lerp(Vector3.ZERO, ud)
 
-# Persistent repair & morphing milestones across the 292.0s timeline (pure function of t).
+# Persistent repair & morphing milestones (pure function of t).
 static func _timeline(t: float) -> Dictionary:
 	var patch1_installed := t >= 21.8
 	var seam1_prog := clampf((t - 28.0) / 10.0, 0.0, 1.0)
@@ -1720,6 +1658,9 @@ func _advance_repair(t: float, reduced: bool) -> void:
 			c_node.transform = _carry_transform(c_node, torso_xf, left_hand_world, right_hand_world, carry_hand_w, seat_w, seat_xf, harness_push)
 
 	# Update Arc-Welding Sparks & Light
+	task_light.visible = current_quality == 2 and welding_active and not reduced and not robot_inside_station
+	if task_light.visible:
+		Service.aim_task(task_light, (torso_xf * head.transform).affine_inverse() * weld_sparks.position)
 	if welding_active and (not reduced) and (not robot_inside_station):
 		weld_light.visible = true
 		Service.advance_weld(weld_sparks, weld_light, t * 1.35, false)
@@ -2926,7 +2867,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		rh_dir = lh_dir
 
 	else:
-		current_phase = "ship_departing_hangar" if t < 291.5 else "repairs_complete"
+		current_phase = "ship_departing_hangar" if t < Departure.GONE else "repairs_complete"
 		var st_in := _ground_stand_dict(p_door_inside, PI * 0.5, _door_ramp_height(p_door_inside.x))
 		pelvis_pos = st_in["pelvis"]
 		pelvis_yaw = PI * 0.5
@@ -2968,9 +2909,15 @@ func setup_resupply(station: StationHangar, crate: SupplyCrate) -> void:
 
 	# Severed section staging: its centre of mass moved inboard to where the hook can reach (x = +1.0 local).
 	var sev_box := _mesh_vertex_bounds(severed.mesh)
+	var body_box := _mesh_vertex_bounds((craft.get_child(0) as MeshInstance3D).mesh)
+	for collar in departure.thrusters:
+		var bounds := collar.transform * collar.get_aabb()
+		if collar.get_parent() == severed:
+			sev_box = sev_box.merge(bounds)
+		else:
+			body_box = body_box.merge(bounds)
 	var cg_init := sev_init_xf * sev_box.get_center()
 	sev_staging_xf = Transform3D(sev_init_xf.basis, sev_init_xf.origin + Vector3(1.0 - cg_init.x, 0.0, 0.0))
-	var body_box := _mesh_vertex_bounds((craft.get_child(0) as MeshInstance3D).mesh)
 
 	var loads: Array[Dictionary] = []
 	# Halves packed level on timber cradles along the -X wall.
@@ -3095,6 +3042,8 @@ func _on_severed_release(L: Dictionary, t_release: float) -> void:
 func _advance_interlude(u: float, reduced: bool) -> void:
 	_advance_repair(-EXIT_DUR, reduced)
 	current_phase = "station_idle" if u < IDLE_GAP else ("crane_resupply" if u < IDLE_GAP + resupply.duration else "resupply_complete")
+	if not welding_bot.is_empty():
+		welding_bot["task"].hide()
 	robot_inside_station = true
 	_set_robot_visible(false)
 	foot_shadow.hide()
@@ -3415,7 +3364,7 @@ func evaluate_resupply() -> Dictionary:
 	return result
 
 func evaluate_motion_and_collisions() -> Dictionary:
-	# Comprehensive 5,040-frame (252.0s @ dt=0.05s) full-limb triangle-mesh & multi-robot collision study!
+	# Full-limb triangle-mesh and multi-robot collision study, including the complete departure.
 	var saved_age := last_session_age
 	var saved_red := last_reduced
 
@@ -3479,7 +3428,7 @@ func evaluate_motion_and_collisions() -> Dictionary:
 	var prev2_feet_y := PackedFloat32Array([0.0, 0.0])
 	var prev_yaw := INF
 	const DT := 0.05
-	var total_steps := int((295.0 + EXIT_DUR) / DT)
+	var total_steps := int((SEQUENCE_DURATION + 3.0 + EXIT_DUR) / DT)
 	for i in total_steps:
 		var t_s := -EXIT_DUR + float(i) * DT
 		if t_s < 0.0:
@@ -3501,7 +3450,7 @@ func evaluate_motion_and_collisions() -> Dictionary:
 
 		if installed_patch.visible:
 			white_patch_seen = true
-		elif white_patch_seen and t_s < 290.5:
+		elif white_patch_seen and t_s < Departure.GONE:
 			white_patch_disappeared = true
 
 		if door_open_amount > 0.92:
@@ -3534,20 +3483,20 @@ func evaluate_motion_and_collisions() -> Dictionary:
 		else:
 			if jetpack_plume.visible or jetpack_light.visible or jetpack_light.light_energy > 0.0:
 				jetpack_leak_errors += 1
-		if t_s >= 271.5 and t_s < 291.5:
+		if t_s >= Departure.LIFT and t_s < Departure.GONE:
 			exhaust_samples += 1
-			if not ship_plume_root.visible or ship_throttle < 0.6:
+			if not departure.jets[0].is_visible_in_tree() or departure.throttle < 0.6:
 				exhaust_gaps += 1
 			if prev_throttle >= 0.0:
-				max_throttle_step = maxf(max_throttle_step, absf(ship_throttle - prev_throttle))
-			prev_throttle = ship_throttle
+				max_throttle_step = maxf(max_throttle_step, absf(departure.throttle - prev_throttle))
+			prev_throttle = departure.throttle
 
 		# Check drone clearance against BOTH humanoid and ship!
 		if not inspector_drone.is_empty():
 			var d_pos: Vector3 = (inspector_drone["node"] as Node3D).position
 			if not robot_inside_station:
 				min_drone_clearance = minf(min_drone_clearance, d_pos.distance_to(p + Vector3.UP * 0.35) - 0.85)
-			if craft.visible and t_s < 282.0:
+			if craft.visible and t_s < Departure.RUN:
 				var d_local := craft.transform.affine_inverse() * d_pos
 				var near_ship := Vector3(clampf(d_local.x, -3.7, 3.7), clampf(d_local.y, -1.65, 2.95), clampf(d_local.z, -7.9, 6.9))
 				min_drone_clearance = minf(min_drone_clearance, (craft.transform * near_ship).distance_to(d_pos) - 0.65)
@@ -3703,7 +3652,7 @@ func evaluate_motion_and_collisions() -> Dictionary:
 		if not in_corridor:
 			min_platform_margin = minf(min_platform_margin, minf(13.7 - (absf(p.x) + 0.4), 17.2 - (absf(p.z) + 0.4)))
 
-	# Check final end-of-sequence persistent completion states at t = 280.0s (during hangar flight) & t = 293.0s
+	# Check the in-flight assembly, then the transition to the empty repair bay.
 	advance_to(280.0, false)
 	var join_err := craft.transform.origin.distance_to(severed.transform.origin) if severed != null else 0.0
 	var strikes_end: PackedVector4Array = scar_mat.get_shader_parameter("strikes") if scar_mat != null else PackedVector4Array()
@@ -3721,7 +3670,7 @@ func evaluate_motion_and_collisions() -> Dictionary:
 		and mounted_gun_port.visible
 		and mounted_gun_stbd.visible
 	)
-	advance_to(293.0, false)
+	advance_to(SEQUENCE_DURATION + 1.0, false)
 	var departed_cleanly := (not craft.visible) and robot_inside_station and door_closed_after
 
 	# Restore caller's exact session clock

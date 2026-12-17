@@ -42,6 +42,7 @@ var flight: FlightState
 var mode: String = "title"
 var cursor: Vector2 = Vector2(960, 540)
 var show_target_ranges := false
+var show_target_text := true
 var contacts: Array[Dictionary] = []
 var hoop_labels: Array[Vector2] = []
 var guide_center := Vector2.ZERO
@@ -76,6 +77,8 @@ var last_preview_damage_bucket: int = -1
 var preview_frames: Dictionary[String, Rect2] = {}
 var message: String = ""
 var message_until: float = 0.0
+var graphics_level: Label
+var graphics_timer := Timer.new()
 var story_caption := ""
 var story_speaker := ""
 var radio_speaker := ""
@@ -184,6 +187,22 @@ func _ready() -> void:
 	station_nav.hide()
 	station_nav.minimum_size_changed.connect(_fit_station_nav, CONNECT_DEFERRED)
 	add_child(station_nav)
+	graphics_level = _add_label(self, "", 21, Console.ICE)
+	graphics_level.name = "GraphicsLevel"
+	graphics_level.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	graphics_level.z_index = 30
+	graphics_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	graphics_level.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	graphics_level.add_theme_stylebox_override("normal", Console.well(Console.BACK, Console.LINE, 14, 6))
+	graphics_level.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	graphics_level.offset_left = 30
+	graphics_level.offset_right = 324
+	graphics_level.offset_top = -69
+	graphics_level.offset_bottom = -21
+	graphics_level.hide()
+	graphics_timer.one_shot = true
+	graphics_timer.timeout.connect(graphics_level.hide)
+	add_child(graphics_timer)
 	impact_reflection.name = "CanopyImpact"
 	impact_reflection.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	impact_reflection.show_behind_parent = true
@@ -298,6 +317,11 @@ func _build_instrument_panels() -> void:
 		panel.material = material
 		panel.antialiased = true
 		instrument_panels.add_child(panel)
+
+func show_graphics_level(level: String) -> void:
+	graphics_level.text = "GRAPHICS   /   " + level
+	graphics_level.show()
+	graphics_timer.start(2.5)
 
 func show_message(text: String) -> void:
 	message = text
@@ -1401,6 +1425,7 @@ func show_debug(god_mode: bool, zero_heat: bool = false, infinite_ammo: bool = f
 	_debug_button(actions, "Defeat current boss", "kill_boss")
 
 	var footer := _row(stack, 22)
+	_primary(_debug_button(footer, "PLAY STARTING SEQUENCE", "play_opening"))
 	_primary(_debug_button(footer, "PLAY ENDING COMPLETION SEQUENCE", "play_completion"))
 	_debug_button(footer, "CLOSE DEBUG PANEL", "close")
 
@@ -1444,7 +1469,7 @@ class MarketIcon extends CataloguePortrait:
 func _add_settings(stack: VBoxContainer) -> void:
 	var area := _inset(stack, 5, 10)
 	var switches := _row(area, 16)
-	for item in [["mute", "Mute audio"], ["shake", "Camera motion"], ["target_ranges", "Target brackets & distances"]]:
+	for item in [["mute", "Mute audio"], ["shake", "Camera motion"], ["target_ranges", "Brackets & ranges"], ["hide_target_text", "Hide target text"]]:
 		var check := CheckBox.new()
 		check.text = item[1]
 		check.add_theme_font_size_override("font_size", 17)
@@ -1808,6 +1833,8 @@ func _draw_transfer(at: Vector2, radius: float) -> void:
 	if guide_progress > 0.0:
 		_transfer_arc(at, radius + 14, start, start + span * clampf(guide_progress, 0.0, 1.0),
 			light if guide_locked else FLIGHT_AMBER, 2.9)
+	if not show_target_text:
+		return
 	var label := "HOLD %d%%" % floori(guide_progress * 100) if guide_locked else "ALIGN"
 	var extent := Vector2(_flight_width(label, 18) + 24, 32)
 	var box := flight_labels.panel(&"guide", extent, FlightLabels.around(at, extent, radius + 25))
@@ -1836,6 +1863,8 @@ func _draw_cursor_prompts(sight: Vector2) -> void:
 		if prompt.has_area():
 			_flight_backing(prompt, FLIGHT_AMBER)
 			_text(prompt.position + Vector2(14, 25), hint, 19, FLIGHT_AMBER)
+	if not show_target_text:
+		return
 	for contact in contacts:
 		if not contact.has("focused_module"):
 			continue
@@ -1934,7 +1963,8 @@ func _draw_contact_labels() -> void:
 				var tint: Color = Color("#b1c5d2") if contact.get("shielded", false) else contact.color.lightened(0.22)
 				if clear:
 					_target_bracket(point, contact, tint)
-				tracks.append({"point": point, "tint": tint, "distance": contact.distance})
+				if show_target_text:
+					tracks.append({"point": point, "tint": tint, "distance": contact.distance})
 				flight_labels.blocked.append(bounds)
 				continue
 		flight_labels.reserve(point, 12)
@@ -1943,6 +1973,8 @@ func _draw_contact_labels() -> void:
 		if flight_labels.free_at(Rect2(at - Vector2.ONE * 16, Vector2.ONE * 32)):
 			_cue_arc(at, 14.5, 0, TAU, CYAN)
 		flight_labels.reserve(at, 16)
+	if not show_target_text:
+		return
 	for urgent in [true, false]:
 		for contact in contacts:
 			if contact.get("urgent", false) != urgent or contact.get("label", "").is_empty():
@@ -2033,7 +2065,8 @@ func _draw_projection(safe: Rect2, touch: bool) -> void:
 	if not safe.has_area():
 		return
 	flight_labels.start(safe, size, touch)
-	preload("res://scripts/flight_tags.gd").reserve(get_viewport(), flight_labels.blocked, safe.position, flight_labels.scale)
+	if show_target_text:
+		preload("res://scripts/flight_tags.gd").reserve(get_viewport(), flight_labels.blocked, safe.position, flight_labels.scale)
 	draw_set_transform(safe.position, 0.0, Vector2.ONE * flight_labels.scale)
 	var center := flight_labels.project(size * 0.5)
 	var sight := flight_labels.project(cursor)
@@ -2044,9 +2077,10 @@ func _draw_projection(safe: Rect2, touch: bool) -> void:
 	var visible_guide := radius > 0 and not autopilot and flight_labels.area.grow(radius + 17).has_point(transfer)
 	if visible_guide:
 		flight_labels.reserve(transfer, radius + 17)
-	for hoop in hoop_labels:
-		var point := flight_labels.project(hoop)
-		flight_labels.blocked.append(Rect2(point - Vector2(62, 20), Vector2(124, 56)))
+	if show_target_text:
+		for hoop in hoop_labels:
+			var point := flight_labels.project(hoop)
+			flight_labels.blocked.append(Rect2(point - Vector2(62, 20), Vector2(124, 56)))
 	_draw_flight_path(center)
 	_draw_flight_readouts(touch)
 	for contact in contacts:

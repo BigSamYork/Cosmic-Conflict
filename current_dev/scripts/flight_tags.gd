@@ -5,12 +5,16 @@ extends RefCounted
 const GREEN := Color("#b3f3d4ed")
 const AMBER := Color("#ffd09ff2")
 const GROUP := &"flight_dispatch_signs"
+# Keep target lettering separate from the models, including newly spawned objectives.
+const TEXT_LAYER := 20
+const TEXT_MASK := 1 << (TEXT_LAYER - 1)
 
 class Sign extends Label3D:
 	var bounds := Rect2()
 
 static func make(text: String, tint := GREEN) -> Label3D:
 	var label := Sign.new()
+	label.layers = TEXT_MASK
 	label.add_to_group(GROUP)
 	label.text = text
 	label.font = ThemeDB.fallback_font

@@ -99,14 +99,20 @@ foreach ($release in @($PreviousVersion, $Version)) {
     foreach ($name in @('CosmicConflict.exe', 'CosmicConflict.pck', 'FLIGHT_LAB.md', 'LICENSES.txt')) {
         if (-not (Test-Path -LiteralPath (Join-Path $root "releases\$release\app\$name"))) { throw "Missing $release installer payload: $name" }
     }
-    Run-Owned $Iscc @("/DRoot=$root", "/DGameVersion=$release", '/DValidationInstall=1', (Join-Path $PSScriptRoot 'installer.iss')) "compile-$release"
+    $manualVersion = $config.manual_version
+    if ($release -eq $PreviousVersion) {
+        $manuals = @(Get-ChildItem -LiteralPath (Join-Path $root "releases\$release\app") -Filter 'Cosmic_Conflict_Player_Manual_v*.docx' -File)
+        if ($manuals.Count -ne 1 -or $manuals[0].BaseName -notmatch '^Cosmic_Conflict_Player_Manual_v(\d+\.\d+\.\d+)$') { throw "Expected one versioned manual in $release installer payload." }
+        $manualVersion = $Matches[1]
+    }
+    Run-Owned $Iscc @("/DRoot=$root", "/DGameVersion=$release", "/DManualVersion=$manualVersion", '/DValidationInstall=1', (Join-Path $PSScriptRoot 'installer.iss')) "compile-$release"
     $setup = Join-Path $root "releases\$release\validation\installer-lab\CosmicConflict-$release-Validation-Setup.exe"
     $taskArguments = if ($release -eq $Version) { @('/TASKS=desktopicon') } else { @() }
     $setupArguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$installed", '/GROUP=Cosmic Conflict Installer Validation', "/LOG=$(Join-Path $lab "install-$release.log")") + $taskArguments
     Run-Owned $setup $setupArguments "setup-$release"
     if (-not (Test-Path -LiteralPath $testKey)) { throw 'Validation installation did not register its own uninstaller.' }
     if ((Get-ItemProperty -LiteralPath $testKey).DisplayVersion -ne $release) { throw 'Registered test version does not match the installed release.' }
-    foreach ($name in @('CosmicConflict.exe', 'CosmicConflict.pck', 'FLIGHT_LAB.md', 'LICENSES.txt', "Cosmic_Conflict_Player_Manual_v$release.docx")) {
+    foreach ($name in @('CosmicConflict.exe', 'CosmicConflict.pck', 'FLIGHT_LAB.md', 'LICENSES.txt', "Cosmic_Conflict_Player_Manual_v$manualVersion.docx")) {
         if ((Get-FileHash -LiteralPath (Join-Path $installed $name)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root "releases\$release\app\$name")).Hash) {
             throw "Installed $name differs from the verified release payload."
         }

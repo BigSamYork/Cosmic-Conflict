@@ -108,6 +108,7 @@ func spawn_fixed(pose: Transform3D, amount: int) -> void:
 	hoop.add_child(Recovery.hoop(RADIUS, RIM, amount >= 500))
 	var accent := Color("#ffd08c") if amount >= 500 else Color("#cbffea")
 	symbol = Label3D.new()
+	symbol.layers = preload("res://scripts/flight_tags.gd").TEXT_MASK
 	symbol.text = "%d CR" % amount
 	symbol.font_size = 54
 	symbol.outline_size = 10

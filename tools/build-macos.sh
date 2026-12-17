@@ -26,6 +26,6 @@ cd "$stage/package"
 cat "$stage/smoke.log"
 if grep -Eq 'SCRIPT ERROR:|^ERROR:' "$stage/smoke.log"; then exit 1; fi
 cd - >/dev/null
-manual_version=$(jq -er .game_version tools/toolchain.json)
+manual_version=$(jq -er .manual_version tools/toolchain.json)
 cp Docs/FLIGHT_LAB.md Docs/LICENSES.txt "Docs/Cosmic_Conflict_Player_Manual_v${manual_version}.docx" "$stage/package/"
 ditto -c -k --sequesterRsrc "$stage/package" "$out/CosmicConflict-$VERSION-macOS-universal.zip"

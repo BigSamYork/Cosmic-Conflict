@@ -262,7 +262,12 @@ void fragment() {
             vec3 look = transpose(mat3(MODEL_MATRIX)) * -eye;
             cabin += cockpit_inset(mesh_position, normalize(look), facing, pixel);
         }
-        window = mix(hangar_glass(fixture_point, room_ray, cabin, facing), window, apron);
+        float open_sky = apron;
+        if (graphics_tier > 1.5) {
+            open_sky *= smoothstep(-0.76, 0.22, room_ray.z);
+            open_sky = max(open_sky, smoothstep(230.0, 295.0, abs(fixture_point.z)));
+        }
+        window = mix(hangar_glass(fixture_point, room_ray, cabin, facing), window, open_sky);
 #endif
         color = mix(color, window, glass);
         paint = mix(paint, cabin, glass);
@@ -357,6 +362,11 @@ void fragment() {
         color *= 1.0 - 0.62 * smoothstep(85.0, 580.0, length(VERTEX));
     }
 #endif
+    if (terminal && graphics_tier > 1.5 && abs(mesh_position.x) < 86.0 &&
+            abs(mesh_position.y - 7.0) < 35.0 && mesh_position.z > -151.0) {
+        workshop_finish(mesh_position, normalize(model_normal), finish, length(VERTEX),
+            hull_grime_tex, paint, color, polish);
+    }
     color = highlight_rolloff(max(color, vec3(0.0)));
     EMISSION = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;
     ALBEDO = paint * mix(0.72, 0.38, metal);

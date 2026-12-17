@@ -21,6 +21,7 @@ var prompt := ""
 func _ready() -> void:
 	for i in 3:
 		var flare := Label3D.new()
+		flare.layers = preload("res://scripts/flight_tags.gd").TEXT_MASK
 		flare.text = "FLARE %d" % (i + 1)
 		flare.font_size = 52
 		flare.pixel_size = 0.022

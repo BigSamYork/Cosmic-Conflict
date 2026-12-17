@@ -50,6 +50,10 @@ void fragment() {
 	vec3 tint = 0.5 + 0.5 * cos(7.7 * film.g + 3.0 * fresnel + vec3(0.0, 2.09, 4.18));
 	vec3 oil = vec3(0.006, 0.010, 0.014) + reflection * (0.19 + 0.6 * fresnel);
 	oil += (0.012 + 0.052 * fresnel) * tint * film.b * (1.0 - film.r);
+	if (station_point.y > -12.0) {
+		float crest = abs(wave) * (1.0 - smoothstep(0.5, 1.1, r));
+		oil += vec3(0.12, 0.18, 0.21) * crest + 0.035 * tint * film.b;
+	}
 	// The falling drop blocks the strip reflection just before contact.
 	if (incoming_drop.x < 1.2) {
 		vec3 center = vec3(-d.x, incoming_drop.x, -d.y);

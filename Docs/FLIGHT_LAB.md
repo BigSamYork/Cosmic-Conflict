@@ -1,4 +1,4 @@
-# Cosmic Conflict - Player Guide (v1.0.25)
+# Cosmic Conflict - Player Guide (v2.0.0)
 
 Six complete planetary loops are playable: Ignis Prime, Cryo-Vex, Vespera-9,
 Xylo-Mire, Thalassa Reach and Kharon Dunes. Completing a tour awards a campaign rank and original medal,
@@ -7,7 +7,27 @@ The 75-second training range is non-lethal. Practice freely for 55 seconds,
 then try to intercept a missile with live weapon heat. Use short bursts or
 press **V** on desktop to let the governor manage cooling.
 
-## Latest release highlights (v1.0.19 – v1.0.25)
+## Choosing a graphics level
+
+Press **G** to cycle Low → Medium → High → Low. Use **[** or **]** to step
+down or up. A bottom-left notice shows the selected level for 2.5 seconds
+without replacing a mission alert. You can also select a preset on the title,
+pause and station settings screens. Your choice is saved locally.
+
+| Preset | 3D world at 1920×1080 output | Best for |
+| --- | --- | --- |
+| Low | 1056×594 (55% per axis) | Integrated graphics. No MSAA or bloom, shorter scenery range and fewer decorative fragments. |
+| Medium (default) | 1440×810 (75%) | Sharper terrain and more distant scenery, 2× MSAA, weather, glow and curved shields. |
+| High | 1920×1080 (100%) | Full resolution, 4× MSAA, detailed reflections, hangar lighting, and blue-white and amber meteor wakes during hyperspace. |
+
+Scaling affects the 3D view, not the cockpit instruments, menus, captions or
+aiming coordinates. Look at the FPS readout in the right-hand display during
+play. On Intel Iris Xe, start on Low and try a busy city run and the hangar.
+The target is 24–30 FPS or better on average, not a cap or a guarantee for
+every frame. New effects can cause brief stalls, particularly on a first visit.
+If flight is uneven, try a smaller window or a lower output resolution.
+
+## Earlier release highlights (v1.0.19 – v1.0.25)
 
 - **Fleet, Environment & Effects Visual Realism Rework (`v1.0.25`):** Completed 658 visual realism improvements across `202` 3D `.glb` models, `47` textures, and `116` shaders & includes ([`ART_REVIEW.md`](ART_REVIEW.md), [`art-review/sources.md`](art-review/sources.md), [`art-review/authoring.md`](art-review/authoring.md)): integrated load-bearing wing roots, drive saddles, cockpit interiors/glazing, and seated landing gear across all hulls; projected directional terrain and foliage shadows across all six surface sectors; joined the **Glacier Mauler**'s moving coat, articulated paws, and seated muzzle; rebuilt flight trails, impact lighting, damage, creature effects, and legible high-contrast warning/instrument labels; aligned Astra Hangar cranes, clear cable hoist slots, scissor lifts, and service androids; and rounded sealed campaign hull-damage totals to six decimal places so fractional debriefs round-trip cleanly across retirement and repeat tours.
 
@@ -22,7 +42,7 @@ press **V** on desktop to let the governor manage cooling.
 
 - **Exterior-matched weathered cockpits & shrouded weapons:** All five ships feature canopies matched to their exterior 3D hulls (circular/elliptical arches on Rook Scout, Aegis Titan, and Nova Bastion; frameless clear bubble canopies on Vector Hawk and Rescue Skiff), weathered with GIMP 3.2.8 soot, hydraulic oil streaks, and scuffed bare-metal bevels while keeping all six live displays crisp. Primary weapons mount inside high-tech shrouded emitter cowlings with no exposed gun barrels in the cockpit view.
 - **Progressive canopy damage, cabin smoke & cabin fire:** As hull integrity drops, dual-ply laminated glass chips, bullseye craters, spiderweb fractures, and 3D frame dents spread across the outer canopy, followed by rising volumetric console smoke (< 80% hull), electrical sparks, and turbulent cabin flames (< 40% hull).
-- **Expanded 404 m Astra Hangar & active repair slips:** Glide through a 384 m outer docking ring into a 404 m × 168 m × 68 m point-lit hangar concourse lined on both sides of the approach by 10 battle-damaged ships on hydraulic repair jacks, severed wings on dollies, 6 animated cargo gantries, and active blue-white arc-welding sparks.
+- **Astra Hangar on High:** Look for cool port lights and warm starboard lights, moving shadows, crane and gallery reflections on the canopies, and reflections in the wet deck plates. Seven damaged ships leak oil onto the repair decks. The damaged player ship also drips until repaired. Work lamps track each robot's weld point. Watch the repaired escort's bow and stern thrusters fire in opposing pairs as it turns, then swap sides to brake. Low and Medium keep the simpler hangar lighting.
 - **Lived-in fleet exteriors:** Both your ships (including cockpit foredecks) and all enemy fighters, gunships, and capital ships carry GIMP 3.2.8 hull grime, oil streaks, chipped armor edges, and scorched blaster craters.
 - **The Second Manifest, playtest & route refinements:** Recast all 48 boss radio transmissions with sentence-synced captions and optional cockpit scares ([details](HORROR_PASS.md)); curved belt collision forecasting; three optional 100 CR belt hoops (+600-point sweep bonus); 15-shield core/pod salvage recovery; 50 CR unusable-supply salvage; 200 CR first-rescue minimum; and timed **B** barrel-roll escapes from Xylo canopy parasites.
 
@@ -42,7 +62,11 @@ During a ground sortie, a sound and an amber contact mark warn where a local haz
 Selecting a sector locks its lighting for the sortie. Seconds 00–14 of the current
 minute give twilight, 15–29 morning, 30–44 daylight, and 45–59 midnight.
 Vale and Lark comment on arrival. Astra Market sells a forward headlight for 200
-credits. Enable **Target brackets and distances** in settings for range overlays.
+credits. Enable **Brackets & ranges** in Settings for range overlays. Check
+**Hide target text** to remove projected names, ranges, module prompts, salvage,
+hoop and objective lettering without losing the brackets, incoming bearings,
+transfer progress arcs, radio captions or radar. These switches are saved
+independently of the graphics detail level.
 Completed sectors carry a checkmark on the current tour’s map.
 
 In Astra Market, **On Board** shows the current hull's fittings and ammunition.
@@ -159,7 +183,7 @@ Operation / Market** to resume a checkpoint. Starting a new operation asks befor
 replacing an existing save.
 
 For a topic-based, player-only guide, see the
-[illustrated Word user manual](Cosmic_Conflict_Player_Manual_v1.0.0.docx).
+[illustrated Word user manual](Cosmic_Conflict_Player_Manual_v2.0.0.docx).
 See “Read the cockpit at a glance” for the countdown and “Choose the safe or
 hazard route” for the steering diagram. The original v0.18.0 edition remains
 available separately for players on that release.
@@ -745,9 +769,8 @@ Developer assistance remains marked for the entire operation, including later to
   and rotation speeds. Nearby rocks range from about 3 to 37 degrees per second,
   while distant rocks tumble more slowly. Crater lines rotate with their solid
   surfaces; pause freezes both, and tumbling continues during belt exit.
-- **Detail-first graphics target:** 1080p at 30-45 FPS, with 30 FPS as the minimum
-  and about 45 preferred. Richer geometry and field density take priority over
-  reaching 60 FPS. This is a quality target, not a new frame-rate cap.
+- **Graphics target:** See [Choosing a graphics level](#choosing-a-graphics-level)
+  for current output scaling and the integrated-graphics target.
 
 ## Asteroid mining from v0.6.0
 
@@ -872,7 +895,7 @@ Developer assistance remains marked for the entire operation, including later to
 - 0: restore balanced reactor power.
 - Shift: emergency side-dash and temporary projectile deflection.
 - C: deploy an equipped chaff/flare charge against nearby incoming missiles.
-- G / [ / ]: cycle Graphics detail (**Low**, **Medium**, **High**) or step Graphics detail down/up (also selectable on the Title and Pause screens).
+- G / [ / ]: cycle graphics detail or step down/up. The new preset appears at the bottom left.
 - 1/2/3/4 (in docked **Hangar** view): switch observation cameras (**Overview**, **Crane Load Cam** riding directly on the moving crane load, **Flight Traffic**, **My Ship**); drag the mouse or use **WASD** / Arrow keys to pan around the hangar.
 
 During station departure, hyperspace, descent, ascent, wreckage clearance, and docking, the flight computer controls
@@ -881,13 +904,12 @@ automatic sequences. During asteroid combat, the mouse remains fully active.
 Evasion can only be initiated during combat/training, not during autopilot
 transit. An already-active maneuver finishes smoothly across a phase transition.
 
-The briefing and pause menus offer three flight-response settings, reduced effects,
-audio mute and camera motion. Reduced effects dampen the roll animation and
+The briefing and pause menus offer three flight-response settings, graphics presets,
+target text controls, audio mute and camera motion. Low dampens the roll animation and
 interior light flashes. Turning off camera motion also dampens the roll and removes impact shake.
 Settings persist locally. Losing focus pauses the
 game; it does not resume automatically.
 
-Reduced glow retains the additional geometry and extended view distance.
 Aim for pink ground turrets before reaching them, and change direction after a
 missile is launched rather than maintaining a straight intercept course.
 
@@ -1008,7 +1030,14 @@ same checkpoint. The separate `%APPDATA%\Cosmos Conflict\hall_of_fame.json`
 contains completed-tour records. Malformed saves or record-write failures are
 reported explicitly; a failed recording cannot discard the completed campaign.
 
-Backtick opens credits, ship/equipment, refill, invincibility, sector-test and phase-jump
+Backtick opens Developer testing. **Play Starting Sequence** plays the same
+*Two Knocks Home* prologue as startup. **Esc**, **Enter**, **Space** or **Skip**
+ends it. Completion and skipping both return to the title, not the interrupted
+flight. Save first to keep progress since the last checkpoint. Replay alone
+does not mark a campaign assisted. Use **Play Ending Completion Sequence**
+for *Dawn Over Astra* instead.
+
+The panel also offers credits, ship/equipment, refill, invincibility, sector-test and phase-jump
 tools. Changes mark the operation as developer-assisted. Opening testing tools
 from training/title uses a separate `debug_campaign.json`; normal progress is
 not replaced. Non-warp actions preserve phase time, and closing the testing
@@ -1037,9 +1066,7 @@ An installed desktop shortcut is removed with the application.
 Vulkan is the default graphics renderer. If an older PC cannot start it, use
 the **Cosmic Conflict (OpenGL Compatibility)** Start-menu shortcut. It uses
 the same saves, artwork, and gameplay; frame-time performance may differ.
-In v0.18.0, the verified 1080p Cryo-field runs with music meet the 33.33ms
-99th-percentile frame-time target on the test machine with Vulkan and with
-OpenGL using Reduced glow. Prefer the default Vulkan shortcut when supported.
+Prefer the default Vulkan shortcut when supported.
 Performance depends on the machine and settings; isolated longer frames remain
 possible, and clean-machine/every-hardware compatibility is not certified.
 From a portable export, use:
@@ -1368,7 +1395,7 @@ This accelerated functional test is not performance evidence. The focused/native
 screen test is `--script res://tests/test_campaign_completion.gd`; native runs can
 use `-- --capture-dir=C:\existing\folder` to retain the new screens.
 `-- --ground-benchmark` measures the full ninety-second safe ground course,
-including the roadside eruptions, at normal speed and actual 1080p resolution.
+including the roadside eruptions, at normal speed and 1080p output.
 Add `--validation-sector=ignis`, `--validation-sector=cryo` or
 `--validation-sector=vespera`, `--validation-sector=xylo`,
 `--validation-sector=thalassa` or `--validation-sector=kharon` to choose a test
@@ -1406,7 +1433,7 @@ normal defeat.
 approach and the first five active seconds in the same asteroid field.
 `-- --belt-benchmark` measures the complete 60-second asteroid stage and its
 continuous climb/approach/docking at normal
-speed and requires collision-free nominal flight, actual 1920x1080 rendering,
+speed and requires collision-free nominal flight, 1920×1080 output,
 and p99 frame time at or below 33.33 ms (the 30 FPS minimum). It does not capture screenshots during
 measurement, avoiding image-readback stalls.
 `-- --mining-test` fires at real mineral/volatile rocks, collects a core with the
@@ -1418,13 +1445,14 @@ a separate disposable test checkpoint.
 Add `--capture-dir=C:\an\existing\directory` for screenshots. These runs exit
 automatically, mute their audio, and do not save changed preferences. Benchmark
 windows do not capture/warp the pointer, accept physical gameplay input or take
-keyboard focus. Their rendering viewport is fixed at 1920x1080 independently
-of the presentation window size, preserving the actual-resolution measurement.
+keyboard focus. Output is fixed at 1920×1080 independently of presentation
+window size. `VALIDATION_PROFILE` reports the preset and 3D scale. The
+benchmark's 33.33 ms p99 requirement is stricter than a 24–30 FPS average.
 Benchmark output includes frame-time mean, p95, p99, maximum, and gameplay counters.
 Do not interpret a headless run as a GPU performance measurement.
 
-Automation uses normal glow and balanced response unless `--reduced-effects` is
-provided. For the native distant-detail and depth-occlusion check:
+Automation uses Medium and balanced response. Add `--reduced-effects` for Low.
+For the native distant-detail and depth-occlusion check:
 
 ```powershell
 & '.\.tools\godot\Godot_v4.7.2-stable_win64_console.exe' --path '.\current_dev' --script 'res://tests/test_detail_render.gd'

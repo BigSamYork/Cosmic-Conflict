@@ -44,6 +44,13 @@ static func remember_model(key: String, model: Node3D) -> Node3D:
 	model_cache[key] = surfaces
 	return model
 
+# Scale only the world pass. The cockpit, sights and menus retain the output resolution.
+static func configure_viewport(vp: Viewport, quality: int) -> void:
+	vp.scaling_3d_scale = [0.55, 0.75, 1.0][quality]
+	vp.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else (Viewport.MSAA_4X if quality == 2 else Viewport.MSAA_2X)
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality == 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+
 static func set_graphics_quality(level: int) -> void:
 	graphics_quality = clampi(level, 0, 2)
 	ensure_material()

@@ -153,18 +153,34 @@ func _run() -> void:
 	game.store = CampaignStore.new(save_path)
 	game._change_setting("graphics_quality", 1)
 	check(int(game.settings["graphics_quality"]) == 1 and not bool(game.settings["reduced_effects"]), "Medium graphics quality is active by default")
+	var hide_text := _find_button_by_text(game.hud, "Hide target text")
+	check(hide_text != null and not hide_text.button_pressed, "Target lettering is on by default")
+	if hide_text != null:
+		hide_text.button_pressed = true
+		var sign := preload("res://scripts/flight_tags.gd").make("TEST")
+		check(not game.hud.show_target_text and (game.camera.cull_mask & sign.layers) == 0, "New world signs and HUD lettering share the text switch")
+		hide_text.button_pressed = false
+		check(game.hud.show_target_text and (game.camera.cull_mask & sign.layers) != 0, "Restoring text brings existing signs back")
+		sign.free()
 
 	# Test keyboard shortcuts [ ] and G
 	_press_key(game, KEY_BRACKETRIGHT)
 	for i in range(20):
 		game.combat_lights.flash(Vector3(float(i), 0.0, -20.0), Color.CYAN, 18.0, 1.0, 2.0)
 	check(int(game.settings["graphics_quality"]) == 2 and VectorArt.graphics_quality == 2, "']' steps graphics quality up from Medium to High")
+	var high_scale: float = game.get_viewport().scaling_3d_scale
+	check(is_equal_approx(high_scale, 1.0), "High restores native world resolution")
 	var expected_fxaa: bool = RenderingServer.get_current_rendering_method() != "gl_compatibility"
 	check(game.get_viewport().msaa_3d == Viewport.MSAA_4X and (not expected_fxaa or game.get_viewport().screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA), "High enables 4x MSAA (+ FXAA when supported by renderer)")
 	check(game.high_sun_light.visible and game.high_rim_light.visible and game.combat_lights.lamps.size() == CombatLighting.HIGH_LIMIT, "High activates directional specular/rim lights and up to 16 dynamic combat point lights")
 	game.combat_lights.clear()
 
+	game.hud.show_message("MISSION NOTICE")
 	_press_key(game, KEY_G)
+	var low_scale: float = game.get_viewport().scaling_3d_scale
+	var badge: Label = game.hud.graphics_level
+	check(badge.visible and badge.text.ends_with("LOW") and badge.position.y > game.hud.size.y * 0.9 and game.hud.message == "MISSION NOTICE",
+		"G shows the current preset at the bottom without replacing mission notices")
 	game.combat_lights.flash(Vector3.ZERO, Color.CYAN, 18.0, 1.0, 2.0)
 	var any_lit_low := false
 	for lamp in game.combat_lights.lamps:
@@ -181,12 +197,17 @@ func _run() -> void:
 		if lamp.visible:
 			lit_med += 1
 	check(int(game.settings["graphics_quality"]) == 1 and game.get_viewport().msaa_3d == Viewport.MSAA_2X and lit_med == CombatLighting.LIMIT, "']' steps Low -> Medium (2x MSAA, 5 active combat lights)")
+	var medium_scale: float = game.get_viewport().scaling_3d_scale
+	check(low_scale < medium_scale and medium_scale < high_scale and badge.text.ends_with("MEDIUM"),
+		"World detail steps up on Medium and the active graphics notice updates")
 	game.combat_lights.clear()
 
 	_press_key(game, KEY_BRACKETLEFT)
 	check(int(game.settings["graphics_quality"]) == 0, "'[' steps Medium -> Low")
 	_press_key(game, KEY_G)
 	check(int(game.settings["graphics_quality"]) == 1, "'G' cycles Low -> Medium")
+	game.hud.graphics_timer.timeout.emit()
+	check(not badge.visible, "The graphics notice clears without another keypress")
 
 	# 3. Verify curved forward-third shields on Medium & High vs flat plate on Low
 	game.campaign = CampaignState.new()
@@ -459,6 +480,12 @@ func _run() -> void:
 		game._process(0.2)
 	check(game.campaign.hull > hull_start + 20.0 and is_equal_approx(game.campaign.hull, game.campaign.hull_capacity()),
 		"Landing with damaged hull dispatches berth robots that weld and increase hull %% back to 100%% (%.1f -> %.1f)" % [hull_start, game.campaign.hull])
+	game.campaign.hull = game.campaign.hull_capacity() - 0.1
+	game._show_market()
+	for _tick in range(10):
+		game._process(0.2)
+	check(game.campaign.hull == game.campaign.hull_capacity() and not st.is_berth_repair_welding(),
+		"Repair crew finishes fractional damage below the visible scar threshold")
 
 	# Reset quality to default Medium before exit
 	game._change_setting("graphics_quality", 1)
