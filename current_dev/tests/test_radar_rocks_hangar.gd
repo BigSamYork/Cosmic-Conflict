@@ -71,6 +71,15 @@ func verify_cranes(station: StationHangar) -> void:
 				rolling = rolling and not tread.is_empty() and not track.is_empty()
 				rolling = rolling and (trolley.position + tread.position).distance_to(track.position) < 0.003
 	check(fitted, "Three bridge assemblies have four seated rope guides and pickup points")
+	# Crane 1 (the repair crane) reeves its four falls through a permanent bottom block.
+	var block := FleetArt.mesh_for("hangar_crane_block", "ground").generate_triangle_mesh()
+	var reeved: bool = (station.bridge_cranes[1]["hook"] as Node3D).has_node("CraneBottomBlock")
+	for a: float in [-1, 1]:
+		for b: float in [-1, 1]:
+			var fall := Vector3(a * 1.15, CraneResupply.ROPE_PICKUP, b * 0.45)
+			reeved = reeved and not block.intersect_segment(fall + Vector3.UP * 0.06, fall + Vector3.DOWN * 0.06).is_empty()
+			reeved = reeved and block.intersect_segment(fall + Vector3.UP * 0.07, fall + Vector3.UP * 1.2).is_empty()
+	check(reeved, "Crane 1's hoist falls run plumb and unobstructed into the grooves of its bottom-block sheaves")
 	check(rolling, "End trucks and carriage treads meet the modeled running surfaces")
 	# Sweep the entire cable slot, including both edges of each wire.
 	for x in range(-272, 273):
@@ -296,6 +305,8 @@ func verify_equipment(station: StationHangar) -> void:
 			"Humanoid android draws both the wrench and plasma welder from its tool belt and holsters them after work")
 		check(int(study["jetpack_on_samples"]) >= 50 and int(study["jetpack_leak_errors"]) == 0,
 			"Humanoid jetpack Mach-diamond exhaust glows strictly during jetpack flight and stays off otherwise")
+		check(int(study["exhaust_samples"]) >= 390 and int(study["exhaust_gaps"]) == 0 and float(study["max_throttle_step"]) < 0.06,
+			"Repaired ship's engine exhaust stays lit with a smooth throttle the whole way out of the hangar")
 		check(float(study["min_obstacle_clearance"]) > 0.05 and float(study["min_platform_margin"]) > 2.0,
 			"Collision study proves humanoid android never walks or flies through scaffold posts, scissor lift, rack, or platform edges")
 		check(int(study["hull_limb_collisions"]) == 0 and float(study["min_welding_bot_clearance"]) > 1.5 and float(study["min_drone_clearance"]) > 1.4 and int(study["door_clip_errors"]) == 0,
@@ -315,6 +326,12 @@ func verify_equipment(station: StationHangar) -> void:
 		print("HUMANOID_CARRY: min_part_head_gap=%.3fm arm_peak_at=%s shin_min_at=%s" % [float(study["min_part_head_gap"]), str(study["max_arm_joint_at"]), str(study["min_shin_at"])])
 		check(float(study["min_part_head_gap"]) > 0.24,
 			"Carried panels, radar and guns are held out at arm's length, clear of the android's head")
+		print("HUMANOID_RCS: samples=%d leaks=%d wrong_side=%d pod_part_gap=%.3fm pod_arm_head_gap=%.3fm" % [
+			study["rcs_samples"], study["rcs_leaks"], study["rcs_wrong_side"], study["min_pod_part_gap"], study["min_pod_arm_gap"]])
+		check(int(study["rcs_samples"]) >= 40 and int(study["rcs_leaks"]) == 0 and int(study["rcs_wrong_side"]) == 0,
+			"Shoulder RCS jets fire on the turning side only while the android flies, and stay dark otherwise")
+		check(float(study["min_pod_part_gap"]) > 0.02 and float(study["min_pod_arm_gap"]) > 0.0,
+			"Shoulder RCS pods clear the carried parts, the head and both upper arms throughout the repair")
 		var rs := station.humanoid_crew.evaluate_resupply()
 		print("HUMANOID_RESUPPLY: duration=%.1fs cycle=%.1fs reach_viol=%d zone_viol=%d load_hits=%d roll_hits=%d restock_err=%.4fm hook_speed=%.2fm/s first=%s" % [
 			station.humanoid_crew.resupply.duration, station.humanoid_crew.cycle_length(), rs["reach_violations"], rs["zone_violations"],
@@ -326,6 +343,12 @@ func verify_equipment(station: StationHangar) -> void:
 			"Crate parts, hull halves and bundles clear the crate, lid, parked turbine, pad fixtures and each other; the dolly roll-out is clear")
 		check(float(rs["restock_error"]) < 0.001,
 			"After the crane resupply every part and both hull halves sit exactly in their start-of-shift positions")
+		print("CRANE_RIG: rig_hits=%d hidden=%d sling_speed=%.2fm/s telescope=%.2fm/s max_spread=%.2fm first=%s" % [
+			rs["rig_hits"], rs["rig_hidden"], rs["max_sling_speed"], rs["max_telescope_speed"], rs["max_extension"], rs["first_rig_hit"]])
+		check(int(rs["rig_hits"]) == 0 and int(rs["rig_hidden"]) == 0,
+			"Crane 1's bottom block, swivel hook, spreader gantry and hanging turbine never collide and never pop in or out")
+		check(float(rs["max_sling_speed"]) < 3.0 and float(rs["max_telescope_speed"]) < 1.5 and float(rs["max_extension"]) > 4.0,
+			"Spreader arms telescope smoothly out to each load and the slings pay out and reel in without jumps")
 		var hc2 := station.humanoid_crew
 		var exit_start := HumanoidCrew.SEQUENCE_DURATION + hc2.interlude_length()
 		hc2.advance_to(exit_start + 0.5, false)

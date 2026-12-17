@@ -1,13 +1,19 @@
 class_name SupplyCrate
 extends Node3D
 
-## Large steel-framed timber shipping crate with a hydraulic lid hinged on its outboard long edge.
-## Origin: centre of the base footprint at deck level. +X is the hinge (outboard) side.
+## Large steel-framed timber shipping crate with a roll-away steel tambour cover that winds onto a drum
+## housing along its outboard long edge. Origin: centre of the base footprint at deck level. +X is outboard.
 
 const SIZE := Vector3(13.2, 5.4, 17.6)
 const FLOOR_Y := 0.35
 const WALL := 0.12
-const LID_OPEN_ANGLE := 1.74  # ~100 deg: swings just past vertical, clear of the hook envelope
+const SLAT_W := 0.30         # tambour slat pitch
+const SLAT_T := 0.045
+const SLATS := 46            # 44 span the opening, the rest stay wound on the drum
+const TAPE_Y := SIZE.y + 0.10  # slat centre height, riding on the guide channels
+const DRUM_R := 0.42
+const HOUSING_R := 0.55
+const DRUM_X := SIZE.x * 0.5 + 0.45  # drum axis, outboard of the +X wall
 
 const WOOD_ALBEDO := preload("res://assets/textures/supply_crate_wood_albedo.png")
 const WOOD_NORMAL := preload("res://assets/textures/supply_crate_wood_normal.png")
@@ -19,8 +25,8 @@ const STENCIL := preload("res://assets/textures/supply_crate_stencil.png")
 
 var wood_mat: StandardMaterial3D
 var steel_mat: ORMMaterial3D
-var lid_pivot: Node3D
-var rams: Array[Dictionary] = []
+var cover: Node3D
+var slats: Array[MeshInstance3D] = []
 var lid_open_amount := 0.0
 
 static func _wood_material() -> StandardMaterial3D:
@@ -127,78 +133,122 @@ func build() -> void:
 		_decal(Vector3(sx * (hx + 0.10), FLOOR_Y + wall_h * 0.52, -1.2), Vector3(sx, 0.0, 0.0), 8.4, 4.2)
 	for sz: float in [-1.0, 1.0]:
 		_decal(Vector3(0.0, FLOOR_Y + wall_h * 0.52, sz * (hz + 0.10)), Vector3(0.0, 0.0, sz), 6.6, 3.3)
-	# Lid: planked deck in a steel frame, hinged along the outboard (+X) top edge.
-	lid_pivot = Node3D.new()
-	lid_pivot.name = "LidHinge"
-	lid_pivot.position = Vector3(hx, SIZE.y, 0.0)
-	add_child(lid_pivot)
-	var lid := Node3D.new()
-	lid.name = "Lid"
-	lid_pivot.add_child(lid)
-	_box(lid, Vector3(-hx, 0.10, 0.0), Vector3(SIZE.x, 0.14, SIZE.z), wood_mat, "LidDeck")
+	# Roll-away cover: a tambour of ribbed steel slats running in channels on the end rims, wound onto a
+	# motorised drum in a housing along the outboard (+X) top edge.
+	cover = Node3D.new()
+	cover.name = "RollCover"
+	add_child(cover)
+	var slat_len := SIZE.z - 0.26
+	var slat_tool := SurfaceTool.new()
+	slat_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var plate := BoxMesh.new()
+	plate.size = Vector3(SLAT_W - 0.012, SLAT_T, slat_len)
+	slat_tool.append_from(plate, 0, Transform3D.IDENTITY)
+	var rib := BoxMesh.new()
+	rib.size = Vector3(0.07, 0.035, slat_len - 0.4)
+	slat_tool.append_from(rib, 0, Transform3D(Basis.IDENTITY, Vector3(0.0, SLAT_T * 0.5 + 0.0175, 0.0)))
+	var slat_mesh := slat_tool.commit()
+	var lead_mesh := BoxMesh.new()
+	lead_mesh.size = Vector3(SLAT_W, 0.12, slat_len + 0.1)
+	for i in SLATS:
+		var slat := MeshInstance3D.new()
+		slat.name = "Slat_%d" % i
+		slat.mesh = lead_mesh if i == 0 else slat_mesh
+		slat.material_override = steel_mat
+		cover.add_child(slat)
+		slats.append(slat)
+	var safety := StandardMaterial3D.new()
+	safety.albedo_color = Color("#d9a23a")
+	safety.roughness = 0.55
+	safety.metallic = 0.35
+	# Galvanised slats: the crate steel's normal map for wear, on a cool zinc-grey metal.
+	var zinc := StandardMaterial3D.new()
+	zinc.albedo_color = Color("#9aa3a9")
+	zinc.metallic = 0.82
+	zinc.roughness = 0.42
+	zinc.normal_enabled = true
+	zinc.normal_texture = STEEL_NORMAL
+	zinc.normal_scale = 0.6
+	zinc.uv1_triplanar = true
+	zinc.uv1_triplanar_sharpness = 4.0
+	zinc.uv1_scale = Vector3.ONE * 0.5
+	zinc.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	for slat in slats:
+		slat.material_override = zinc
+	# Pull bar across the leading slat.
+	var bar := _box(slats[0], Vector3(0.0, 0.09, 0.0), Vector3(0.10, 0.06, slat_len - 1.2), safety)
+	bar.name = "PullBar"
+	# Guide channels on both end rims, running out to the drum housing.
+	var run := DRUM_X - (-hx)
 	for sz: float in [-1.0, 1.0]:
-		_box(lid, Vector3(-hx, 0.20, sz * (hz - 0.08)), Vector3(SIZE.x, 0.16, 0.18), steel_mat)
-	for lx: float in [-SIZE.x + 0.08, -0.08]:
-		_box(lid, Vector3(lx, 0.20, 0.0), Vector3(0.18, 0.16, SIZE.z), steel_mat)
-	for k in range(1, 5):
-		_box(lid, Vector3(-hx, 0.21, -hz + SIZE.z * float(k) / 5.0), Vector3(SIZE.x - 0.2, 0.12, 0.22), steel_mat)
-	_decal(Vector3(-hx, 0.29, 0.0), Vector3.UP, 9.0, 4.5)
-	# Piano hinge and two hydraulic rams (cylinder on the wall, rod on the lid).
-	var hinge := MeshInstance3D.new()
-	var hc := CylinderMesh.new()
-	hc.top_radius = 0.09
-	hc.bottom_radius = 0.09
-	hc.height = SIZE.z - 0.6
-	hinge.mesh = hc
-	hinge.material_override = steel_mat
-	hinge.basis = Basis(Vector3.RIGHT, PI * 0.5)
-	lid_pivot.add_child(hinge)
-	# Two hydraulic rams outside the end walls lift the lid by side brackets on its edge frame.
+		var cz := sz * (hz - 0.08)
+		_box(self, Vector3(-hx + run * 0.5, SIZE.y + 0.03, cz), Vector3(run, 0.08, 0.26), steel_mat)
+		_box(self, Vector3(-hx + run * 0.5, TAPE_Y + 0.09, cz + sz * 0.06), Vector3(run, 0.04, 0.14), steel_mat)
+	# Drum housing (solid shell: the wound slats stay inside it), end caps, brackets and drive motor.
+	var housing := MeshInstance3D.new()
+	housing.name = "CoverDrumHousing"
+	var hm := CylinderMesh.new()
+	hm.top_radius = HOUSING_R
+	hm.bottom_radius = HOUSING_R
+	hm.height = SIZE.z + 0.1
+	hm.radial_segments = 32
+	housing.mesh = hm
+	housing.material_override = zinc
+	housing.basis = Basis(Vector3.RIGHT, PI * 0.5)
+	housing.position = drum_center()
+	add_child(housing)
+	# Entry slot: upper and lower lips the slats (and the leading pull bar) pass between.
+	for lip_y: float in [TAPE_Y + 0.15, TAPE_Y - 0.09]:
+		_box(self, Vector3(drum_center().x - HOUSING_R * 0.62, lip_y, 0.0), Vector3(0.10, 0.05, SIZE.z - 0.1), steel_mat).name = "CoverSlotLip"
 	for sz: float in [-1.0, 1.0]:
-		var rz := sz * (hz + 0.28)
-		_box(lid, Vector3(-3.2, 0.12, rz - sz * 0.12), Vector3(0.36, 0.30, 0.30), steel_mat)
-		var cyl := MeshInstance3D.new()
+		var cap := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.12
-		cm.bottom_radius = 0.12
-		cm.height = 1.0
-		cyl.mesh = cm
-		cyl.material_override = steel_mat
-		add_child(cyl)
-		var rod := MeshInstance3D.new()
-		var rm := CylinderMesh.new()
-		rm.top_radius = 0.06
-		rm.bottom_radius = 0.06
-		rm.height = 1.0
-		rod.mesh = rm
-		var chrome := StandardMaterial3D.new()
-		chrome.albedo_color = Color("#d6dadd")
-		chrome.metallic = 1.0
-		chrome.roughness = 0.18
-		rod.material_override = chrome
-		add_child(rod)
-		_box(self, Vector3(hx - 1.2, 1.4, rz - sz * 0.1), Vector3(0.42, 0.5, 0.22), steel_mat)
-		rams.append({"cyl": cyl, "rod": rod, "base": Vector3(hx - 1.2, 1.4, rz), "lid_pt": Vector3(-3.2, 0.18, rz)})
+		cm.top_radius = HOUSING_R + 0.06
+		cm.bottom_radius = HOUSING_R + 0.06
+		cm.height = 0.12
+		cm.radial_segments = 32
+		cap.mesh = cm
+		cap.material_override = safety
+		cap.basis = Basis(Vector3.RIGHT, PI * 0.5)
+		cap.position = drum_center() + Vector3(0.0, 0.0, sz * (hz + 0.08))
+		add_child(cap)
+		_box(self, Vector3(hx + 0.12, SIZE.y - 0.25, sz * (hz - 0.35)), Vector3(0.42, 0.6, 0.3), steel_mat)
+	_box(self, drum_center() + Vector3(0.18, -0.1, hz + 0.42), Vector3(0.5, 0.5, 0.6), safety).name = "CoverDriveMotor"
+	_box(self, drum_center() + Vector3(0.0, 0.0, hz + 0.2), Vector3(0.28, 0.28, 0.3), steel_mat)
 	set_lid_open(0.0)
+
+## Drum axis centre (crate-local); the slat tape runs flat at TAPE_Y and winds on at the drum's underside.
+static func drum_center() -> Vector3:
+	return Vector3(DRUM_X, TAPE_Y + DRUM_R, 0.0)
+
+## Crate-local x of the cover's leading edge for an open amount (0 closed, 1 fully wound in).
+static func cover_edge_x(amount: float) -> float:
+	return -SIZE.x * 0.5 + 0.04 + (DRUM_X + 0.36 - (-SIZE.x * 0.5 + 0.04)) * smoothstep(0.0, 1.0, clampf(amount, 0.0, 1.0))
+
+## Crate-local boxes the cover occupies (unwound slats + drum housing), for clearance studies.
+static func cover_boxes(amount: float) -> Array[AABB]:
+	var hz := SIZE.z * 0.5
+	var out: Array[AABB] = []
+	var edge := cover_edge_x(amount)
+	var housing_in := drum_center().x - HOUSING_R
+	if edge < housing_in:
+		out.append(AABB(Vector3(edge, SIZE.y - 0.02, -hz), Vector3(housing_in - edge, TAPE_Y + 0.12 - SIZE.y, SIZE.z)))
+	out.append(AABB(drum_center() - Vector3(HOUSING_R, HOUSING_R, hz + 0.15), Vector3(HOUSING_R * 2.0, HOUSING_R * 2.0, SIZE.z + 0.3)))
+	return out
 
 func set_lid_open(amount: float) -> void:
 	lid_open_amount = clampf(amount, 0.0, 1.0)
-	lid_pivot.rotation = Vector3(0.0, 0.0, -LID_OPEN_ANGLE * smoothstep(0.0, 1.0, lid_open_amount))
-	for r in rams:
-		var base: Vector3 = r["base"]
-		var tip: Vector3 = lid_pivot.transform * (r["lid_pt"] as Vector3)
-		var axis := tip - base
-		var length := axis.length()
-		var up := axis / length
-		var side := up.cross(Vector3.BACK)
-		if side.length_squared() < 1e-6:
-			side = Vector3.RIGHT
-		side = side.normalized()
-		var fwd := side.cross(up).normalized()
-		var cyl_len := minf(length, 2.1)
-		(r["cyl"] as Node3D).transform = Transform3D(Basis(side, up * cyl_len, fwd), base + up * cyl_len * 0.5)
-		(r["rod"] as Node3D).transform = Transform3D(Basis(side, up * length, fwd), base + up * length * 0.5)
-
+	var flat_end := DRUM_X
+	var q0 := cover_edge_x(lid_open_amount) + SLAT_W * 0.5
+	for i in slats.size():
+		# Tape coordinate: slat i trails the leading slat by i widths toward the drum.
+		var x := q0 + float(i) * SLAT_W
+		if x <= flat_end:
+			slats[i].transform = Transform3D(Basis.IDENTITY, Vector3(x, TAPE_Y, 0.0))
+		else:
+			var theta := -PI * 0.5 + (x - flat_end) / DRUM_R
+			var p := drum_center() + Vector3(cos(theta), sin(theta), 0.0) * DRUM_R
+			slats[i].transform = Transform3D(Basis(Vector3.BACK, theta + PI * 0.5), p)
 ## Timber dunnage block (crate-local centre/size) supporting packed parts.
 func add_dunnage(center: Vector3, size: Vector3) -> MeshInstance3D:
 	return _box(self, center, size, wood_mat, "Dunnage")

@@ -22,6 +22,12 @@ const CHEST_CLEARANCE := 0.30  # chest-centre to carried-part surface
 const LOC2_GRAB_T := 55.935
 const PATCH3_WELD_T0 := 113.8
 const PATCH3_DECK_STANCE := Vector2(-0.18, -2.62)
+const SPOOL_T0 := 270.2        # departure engines spool up as the airlock door finishes closing
+const LIFT_THROTTLE := 0.62    # minimum throttle that keeps the plume clearly lit on lift-off
+const RCS_POD := Vector3(0.20, 0.435, 0.19)    # torso-space shoulder pod centre (right side; mirrored left)
+const RCS_NOZZLE := Vector3(0.088, 0.015, 0.0) # pod-space nozzle exit (outboard, tilted up RCS_TILT)
+const RCS_TILT := 0.349
+const RCS_RATE := Vector2(0.30, 1.10)          # yaw rate (rad/s) at which the jets start / reach full thrust
 
 var slip: Node3D
 var craft: Node3D
@@ -133,6 +139,10 @@ var weld_sparks: MultiMeshInstance3D
 var weld_light: OmniLight3D
 var jetpack_plume: Node3D
 var jetpack_light: OmniLight3D
+var rcs_pods: Array[Node3D] = []    # [left, right] shoulder reaction-control pods
+var rcs_plumes: Array[Node3D] = []
+var rcs_thrust := Vector2.ZERO      # (left, right) 0..1
+var flight_yaw_rate := 0.0
 
 # Live telemetry state for verification & motion/collision studies
 var current_phase := "walk_to_loc1"
@@ -152,6 +162,7 @@ var pose_branch := ""
 var door_open_amount := 0.0
 var halves_join_ratio := 0.0
 var ship_launched := false
+var ship_throttle := 0.0
 var left_foot_world := Vector3.ZERO
 var right_foot_world := Vector3.ZERO
 var left_hand_world := Vector3.ZERO
@@ -618,6 +629,32 @@ func _build_props_and_robot() -> void:
 	jetpack_light.shadow_enabled = false
 	jetpack_light.hide()
 	torso.add_child(jetpack_light)
+
+	# Shoulder reaction-control jets: each fires outboard, so the left pod yaws the android left.
+	for side_s: float in [-1.0, 1.0]:
+		var pod := FleetArt.model("humanoid_shoulder_rcs", "ground")
+		pod.name = "ShoulderRCS_L" if side_s < 0.0 else "ShoulderRCS_R"
+		pod.position = Vector3(side_s * RCS_POD.x, RCS_POD.y, RCS_POD.z)
+		pod.basis = Basis(Vector3.UP, PI if side_s < 0.0 else 0.0)
+		torso.add_child(pod)
+		rcs_pods.append(pod)
+		var rcs_mat := jp_mat.duplicate() as ShaderMaterial
+		var jet := Node3D.new()
+		jet.name = pod.name + "Plume"
+		jet.position = pod.position + Vector3(side_s * RCS_NOZZLE.x, RCS_NOZZLE.y, RCS_NOZZLE.z)
+		jet.basis = _basis_neg_y_along(Vector3(side_s * cos(RCS_TILT), sin(RCS_TILT), 0.0), Vector3.FORWARD)
+		for layer_i in 2:
+			var cone := MeshInstance3D.new()
+			cone.mesh = c_mesh
+			cone.material_override = rcs_mat
+			var w := 0.44 if layer_i == 0 else 0.26
+			cone.scale = Vector3(w, 1.0 if layer_i == 0 else 0.62, w)
+			cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			jet.add_child(cone)
+		jet.set_meta("mat", rcs_mat)
+		jet.hide()
+		torso.add_child(jet)
+		rcs_plumes.append(jet)
 
 	for side_s: float in [-1.0, 1.0]:
 		var thigh := FleetArt.model("humanoid_thigh", "ground")
@@ -1216,13 +1253,16 @@ func _update_supporting_robots_and_ship(t: float, reduced: bool) -> void:
 	var launch_throttle := 0.0
 	var stand_retract := 1.0
 	var shadow_fade := 1.0
+	# Engines spool up on the pad after the door closes, so the exhaust is lit for the whole departure.
+	if t >= SPOOL_T0 and t < 271.5:
+		launch_throttle = LIFT_THROTTLE * smoothstep(SPOOL_T0, 271.5, t)
 	if t >= 271.5 and t < 291.5:
 		if t < 276.0:
 			var ul := smoothstep(271.5, 276.0, t)
 			var hover_pos := joined_xf.origin.lerp(Vector3(-0.85, 10.20, 0.0), ul)
 			var gentle_roll := sin(ul * PI) * 0.04
 			base_craft_xf = Transform3D(Basis.from_euler(Vector3(0.02 * ul, 0.0, gentle_roll)), hover_pos)
-			launch_throttle = lerpf(0.18, 0.52, ul)
+			launch_throttle = lerpf(LIFT_THROTTLE, 0.74, ul)
 			stand_retract = lerpf(1.0, 0.22, smoothstep(271.5, 274.8, t))
 			shadow_fade = 1.0 - ul
 		elif t < 282.0:
@@ -1232,7 +1272,7 @@ func _update_supporting_robots_and_ship(t: float, reduced: bool) -> void:
 			var yaw_turn := lerpf(0.0, PI, us)
 			var bank := -0.18 * sin(us * PI)
 			base_craft_xf = Transform3D(Basis.from_euler(Vector3(-0.03 * sin(us * PI), yaw_turn, bank)), cur_pos)
-			launch_throttle = lerpf(0.52, 0.78, us)
+			launch_throttle = lerpf(0.74, 1.04, us)
 			stand_retract = 0.22
 			shadow_fade = 0.0
 		else:
@@ -1289,6 +1329,7 @@ func _update_supporting_robots_and_ship(t: float, reduced: bool) -> void:
 		saddle_blocks.position = cart_cur
 		saddle_blocks.visible = u_join < 0.98
 
+	ship_throttle = launch_throttle
 	ship_plume_root.visible = launch_throttle > 0.01 and not ship_in_deep_space
 	if ship_plume_root.visible:
 		ship_line_plume.visible = current_quality < 2
@@ -1593,6 +1634,11 @@ func _advance_repair(t: float, reduced: bool) -> void:
 	RepairKit.set_door_state(station_door, door_open_amount, t >= 263.8 or (t < -EXIT_DUR + 10.5), reduced)
 
 	var pose := _blended_pose(t, 0)
+	# Flight heading rate for the shoulder jets (sampled before _adopt_pose, which owns the phase state).
+	flight_yaw_rate = 0.0
+	if pose["jetpack"]:
+		const RATE_DT := 0.08
+		flight_yaw_rate = angle_difference(_blended_pose(t - RATE_DT, 0)["yaw"] as float, pose["yaw"] as float) / RATE_DT
 	_adopt_pose(pose)
 	var pelvis_pos: Vector3 = pose["pelvis"]
 	var pelvis_yaw: float = pose["yaw"]
@@ -1693,6 +1739,21 @@ func _advance_repair(t: float, reduced: bool) -> void:
 		jetpack_light.light_energy = 2.6 * throttle
 	else:
 		jetpack_light.light_energy = 0.0
+
+	# Shoulder RCS: the outboard jet on the side the android is turning toward fires while he flies.
+	var rcs_on := jetpack_active and (not reduced) and (not robot_inside_station)
+	var turn := smoothstep(RCS_RATE.x, RCS_RATE.y, absf(flight_yaw_rate)) if rcs_on else 0.0
+	rcs_thrust = Vector2(turn if flight_yaw_rate > 0.0 else 0.0, turn if flight_yaw_rate < 0.0 else 0.0)
+	for side_i in 2:
+		var jet := rcs_plumes[side_i]
+		var k := rcs_thrust[side_i]
+		jet.visible = k > 0.02
+		if jet.visible:
+			var flick := 0.9 + 0.1 * sin(t * 41.0 + float(side_i) * 1.7)
+			jet.scale = Vector3(1.0, 0.12 + 0.30 * k * flick, 1.0)
+			var rmat := jet.get_meta("mat") as ShaderMaterial
+			rmat.set_shader_parameter("thrust", 0.35 + 0.75 * k)
+			rmat.set_shader_parameter("flow", t * 1.6)
 
 	# Update dynamic floor/deck contact shadow beneath the robot
 	var shadow_y := DECK_Y if (pelvis_pos.y > DECK_Y + 0.3 and absf(pelvis_pos.x - stand_x) < 1.9 and absf(pelvis_pos.z - scaffold_pos.z) < 3.1) else 0.0
@@ -2918,20 +2979,35 @@ func setup_resupply(station: StationHangar, crate: SupplyCrate) -> void:
 		var c := pk * bx.get_center()
 		for fz: float in [-0.34, 0.0, 0.34]:
 			crate.add_dunnage(Vector3(c.x, floor_y + cradle * 0.5, c.z + fz * bx.size.z), Vector3(bx.size.x * 0.86, cradle, 0.46))
+	var sev_tri: TriangleMesh = wing_tri if severed.mesh == wing_mesh else severed.mesh.generate_triangle_mesh()
+	var body_node := craft.get_child(0) as Node3D
 	loads.append({"name": "severed", "members": [{"node": severed, "rel": Transform3D.IDENTITY}], "space": slip,
-		"pick": crate_xf * sev_pick, "drop": slip_xf * sev_staging_xf, "box": sev_box, "sling": 3.2,
-		"on_release": _on_severed_release})
+		"pick": crate_xf * sev_pick, "drop": slip_xf * sev_staging_xf, "box": sev_box, "sling": 3.4,
+		"surfaces": [{"tri": sev_tri, "xf": Transform3D.IDENTITY}], "on_release": _on_severed_release})
 	loads.append({"name": "body", "members": [{"node": craft, "rel": Transform3D.IDENTITY}], "space": slip,
-		"pick": crate_xf * body_pick, "drop": slip_xf * craft_init_xf, "box": body_box, "sling": 3.2})
+		"pick": crate_xf * body_pick, "drop": slip_xf * craft_init_xf, "box": body_box, "sling": 3.4,
+		"surfaces": [{"tri": body_tri, "xf": body_node.transform}]})
 
 	# Small parts strip alongside the severed section, packed along Z on dunnage at their station heights.
 	var strip_x0 := sev_pick.origin.x + sev_box.end.x + 0.40
-	var cursor := -inner.y
 	var bundles := [
 		["white_patch", [rack_white_patch], Vector3.ZERO, true],
 		["bench_bundle", [rack_hull_patch2, rack_marine_radar], loc2_pos, false],
 		["skid_bundle", [rack_hull_patch3, rack_gun1, rack_gun2], loc3_pos, false],
 	]
+	# Centre the strip along the crate so the stowed spreader clears both end walls at every pick.
+	var strip_len := -0.45
+	for bd: Array in bundles:
+		var flat0: bool = bd[3]
+		var home0 := Transform3D(Basis.IDENTITY, bd[2] as Vector3) if not flat0 else (rack_home[(bd[1] as Array)[0]] as Transform3D)
+		var span := AABB()
+		var first0 := true
+		for n: Node3D in bd[1]:
+			var rel0 := Transform3D.IDENTITY if flat0 else home0.affine_inverse() * (rack_home[n] as Transform3D)
+			span = rel0 * _local_mesh_bounds(n) if first0 else span.merge(rel0 * _local_mesh_bounds(n))
+			first0 = false
+		strip_len += span.size.z + 0.45
+	var cursor := -strip_len * 0.5
 	for bd: Array in bundles:
 		var members: Array = bd[1]
 		var anchor: Vector3 = bd[2]
@@ -2959,11 +3035,31 @@ func setup_resupply(station: StationHangar, crate: SupplyCrate) -> void:
 				for sx: float in [-1.0, 1.0]:
 					for sz: float in [-0.38, 0.38]:
 						crate.add_dunnage(Vector3(mb2.get_center().x + sx * (mb2.size.x * 0.5 + 0.06), floor_y + mb2.size.y * 0.36, mb2.get_center().z + sz * mb2.size.z), Vector3(0.08, mb2.size.y * 0.72, 0.12))
+		# Long slings keep the spreader above the neighbouring bundles still packed in the crate.
+		var surfaces: Array = []
+		for m in mem:
+			surfaces.append_array(_mesh_surfaces(m["node"] as Node3D, m["rel"] as Transform3D))
 		loads.append({"name": bd[0], "members": mem, "space": self,
-			"pick": crate_xf * pick_local, "drop": slip_xf * group_drop_local, "box": box, "sling": 2.6})
+			"pick": crate_xf * pick_local, "drop": slip_xf * group_drop_local, "box": box, "sling": 4.4,
+			"surfaces": surfaces})
 
 	var turbine_rest := Transform3D(Basis(Vector3.UP, PI * 0.5), crate_xf * Vector3(0.0, 2.22, -SupplyCrate.SIZE.z * 0.5 - 2.3))
 	resupply.plan(loads, turbine_rest)
+
+# Triangle surfaces of every mesh under `n`, in the frame where `n` sits at `rel`.
+static func _mesh_surfaces(n: Node3D, rel: Transform3D) -> Array:
+	var out: Array = []
+	var stack: Array = [[n, rel]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var node: Node3D = item[0]
+		var xf: Transform3D = item[1]
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			out.append({"tri": (node as MeshInstance3D).mesh.generate_triangle_mesh(), "xf": xf})
+		for ch in node.get_children():
+			if ch is Node3D:
+				stack.append([ch, xf * (ch as Node3D).transform])
+	return out
 
 # Exact geometry bounds (the sectioned hull meshes keep the whole ship's custom AABB).
 static func _mesh_vertex_bounds(mesh: Mesh) -> AABB:
@@ -2984,7 +3080,8 @@ static func _mesh_vertex_bounds(mesh: Mesh) -> AABB:
 	return out
 
 func _on_severed_release(L: Dictionary, t_release: float) -> void:
-	sev_roll = Vector2(t_release + 1.4, t_release + 1.4 + SEVERED_ROLL)
+	# The dollies wait until the slings are off and reeled in.
+	sev_roll = Vector2(t_release + CraneResupply.UNHOOK + 0.4, t_release + CraneResupply.UNHOOK + 0.4 + SEVERED_ROLL)
 	for other in resupply.loads:
 		if other["name"] == "body":
 			other["wait_until"] = sev_roll.y + 6.5
@@ -3003,6 +3100,9 @@ func _advance_interlude(u: float, reduced: bool) -> void:
 	weld_light.hide()
 	jetpack_plume.hide()
 	jetpack_light.hide()
+	for jet in rcs_plumes:
+		jet.hide()
+	rcs_thrust = Vector2.ZERO
 	if not weld_arc.is_empty():
 		(weld_arc["sparks"] as Node3D).hide()
 		(weld_arc["light"] as OmniLight3D).light_energy = 0.0
@@ -3155,11 +3255,20 @@ static func obb_overlap(a: Transform3D, ab: AABB, b: Transform3D, bb: AABB) -> b
 static func _shrunk(b: AABB, m: float) -> AABB:
 	return AABB(b.position + Vector3.ONE * m, (b.size - Vector3.ONE * 2.0 * m).max(Vector3.ONE * 0.01))
 
+# Station-space group frame of a resupply load at window clock `c` (packed, carried, delivered or rolling out).
+func _resupply_frame(L: Dictionary, c: float, hook: Vector3) -> Transform3D:
+	if c >= float(L["t_attach"]) and c < float(L["t_release"]):
+		return resupply.load_frame(L, c, hook)
+	if L["name"] == "severed" and c >= sev_roll.x:
+		return slip.transform * Transform3D(sev_staging_xf.basis, sev_staging_xf.origin.lerp(sev_init_xf.origin, smoothstep(sev_roll.x, sev_roll.y, c)))
+	return L["pick"] if c < float(L["t_attach"]) else L["drop"]
+
 ## Motion & collision study of the crane resupply interlude (station-space oriented boxes).
 func evaluate_resupply() -> Dictionary:
 	var saved_age := last_session_age
 	var saved_red := last_reduced
-	var result := {"reach_violations": 0, "zone_violations": 0, "load_hits": 0, "roll_hits": 0, "first_hit": "", "restock_error": 0.0, "lid_open_seen": false, "turbine_parked_seen": false, "max_hook_speed": 0.0}
+	var result := {"reach_violations": 0, "zone_violations": 0, "load_hits": 0, "roll_hits": 0, "first_hit": "", "restock_error": 0.0, "lid_open_seen": false, "turbine_parked_seen": false, "max_hook_speed": 0.0,
+		"rig_hits": 0, "first_rig_hit": "", "max_sling_speed": 0.0, "max_telescope_speed": 0.0, "max_extension": 0.0, "rig_hidden": 0}
 	if resupply == null:
 		return result
 	var slip_xf := slip.transform
@@ -3181,9 +3290,11 @@ func evaluate_resupply() -> Dictionary:
 	fixtures.append({"name": "welding bot", "xf": slip_xf, "box": AABB(Vector3(-3.6 - 1.25, 0.0, 10.6 - 1.45), Vector3(2.5, 2.6, 2.9))})
 	fixtures.append({"name": "drone dock", "xf": slip_xf, "box": AABB(drone_dock_pos + Vector3(-1.1, -0.5, -1.1), Vector3(2.2, 1.6, 2.2))})
 	var turbine_box := _local_mesh_bounds(resupply.turbine)
-	var lid_box := AABB(Vector3(-SupplyCrate.SIZE.x, 0.0, -hz), Vector3(SupplyCrate.SIZE.x, 0.3, SupplyCrate.SIZE.z))
+	# Roll-away cover: the unwound slats over the opening, plus the drum housing on the outboard edge.
 	var age0 := 0.0
 	var prev_hook := Vector3.INF
+	var prev_bowls: Array = []
+	var prev_spread := Vector2(-1.0, -1.0)
 	var c := 0.0
 	const DTC := 0.1
 	while c <= resupply.duration:
@@ -3200,7 +3311,7 @@ func evaluate_resupply() -> Dictionary:
 		var lid_amt := smoothstep(resupply.lid_open.x, resupply.lid_open.y, c) * (1.0 - smoothstep(resupply.lid_close.x, resupply.lid_close.y, c))
 		if lid_amt > 0.99:
 			result["lid_open_seen"] = true
-		var lid_xf := crate_xf * Transform3D(Basis(Vector3.BACK, -SupplyCrate.LID_OPEN_ANGLE * smoothstep(0.0, 1.0, lid_amt)), Vector3(hx, SupplyCrate.SIZE.y, 0.0))
+		var cover_boxes := SupplyCrate.cover_boxes(lid_amt)
 		var parked := c >= resupply.turbine_off and c < resupply.turbine_on
 		if parked:
 			result["turbine_parked_seen"] = true
@@ -3214,7 +3325,7 @@ func evaluate_resupply() -> Dictionary:
 					continue
 				if obb_overlap(frame, lbox, f["xf"], f["box"]):
 					hits.append(f["name"])
-			if lid_amt < 0.98 and obb_overlap(frame, lbox, lid_xf, lid_box):
+			if cover_boxes.any(func(cb: AABB) -> bool: return obb_overlap(frame, lbox, crate_xf, cb)):
 				hits.append("crate lid")
 			if parked and obb_overlap(frame, lbox, resupply.turbine_rest, turbine_box):
 				hits.append("parked turbine")
@@ -3230,6 +3341,51 @@ func evaluate_resupply() -> Dictionary:
 				result["load_hits"] = int(result["load_hits"]) + 1
 				if String(result["first_hit"]).is_empty():
 					result["first_hit"] = "c=%.1f %s hits %s" % [c, L["name"], ", ".join(hits)]
+		# Rigging: spreader + bottom block never touch the fixtures, crate, lid, turbine or any load (carried
+		# included: the spreader rides above it); a hanging turbine clears everything too.
+		var rig := resupply.rig_state(c, hook, age0)
+		var spread := Vector2(clampf((rig["dims"] as Vector2).x, CraneResupply.HX_MIN, CraneResupply.HX_MAX), clampf((rig["dims"] as Vector2).y, CraneResupply.HZ_MIN, CraneResupply.HZ_MAX))
+		var rig_xf := Transform3D(Basis(Vector3.UP, rig["yaw"] as float), hook)
+		var rig_box := AABB(Vector3(-spread.x - 0.30, CraneResupply.SLING_Y - 0.08, -spread.y - 0.25), Vector3(2.0 * spread.x + 0.60, -1.0 - CraneResupply.SLING_Y + 0.08, 2.0 * spread.y + 0.50))
+		var block_xf := Transform3D(Basis.IDENTITY, hook)
+		var block_box := AABB(Vector3(-1.5, -0.5, -0.62), Vector3(3.0, 1.75, 1.24))
+		var hanging := not parked
+		var t_xf := resupply.turbine_xf(c, hook)
+		var obstacles: Array[Dictionary] = []
+		obstacles.append_array(fixtures)
+		for cb in cover_boxes:
+			obstacles.append({"name": "crate cover", "xf": crate_xf, "box": cb})
+		if parked:
+			obstacles.append({"name": "parked turbine", "xf": resupply.turbine_rest, "box": turbine_box})
+		for other in resupply.loads:
+			obstacles.append({"name": String(other["name"]), "xf": _resupply_frame(other, c, hook), "box": _shrunk(other["box"], 0.05)})
+		var r_hits: Array[String] = []
+		for ob in obstacles:
+			if obb_overlap(rig_xf, rig_box, ob["xf"], ob["box"]) or obb_overlap(block_xf, block_box, ob["xf"], ob["box"]):
+				r_hits.append("rig/" + String(ob["name"]))
+			if hanging and String(ob["name"]) != "parked turbine" and obb_overlap(t_xf, _shrunk(turbine_box, 0.05), ob["xf"], ob["box"]):
+				r_hits.append("turbine/" + String(ob["name"]))
+		if not r_hits.is_empty():
+			result["rig_hits"] = int(result["rig_hits"]) + 1
+			if String(result["first_rig_hit"]).is_empty():
+				result["first_rig_hit"] = "c=%.1f %s" % [c, ", ".join(r_hits)]
+		var bowls: Array = []
+		for b in rig["bowls"]:
+			bowls.append((b as Vector3) - hook)
+		if not prev_bowls.is_empty():
+			for i in bowls.size():
+				result["max_sling_speed"] = maxf(float(result["max_sling_speed"]), (bowls[i] as Vector3).distance_to(prev_bowls[i] as Vector3) / DTC)
+		prev_bowls = bowls
+		if prev_spread.x >= 0.0:
+			result["max_telescope_speed"] = maxf(float(result["max_telescope_speed"]), maxf(absf(spread.x - prev_spread.x), absf(spread.y - prev_spread.y)) / DTC)
+		prev_spread = spread
+		if rig["attached"]:
+			result["max_extension"] = maxf(float(result["max_extension"]), spread.y)
+		resupply.apply(c, age0)
+		for part in resupply.rig_parts:
+			if not part.is_visible_in_tree():
+				result["rig_hidden"] = int(result["rig_hidden"]) + 1
+				break
 		if c >= sev_roll.x and c <= sev_roll.y:
 			var sev_xf := slip_xf * Transform3D(sev_staging_xf.basis, sev_staging_xf.origin.lerp(sev_init_xf.origin, smoothstep(sev_roll.x, sev_roll.y, c)))
 			var sbox := _shrunk(_mesh_vertex_bounds(severed.mesh), 0.05)
@@ -3273,6 +3429,10 @@ func evaluate_motion_and_collisions() -> Dictionary:
 	var welder_samples := 0
 	var jetpack_on_samples := 0
 	var jetpack_leak_errors := 0
+	var exhaust_samples := 0
+	var exhaust_gaps := 0
+	var prev_throttle := -1.0
+	var max_throttle_step := 0.0
 
 	var hull_limb_collisions := 0
 	var first_hull_collision := ""
@@ -3298,6 +3458,11 @@ func evaluate_motion_and_collisions() -> Dictionary:
 	var torso_hull_hits := 0
 	var min_shin_gap := INF
 	var min_part_head_gap := INF
+	var min_pod_part_gap := INF
+	var min_pod_arm_gap := INF
+	var rcs_samples := 0
+	var rcs_leaks := 0
+	var rcs_wrong_side := 0
 	var min_shin_at := ""
 	var prev_joints: Array[Vector3] = []
 	var prev_feet: Array[Vector3] = []
@@ -3359,6 +3524,13 @@ func evaluate_motion_and_collisions() -> Dictionary:
 		else:
 			if jetpack_plume.visible or jetpack_light.visible or jetpack_light.light_energy > 0.0:
 				jetpack_leak_errors += 1
+		if t_s >= 271.5 and t_s < 291.5:
+			exhaust_samples += 1
+			if not ship_plume_root.visible or ship_throttle < 0.6:
+				exhaust_gaps += 1
+			if prev_throttle >= 0.0:
+				max_throttle_step = maxf(max_throttle_step, absf(ship_throttle - prev_throttle))
+			prev_throttle = ship_throttle
 
 		# Check drone clearance against BOTH humanoid and ship!
 		if not inspector_drone.is_empty():
@@ -3430,6 +3602,23 @@ func evaluate_motion_and_collisions() -> Dictionary:
 				var hp := c_node.transform.affine_inverse() * (h_xf * Vector3(0.0, 0.14, -0.02))
 				var cb: AABB = carry_boxes[c_node]
 				min_part_head_gap = minf(min_part_head_gap, hp.distance_to(hp.clamp(cb.position, cb.end)))
+				for pod in rcs_pods:
+					var pp := c_node.transform.affine_inverse() * (t_xf * pod.position)
+					min_pod_part_gap = minf(min_pod_part_gap, pp.distance_to(pp.clamp(cb.position, cb.end)) - 0.09)
+		for side_i in 2:
+			var pod_w := t_xf * rcs_pods[side_i].position
+			var uarm := arms[side_i]["uarm"] as Node3D
+			var arm_gap := Geometry3D.get_closest_point_to_segment(pod_w, uarm.position, uarm.transform * Vector3(0.0, 0.0, 0.30)).distance_to(pod_w) - 0.075 - 0.08
+			min_pod_arm_gap = minf(min_pod_arm_gap, arm_gap)
+			var ph := h_xf.affine_inverse() * pod_w
+			var hb := AABB(Vector3(-0.115, 0.0, -0.152), Vector3(0.23, 0.28, 0.267))
+			min_pod_arm_gap = minf(min_pod_arm_gap, ph.distance_to(ph.clamp(hb.position, hb.end)) - 0.075)
+		if rcs_plumes[0].visible or rcs_plumes[1].visible:
+			rcs_samples += 1
+			if not jetpack_active:
+				rcs_leaks += 1
+			if (rcs_plumes[0].visible and flight_yaw_rate <= 0.0) or (rcs_plumes[1].visible and flight_yaw_rate >= 0.0):
+				rcs_wrong_side += 1
 		for tseg: Array in [[pelvis.position, h_xf.origin], [h_xf.origin, h_xf * Vector3(0.0, 0.22, 0.0)], [t_xf * Vector3(-0.20, 0.30, 0.0), t_xf * Vector3(0.20, 0.30, 0.0)]]:
 			var ta := craft.transform.affine_inverse() * (tseg[0] as Vector3)
 			var tb := craft.transform.affine_inverse() * (tseg[1] as Vector3)
@@ -3541,6 +3730,9 @@ func evaluate_motion_and_collisions() -> Dictionary:
 		"welder_samples": welder_samples,
 		"jetpack_on_samples": jetpack_on_samples,
 		"jetpack_leak_errors": jetpack_leak_errors,
+		"exhaust_samples": exhaust_samples,
+		"exhaust_gaps": exhaust_gaps,
+		"max_throttle_step": max_throttle_step,
 		"hull_limb_collisions": hull_limb_collisions,
 		"first_hull_collision": first_hull_collision,
 		"hull_hit_phases": hull_hit_phases,
@@ -3564,6 +3756,11 @@ func evaluate_motion_and_collisions() -> Dictionary:
 		"torso_hull_hits": torso_hull_hits,
 		"min_shin_gap": min_shin_gap,
 		"min_part_head_gap": min_part_head_gap,
+		"min_pod_part_gap": min_pod_part_gap,
+		"min_pod_arm_gap": min_pod_arm_gap,
+		"rcs_samples": rcs_samples,
+		"rcs_leaks": rcs_leaks,
+		"rcs_wrong_side": rcs_wrong_side,
 		"min_shin_at": min_shin_at,
 	}
 
