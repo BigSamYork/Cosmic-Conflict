@@ -1183,7 +1183,8 @@ func check_motion_clearances() -> Dictionary:
 		var bridge: Node3D = crane["bridge"]
 		var trolley: Node3D = crane["trolley"]
 		var hook: Node3D = crane["hook"]
-		var load_pos := Vector3(trolley.position.x, bridge.position.y + trolley.position.y + hook.position.y - 0.8, bridge.position.z)
+		var payload_drop := float(crane.get("payload_drop", 0.0))
+		var load_pos := Vector3(trolley.position.x, bridge.position.y + trolley.position.y + hook.position.y - 0.8 - payload_drop, bridge.position.z)
 		for tr in traffic_ships:
 			var ship_node: Node3D = tr["node"]
 			if ship_node.visible:
@@ -1254,7 +1255,7 @@ func advance(delta: float) -> void:
 		var hook: Node3D = crane["hook"]
 		bridge.position.z = float(crane["base_z"]) + sin(age * 0.24 + p) * 21.0
 		trolley.position.x = sin(age * 0.38 + p * 1.3) * 26.0
-		hook.position.y = -5.87 + sin(age * 0.62 + p * 0.8) * 1.35
+		hook.position.y = -5.87 + float(crane.get("hook_raise", 0.0)) + sin(age * 0.62 + p * 0.8) * 1.35
 		var cables: MeshInstance3D = crane["cables"]
 		cables.position.y = hook.position.y + HOIST_PICKUP
 		cables.scale.y = -cables.position.y
