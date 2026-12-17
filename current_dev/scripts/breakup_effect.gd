@@ -27,8 +27,14 @@ func build(source: Node3D, destroyed: bool, _tint: Color, maximum_pieces: int = 
 				chip = triangle_count + source.scar_face
 		triangle_count += surface["indices"].size() / 3
 	var scaled_max: int = maximum_pieces
-	if maximum_pieces == 96:
-		scaled_max = 36 if VectorArt.graphics_quality == 0 else (216 if VectorArt.graphics_quality >= 2 else 96)
+	# Large collapses have their own budgets. Scale those too: every shard
+	# updates both a painted face and a cut edge on every physics tick.
+	if VectorArt.graphics_quality == 0:
+		scaled_max = mini(144, ceili(maximum_pieces * 0.22))
+	elif VectorArt.graphics_quality == 1 and maximum_pieces > 96:
+		scaled_max = mini(512, ceili(maximum_pieces * 0.68))
+	elif VectorArt.graphics_quality == 2 and maximum_pieces == 96:
+		scaled_max = 216
 	var count: int = mini(scaled_max if destroyed else 1, triangle_count)
 	lifetime = duration if destroyed else 0.65
 	_prepare_meshes()
@@ -128,6 +134,8 @@ func _instances(mesh: Mesh, material: Material, count: int) -> MultiMeshInstance
 func _upload(index: int, transform: Transform3D, opacity: float = 1.0) -> void:
 	solid_instances.multimesh.set_instance_transform(index, transform)
 	line_instances.multimesh.set_instance_transform(index, transform)
+	if age > 0.0 and opacity == 1.0:
+		return
 	var fill: Color = pieces[index]["color"]
 	var edge: Color = pieces[index]["edge_color"]
 	solid_instances.multimesh.set_instance_color(index, Color(fill, fill.a * opacity))

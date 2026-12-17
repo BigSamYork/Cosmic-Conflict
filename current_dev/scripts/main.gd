@@ -203,7 +203,7 @@ var plasma_bolts: Array[PlasmaBolt] = []
 var tachyon_beam: TachyonBeam
 var cursor := Vector2(960, 540)
 var fire_armed: bool = false
-var settings: Dictionary = {"graphics_quality": 1, "reduced_effects": false, "mute": false, "shake": true, "target_ranges": false, "response": 1, "voice_volume": 70, "music_volume": AmbientMusic.DEFAULT_VOLUME}
+var settings: Dictionary = {"graphics_quality": 1, "reduced_effects": false, "mute": false, "shake": true, "target_ranges": false, "hide_target_text": false, "response": 1, "voice_volume": 70, "music_volume": AmbientMusic.DEFAULT_VOLUME}
 var _applied_graphics_quality: int = 1
 var _applied_reduced_effects: bool = false
 var telemetry: Array[float] = []
@@ -256,14 +256,6 @@ func _ready() -> void:
 	planet_model.free()
 	var mineral_model: Node3D = MineralPickup.create_model()
 	mineral_model.free()
-	for i in range(-1, VectorArt.TERRAIN_CACHE_CHUNKS):
-		var chunk: Node3D = VectorArt.terrain_chunk(i * VectorArt.CHUNK_LENGTH)
-		chunk.free()
-		chunk = VesperaArt.terrain_chunk(i * VectorArt.CHUNK_LENGTH, true)
-		chunk.free()
-		if i * VectorArt.CHUNK_LENGTH < GroundRoute.REJOIN and (i + 1) * VectorArt.CHUNK_LENGTH > GroundRoute.FORK:
-			var branch_chunk: Node3D = VectorArt.terrain_chunk(i * VectorArt.CHUNK_LENGTH, true)
-			branch_chunk.free()
 	sound = SynthAudio.new()
 	add_child(sound)
 	var layer := CanvasLayer.new()
@@ -287,7 +279,7 @@ func _ready() -> void:
 	hud.launch_requested.connect(start_flight)
 	hud.resume_requested.connect(resume_flight)
 	hud.title_requested.connect(show_title)
-	hud.opening_requested.connect(func() -> void: get_tree().change_scene_to_file("res://opening.tscn"))
+	hud.opening_requested.connect(_play_starting_sequence)
 	hud.quit_requested.connect(func() -> void: get_tree().quit())
 	hud.setting_changed.connect(_change_setting)
 	hud.mission_requested.connect(_request_new_campaign)
@@ -323,6 +315,16 @@ func _ready() -> void:
 	add_child(computer_voice)
 	_load_settings()
 	_parse_automation()
+	# Cache keys include the tier. Warming Medium before reading a Low
+	# preference forces a fresh mesh build at each 128 m boundary.
+	for i in range(-1, VectorArt.TERRAIN_CACHE_CHUNKS):
+		var chunk: Node3D = VectorArt.terrain_chunk(i * VectorArt.CHUNK_LENGTH)
+		chunk.free()
+		chunk = VesperaArt.terrain_chunk(i * VectorArt.CHUNK_LENGTH, true)
+		chunk.free()
+		if i * VectorArt.CHUNK_LENGTH < GroundRoute.REJOIN and (i + 1) * VectorArt.CHUNK_LENGTH > GroundRoute.FORK:
+			var branch_chunk: Node3D = VectorArt.terrain_chunk(i * VectorArt.CHUNK_LENGTH, true)
+			branch_chunk.free()
 	if CompletionSequence.returning_from_cutscene:
 		CompletionSequence.returning_from_cutscene = false
 		if CompletionSequence.return_to_debrief:
@@ -2699,16 +2701,17 @@ func _step_graphics_quality(delta_step: int, wrap: bool) -> void:
 	var next := posmod(current + delta_step, 3) if wrap else clampi(current + delta_step, 0, 2)
 	if next == current and not wrap:
 		SynthAudio.play_ui(get_tree(), "ui_denied")
-		hud.show_message("GRAPHICS DETAIL ALREADY AT " + GRAPHICS_NAMES[current])
+		hud.show_graphics_level(GRAPHICS_NAMES[current])
 		return
 	_change_setting("graphics_quality", next)
 	SynthAudio.play_ui(get_tree(), "ui_adjust")
-	var detail_note := "ULTRA / 4X MSAA + REFLECTIONS + HIGH POLY" if next == 2 else ("BALANCED DEFAULT" if next == 1 else "PERFORMANCE / LOW POLY")
-	hud.show_message("GRAPHICS DETAIL: %s  (%s)" % [GRAPHICS_NAMES[next], detail_note])
+	hud.show_graphics_level(GRAPHICS_NAMES[next])
 	if mode == Mode.PAUSE and hud.mode == "pause":
 		hud.show_menu("pause", settings)
 	elif mode == Mode.TITLE and hud.mode == "title":
 		hud.show_menu("title", settings)
+	elif mode == Mode.MARKET and hud.station_tab == "settings":
+		hud.show_station_settings(campaign, settings)
 
 func _change_setting(key: String, value: Variant) -> void:
 	settings[key] = value
@@ -2750,15 +2753,15 @@ func _apply_settings() -> void:
 	var quality_changed: bool = VectorArt.graphics_quality != quality
 
 	hud.show_target_ranges = settings["target_ranges"]
+	hud.show_target_text = not settings["hide_target_text"]
+	camera.set_cull_mask_value(preload("res://scripts/flight_tags.gd").TEXT_LAYER, hud.show_target_text)
 	flight.response = FlightState.RESPONSE_RATES[int(settings["response"])]
 	if is_campaign and campaign != null and not campaign.ship.is_empty():
 		flight.response *= float(CampaignState.SHIPS[campaign.ship]["response"])
 
 	var vp := get_viewport()
 	if vp != null:
-		vp.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else (Viewport.MSAA_4X if quality >= 2 else Viewport.MSAA_2X)
-		if RenderingServer.get_current_rendering_method() != "gl_compatibility":
-			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+		VectorArt.configure_viewport(vp, quality)
 
 	VectorArt.set_graphics_quality(quality)
 	if quality_changed and not ground_chunks.is_empty() and world != null and launch_approach == null:
@@ -2980,6 +2983,12 @@ func _add_ground_cover(chunk: Node3D) -> void:
 				continue
 			mesh = surface.multimesh.mesh
 			transforms.assign(surface.multimesh.get_meta("placements"))
+			# Only trim distant render batches, never the collision shapes below.
+			if VectorArt.graphics_quality < 2 and surface.multimesh.has_meta("ground_model"):
+				var low := VectorArt.graphics_quality == 0
+				surface.visibility_range_end = 540.0 if low else 960.0
+				if surface.material_override == GroundArt.foliage_material:
+					surface.visibility_range_end = 270.0 if low else 580.0
 			if surface.material_override == GroundArt.foliage_material:
 				solid = trunks
 				shape = GroundArt.plant_hull(surface.multimesh)
@@ -4307,6 +4316,12 @@ func _toggle_debug() -> void:
 		var cur_ship := campaign.ship if (is_campaign and campaign != null) else cockpit_skin
 		hud.show_debug(god_mode, zero_heat, infinite_ammo, one_hit_kill, cur_ship)
 
+func _play_starting_sequence() -> void:
+	var result := get_tree().change_scene_to_file("res://opening.tscn")
+	if result != OK:
+		push_error("Cannot replay opening: " + error_string(result))
+		hud.show_message("COULD NOT PLAY STARTING SEQUENCE")
+
 func _debug_action(action: String) -> void:
 	if action == "close":
 		if debug_previous == Mode.MARKET:
@@ -4321,6 +4336,9 @@ func _debug_action(action: String) -> void:
 			hud.show_menu("pause", settings)
 		else:
 			show_title()
+		return
+	if action == "play_opening":
+		_play_starting_sequence()
 		return
 	if action == "play_completion":
 		var ship_id := campaign.ship if (campaign != null and not campaign.ship.is_empty()) else (cockpit_skin if not cockpit_skin.is_empty() else "titan")
@@ -4494,7 +4512,8 @@ func _parse_automation() -> void:
 		DisplayServer.window_set_size(Vector2i(1920, 1080))
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		AudioServer.set_bus_mute(0, true)
-		print("VALIDATION_PROFILE resolution=1920x1080 reduced_effects=", reduced, " flight_response=", flight.response)
+		print("VALIDATION_PROFILE resolution=1920x1080 reduced_effects=", reduced, " flight_response=", flight.response,
+			" graphics=", GRAPHICS_NAMES[int(settings["graphics_quality"])], " scale_3d=", get_viewport().scaling_3d_scale)
 		print("VALIDATION_SCENARIO ship=", automation_ship, " primary=", automation_primary, " sector=", automation_sector, " tour=", automation_tour, " frost_slowdown=", not automation_frost_damage_only, " realtime=", automation_realtime, " max_fps=", Engine.max_fps)
 		if profile_frames:
 			RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -5142,7 +5161,7 @@ func _finish_automation() -> void:
 			total += sample
 		print("FRAME_TIMES_MS samples=%d mean=%.2f p95=%.2f p99=%.2f max=%.2f" % [telemetry.size(), total / telemetry.size(), telemetry[int(telemetry.size() * 0.95)], telemetry[int(telemetry.size() * 0.99)], telemetry.back()])
 		if benchmark:
-			_check(minimum_render_size.x >= 1920 and minimum_render_size.y >= 1080, "Benchmark used a full 1920x1080 render target (minimum observed: %dx%d)" % [int(minimum_render_size.x), int(minimum_render_size.y)])
+			_check(minimum_render_size.x >= 1920 and minimum_render_size.y >= 1080, "Benchmark used a full 1920x1080 output (minimum observed: %dx%d)" % [int(minimum_render_size.x), int(minimum_render_size.y)])
 			_check(telemetry[int(telemetry.size() * 0.99)] <= 1000.0 / 30.0, "99th-percentile frame time meets the 30 FPS minimum budget")
 	if training_benchmark:
 		_check(flight.complete() and is_equal_approx(flight.elapsed, FlightState.DURATION), "Entire 75-second course completes")

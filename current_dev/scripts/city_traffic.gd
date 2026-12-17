@@ -37,6 +37,8 @@ func _ready() -> void:
 func advance(delta: float, pilot_travel: float) -> void:
 	age += delta
 	poses.clear()
+	var visible_count := 0
+	var reach: float = [530.0, 860.0, INF][VectorArt.graphics_quality]
 	for i in range(COUNT):
 		var lane: int = i % 4
 		var reverse: bool = lane % 2 == 1
@@ -58,5 +60,12 @@ func advance(delta: float, pilot_travel: float) -> void:
 		var attitude := Basis.from_euler(Vector3(pitch, yaw, -bank)).scaled(Vector3.ONE * track.w)
 		var pose := Transform3D(attitude, point)
 		poses.append(pose)
+		# Preserve all four simulated streams, but don't submit the full
+		# 5.2 km loop of detailed pods for the short view from the cockpit.
+		if absf(travel - pilot_travel) > reach:
+			continue
 		for mesh in meshes:
-			mesh.set_instance_transform(i, pose)
+			mesh.set_instance_transform(visible_count, pose)
+		visible_count += 1
+	for mesh in meshes:
+		mesh.visible_instance_count = visible_count

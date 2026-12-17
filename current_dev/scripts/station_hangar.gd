@@ -2,6 +2,8 @@ class_name StationHangar
 extends Node3D
 
 const Fittings := preload("res://scripts/hangar_fittings.gd")
+const SideGantry := preload("res://scripts/side_gantry.gd")
+const Workshop := preload("res://scripts/hangar_workshop.gd")
 const Service := preload("res://scripts/service_tools.gd")
 const RepairHull := preload("res://scripts/repair_hull.gd")
 const RUNWAY := -25.12
@@ -43,11 +45,16 @@ var high_detail_nodes: Array[Node3D] = []
 var runway_beacons: Array[OmniLight3D] = []
 var weld_arcs: Array[Dictionary] = []
 var oil_leaks: Array[Dictionary] = []
+var hull_leaks: Array[Dictionary] = []
+var berth_leak: Dictionary = {}
+var workshop: Workshop
+var runway_material := ShaderMaterial.new()
+var traffic_finish: ShaderMaterial
 var scissor_lifts: Array[Dictionary] = []
 var radar_domes: Array[Node3D] = []
 var marine_radars: Array[Node3D] = []
 var gun_heads: Array[Node3D] = []
-var lifts: Array[AnimationPlayer] = []
+var lifts: Array[SideGantry] = []
 var bridge_cranes: Array[Dictionary] = []
 var crane_shuttles: Array[CraneShuttle] = []
 var repair_robots: Array[Dictionary] = []
@@ -116,12 +123,15 @@ func _update_reflections() -> void:
 	bay_worn.set_shader_parameter("bay_from_world", from_world)
 	bay_pilot.set_shader_parameter("bay_from_world", from_world)
 	bay_pilot_equip.set_shader_parameter("bay_from_world", from_world)
+	traffic_finish.set_shader_parameter("bay_from_world", from_world)
 
 func _ready() -> void:
 	bay_clean = berth_finish(true)
 	bay_worn = berth_finish(false)
 	bay_pilot = berth_finish(true)
 	bay_pilot_equip = berth_finish(true)
+	traffic_finish = berth_finish(true)
+	traffic_finish.set_shader_parameter("parked", false)
 	player_scar_material = ShaderMaterial.new()
 	player_scar_material.shader = SCAR_SHADER
 	player_scar_material.set_shader_parameter(&"cold", false)
@@ -153,10 +163,10 @@ func _ready() -> void:
 	for side: float in [-1, 1]:
 		strip.box(Vector3(12.5 * side, APRON + 0.2, 50), Vector3(1.35, 0.42, 400), IndustrialArt.SEAL)
 		strip.box(Vector3(13.4 * side, APRON + 0.12, 50), Vector3(0.25, 0.26, 400), IndustrialArt.ALLOY)
-	var deck := ShaderMaterial.new()
-	deck.shader = preload("res://shaders/hangar_runway.gdshader")
-	deck.set_shader_parameter("wear_map", FleetArt.HULL_GRIME)
-	add_child(strip.instance(deck))
+	runway_material.shader = preload("res://shaders/hangar_runway.gdshader")
+	runway_material.set_shader_parameter("wear_map", FleetArt.HULL_GRIME)
+	runway_material.set_shader_parameter("apron", Workshop.APRON)
+	add_child(strip.instance(runway_material))
 	var factories: Array[Callable] = [EncounterArt.light_fighter, EncounterArt.strike_fighter, EncounterArt.delta_fighter, EncounterArt.escort_gunship]
 	for side in [-1.0, 1.0]:
 		for row in range(4):
@@ -189,14 +199,14 @@ func _ready() -> void:
 			_add_point_light(Vector3(side * 42.0, y_lamp, z_bay), tint, 3.2, 68.0, true)
 
 		# Overhead animated cargo gantries spanning both the forward repair bays and aft overhaul hall
-		var gantry_zs: Array[float] = [132.0, 44.0, -56.0]
-		for idx_g in range(3):
-			var gz: float = gantry_zs[idx_g]
-			var hoist := SurfaceRig.model("cargo_gantry")
-			hoist.position = Vector3(side * 35.0, 24.5, gz + (8.0 if side < 0.0 else 0.0))
+		# Original hanger Z, clear deck strip Z, floor elevation.
+		for bay: Vector3 in [Vector3(132, 124, REPAIR_SLIPS[1].pos.y), Vector3(44, 49.4, REPAIR_SLIPS[3].pos.y), Vector3(-56, -44.8, -8.22)]:
+			var hoist := SideGantry.new()
+			hoist.name = "SideGantry_%d" % lifts.size()
+			hoist.build(side, bay.x + (8.0 if side < 0.0 else 0.0), bay.y, bay.z, 26.0 + lifts.size() * 11.0)
 			add_child(hoist)
-			lifts.append(SurfaceRig.start(hoist, &"Transfer", idx_g * 1.4 + (2.1 if side < 0.0 else 0.0)))
-			var crane_spot := _add_point_light(Vector3(side * 35.0, 17.5, gz), Color("#ffe0a6"), 2.35, 38.0, false)
+			lifts.append(hoist)
+			var crane_spot := _add_point_light(Vector3(side * 35.0, 17.5, bay.y), Color("#ffe0a6"), 2.35, 38.0, false)
 			high_accent_lights.append(crane_spot)
 
 		# High-detail runway apron approach lights pulsing smoothly along the 400 m guideway
@@ -291,6 +301,22 @@ func apply_graphics_quality(level: int) -> void:
 	graphics_quality = clampi(level, 0, 2)
 	_update_berth_light()
 	reduced_effects = graphics_quality == 0
+	var high := graphics_quality == 2
+	if high and workshop == null:
+		workshop = Workshop.new()
+		workshop.build(self)
+		add_child(workshop)
+		_build_hull_leaks()
+		if player_berth_ship != null:
+			_fit_berth_leak()
+	if workshop != null:
+		workshop.set_active(high, runway_material)
+	for bot in repair_robots:
+		bot["task"].visible = high
+	for bot in berth_repair_bots:
+		bot["task"].visible = high and is_berth_repair_welding()
+	if not berth_repair_drone.is_empty():
+		berth_repair_drone["task"].visible = high and is_berth_repair_welding()
 	if humanoid_crew != null:
 		humanoid_crew.apply_quality(graphics_quality, reduced_effects)
 	for i in range(hangar_lights.size()):
@@ -305,12 +331,15 @@ func apply_graphics_quality(level: int) -> void:
 		if is_instance_valid(detail_node):
 			detail_node.visible = graphics_quality >= 2
 	for entry in traffic_ships:
+		entry["node"].get_child(0).material_override = traffic_finish if high else FleetArt.hull_material
 		var line_plume: Node3D = entry["line_plume"]
 		var glow_plume: Node3D = entry["glow_plume"]
 		var glow_light: OmniLight3D = entry["glow_light"]
 		line_plume.visible = graphics_quality < 2
 		glow_plume.visible = graphics_quality >= 2
 		glow_light.visible = graphics_quality >= 2 and docked_view_active
+	if high:
+		_update_oil_and_reflections()
 
 func _add_point_light(at: Vector3, tint: Color, energy: float, radius: float, fixture: bool = false) -> OmniLight3D:
 	var light := OmniLight3D.new()
@@ -528,12 +557,6 @@ func _build_floor_oil_pools() -> void:
 		Vector3(-25.0, -9.445, 140), Vector3(25.0, -10.245, 190),
 		Vector3(-21.1, -9.45, -54)
 	]
-	var drop_sphere := SphereMesh.new()
-	drop_sphere.radius = DROP_RADIUS
-	drop_sphere.height = DROP_RADIUS * 2.0
-	drop_sphere.radial_segments = 28
-	drop_sphere.rings = 18
-
 	for i in pool_spots.size():
 		var outlet: Vector3 = pool_spots[i]
 		var holder := Node3D.new()
@@ -549,36 +572,111 @@ func _build_floor_oil_pools() -> void:
 		drain.rod(lip, lip + Vector3.UP * 0.055, 0.074, Color("#080a0b"), IndustrialArt.FRAME, 20)
 		drain.hoop(lip, Vector3.UP, 0.078, 0.018, IndustrialArt.IRON)
 		holder.add_child(drain.instance())
-		var quad := QuadMesh.new()
-		quad.size = Vector2(4.3 + 1.5 * sin(i * 5.4), 3.75 + 1.17 * cos(i * 2.1))
-		quad.orientation = PlaneMesh.FACE_Y
-		var mat := ShaderMaterial.new()
-		mat.shader = OIL_SHADER
-		mat.set_shader_parameter(&"oil_tex", OIL_TEX)
-		mat.set_shader_parameter("station_point", holder.position)
-		mat.set_shader_parameter("pattern", float(i))
-		var puddle := MeshInstance3D.new()
-		puddle.mesh = quad
-		puddle.material_override = mat
-		puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(puddle)
+		var size := Vector2(4.3 + 1.5 * sin(i * 5.4), 3.75 + 1.17 * cos(i * 2.1))
+		oil_leaks.append(_oil_pool(holder, lip.y, size, i))
 
-		var drop := MeshInstance3D.new()
-		drop.mesh = drop_sphere
-		var drop_mat := ShaderMaterial.new()
-		drop_mat.shader = DROP_SHADER
-		drop.material_override = drop_mat
-		drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		holder.add_child(drop)
+func _oil_pool(holder: Node3D, height: float, size: Vector2, index: int) -> Dictionary:
+	var quad := QuadMesh.new()
+	quad.size = size
+	quad.orientation = PlaneMesh.FACE_Y
+	var mat := ShaderMaterial.new()
+	mat.shader = OIL_SHADER
+	mat.set_shader_parameter(&"oil_tex", OIL_TEX)
+	mat.set_shader_parameter("station_point", holder.position)
+	mat.set_shader_parameter("pattern", float(index))
+	var puddle := MeshInstance3D.new()
+	puddle.mesh = quad
+	puddle.material_override = mat
+	puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(puddle)
+	var sphere := SphereMesh.new()
+	sphere.radius = DROP_RADIUS
+	sphere.height = DROP_RADIUS * 2.0
+	sphere.radial_segments = 28
+	sphere.rings = 18
+	var drop := MeshInstance3D.new()
+	drop.mesh = sphere
+	var drop_mat := ShaderMaterial.new()
+	drop_mat.shader = DROP_SHADER
+	drop.material_override = drop_mat
+	drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(drop)
+	return {"holder": holder, "material": mat, "drop": drop, "drip_h": height,
+		"flight": sqrt((height - DROP_RELEASE - DROP_RADIUS) / 4.905), "phase": index * 0.739}
 
-		oil_leaks.append({
-			"holder": holder,
-			"material": mat,
-			"drop": drop,
-			"drip_h": lip.y,
-			"flight": sqrt((lip.y - DROP_RELEASE - DROP_RADIUS) / 4.905),
-			"phase": i * 0.739
-		})
+func _build_hull_leaks() -> void:
+	for i in repair_ships.size():
+		var craft := repair_ships[i]
+		var pad := craft.get_parent() as Node3D
+		# Use the original banked pose even if High is selected during resupply.
+		var frame := humanoid_crew.craft_init_xf if craft == humanoid_crew.craft else craft.transform
+		var inv := frame.affine_inverse()
+		var body := craft.get_child(0) as MeshInstance3D
+		var socket := Vector3(0.0, 0.0, -3.4)
+		var local := RepairHull.sample(body.mesh, inv * socket, inv.basis * Vector3.UP)
+		if not local.is_finite():
+			push_error("No underside for oil outlet on %s" % craft.name)
+			continue
+		var holder := Node3D.new()
+		holder.name = "HullLeak_%s" % craft.name
+		holder.position = pad.position + socket + Vector3.UP * 0.023
+		add_child(holder)
+		high_detail_nodes.append(holder)
+		var height := (frame * local).y - 0.023
+		var leak := _oil_pool(holder, height, Vector2(3.44, 2.61), oil_leaks.size() + i)
+		leak["craft"] = craft
+		leak["outlet"] = local
+		var wet := IndustrialArt.new()
+		wet.oval(Vector3.ZERO, Vector3(0.15, 0.042, 0.12), Color("#120e0b"), IndustrialArt.STEEL)
+		var weep := wet.instance()
+		weep.position = Vector3.UP * height
+		holder.add_child(weep)
+		leak["bead"] = weep
+		hull_leaks.append(leak)
+
+func _fit_berth_leak() -> void:
+	var ship := player_berth_ship
+	var mesh: Mesh = ship.get_child(0).mesh
+	var surface := mesh.generate_triangle_mesh()
+	var at := Vector3(0, RUNWAY + 0.024, BERTH_Z)
+	var inverse := ship.transform.affine_inverse()
+	var hit := surface.intersect_segment(inverse * at, inverse * (at + Vector3.UP * 20.0))
+	if hit.is_empty():
+		push_error("No belly contact for berth leak: %s" % player_berth_key)
+		return
+	var holder := Node3D.new()
+	holder.name = "BerthLeak"
+	holder.position = at
+	holder.hide()
+	workshop.add_child(holder)
+	var source: Vector3 = ship.transform * hit.position
+	berth_leak = _oil_pool(holder, source.y - at.y, Vector2(2.58, 2.06), 12)
+
+func _update_oil_and_reflections() -> void:
+	var positions := Vector3.ZERO
+	for i in bridge_cranes.size():
+		positions[i] = bridge_cranes[i]["bridge"].position.z
+	for finish: ShaderMaterial in [bay_clean, bay_worn, bay_pilot, bay_pilot_equip, traffic_finish]:
+		finish.set_shader_parameter("bridge_z", positions)
+	for leak in oil_leaks:
+		_advance_oil(leak, positions)
+	if not berth_leak.is_empty():
+		berth_leak.holder.visible = _needs_berth_repair()
+		if berth_leak.holder.visible:
+			_advance_oil(berth_leak, positions)
+	for leak in hull_leaks:
+		var craft: Node3D = leak["craft"]
+		var dripping := craft.visible
+		if craft == humanoid_crew.craft:
+			dripping = dripping and craft.transform.is_equal_approx(humanoid_crew.craft_init_xf) and humanoid_crew.cycle_state(repair_session_age)["mode"] == "repair"
+		leak["bead"].visible = dripping
+		if dripping:
+			_advance_oil(leak, positions)
+		else:
+			leak["drop"].hide()
+			leak["material"].set_shader_parameter("ripple_phase", 3.0)
+			leak["material"].set_shader_parameter("incoming_drop", Vector2(16.0, DROP_RADIUS))
+			leak["material"].set_shader_parameter("bridges", positions)
 
 func _advance_oil(leak: Dictionary, bridges: Vector3) -> void:
 	var flight: float = leak["flight"]
@@ -947,6 +1045,10 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 			entry["shadow"].hide()
 	var desired_key := "%s:%d" % [ship_id, primary_level] if (active and not ship_id.is_empty()) else ""
 	if desired_key != player_berth_key:
+		if not berth_leak.is_empty():
+			berth_leak.holder.hide()
+			berth_leak.holder.queue_free()
+			berth_leak.clear()
 		if player_berth_ship != null:
 			player_berth_ship.hide()
 			player_shadow.hide()
@@ -983,6 +1085,8 @@ func set_docked_view(active: bool, ship_id: String = "", primary_level: int = 0)
 			bay_pilot.set_shader_parameter("cabin_size", cabin[2])
 			player_berth_ship.get_child(0).material_override = bay_pilot
 			add_child(player_berth_ship)
+			if workshop != null:
+				_fit_berth_leak()
 			_configure_player_scar_sites()
 			_refresh_player_damage_visuals()
 			_retarget_berth_repair_crew()
@@ -1023,8 +1127,12 @@ func _refresh_player_damage_visuals() -> void:
 		var hull_mi := player_berth_ship.get_child(0) as MeshInstance3D
 		hull_mi.material_overlay = player_scar_material if dmg > 0.003 else null
 
+func _needs_berth_repair() -> bool:
+	# Keep welding the last fractional hull point even after the scar has faded.
+	return docked_view_active and player_berth_ship != null and player_damage_fraction > 0.0
+
 func is_berth_repair_welding() -> bool:
-	return docked_view_active and player_berth_ship != null and player_damage_fraction > 0.002 and berth_repair_progress >= 0.82
+	return _needs_berth_repair() and berth_repair_progress >= 0.82
 
 func _build_berth_repair_crew() -> void:
 	# Dedicated port & starboard tracked welding manipulators + 1 hovering repair drone
@@ -1055,6 +1163,7 @@ func _build_berth_repair_crew() -> void:
 		add_child(lamp)
 		berth_repair_bots.append({
 			"side": side_s, "root": tracks, "turret": swivel, "arm": upper, "torch": lower,
+			"task": Service.torch_light(lower, arm_len),
 			"shadow": sh, "sparks": sparks, "light": lamp, "length": arm_len,
 			"standby": standby, "work_pos": standby, "weld_target": standby + Vector3(-side_s * 3.0, 2.5, 0.0),
 		})
@@ -1075,6 +1184,7 @@ func _build_berth_repair_crew() -> void:
 	add_child(d_lamp)
 	berth_repair_drone = {
 		"node": drone, "standby": drone_standby, "sparks": d_sparks, "light": d_lamp,
+		"task": Service.task_light(drone, Service.LENS, 4.8),
 		"work_hover": Vector3(0.0, RUNWAY + 6.5, BERTH_Z), "weld_target": Vector3(0.0, RUNWAY + 4.2, BERTH_Z),
 	}
 	_advance_berth_repair(0.0)
@@ -1118,7 +1228,7 @@ func _retarget_berth_repair_crew() -> void:
 func _advance_berth_repair(delta: float) -> void:
 	if berth_repair_bots.is_empty():
 		return
-	var needs_repair := docked_view_active and player_berth_ship != null and player_damage_fraction > 0.002
+	var needs_repair := _needs_berth_repair()
 	berth_repair_progress = move_toward(berth_repair_progress, 1.0 if needs_repair else 0.0, delta * (0.90 if needs_repair else 0.65))
 	var u := smoothstep(0.0, 1.0, berth_repair_progress)
 	var active_weld := is_berth_repair_welding()
@@ -1160,6 +1270,7 @@ func _advance_berth_repair(delta: float) -> void:
 			var along := (to - origin).normalized()
 			part.transform = Transform3D(Basis(normal, along.cross(normal), along), origin)
 
+		bot["task"].visible = active_weld and graphics_quality == 2
 		if active_weld and not reduced_effects:
 			sparks.position = target
 			lamp.position = target + Vector3(side_s * 0.25, 0.18, 0.0)
@@ -1178,8 +1289,11 @@ func _advance_berth_repair(delta: float) -> void:
 		var orbit := Vector3(cos(age * 1.3) * 0.95 * u, sin(age * 2.2) * 0.18, sin(age * 1.1) * 1.15 * u)
 		d_node.position = hover_p + orbit
 		d_node.rotation = Vector3(orbit.z * 0.06, sin(age * 0.8) * 0.35, -orbit.x * 0.06)
+		var task: SpotLight3D = berth_repair_drone["task"]
+		task.visible = active_weld and graphics_quality == 2
 		if active_weld and not reduced_effects:
 			var d_tip := (berth_repair_drone["weld_target"] as Vector3) + Vector3(orbit.x * 0.45, 0.04, orbit.z * 0.45)
+			Service.aim_task(task, d_node.transform.affine_inverse() * d_tip)
 			d_sparks.position = d_tip
 			d_lamp.position = d_tip + Vector3(0.0, 0.25, 0.0)
 			d_lamp.visible = true
@@ -1372,7 +1486,7 @@ func advance(delta: float) -> void:
 	age += delta
 	repair_session_age += delta
 	for lift in lifts:
-		lift.advance(delta)
+		lift.apply(age)
 	for s_lift in scissor_lifts:
 		var sl_node: Node3D = s_lift["node"]
 		var sl_p: float = s_lift["phase"]
@@ -1402,12 +1516,6 @@ func advance(delta: float) -> void:
 	_advance_berth_repair(delta)
 	for dr in repair_drones:
 		Service.advance_inspector(dr, age, reduced_effects)
-	if graphics_quality >= 2:
-		var positions := Vector3.ZERO
-		for i in bridge_cranes.size():
-			positions[i] = bridge_cranes[i]["bridge"].position.z
-		for leak in oil_leaks:
-			_advance_oil(leak, positions)
 	if docked_view_active:
 		_advance_traffic()
 	for i in range(radar_domes.size()):
@@ -1423,6 +1531,7 @@ func advance(delta: float) -> void:
 	elif humanoid_arm != null:
 		humanoid_arm.rotation = Vector3(-0.052 + sin(age * 1.8) * 0.04, sin(age * 0.72) * 0.16, 0.0)
 	if graphics_quality >= 2:
+		_update_oil_and_reflections()
 		for b_i in range(runway_beacons.size()):
 			var wave := 0.5 + 0.5 * sin(age * 4.2 - float(b_i % 5) * 0.85)
 			runway_beacons[b_i].light_energy = 1.05 + 1.65 * wave * wave

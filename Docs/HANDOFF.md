@@ -1,4 +1,8 @@
-# HANDOFF: Cosmic Conflict — v1.0.25 Visual Realism Rework (658 Improvements), Surface Shadows & Hangar/Fleet Polish
+# HANDOFF: Cosmic Conflict — 2.0.0 working build
+
+Current player references: [flight guide](FLIGHT_LAB.md) and [illustrated manual](Cosmic_Conflict_Player_Manual_v2.0.0.docx). The graphics presets now scale the 3D world separately from the HUD; G shows a timed bottom-left notice. Debug can replay startup. High adds meteor wakes, hangar work lights and reflections. The ship and crane motion checks are in `test_radar_rocks_hangar.gd`; use `test_opening.gd` and the native `test_planet_arrival_render.gd` for replay and warp. Performance measurements and their limitations are in [the roadmap](INVESTIGATION_AND_ROADMAP.md).
+
+The remaining sections record earlier releases and are not publication claims for 2.0.0.
 
 Read this document first when resuming work, alongside [`README.md`](../README.md), [`Docs/FLIGHT_LAB.md`](FLIGHT_LAB.md), [`Docs/ART_REVIEW.md`](ART_REVIEW.md), and [`Docs/INVESTIGATION_AND_ROADMAP.md`](INVESTIGATION_AND_ROADMAP.md).
 

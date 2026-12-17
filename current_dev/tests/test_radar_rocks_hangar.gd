@@ -41,6 +41,185 @@ func verify_rig(id: String, clip: StringName, count: int, moving: Array) -> void
 	check(moving.is_empty(), "%s attachments follow the %s clip" % [id, clip])
 	model.free()
 
+func verify_side_gantries(station: StationHangar) -> void:
+	var deck := FleetArt.mesh_for("astra_terminal", "ground").generate_triangle_mesh()
+	var rails := (station.get_node("CraneRunways") as MeshInstance3D).mesh.get_faces()
+	var fixtures: Array[AABB] = []
+	for ship in station.parked_ships:
+		fixtures.append(CraneShuttle._tree_bounds(ship))
+	for node in station.get_children():
+		if String(node.name).begins_with("RepairBay") or node == station.supply_slip:
+			for part in node.get_children():
+				if part in station.repair_ships:
+					# Use the fitted hull, not the hidden departure plumes.
+					fixtures.append(node.transform * (node.get_meta("body_box") as AABB))
+				elif part is Node3D:
+					fixtures.append(node.transform * CraneShuttle._tree_bounds(part))
+		elif node is MeshInstance3D and node.name != &"CraneRunways" and not node.mesh is PlaneMesh:
+			fixtures.append(node.transform * node.mesh.get_aabb())
+	check(station.lifts.size() == 6, "All six side bays have independent transfer hoists")
+	const DT := 0.05
+	var hoist_zones: Array[AABB] = []
+	for lift in station.lifts:
+		var rig := lift.rig
+		var box := (rig.find_child("Container", true, false) as MeshInstance3D).mesh.get_aabb()
+		var rope := (rig.find_child("Cable", true, false) as MeshInstance3D).mesh.get_aabb()
+		var truck := (rig.find_child("Carriage", true, false) as MeshInstance3D).mesh.get_aabb()
+		var swept := AABB()
+		var rope_sweep := AABB()
+		var max_speed := 0.0
+		var max_error := 0.0
+		var prev_head := Vector3.ZERO
+		var prev_load := Vector3.ZERO
+		var floor_stops := PackedVector3Array()
+		var empty_lifts := 0
+		var rested := false
+		var detached := false
+		for i in range(roundi(lift.LEG * 2.0 / DT) + 1):
+			lift.apply(i * DT - lift.phase)
+			var load_box := (lift.transform * rig.get_bone_global_pose(lift.container)) * box
+			var lines := (lift.transform * rig.get_bone_global_pose(lift.cable)) * rope
+			var carriage := (lift.transform * rig.get_bone_global_pose(lift.carriage)) * truck
+			var head := lift.position + lift.head.position
+			var load_p := load_box.get_center()
+			var on_floor := absf(load_box.position.y - lift.position.y - lift.floor_y) < 0.001
+			var gap := head.y - load_box.end.y
+			var moving := load_box.merge(lines).merge(carriage).merge((lift.transform * lift.head.transform) * lift.head.get_aabb())
+			swept = swept.merge(moving) if i else moving
+			rope_sweep = rope_sweep.merge(lines) if i else lines
+			max_error = maxf(max_error, absf(lines.position.y - head.y - 0.48))
+			max_error = maxf(max_error, absf(head.x - load_p.x))
+			if not on_floor:
+				max_error = maxf(max_error, absf(gap))
+			if i:
+				max_speed = maxf(max_speed, maxf(head.distance_to(prev_head), load_p.distance_to(prev_load)) / DT)
+				if absf(prev_load.x - load_p.x) > 0.001 and load_box.position.y < lift.position.y + lift.floor_y + 8.9:
+					max_error = INF
+			if on_floor and not rested:
+				floor_stops.append(load_p)
+				for sx in [-1, 1]:
+					for sz in [-1, 1]:
+						var foot := Vector3(load_p.x + sx * 1.63, load_box.position.y, load_p.z + sz * 1.32)
+						var hit := deck.intersect_segment(foot + Vector3.UP, foot + Vector3.DOWN)
+						max_error = maxf(max_error, foot.distance_to(hit.position) if not hit.is_empty() else INF)
+			if on_floor and gap > 7.0:
+				detached = true
+			if detached and gap < 0.001 and on_floor:
+				empty_lifts += 1
+				detached = false
+			rested = on_floor
+			prev_head = head
+			prev_load = load_p
+		# The union envelope includes the space between samples. Use individual
+		# runway triangle bounds, not one solid box spanning both sides of the hall.
+		var clearance := INF
+		var hits := 0
+		for j in range(0, rails.size(), 3):
+			var tri := AABB(rails[j], Vector3.ZERO).expand(rails[j + 1]).expand(rails[j + 2])
+			var sep := (tri.position - rope_sweep.end).max(rope_sweep.position - tri.end)
+			clearance = minf(clearance, sep[sep.max_axis_index()])
+			if swept.intersects(tri):
+				hits += 1
+		for fixture in fixtures:
+			if swept.intersects(fixture):
+				print("SIDE_OBSTRUCTION[%s]: %s" % [lift.name, fixture])
+				hits += 1
+		hoist_zones.append(swept.grow(0.5))
+		print("SIDE_GANTRY[%s]: speed=%.2f m/s cable_gap=%.3f m seating_error=%.5f m hits=%d" % [lift.name, max_speed, clearance, max_error, hits])
+		check(hits == 0 and clearance > 1.0, "Side hoist sweep clears bridge rails, decks' fittings and parked ships")
+		check(max_speed < 3.1 and max_error < 0.002 and empty_lifts == 2 and floor_stops.size() == 2 and floor_stops[0].distance_to(floor_stops[1]) > 7.9,
+			"Both ends seat on the modeled deck, release, lift empty, reconnect and transfer at clearance height")
+		lift.apply(station.age)
+	verify_departure(station, hoist_zones)
+
+func verify_departure(station: StationHangar, hoist_zones: Array[AABB]) -> void:
+	var crew := station.humanoid_crew
+	var fx := crew.departure
+	var saved_age := crew.last_session_age
+	var saved_quality := StationHangar.graphics_quality
+	var hull := FleetArt.mesh_for("escort").get_aabb()
+	var seats := fx.thrusters.size() == 4
+	for i in fx.thrusters.size():
+		var collar := fx.thrusters[i]
+		var axis := collar.basis.z
+		var nozzle: Vector3 = fx.side_jets[i].get_child(0).position
+		var seat := crew.full_tri.intersect_segment(nozzle, nozzle - axis * 0.36)
+		seats = seats and not seat.is_empty() and collar.position.distance_to(seat.position) < 0.002
+		seats = seats and crew.full_tri.intersect_segment(nozzle, nozzle + axis * 3.75).is_empty()
+		hull = hull.merge(collar.transform * collar.get_aabb())
+	check(seats, "Four reaction thrusters seat on the split hull with clear outboard exhaust paths")
+	var positive := 0
+	var negative := 0
+	var jet_errors := 0
+	var hits := 0
+	var exit_time := 0.0
+	var min_overhead := INF
+	var travel := 0.0
+	var relights := 0
+	var lit := false
+	var last_pos := Vector3.INF
+	station.apply_graphics_quality(2)
+	for i in range(ceili((fx.GONE - fx.LIFT) * 10.0)):
+		var t := fx.LIFT + 0.1 * i
+		crew.advance_to(t, false)
+		var xf := crew.slip.transform * crew.craft.transform
+		var span := xf * hull
+		var torque := 0
+		var firing := 0
+		for k in fx.side_jets.size():
+			var jet := fx.side_jets[k]
+			if not jet.is_visible_in_tree():
+				continue
+			var nozzle: Node3D = jet.get_child(0)
+			var axis := nozzle.basis.z.normalized()
+			firing += 1
+			torque += int(signf(nozzle.position.cross(-axis).y))
+			for zone in hoist_zones:
+				if zone.intersects_segment(xf * nozzle.position, xf * (nozzle.position + nozzle.basis.z * 3.75)):
+					jet_errors += 1
+		if firing > 0 and (firing != 2 or absi(torque) != 2):
+			jet_errors += 1
+		if t > fx.TURN and t < fx.TURN + 2.0 and torque > 0:
+			positive += 1
+		if t > fx.RUN - 2.0 and t < fx.RUN and torque < 0:
+			negative += 1
+		for zone in hoist_zones:
+			if span.intersects(zone) and HumanoidCrew.obb_overlap(xf, hull, Transform3D.IDENTITY, zone):
+				if hits == 0:
+					print("REPAIR_OBSTRUCTION: t=%.2f position=%s zone=%s" % [t, xf.origin, zone])
+				hits += 1
+		for shuttle in station.crane_shuttles:
+			if span.position.z < shuttle.zone.y + 2.4 and span.end.z > shuttle.zone.x - 2.4:
+				var bottom := CraneShuttle.CRUISE_Y - CraneRig.TURBINE_HANG + CraneShuttle.TURBINE_BOUNDS.position.y
+				min_overhead = minf(min_overhead, bottom - span.end.y)
+		if xf.origin.z >= 240.0 and exit_time == 0.0:
+			exit_time = t - fx.LIFT
+		if not lit and fx.jets[1].visible:
+			relights += 1
+		lit = fx.jets[1].visible
+		if t >= fx.RUN and exit_time == 0.0 and not lit and last_pos.is_finite():
+			travel += absf(xf.origin.x - last_pos.x)
+		last_pos = xf.origin
+	print("REPAIR_FLIGHT: hoist_hits=%d overhead=%.2fm exit=%.1fs relights=%d skid=%.2fm" % [hits, min_overhead, exit_time, relights, travel])
+	print("TURN_JETS: turn_frames=%d brake_frames=%d errors=%d" % [positive, negative, jet_errors])
+	check(positive >= 15 and negative >= 15 and jet_errors == 0, "Opposing bow and stern plumes turn, reverse to brake and clear the hoists")
+	check(hits == 0 and min_overhead > 1.0 and exit_time > 24.0 and exit_time < 32.0,
+		"Slow departure clears all side hoist sweeps and passes below crossing cargo")
+	check(relights >= 4 and travel > 4.0, "Failed thrust repeatedly causes lateral skids and the second engine relights")
+	for tier in [0, 1, 2]:
+		station.apply_graphics_quality(tier)
+		crew.advance_to(288.5, tier == 0)
+		var emitting := fx.jets[0].is_visible_in_tree() and not fx.jets[1].visible and fx.smoke.is_visible_in_tree()
+		var billows := fx.smoke.multimesh.visible_instance_count
+		crew.advance_to(291.8, tier == 0)
+		check(emitting and fx.jets[1].is_visible_in_tree() and fx.smoke.multimesh.visible_instance_count < billows,
+			"Engine smoke dissipates on relight while the welds still vent on tier %d" % tier)
+	crew.advance_to(HumanoidCrew.SEQUENCE_DURATION + 0.1, false)
+	check(not fx.visible and fx.side_jets.all(func(jet: Node3D) -> bool: return not jet.visible),
+		"Departure effects clear before the next resupply")
+	station.apply_graphics_quality(saved_quality)
+	crew.advance_to(saved_age, StationHangar.reduced_effects)
+
 func verify_cranes(station: StationHangar) -> void:
 	var girder := FleetArt.mesh_for("hangar_bridge_girder", "ground").generate_triangle_mesh()
 	var winch := FleetArt.mesh_for("hangar_crane_trolley", "ground").generate_triangle_mesh()
@@ -183,8 +362,100 @@ func verify_berth(station: StationHangar, id: String) -> void:
 			enclosed = enclosed and not hit.is_empty() and hit.position.y > part.y + 0.01
 	check(enclosed, "%s seat and instrument hood fit under the canopy" % id)
 
+func lamp_error(spot: SpotLight3D, target: Vector3) -> float:
+	if not spot.is_visible_in_tree() or spot.global_position.distance_to(target) >= spot.spot_range:
+		return INF
+	return spot.global_position.direction_to(target).distance_to(-spot.global_basis.z.normalized())
+
+func verify_workshop(station: StationHangar, deck: TriangleMesh) -> void:
+	var crew := station.humanoid_crew
+	var saved_age := station.age
+	var session := station.repair_session_age
+	station.apply_graphics_quality(2)
+	station.repair_session_age = 0.0
+	station.advance(0.0)
+	var clearance := INF
+	var fixtures: Array[AABB] = []
+	for child in station.workshop.get_children():
+		if child is MeshInstance3D and not child.mesh is PlaneMesh:
+			fixtures.append(child.transform * child.get_aabb())
+	var bridge_box := FleetArt.mesh_for("hangar_bridge_girder", "ground").get_aabb()
+	var carriage_box := FleetArt.mesh_for("hangar_crane_trolley", "ground").get_aabb()
+	var bridge_y: float = station.bridge_cranes[0]["bridge"].position.y
+	var trolley_y: float = station.bridge_cranes[0]["trolley"].position.y
+	var top := bridge_y + maxf(bridge_box.end.y, trolley_y + carriage_box.end.y)
+	# Conservative continuous sweep: all bridge Z and trolley X, with the
+	# side winches, stowed gear, and tallest carried loads below this ceiling.
+	var envelope := AABB(Vector3(-44.5, StationHangar.APRON, -83), Vector3(89, top - StationHangar.APRON, 310))
+	for fixture in fixtures:
+		var sep := (fixture.position - envelope.end).max(envelope.position - fixture.end)
+		clearance = minf(clearance, sep[sep.max_axis_index()])
+	var hits := 0
+	var worst := 0.0
+	var falling := 0
+	var impacts := 0
+	var error := 0.0
+	for leak in station.hull_leaks:
+		var craft: Node3D = leak["craft"]
+		var p: Vector3 = leak["holder"].position
+		var source := station.to_local(craft.to_global(leak["outlet"]))
+		error = maxf(error, source.distance_to(p + Vector3.UP * leak["drip_h"]))
+		var floor_hit := deck.intersect_segment(p + Vector3.UP * 0.2, p - Vector3.UP * 0.2)
+		if floor_hit.is_empty() or absf(floor_hit.position.y + 0.023 - p.y) > 0.002:
+			hits += 1
+		var pad := craft.get_parent() as Node3D
+		for ch in pad.get_children():
+			if not ch is MeshInstance3D or ch.mesh is PlaneMesh:
+				continue
+			var bounds: AABB = (pad.transform * ch.transform) * ch.mesh.get_aabb()
+			if bounds.grow(StationHangar.DROP_RADIUS).intersects_segment(p, source):
+				print("OIL_OBSTRUCTION: %s %s %s" % [craft.name, ch.name, bounds])
+				hits += 1
+	for frame in range(301):
+		station.advance(1.0 / 60.0)
+		for bot in station.repair_robots:
+			worst = maxf(worst, lamp_error(bot["task"], bot["slip"].to_global(bot["target"])))
+		for leak in station.hull_leaks:
+			var drop: MeshInstance3D = leak["drop"]
+			var elapsed: float = leak["material"].get_shader_parameter("ripple_phase")
+			if elapsed > 1.7:
+				falling += 1
+				if not drop.is_visible_in_tree() or drop.position.y < StationHangar.DROP_RADIUS * drop.scale.y:
+					hits += 1
+			elif elapsed < 1.0 / 60.0:
+				impacts += 1
+				if drop.visible:
+					hits += 1
+	for t: float in [31, 75, 119, 248]:
+		station.repair_session_age = t
+		station.advance(0)
+		worst = maxf(worst, lamp_error(crew.task_light, crew.weld_sparks.global_position))
+	var repaired: Dictionary = station.hull_leaks.filter(func(leak: Dictionary) -> bool: return leak.craft == crew.craft)[0]
+	var quiet := true
+	for t: float in [265, 289, HumanoidCrew.SEQUENCE_DURATION + 10, HumanoidCrew.SEQUENCE_DURATION + 174]:
+		station.repair_session_age = t
+		station.advance(0)
+		quiet = quiet and not repaired.drop.visible and not repaired.bead.visible and not crew.task_light.visible and not crew.welding_bot.task.visible
+	print("WORKSHOP: clearance=%.3fm hull_leaks=%d falling=%d impacts=%d seating=%.5fm hits=%d aim_error=%.6f" %
+		[clearance, station.hull_leaks.size(), falling, impacts, error, hits, worst])
+	check(clearance > 1.0 and station.workshop.lamps.all(func(light: SpotLight3D) -> bool: return light.shadow_enabled),
+		"Overhead banks, signs and utility lines clear the entire moving machinery envelope")
+	check(station.hull_leaks.size() == station.repair_ships.size() and error < 0.001 and hits == 0 and falling > 240 and impacts >= 14,
+		"All damaged hulls drip from the skin onto solid decks, clear of fittings, with a ripple on impact")
+	check(worst < 0.001 and quiet, "Tracked lamps and helmet spot follow weld points and park without stray light or airborne drips")
+	station.apply_graphics_quality(1)
+	check(not station.workshop.visible and station.runway_material.next_pass == null and
+		station.workshop.lamps.all(func(light: SpotLight3D) -> bool: return not light.shadow_enabled) and
+		station.repair_robots.all(func(bot: Dictionary) -> bool: return not bot.task.visible) and
+		station.hull_leaks.all(func(leak: Dictionary) -> bool: return not leak.holder.visible),
+		"Switching down releases workshop shadows, floor reflections, task lights and oil effects")
+	station.age = saved_age
+	station.repair_session_age = session
+	station.advance(0)
+
 func verify_equipment(station: StationHangar) -> void:
 	var deck := FleetArt.mesh_for("astra_terminal", "ground").generate_triangle_mesh()
+	verify_workshop(station, deck)
 	var pad_y := FleetArt.mesh_for("landing_gear", "ground").get_aabb().position.y
 	var supported := true
 	for ship in station.parked_ships:
@@ -308,7 +579,7 @@ func verify_equipment(station: StationHangar) -> void:
 		quiet = quiet and not drone["beam"].visible
 	check(quiet, "Reduced effects suppresses welding arcs and inspection beams")
 
-	# 5,900-Frame (295s) Humanoid Super-Robot Full-Limb Triangle Collision, Repair, Join & Launch Study
+	# Full-limb triangle collision, repair, join and launch study.
 	station.apply_graphics_quality(2)
 	check(station.humanoid_crew != null, "Astra Hangar deploys the articulated telescoping humanoid repair android")
 	if station.humanoid_crew != null:
@@ -328,8 +599,8 @@ func verify_equipment(station: StationHangar) -> void:
 			"Humanoid android draws both the wrench and plasma welder from its tool belt and holsters them after work")
 		check(int(study["jetpack_on_samples"]) >= 50 and int(study["jetpack_leak_errors"]) == 0,
 			"Humanoid jetpack Mach-diamond exhaust glows strictly during jetpack flight and stays off otherwise")
-		check(int(study["exhaust_samples"]) >= 390 and int(study["exhaust_gaps"]) == 0 and float(study["max_throttle_step"]) < 0.06,
-			"Repaired ship's engine exhaust stays lit with a smooth throttle the whole way out of the hangar")
+		check(int(study["exhaust_samples"]) >= 720 and int(study["exhaust_gaps"]) == 0 and float(study["max_throttle_step"]) < 0.06,
+			"Port exhaust stays lit with a smooth throttle the whole way out of the hangar")
 		check(float(study["min_obstacle_clearance"]) > 0.05 and float(study["min_platform_margin"]) > 2.0,
 			"Collision study proves humanoid android never walks or flies through scaffold posts, scissor lift, rack, or platform edges")
 		check(int(study["hull_limb_collisions"]) == 0 and float(study["min_welding_bot_clearance"]) > 1.5 and float(study["min_drone_clearance"]) > 1.4 and int(study["door_clip_errors"]) == 0,
@@ -390,8 +661,14 @@ func verify_equipment(station: StationHangar) -> void:
 
 	station.set_docked_view(true, "rook", 1)
 	station.set_player_hull_damage(0.60)
+	var aim := 0.0
 	for _s in range(10):
 		station.advance(0.2)
+		if station.is_berth_repair_welding():
+			for bot in station.berth_repair_bots + [station.berth_repair_drone]:
+				aim = maxf(aim, lamp_error(bot.task, bot.sparks.global_position))
+	check(aim < 0.001, "Both berth manipulators and hovering repair drone aim their lights at the moving welds")
+	check(not station.berth_leak.is_empty() and station.berth_leak.holder.is_visible_in_tree(), "Damaged player hull drips in the occupied berth")
 	var hull_mi := station.player_berth_ship.get_child(0) as MeshInstance3D
 	check(station.is_berth_repair_welding() and hull_mi.material_overlay != null and (station.berth_repair_bots[0]["sparks"] as Node3D).visible,
 		"Damaged player ship shows exterior battle scars and berth repair robots immediately roll in and weld")
@@ -400,6 +677,9 @@ func verify_equipment(station: StationHangar) -> void:
 		station.advance(0.2)
 	check(not station.is_berth_repair_welding() and hull_mi.material_overlay == null and not (station.berth_repair_bots[0]["sparks"] as Node3D).visible,
 		"Once hull reaches 100%, exterior ship scars vanish and berth repair robots shut off welding and retract")
+	check(not station.berth_repair_drone.task.visible and station.berth_repair_bots.all(func(bot: Dictionary) -> bool: return not bot.task.visible),
+		"Berth work lights switch off after repair")
+	check(not station.berth_leak.holder.visible, "The repaired player ship no longer leaks")
 
 	station.set_docked_view(false)
 	station.apply_graphics_quality(1)
@@ -466,6 +746,7 @@ func run() -> void:
 
 	await verify_rig("cargo_gantry", &"Transfer", 4, ["Carriage", "Cable", "Container"])
 	await verify_rig("field_rover", &"Patrol", 8, ["Panorama", "Wheel_-1_0", "Wheel_1_2"])
+	verify_side_gantries(station)
 	verify_cranes(station)
 
 	# Hangar Motion Study: 300 frames (60s @ 5Hz) across all playable hulls (2.0x Rook/Hawk/Skiff + 3.0x Titan + 3.2x Bastion)

@@ -200,6 +200,18 @@ func verify_sector_arrival(game: Node3D, destination: String) -> void:
 		changed_pixels(transit, clear, Rect2i(928, 508, 64, 64)) < 25,
 		destination + " transit has visible streaks outside the sight")
 	game.launch_approach.streaks.show()
+	if destination == "ignis":
+		var previous := VectorArt.graphics_quality
+		VectorArt.set_graphics_quality(2)
+		var meteors := await image("high-hyperspace.png")
+		game.launch_approach.streaks.hide()
+		var background := await image("")
+		var canopy := Rect2i(310, 340, 1300, 315)
+		check(changed_pixels(meteors, background, canopy) > changed_pixels(transit, clear, canopy) * 1.5 and
+			changed_pixels(meteors, background, Rect2i(928, 508, 64, 64)) < 25,
+			"High adds broad meteor wakes without crossing the center sight")
+		game.launch_approach.streaks.show()
+		VectorArt.set_graphics_quality(previous)
 	reach(game, "planet_descent", 0.5)
 	await game._capture(destination + "-planet-reveal-start.png")
 	reach(game, "planet_descent", 2.5)

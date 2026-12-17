@@ -91,6 +91,17 @@ func verify_streams() -> void:
 	check(inside, "All 80 banked cabs fit the reserved moving clearance above both guideways")
 	check(minimum > 86.0 and maximum - minimum > 61.0 and repeatable,
 		"Traffic intervals vary by the same amount across repeated flights and frame rates")
+	var saved_tier := VectorArt.graphics_quality
+	var pose_snapshot := traffic.poses.duplicate()
+	var submitted: Array[int] = []
+	for tier in [0, 1, 2]:
+		VectorArt.set_graphics_quality(tier)
+		traffic.advance(0, traffic.age * FlightState.SPEED)
+		submitted.append(traffic.meshes[0].visible_instance_count)
+	VectorArt.set_graphics_quality(saved_tier)
+	check(submitted[0] > 0 and submitted[0] < submitted[1] and submitted[1] < submitted[2] and
+		submitted[2] == CityTraffic.COUNT and traffic.poses == pose_snapshot,
+		"Tier changes trim the visible traffic loop without moving or dropping simulated cabs")
 	traffic.free()
 	replay.free()
 

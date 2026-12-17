@@ -1,6 +1,51 @@
 # Cosmic Conflict: Investigation and Development Roadmap
 
-Last updated: 2026-12-15
+Last updated: 2026-12-17
+
+## 2.0.0 working build: graphics measurements
+
+The reference PC is a Core i5-1345U with Intel Iris Xe (driver 32.0.101.7088).
+Low targets 24–30 FPS or better on average, without imposing a cap. World
+scale per axis is 55% / 75% / 100% on Low / Medium / High. The HUD and
+cockpit are rendered separately at output resolution.
+
+Before tuning, uncapped Vulkan at 1920×1080 output averaged 20.16 FPS in
+Astra and 17.42 FPS in Vespera-9 over seven-second samples. The latter
+included a 2.19 s stall. After scaling and limiting distant render batches,
+32-second samples averaged 45.77 and 45.29 FPS respectively (p95 36.8 and
+42.9 ms). These were separate runs, not identical shader-cache conditions.
+
+At 1680×1050 output, 13-second Low samples after warm-up ranged from
+26.0 FPS on Vespera-9 to 66.8 FPS on Ignis Prime across all six surface
+sectors. A separate 14-second three-tier comparison gave the following
+averages. These are short in-engine measurements, not whole-mission floors.
+
+| Scene | Low | Medium | High |
+| --- | ---: | ---: | ---: |
+| Vespera-9 | 39.0 | 19.0 | 9.6 |
+| Astra overview | 50.2 | 15.0 | 2.8 |
+| Training | 43.9 | 47.0 | 26.7 |
+
+The 75-second 1080p Low training run after reducing cosmetic fragment
+updates and warming the selected terrain tier completed at 24.43 ms mean
+(40.9 FPS), 44.28 ms p95, 49.85 ms p99 and 168.90 ms worst. **The stricter
+33.33 ms p99 gate failed.** Frame pacing and startup compilation remain
+open performance work. Test with `-- --benchmark --reduced-effects --profile-frames`
+and record the output size and 3D scale, not just the instantaneous FPS.
+
+Final Windows export, Vulkan, Low, 1920×1080 output (1056×594 world):
+
+| Real-time course | Frames sampled | Average FPS | p95 | p99 | Worst |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Training, 75 s | 3,189 | 43.6 | 45.04 ms | 64.00 ms | 222.20 ms |
+| Vespera-9 ground, 90 s | 2,724 | 30.9 | 66.99 ms | 85.51 ms | 244.25 ms |
+
+Both finished with their gameplay checks passing and a nonzero test exit
+because of the p99 limit. Neither result establishes a minimum frame rate.
+The short multi-scene desktop run printed every sample but timed out on
+shutdown; the two exported runs above exited through the benchmark checks.
+
+## Historical release notes through v1.0.25
 
 Status: **Cosmic Conflict v1.0.25 is released on GitHub.** Building on the v0.19.0 six-world acceptance in **section 47** and v1.0.0–v1.0.24 releases, **section 48** summarizes *Two Knocks Home* & [*The Second Manifest*](HORROR_PASS.md), the **658-item Fleet, Environment & Effects Visual Realism Rework** (`v1.0.25`, [`ART_REVIEW.md`](ART_REVIEW.md) — `202` fitted `.glb` assemblies, `47` PNG maps & `116` shaders/includes, projected directional terrain & foliage shadows across all six worlds, articulated Glacier Mauler coat & paws, seated landing gear, aligned hangar cranes/lifts/androids, rebuilt combat/creature effects, and 6-decimal fractional hull-damage debrief persistence), the photorealistic **Intro Sequence** & **Dawn Over Astra** completion sequence, the X-wing **Aegis Titan**, `High`-graphics Aztec spacecraft hull plating, Debug Menu (`` ` ``) ship selector & completion launcher, 3-tier graphics (`Low`/`Medium`/`High`) with `G`/`[`/`]` hotkeys, off-screen dogfight spawns & wide `1/3` front shields, 8-variant asteroid fields, `2×` slower Astra Station docking, and the single-screen `Astra Market`, `Stats` dossier, and `Hangar` observation deck (`3×` battleships & `2×` smaller playable fighters, mouse-wheel zoom, dripping oil pools, glowing exhausts, and live Crane Load Cam). Automated GitHub Actions builds publish Windows x64 (`Setup.exe` & portable ZIP) and universal macOS releases. See [`README.md`](../README.md), [`FLIGHT_LAB.md`](FLIGHT_LAB.md), and [`ART_REVIEW.md`](ART_REVIEW.md) for current documentation.
 Thalassa Reach and Kharon Dunes, two purchasable player battleships, shootable

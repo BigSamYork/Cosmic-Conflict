@@ -1,7 +1,7 @@
 class_name SupplyCrate
 extends Node3D
 
-## Large steel-framed timber shipping crate with a roll-away steel tambour cover that winds onto a drum
+## Corrugated freight container with a roll-away steel tambour cover that winds onto a drum
 ## housing along its outboard long edge. Origin: centre of the base footprint at deck level. +X is outboard.
 
 const SIZE := Vector3(13.2, 5.4, 17.6)
@@ -68,21 +68,57 @@ func _box(parent: Node3D, center: Vector3, size: Vector3, mat: Material, label: 
 	parent.add_child(mi)
 	return mi
 
-func _decal(center: Vector3, normal: Vector3, width: float, height: float) -> void:
-	var mi := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(width, height)
-	mi.mesh = q
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = STENCIL
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-	m.roughness = 0.85
-	m.cull_mode = BaseMaterial3D.CULL_BACK
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.basis = Basis.looking_at(-normal, Vector3.BACK if absf(normal.y) > 0.9 else Vector3.UP)
-	mi.position = center + normal * 0.012
-	add_child(mi)
+func _freight_walls() -> void:
+	# Fold the sheet inside the original wall envelope. The second UV set
+	# projects one continuous stencil across the ridges and recessed flats.
+	var sheet := SurfaceTool.new()
+	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var frame := IndustrialArt.new()
+	var profile := [Vector2(0, 0), Vector2(0.28, 0), Vector2(0.44, 1), Vector2(0.84, 1), Vector2(1, 0)]
+	for normal: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var horizontal := Vector3.UP.cross(normal)
+		var length := SIZE.dot(horizontal.abs()) - 0.30
+		var center := normal * (SIZE.dot(normal.abs()) * 0.5)
+		var ribs := roundi(length / 0.66)
+		var pitch := length / ribs
+		var print_width := 9.1 if normal.x != 0 else 7.8
+		for i in ribs:
+			for k in range(profile.size() - 1):
+				var a: Vector2 = profile[k]
+				var b: Vector2 = profile[k + 1]
+				var slope := (b.y - a.y) * 0.17 / ((b.x - a.x) * pitch)
+				for corner in [0, 2, 1, 1, 2, 3]:
+					var p := a if corner % 2 == 0 else b
+					var u := (i + p.x) * pitch - length * 0.5
+					var y := 0.18 if corner < 2 else SIZE.y - 0.12
+					sheet.set_normal((normal - horizontal * slope).normalized())
+					sheet.set_uv(Vector2(u, -y) * 0.39)
+					sheet.set_uv2(Vector2(0.5 + u / print_width, 0.5 - (y - 2.75) * 2.0 / print_width))
+					sheet.set_color(Color.WHITE * lerpf(0.64, 1.0, p.y))
+					sheet.add_vertex(center + horizontal * u + normal * (-WALL + 0.17 * p.y) + Vector3.UP * y)
+		for y: float in [0.26, SIZE.y - 0.22]:
+			var rail := center + Vector3.UP * y
+			frame.box(rail, horizontal.abs() * length + Vector3.UP * 0.17 + normal.abs() * 0.22, IndustrialArt.IRON, 0.025)
+		if normal.z != 0:
+			for side: float in [-1, 1]:
+				var axis := center + horizontal * side * 4.98 + normal * 0.13
+				frame.rod(axis + Vector3.UP * 0.23, axis + Vector3.UP * (SIZE.y - 0.18), 0.064, IndustrialArt.ALLOY, IndustrialArt.STEEL, 12)
+				for h: float in [0.46, 1.92, 3.55, 4.96]:
+					frame.box(axis + Vector3.UP * h - normal * 0.072, Vector3(0.42, 0.16, 0.32), IndustrialArt.IRON, 0.035)
+				frame.box(axis + horizontal * side * 0.36 + Vector3.UP * 1.45, Vector3(0.82, 0.11, 0.14), IndustrialArt.SAFETY, 0.022)
+	sheet.generate_tangents()
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://shaders/freight_panel.gdshader")
+	paint.set_shader_parameter("steel", STEEL_ALBEDO)
+	paint.set_shader_parameter("wear", STEEL_ORM)
+	paint.set_shader_parameter("relief", STEEL_NORMAL)
+	paint.set_shader_parameter("stencil", STENCIL)
+	var walls := MeshInstance3D.new()
+	walls.name = "CorrugatedSteel"
+	walls.mesh = sheet.commit()
+	walls.material_override = paint
+	add_child(walls)
+	add_child(frame.instance())
 
 func build() -> void:
 	name = "AstraSupplyCrate"
@@ -90,32 +126,11 @@ func build() -> void:
 	steel_mat = _steel_material()
 	var hx := SIZE.x * 0.5
 	var hz := SIZE.z * 0.5
-	var wall_h := SIZE.y - FLOOR_Y
-	# Base: three long timber bearers under a planked floor.
+	# Steel skids and floor; only the removable packing dunnage is timber.
 	for bx: float in [-hx + 0.6, 0.0, hx - 0.6]:
-		_box(self, Vector3(bx, FLOOR_Y * 0.5 - 0.03, 0.0), Vector3(0.62, FLOOR_Y - 0.06, SIZE.z - 0.2), wood_mat)
-	_box(self, Vector3(0.0, FLOOR_Y - 0.04, 0.0), Vector3(SIZE.x, 0.08, SIZE.z), wood_mat, "Floor")
-	# Planked walls with external battens every ~2.2m.
-	var wy := FLOOR_Y + wall_h * 0.5
-	for sx: float in [-1.0, 1.0]:
-		_box(self, Vector3(sx * (hx - WALL * 0.5), wy, 0.0), Vector3(WALL, wall_h, SIZE.z), wood_mat)
-		for k in range(1, 8):
-			var bz := -hz + SIZE.z * float(k) / 8.0
-			_box(self, Vector3(sx * (hx + 0.05), wy, bz), Vector3(0.10, wall_h - 0.5, 0.24), wood_mat)
-	for sz: float in [-1.0, 1.0]:
-		_box(self, Vector3(0.0, wy, sz * (hz - WALL * 0.5)), Vector3(SIZE.x - 2.0 * WALL, wall_h, WALL), wood_mat)
-		for k in range(1, 6):
-			var bx2 := -hx + SIZE.x * float(k) / 6.0
-			_box(self, Vector3(bx2, wy, sz * (hz + 0.05)), Vector3(0.24, wall_h - 0.5, 0.10), wood_mat)
-	# Diagonal braces on the long faces.
-	for sx: float in [-1.0, 1.0]:
-		for k in 4:
-			var z0 := -hz + SIZE.z * (float(k) + 0.1) / 4.0
-			var z1 := -hz + SIZE.z * (float(k) + 0.9) / 4.0
-			var a := Vector3(sx * (hx + 0.06), FLOOR_Y + 0.35, z0)
-			var b := Vector3(sx * (hx + 0.06), SIZE.y - 0.45, z1)
-			var brace := _box(self, (a + b) * 0.5, Vector3(0.08, (b - a).length(), 0.20), wood_mat)
-			brace.basis = Basis(Vector3.RIGHT, -atan2(b.z - a.z, b.y - a.y))
+		_box(self, Vector3(bx, FLOOR_Y * 0.5 - 0.03, 0.0), Vector3(0.62, FLOOR_Y - 0.06, SIZE.z - 0.2), steel_mat)
+	_box(self, Vector3(0.0, FLOOR_Y - 0.04, 0.0), Vector3(SIZE.x, 0.08, SIZE.z), steel_mat, "Floor")
+	_freight_walls()
 	# Steel corner posts, top/bottom rims, ISO corner castings and lifting lugs.
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
@@ -128,11 +143,6 @@ func build() -> void:
 	for sz: float in [-1.0, 1.0]:
 		for ry: float in [0.12, SIZE.y - 0.08]:
 			_box(self, Vector3(0.0, ry, sz * (hz + 0.02)), Vector3(SIZE.x, 0.18, 0.16), steel_mat)
-	# Stencilled markings on both long faces and the ends.
-	for sx: float in [-1.0, 1.0]:
-		_decal(Vector3(sx * (hx + 0.10), FLOOR_Y + wall_h * 0.52, -1.2), Vector3(sx, 0.0, 0.0), 8.4, 4.2)
-	for sz: float in [-1.0, 1.0]:
-		_decal(Vector3(0.0, FLOOR_Y + wall_h * 0.52, sz * (hz + 0.10)), Vector3(0.0, 0.0, sz), 6.6, 3.3)
 	# Roll-away cover: a tambour of ribbed steel slats running in channels on the end rims, wound onto a
 	# motorised drum in a housing along the outboard (+X) top edge.
 	cover = Node3D.new()

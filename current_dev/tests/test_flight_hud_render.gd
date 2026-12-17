@@ -217,6 +217,14 @@ func check_warnings() -> void:
 			return hud.flight_labels.glass.encloses(box) and not panels.values().any(func(other: Rect2) -> bool: return box.intersects(other))),
 			"Clamped incoming bearings stay inside the glass and clear of all instructions")
 		hud.guide_locked = not hud.guide_locked
+	hud.show_target_text = false
+	await frame("no_target_text")
+	var layout := hud.flight_labels
+	check(layout.tags.is_empty() and layout.leaders.is_empty() and not layout.panels.has(&"module") and not layout.panels.has(&"guide"),
+		"Hide target text suppresses names, salvage, ranges, module and transfer captions")
+	check(layout.panels.has(&"release") and layout.panels.has(&"story") and layout.blocked.any(func(b: Rect2) -> bool: return b.size == Vector2.ONE * 54),
+		"Target brackets, pilot prompts and transmissions survive decluttering")
+	hud.show_target_text = true
 	hud.cursor = Vector2(1070, 499)
 	hud.touch_area = Rect2(134, 0, 1724, 1056)
 	await frame("touch")

@@ -91,6 +91,17 @@ func run() -> void:
 	root.push_input(esc, true)
 	await scene_changed
 	check(current_scene.scene_file_path == "res://main.tscn", "Escape hands control back to the title")
+	current_scene._toggle_debug()
+	var buttons: Array[Node] = current_scene.hud.menu.find_children("*", "Button", true, false)
+	var starting := buttons.filter(func(button: Button) -> bool: return button.text == "PLAY STARTING SEQUENCE")
+	check(starting.size() == 1, "Debug panel offers the starting sequence")
+	if starting.size() == 1:
+		starting[0].pressed.emit()
+		await scene_changed
+		check(current_scene.scene_file_path == "res://opening.tscn" and current_scene.index == 0, "Debug replay opens the startup prologue at the first cue")
+		current_scene._skip()
+		await scene_changed
+		check(current_scene.hud.mode == "title", "Skipping a debug replay returns to the title")
 	print("OPENING_FAILURES=", failures)
 	quit(failures)
 

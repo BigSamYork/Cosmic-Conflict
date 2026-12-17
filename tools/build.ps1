@@ -118,7 +118,7 @@ try {
     }
     Invoke-Godot @('--headless', '--path', $project, '--export-release', 'Windows Desktop', (Join-Path $app 'CosmicConflict.exe'))
     Copy-Item -LiteralPath (Join-Path $root 'Docs\FLIGHT_LAB.md') -Destination $app
-    Copy-Item -LiteralPath (Join-Path $root "Docs\Cosmic_Conflict_Player_Manual_v$($config.game_version).docx") -Destination $app
+    Copy-Item -LiteralPath (Join-Path $root "Docs\Cosmic_Conflict_Player_Manual_v$($config.manual_version).docx") -Destination $app
     Copy-Item -LiteralPath (Join-Path $root 'Docs\LICENSES.txt') -Destination $app
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-voice-editor.cmd') -Destination (Join-Path $app 'VoiceEditor.cmd')
     if (-not $Iscc) {
@@ -126,7 +126,7 @@ try {
         $Iscc = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     }
     if (-not $Iscc) { throw 'Inno Setup 6 compiler missing. Supply its path using -Iscc.' }
-    & $Iscc "/DRoot=$root" "/DGameVersion=$Version" "/DManualVersion=$($config.game_version)" (Join-Path $PSScriptRoot 'installer.iss')
+    & $Iscc "/DRoot=$root" "/DGameVersion=$Version" "/DManualVersion=$($config.manual_version)" (Join-Path $PSScriptRoot 'installer.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }
     Get-FileHash -LiteralPath (Join-Path $release "CosmicConflict-$Version-Setup.exe") -Algorithm SHA256 | Format-List
 } finally {

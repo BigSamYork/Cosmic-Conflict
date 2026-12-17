@@ -34,5 +34,10 @@ void fragment() {
 	vec3 room = mix(vec3(0.038, 0.055, 0.065), vec3(0.21, 0.27, 0.32), smoothstep(-0.18, 0.75, ray.y));
 	room += lamps * strip * 7.5 / (1.0 + width * 0.28);
 	vec3 oil = vec3(0.004, 0.0025, 0.002) + room * fresnel;
+	if (station_drop.y > -12.0) {
+		// Repair-bay work lights produce a narrow catchlight under the hull.
+		float glint = max(0.0, dot(ray, normalize(vec3(-sign(station_drop.x), 0.46, -0.38))));
+		oil += vec3(0.69, 0.84, 0.96) * (1.9 * pow(glint, 54.0) + 0.12 * pow(rim, 2.0));
+	}
 	ALBEDO = OUTPUT_IS_SRGB ? pow(oil, vec3(1.0 / 2.2)) : oil;
 }

@@ -1,8 +1,8 @@
 # Cosmic Conflict - Game Design and Development Outline
 
-**Reviewed:** 2026-12-15
+**Reviewed:** 2026-12-17
 
-**Current verified release:** v1.0.25 - 658-Item Fleet, Environment & Effects Visual Realism Rework, Projected Terrain Shadows, Fitted Hulls/Gear/Cranes & Fractional Debrief Precision
+**Current working build:** v2.0.0. See the [player guide](FLIGHT_LAB.md) and [illustrated manual](Cosmic_Conflict_Player_Manual_v2.0.0.docx) for the new graphics, replay and observation controls. Earlier release sections remain historical.
 
 **Scope:** Original, single-player, offline 3D space combat game (Windows x64 installer & portable ZIP, universal macOS app bundle, and Android touch build).
 
@@ -33,9 +33,7 @@ for the stated scope decision. Proposed future tuning is not a new user approval
 - **Presentation:** Detailed original solid geometry with authored glowing
   feature edges and hidden-line removal. Use supplied cockpit/gun artwork and
   selective sprites where appropriate; do not expose every triangulation edge.
-- **Performance:** Detail-first 1920x1080, 30 FPS minimum goal and about 45 FPS
-  preferred on integrated graphics. This supersedes the original 60-FPS goal
-  and is not an imposed frame-rate cap. Measure percentiles and spikes.
+- **Performance:** Target 24–30 FPS or better on Low on the reference Iris Xe. Record frame-time percentiles separately; the existing 33.33 ms p99 benchmark remains a stricter measure. World render scale is 55% / 75% / 100% per dimension for Low / Medium / High. Cockpit and UI stay at output resolution.
 - **Platform:** Godot 4 with typed GDScript; native Windows x64 export and a
   versioned installer. The original Python/Three.js proposals were not selected.
 - **Flight:** Mouse aiming plus bounded, smoothed horizontal/vertical steering
@@ -98,7 +96,7 @@ rendering remain full-rate.
 
 Pause and focus loss freeze combat and automatic travel. Losing focus never
 automatically resumes play. Existing settings include three flight responses,
-reduced glow, audio mute and camera-motion control. Disabling camera motion
+three graphics tiers, independent target-text and bracket controls, audio mute and camera-motion control. Disabling camera motion
 removes impact shake/evasive bank without removing dodge movement.
 Computer voice and ambient music have independent volume controls; zero disables
 the corresponding playback. Music defaults to 60% and ducks under speech.
@@ -707,6 +705,8 @@ never disposable validation fixtures.
 
 ### 6.2 Delivered developer controls
 
+**Play Starting Sequence** and title-screen **Replay Opening** load the same opening scene as startup. Both return to the title without writing a debug checkpoint. The ending sequence has its own button. Graphics shortcuts use a timed bottom-left label, independent of the mission-message channel.
+
 Backtick exposes +1,000/+10,000 credits, wallet reset, available hull/equipment
 controls, refill, god mode, zero heat, infinite secondary ordnance, one-hit
 exposed targets, explicit current-boss defeat, supported phase jumps and
@@ -881,6 +881,12 @@ surface. Native tests cover the intermediate alignment that the earlier
 opaque-globe/late-handoff checks missed, without changing ground gameplay.
 
 ## 10. Verified baseline and future acceptance
+
+### v2.0.0 Astra, hyperspace and display tiers
+
+High renders meteor heads and ionized wakes during the three-second warp. The same seeded field and travel clock drive cheaper strokes on Low and Medium. On High, Astra adds overhead shadow banks, worker spotlights, reflective canopies and worn wet decks. The six side gantries detach, reconnect and transfer cargo. The repaired escort leaks smoke at the patches and join, loses thrust, skids, and fires opposing bow and stern jets to turn and brake.
+
+On Low and Medium, distant scenery batches and decorative traffic have shorter visibility ranges. Physics still tracks the same collision shapes and all 80 city pods. Cosmetic breakups use smaller budgets; damage, scoring and flight timing do not depend on the graphics level.
 
 ### v1.0.25 658-item visual realism rework, projected surface shadows & fractional debrief precision
 

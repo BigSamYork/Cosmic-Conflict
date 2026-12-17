@@ -47,7 +47,7 @@ func run() -> void:
 	rovers.free()
 	var terminal := StationHangar.new()
 	root.add_child(terminal)
-	var dock_rig := terminal.lifts[0].get_parent().find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var dock_rig := terminal.lifts[0].rig
 	var carriage := dock_rig.find_bone("Carriage")
 	var before := dock_rig.get_bone_pose_position(carriage)
 	terminal.advance(0.9)

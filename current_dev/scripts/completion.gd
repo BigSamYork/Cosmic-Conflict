@@ -108,11 +108,7 @@ func _ready() -> void:
 			env.glow_intensity = 0.58
 			env.glow_bloom = 0.019
 
-	var vp := get_viewport()
-	if vp != null:
-		vp.msaa_3d = Viewport.MSAA_DISABLED if quality == 0 else (Viewport.MSAA_4X if quality >= 2 else Viewport.MSAA_2X)
-		if RenderingServer.get_current_rendering_method() != "gl_compatibility":
-			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if quality >= 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+	VectorArt.configure_viewport(get_viewport(), quality)
 
 	hull.stream = SynthAudio.cue_stream("bulkhead_knock")
 	hull.volume_db = -9.0
