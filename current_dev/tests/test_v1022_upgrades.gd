@@ -213,17 +213,24 @@ func _run() -> void:
 	game.hangar_zoom_fov = 75.0
 	game._apply_hangar_camera()
 
-	# Verify outbound launch ships start behind camera in aft hangar (z <= -140) & landing ships stay parked permanently!
+	# Outbound ships wait in the aft launch tunnel behind its closed blast door, which opens, lets the ship out and
+	# closes again; landing ships stay parked permanently.
 	st.docked_session_start = st.age
-	st.traffic_ships[0]["offset"] = 0.0
 	st._advance_traffic()
-	var aft_start_z: float = (st.traffic_ships[0]["node"] as Node3D).position.z
-	check(aft_start_z <= -145.0, "Outbound takeoff ships enter from off-screen aft hangar bay (z=%.1fm)" % aft_start_z)
-	st.advance(35.0)
-	var dock1_node := st.traffic_ships[1]["node"] as Node3D
-	var dock2_node := st.traffic_ships[3]["node"] as Node3D
+	var first_out := st.launch_ships[0]["node"] as Node3D
+	var aft_start_z: float = first_out.position.z
+	var door_shut := st.launch_portal.open_amount < 0.01
+	st.advance(3.6)
+	var door_open := st.launch_portal.open_amount > 0.95 and first_out.position.z > aft_start_z + 2.0
+	st.advance(14.0)
+	var door_reclosed := st.launch_portal.open_amount < 0.01 and first_out.position.z > 0.0
+	check(aft_start_z < LaunchPortal.DOOR_Z and aft_start_z > LaunchPortal.DOOR_Z - LaunchPortal.TUNNEL_DEPTH and door_shut and door_open and door_reclosed,
+		"Outbound ships wait inside the aft launch tunnel (z=%.1fm) while the door opens, fly out, and the door closes behind them" % aft_start_z)
+	st.advance(17.4)
+	var dock1_node := st.dock_ships[0]["node"] as Node3D
+	var dock2_node := st.dock_ships[1]["node"] as Node3D
 	st.advance(25.0)
-	check(bool(st.traffic_ships[1]["landed"]) and bool(st.traffic_ships[3]["landed"]) and dock1_node.visible and dock2_node.visible and not (st.traffic_ships[1]["plume"] as Node3D).visible,
+	check(bool(st.dock_ships[0]["landed"]) and bool(st.dock_ships[1]["landed"]) and dock1_node.visible and dock2_node.visible and not (st.dock_ships[0]["plume"] as Node3D).visible,
 		"Landed hangar ships remain permanently parked on their pads and never disappear")
 	await _save_shot(game.get_viewport(), "v23_05_hangar_landed_ships_and_platforms.png")
 

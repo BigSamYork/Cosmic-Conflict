@@ -2952,6 +2952,10 @@ func _choreography_pose(t: float) -> Dictionary:
 # Crane resupply between repair shifts
 # ---------------------------------------------------------------------------------------------
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and resupply != null:
+		resupply.dispose()
+
 func setup_resupply(station: StationHangar, crate: SupplyCrate) -> void:
 	supply_crate = crate
 	resupply = CraneResupply.new()
@@ -3268,7 +3272,7 @@ func evaluate_resupply() -> Dictionary:
 	var saved_age := last_session_age
 	var saved_red := last_reduced
 	var result := {"reach_violations": 0, "zone_violations": 0, "load_hits": 0, "roll_hits": 0, "first_hit": "", "restock_error": 0.0, "lid_open_seen": false, "turbine_parked_seen": false, "max_hook_speed": 0.0,
-		"rig_hits": 0, "first_rig_hit": "", "max_sling_speed": 0.0, "max_telescope_speed": 0.0, "max_extension": 0.0, "rig_hidden": 0}
+		"rig_hits": 0, "first_rig_hit": "", "max_sling_speed": 0.0, "max_telescope_speed": 0.0, "max_extension": 0.0, "rig_hidden": 0, "min_traffic_gap": INF}
 	if resupply == null:
 		return result
 	var slip_xf := slip.transform
@@ -3351,6 +3355,12 @@ func evaluate_resupply() -> Dictionary:
 		var block_box := AABB(Vector3(-1.5, -0.5, -0.62), Vector3(3.0, 1.75, 1.24))
 		var hanging := not parked
 		var t_xf := resupply.turbine_xf(c, hook)
+		var hangar := station_ref as StationHangar
+		if hangar != null:
+			if not L.is_empty():
+				result["min_traffic_gap"] = minf(float(result["min_traffic_gap"]), hangar.traffic_gap(resupply.load_frame(L, c, hook), L["box"]))
+			if hanging:
+				result["min_traffic_gap"] = minf(float(result["min_traffic_gap"]), hangar.traffic_gap(t_xf, turbine_box))
 		var obstacles: Array[Dictionary] = []
 		obstacles.append_array(fixtures)
 		for cb in cover_boxes:

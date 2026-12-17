@@ -71,15 +71,37 @@ func verify_cranes(station: StationHangar) -> void:
 				rolling = rolling and not tread.is_empty() and not track.is_empty()
 				rolling = rolling and (trolley.position + tread.position).distance_to(track.position) < 0.003
 	check(fitted, "Three bridge assemblies have four seated rope guides and pickup points")
-	# Crane 1 (the repair crane) reeves its four falls through a permanent bottom block.
+	# Every bridge crane reeves its four falls through a permanent bottom block.
 	var block := FleetArt.mesh_for("hangar_crane_block", "ground").generate_triangle_mesh()
-	var reeved: bool = (station.bridge_cranes[1]["hook"] as Node3D).has_node("CraneBottomBlock")
+	var reeved := true
+	for crane in station.bridge_cranes:
+		reeved = reeved and (crane["hook"] as Node3D).has_node("CraneBottomBlock")
 	for a: float in [-1, 1]:
 		for b: float in [-1, 1]:
 			var fall := Vector3(a * 1.15, CraneResupply.ROPE_PICKUP, b * 0.45)
 			reeved = reeved and not block.intersect_segment(fall + Vector3.UP * 0.06, fall + Vector3.DOWN * 0.06).is_empty()
 			reeved = reeved and block.intersect_segment(fall + Vector3.UP * 0.07, fall + Vector3.UP * 1.2).is_empty()
-	check(reeved, "Crane 1's hoist falls run plumb and unobstructed into the grooves of its bottom-block sheaves")
+	check(reeved, "Every crane's hoist falls run plumb and unobstructed into the grooves of its bottom-block sheaves")
+	check(station.crane_shuttles.size() == 2, "Cranes 0 and 2 run cargo shuttles between facing repair pads")
+	for shuttle in station.crane_shuttles:
+		var ss := shuttle.evaluate()
+		print("CRANE_SHUTTLE[%d]: legs=%d period=%.1fs slots=%d items=%d reach=%d rig_hits=%d load_hits=%d hook=%.2fm/s sling=%.2fm/s telescope=%.2fm/s wrap=%.4fm hidden=%d first=%s" % [
+			station.bridge_cranes.find(shuttle.crane), ss["legs"], ss["period"], ss["slots_used"], ss["items_moved"], ss["reach_violations"], ss["rig_hits"], ss["load_hits"],
+			ss["max_hook_speed"], ss["max_sling_speed"], ss["max_telescope_speed"], ss["wrap_error"], ss["rig_hidden"], ss["first_hit"]])
+		check(int(ss["legs"]) % 2 == 0 and int(ss["slots_used"]) == 4 and int(ss["items_moved"]) == 3,
+			"A crane carries cargo across to the facing pad, picks up a different item there and carries it back, using every slot")
+		check(int(ss["reach_violations"]) == 0 and int(ss["rig_hits"]) == 0 and int(ss["rig_hidden"]) == 0,
+			"Shuttle crane rig, engine and freight boxes never collide with pad fittings, ships or each other")
+		check(float(ss["max_hook_speed"]) < 4.8 and float(ss["max_sling_speed"]) < 3.0 and float(ss["max_telescope_speed"]) < 1.5 and float(ss["wrap_error"]) < 0.01,
+			"Shuttle cranes move, telescope and pay slings out smoothly and loop seamlessly")
+		check(float(ss["min_traffic_gap"]) > 1.5, "Shuttle cranes carry cargo well above the flight lanes")
+	var ls := station.evaluate_launches()
+	print("LAUNCH_STUDY: ships=%d types=%d fit_errors=%d door_hits=%d closed_between=%s accel_step=%.2fm/s first=%s" % [
+		ls["ships"], ls["hull_types"], ls["fit_errors"], ls["door_hits"], ls["closed_between"], ls["max_speed_step"], ls["first"]])
+	check(int(ls["hull_types"]) >= 15 and int(ls["fit_errors"]) == 0,
+		"Departures cycle through every hull type that fits the aft launch tunnel and its door")
+	check(int(ls["door_hits"]) == 0 and bool(ls["closed_between"]) and float(ls["max_speed_step"]) < 1.0,
+		"The aft blast door opens before each ship rolls out, closes behind it and stays shut between 30 s departures")
 	check(rolling, "End trucks and carriage treads meet the modeled running surfaces")
 	# Sweep the entire cable slot, including both edges of each wire.
 	for x in range(-272, 273):
@@ -191,6 +213,7 @@ func verify_equipment(station: StationHangar) -> void:
 	var maximum_error := 0.0
 	var cable_error := 0.0
 	var load_box := FleetArt.mesh_for("hangar_crane_payload", "ground").get_aabb()
+	load_box.position.y -= CraneRig.TURBINE_HANG  # slung below the spreader
 	var framed := true
 	var deck_error := 0.0
 	var fan_error := 0.0
@@ -343,8 +366,10 @@ func verify_equipment(station: StationHangar) -> void:
 			"Crate parts, hull halves and bundles clear the crate, lid, parked turbine, pad fixtures and each other; the dolly roll-out is clear")
 		check(float(rs["restock_error"]) < 0.001,
 			"After the crane resupply every part and both hull halves sit exactly in their start-of-shift positions")
-		print("CRANE_RIG: rig_hits=%d hidden=%d sling_speed=%.2fm/s telescope=%.2fm/s max_spread=%.2fm first=%s" % [
-			rs["rig_hits"], rs["rig_hidden"], rs["max_sling_speed"], rs["max_telescope_speed"], rs["max_extension"], rs["first_rig_hit"]])
+		print("CRANE_RIG: rig_hits=%d hidden=%d sling_speed=%.2fm/s telescope=%.2fm/s max_spread=%.2fm traffic_gap=%.2fm first=%s" % [
+			rs["rig_hits"], rs["rig_hidden"], rs["max_sling_speed"], rs["max_telescope_speed"], rs["max_extension"], rs["min_traffic_gap"], rs["first_rig_hit"]])
+		check(float(rs["min_traffic_gap"]) > 2.5,
+			"Crane 1 lifts every load high enough to cross well above the departing and arriving ships")
 		check(int(rs["rig_hits"]) == 0 and int(rs["rig_hidden"]) == 0,
 			"Crane 1's bottom block, swivel hook, spreader gantry and hanging turbine never collide and never pop in or out")
 		check(float(rs["max_sling_speed"]) < 3.0 and float(rs["max_telescope_speed"]) < 1.5 and float(rs["max_extension"]) > 4.0,

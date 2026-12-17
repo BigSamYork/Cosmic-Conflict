@@ -19,6 +19,14 @@ const DROP_RELEASE := DROP_RADIUS * DROP_STRETCH - 0.007
 const PLUME_SHADER := preload("res://shaders/engine_plume.gdshader")
 const MACH_PLUME_SHADER := preload("res://shaders/mach_plume.gdshader")
 const OIL_TEX := preload("res://assets/textures/hangar_oil_pool.png")
+# Aft launch roster: every flyable hull that fits the launch portal's 18m x 9m aperture with margin.
+const LAUNCH_ROSTER := ["engine_scout", "strike", "rook", "delta", "hawk", "escort", "titan", "scarab", "bastion",
+	"tide", "emergency", "cryo", "range", "vespera", "pirate", "scarab_heavy", "traffic", "tide_heavy"]
+const LAUNCH_SLOT := 30.0                       # one departure every 30 s
+const LAUNCH_GO := 1.2                          # roll-out starts as the door leaves part
+const LAUNCH_DOOR_OPEN := Vector2(0.2, 2.8)
+const LAUNCH_T1 := 9.0                          # tunnel -> z = +56
+const LAUNCH_T2 := 17.0                         # z = +56 -> +840 (deep space)
 # Top surfaces of the service platforms in astra_terminal.glb.
 const REPAIR_SLIPS := [
 	{"pos": Vector3(38.5, -8.80, 188.0), "hull": "escort", "cut": 1.65, "roll": 0.14, "yaw": 0.22, "weld": true},
@@ -41,9 +49,13 @@ var marine_radars: Array[Node3D] = []
 var gun_heads: Array[Node3D] = []
 var lifts: Array[AnimationPlayer] = []
 var bridge_cranes: Array[Dictionary] = []
+var crane_shuttles: Array[CraneShuttle] = []
 var repair_robots: Array[Dictionary] = []
 var repair_drones: Array[Dictionary] = []
 var traffic_ships: Array[Dictionary] = []
+var launch_ships: Array[Dictionary] = []   # aft launch roster (in roster order)
+var dock_ships: Array[Dictionary] = []
+var launch_portal: LaunchPortal
 var humanoid_robot: Node3D
 var humanoid_arm: Node3D
 var humanoid_crew: HumanoidCrew
@@ -90,6 +102,13 @@ static func berth_finish(clean: bool) -> ShaderMaterial:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSFORM_CHANGED and bay_clean != null and is_inside_tree():
 		_update_reflections()
+	elif what == NOTIFICATION_PREDELETE:
+		# Crane plans hold closures over themselves; break those cycles so they are freed with the hangar.
+		for shuttle in crane_shuttles:
+			shuttle.dispose()
+		crane_shuttles.clear()
+		if is_instance_valid(humanoid_crew) and humanoid_crew.resupply != null:
+			humanoid_crew.resupply.dispose()
 
 func _update_reflections() -> void:
 	var from_world := global_transform.affine_inverse()
@@ -214,6 +233,14 @@ func _ready() -> void:
 	_build_bridge_cranes()
 	if humanoid_crew != null and supply_crate != null:
 		humanoid_crew.setup_resupply(self, supply_crate)
+	# Cranes 0 and 2 shuttle an engine and two freight boxes between the pads facing each other.
+	var box_ids: Array[String] = ["hangar_cargo_box_a", "hangar_cargo_box_b"]
+	for spec: Array in [[0, "RepairBay_Port_2", "RepairBay_Stbd_2", 0.0], [2, "RepairBay_Port_0", "RepairBay_Stbd_0", 0.5]]:
+		var shuttle := CraneShuttle.new()
+		shuttle.setup(self, spec[0], get_node(spec[1]), get_node(spec[2]), box_ids, 0.0)
+		shuttle.phase = shuttle.period * float(spec[3])
+		crane_shuttles.append(shuttle)
+		box_ids.reverse()
 	_build_floor_oil_pools()
 	_build_flight_traffic()
 	_build_berth_repair_crew()
@@ -608,10 +635,9 @@ func _build_bridge_cranes() -> void:
 		if i == 0:
 			crane_cam_mount = Node3D.new()
 			crane_cam_mount.name = "CraneLoadCamMount"
-			# Look past the retaining hoop into the recessed fan, leaving
-			# the right side of the view open to the launch lane.
+			# Look down past the spreader at the slung load, leaving the right side open to the launch lane.
 			crane_cam_mount.position = Vector3(3.05, -0.25, 5.5)
-			crane_cam_mount.basis = Basis.looking_at(Vector3(-2.36, -1.16, -5.7), Vector3.UP)
+			crane_cam_mount.basis = Basis.looking_at(Vector3(0.0, -CraneRig.TURBINE_HANG - 0.9, 0.0) - crane_cam_mount.position, Vector3.UP)
 			hook.add_child(crane_cam_mount)
 		bridge_cranes.append({
 			"bridge": bridge, "trolley": trolley, "hook": hook,
@@ -712,25 +738,21 @@ static func create_mach_plume_cluster(nozzles: Array[Vector3], dir_z: Vector3, l
 	return holder
 
 func _build_flight_traffic() -> void:
-	# Outbound ships enter from the enclosed aft hangar staging bay (z = -152m, completely off-screen
-	# behind the camera) and fly out into deep space (z = +840m).
+	# Outbound ships wait in the aft launch tunnel behind its blast door; one departs every LAUNCH_SLOT
+	# seconds, cycling through every hull that fits the 18m x 9m aperture, and flies out into deep space.
 	# Inbound ships glide in from deep space (z = +580..+720m), touch down on dedicated port pads,
 	# power down their engines, and STAY PARKED permanently (never disappearing after landing!).
-	var specs := [
-		{"mode": "launch", "hull": "strike", "lane_x": 7.2, "pad_z": 46.0, "period": 24.0, "offset": 2.0},
-		{"mode": "dock", "hull": "delta", "lane_x": -6.8, "pad_z": 72.0, "period": 24.0, "offset": 0.0},
-		{"mode": "launch", "hull": "light", "lane_x": 7.2, "pad_z": 108.0, "period": 24.0, "offset": 14.0},
-		{"mode": "dock", "hull": "escort", "lane_x": -6.8, "pad_z": 134.0, "period": 24.0, "offset": 8.5},
-	]
+	launch_portal = LaunchPortal.new()
+	launch_portal.build()
+	add_child(launch_portal)
+	var specs: Array[Dictionary] = []
+	for i in LAUNCH_ROSTER.size():
+		specs.append({"mode": "launch", "hull": LAUNCH_ROSTER[i], "lane_x": LaunchPortal.LANE_X, "pad_z": 0.0, "period": LAUNCH_SLOT * LAUNCH_ROSTER.size(), "offset": LAUNCH_SLOT * i})
+	specs.append({"mode": "dock", "hull": "delta", "lane_x": -6.8, "pad_z": 72.0, "period": 24.0, "offset": 0.0})
+	specs.append({"mode": "dock", "hull": "escort", "lane_x": -6.8, "pad_z": 134.0, "period": 24.0, "offset": 8.5})
 	for i in range(specs.size()):
 		var sp: Dictionary = specs[i]
-		var hull_name := String(sp["hull"])
-		var craft: Node3D
-		match hull_name:
-			"strike": craft = EncounterArt.strike_fighter()
-			"delta": craft = EncounterArt.delta_fighter()
-			"escort": craft = EncounterArt.escort_gunship()
-			_: craft = EncounterArt.light_fighter()
+		var craft := FleetArt.model(String(sp["hull"]))
 		craft.name = "HangarTraffic_%d" % i
 		if i % 2 == 0:
 			FleetArt.set_pristine(craft, true)
@@ -761,7 +783,7 @@ func _build_flight_traffic() -> void:
 
 		craft.visible = false
 		add_child(craft)
-		traffic_ships.append({
+		var entry := {
 			"node": craft,
 			"gear": gear,
 			"shadow": shadow,
@@ -775,9 +797,119 @@ func _build_flight_traffic() -> void:
 			"deck_y": deck_y,
 			"period": float(sp["period"]),
 			"offset": float(sp["offset"]),
-			"landed": false
-		})
+			"landed": false,
+			"hull": hull,
+		}
+		if sp["mode"] == "launch":
+			_plan_launch(entry)
+			launch_ships.append(entry)
+		else:
+			dock_ships.append(entry)
+		traffic_ships.append(entry)
 
+# Launch profile (stateless, slot clock `s`): idle in the tunnel with its nose 3m behind the door, roll out
+# at LAUNCH_GO with constant acceleration to z = +56 (T1), then a continuous-speed burn out to z = +840 (T2).
+func _plan_launch(entry: Dictionary) -> void:
+	var hull: AABB = entry["hull"]
+	var zc := LaunchPortal.DOOR_Z - 3.0 + hull.position.z  # flying yawed 180 deg: the nose is local -z
+	var a1 := 2.0 * (56.0 - zc) / (LAUNCH_T1 * LAUNCH_T1)
+	var v1 := a1 * LAUNCH_T1
+	entry["stage_z"] = zc
+	entry["a1"] = a1
+	entry["v1"] = v1
+	entry["a2"] = 2.0 * (784.0 - v1 * LAUNCH_T2) / (LAUNCH_T2 * LAUNCH_T2)
+	# The door starts closing once the tail is 4m past the door plane.
+	var clear_z := LaunchPortal.DOOR_Z + 4.0 + hull.end.z
+	entry["door_close"] = LAUNCH_GO + sqrt(2.0 * (clear_z - zc) / a1) + 0.5
+
+## Station-space z of a launch ship `tau` seconds after it starts rolling.
+static func launch_z(entry: Dictionary, tau: float) -> float:
+	if tau <= 0.0:
+		return entry["stage_z"]
+	if tau <= LAUNCH_T1:
+		return float(entry["stage_z"]) + 0.5 * float(entry["a1"]) * tau * tau
+	var t2 := tau - LAUNCH_T1
+	return 56.0 + float(entry["v1"]) * t2 + 0.5 * float(entry["a2"]) * t2 * t2
+
+## Slot clock: which roster ship is departing and how far into its LAUNCH_SLOT it is.
+func launch_clock() -> Vector2:
+	var s_total := maxf(0.0, age - docked_session_start)
+	var slot := floorf(s_total / LAUNCH_SLOT)
+	return Vector2(fposmod(slot, float(LAUNCH_ROSTER.size())), s_total - slot * LAUNCH_SLOT)
+
+func launch_door_amount(entry: Dictionary, s: float) -> float:
+	var close := float(entry["door_close"])
+	return smoothstep(LAUNCH_DOOR_OPEN.x, LAUNCH_DOOR_OPEN.y, s) * (1.0 - smoothstep(close, close + 3.0, s))
+
+## Launch-lane flight height (ship centre) at station z.
+static func launch_lane_y(z: float) -> float:
+	return lerpf(LaunchPortal.LANE_Y, -5.5, smoothstep(28.0, 56.0, z)) + smoothstep(235.0, 380.0, z) * 36.0
+
+## Vertical gap between an oriented load box and the departure/arrival lanes' swept envelopes beneath it
+## (INF when the box is not over a lane). Pitch and roll allowance: 1m.
+func traffic_gap(xf: Transform3D, box: AABB) -> float:
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for i in 8:
+		var p := xf * box.get_endpoint(i)
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var gap := INF
+	var half_w := 0.0
+	var top := 0.0
+	for e in launch_ships:
+		var h: AABB = e["hull"]
+		half_w = maxf(half_w, maxf(-h.position.x, h.end.x))
+		top = maxf(top, h.end.y)
+	if hi.x > LaunchPortal.LANE_X - half_w and lo.x < LaunchPortal.LANE_X + half_w and lo.z < 240.0:
+		gap = minf(gap, lo.y - (launch_lane_y(maxf(lo.z, -146.0)) + top + 1.0))
+	for e in dock_ships:
+		var h: AABB = e["hull"]
+		var hw := maxf(-h.position.x, h.end.x)
+		if hi.x > float(e["lane_x"]) - hw and lo.x < float(e["lane_x"]) + hw and hi.z > float(e["pad_z"]) - 2.0:
+			gap = minf(gap, lo.y - (-4.2 + h.end.y + 1.0))
+	return gap
+
+## Launch-door study: every roster hull fits the tunnel and the opening door, nothing passes a closed leaf,
+## the door is shut between departures, and one ship leaves per LAUNCH_SLOT.
+func evaluate_launches() -> Dictionary:
+	var res := {"ships": launch_ships.size(), "hull_types": 0, "fit_errors": 0, "door_hits": 0, "closed_between": true,
+		"max_speed_step": 0.0, "first": ""}
+	var types := {}
+	for e in launch_ships:
+		var h: AABB = e["hull"]
+		types[String((e["node"] as Node3D).get_child(0).name)] = true
+		var half_w := maxf(-h.position.x, h.end.x)
+		var tail := float(e["stage_z"]) - h.end.z
+		var fits := half_w < LaunchPortal.HALF_W - 1.0 and h.position.y > -LaunchPortal.HALF_H + 0.5 and h.end.y < LaunchPortal.HALF_H - 0.5
+		fits = fits and tail > LaunchPortal.DOOR_Z - LaunchPortal.TUNNEL_DEPTH + 0.2
+		if not fits:
+			res["fit_errors"] = int(res["fit_errors"]) + 1
+			if String(res["first"]).is_empty():
+				res["first"] = "%s does not fit" % types.keys()[-1]
+		var s := 0.0
+		var prev_z := INF
+		var prev_v := INF
+		while s < LAUNCH_SLOT:
+			var z := launch_z(e, s - LAUNCH_GO)
+			var door := launch_door_amount(e, s)
+			# Any part of the hull inside the door's leaf track must have the aperture open around it.
+			if z + (-h.position.z) > LaunchPortal.DOOR_Z - 0.2 and z - h.end.z < LaunchPortal.DOOR_Z + LaunchPortal.LEAF_Z + 0.4:
+				if LaunchPortal.clear_half_width(door) < half_w + 0.6:
+					res["door_hits"] = int(res["door_hits"]) + 1
+					if String(res["first"]).is_empty():
+						res["first"] = "%s at s=%.1f door=%.2f" % [types.keys()[-1], s, door]
+			if prev_z < INF:
+				var v := (z - prev_z) / 0.05
+				if prev_v < INF:
+					res["max_speed_step"] = maxf(float(res["max_speed_step"]), absf(v - prev_v))
+				prev_v = v
+			prev_z = z
+			s += 0.05
+		if launch_door_amount(e, 0.0) > 0.001 or launch_door_amount(e, LAUNCH_SLOT - 0.01) > 0.001 or launch_z(e, LAUNCH_SLOT - LAUNCH_GO) < 800.0:
+			res["closed_between"] = false
+	res["hull_types"] = types.size()
+	return res
 static func hangar_scale_for(ship_id: String) -> float:
 	if ship_id == "titan":
 		return 3.0
@@ -1077,6 +1209,19 @@ func get_crane_load_camera_transform(look_offset: Vector2 = Vector2.ZERO) -> Tra
 	return base
 
 func _advance_traffic() -> void:
+	var clock := launch_clock()
+	var departing := int(clock.x)
+	var s := clock.y
+	var door := 0.0
+	if launch_portal != null:
+		if docked_view_active and departing < launch_ships.size():
+			var entry: Dictionary = launch_ships[departing]
+			door = launch_door_amount(entry, s)
+			var close := float(entry["door_close"])
+			var moving := (s > LAUNCH_DOOR_OPEN.x and s < LAUNCH_DOOR_OPEN.y) or (s > close and s < close + 3.0)
+			launch_portal.set_open(door, age, moving and not reduced_effects)
+		else:
+			launch_portal.set_open(0.0, age, false)
 	for entry in traffic_ships:
 		var craft: Node3D = entry["node"]
 		if not docked_view_active:
@@ -1092,31 +1237,17 @@ func _advance_traffic() -> void:
 		var throttle := 0.0
 		var extension := 0.0
 		if entry["mode"] == "launch":
-			# Continuous launch from deep inside the enclosed aft hangar bay (z = -152m, behind camera!)
-			# out into deep space (z = +840m, beyond far horizon) — zero on-screen pop-in!
-			var period: float = entry["period"]
-			var t: float = fposmod(age - docked_session_start + float(entry["offset"]), period) / period
-			if t < 0.36:
-				# Glide forward from aft staging bay (z = -152 -> +56) along upper starboard transit lane (y = +6.2,
-				# >9.5m above even a 3x Aegis Titan!), descending to y = -5.5 only after clearing z > +28m!
-				var u := t / 0.36
-				var z_now := lerpf(-152.0, 56.0, u)
-				var descend := smoothstep(28.0, 56.0, z_now)
-				var y_now := lerpf(6.2, -5.5, descend)
-				craft.position = Vector3(lane_x, y_now, z_now)
-				craft.rotation = Vector3(-0.21 * sin(descend * PI), PI, 0.0)
-				plume.visible = true
-				throttle = 0.55 + 0.42 * descend
-			else:
-				# Full afterburner catapult acceleration down the starboard launch lane & out into deep space (z -> +840m)!
-				var u := (t - 0.36) / 0.64
-				var accel := u * (0.35 + 0.65 * u)
-				var z_now := lerpf(56.0, 840.0, accel)
-				var outside := smoothstep(235.0, 380.0, z_now)
-				craft.position = Vector3(lane_x + outside * 34.0, -5.5 + outside * 36.0, z_now)
-				craft.rotation = Vector3(outside * 0.16, PI + outside * 0.18, -outside * 0.22)
-				plume.visible = z_now < 780.0
-				throttle = 0.97 + 0.31 * smoothstep(0.0, 0.32, u) + 0.04 * sin(age * 5.0)
+			# Only the ship whose slot is running is out of the hangar's hidden store; it idles in the closed
+			# launch tunnel, rolls out as the door parts and burns out to deep space (z -> +840m).
+			var tau := s - LAUNCH_GO
+			var z_now := launch_z(entry, tau)
+			craft.visible = launch_ships.find(entry) == departing and z_now < 800.0
+			var descend := smoothstep(28.0, 56.0, z_now)
+			var outside := smoothstep(235.0, 380.0, z_now)
+			craft.position = Vector3(lane_x + outside * 34.0, lerpf(LaunchPortal.LANE_Y, -5.5, descend) + outside * 36.0, z_now)
+			craft.rotation = Vector3(-0.21 * sin(descend * PI) + outside * 0.16, PI + outside * 0.18, -outside * 0.22)
+			plume.visible = craft.visible and z_now < 780.0
+			throttle = 0.32 + 0.65 * smoothstep(0.0, 2.0, tau) + 0.31 * smoothstep(LAUNCH_T1, LAUNCH_T1 + 5.0, tau) + 0.04 * sin(age * 5.0)
 		else:
 			# Inbound docking ship arrives from deep space (z = +620m), flares onto its port landing pad,
 			# shuts down engines, and STAYS PARKED PERMANENTLY (never disappearing after landing!).
@@ -1190,7 +1321,10 @@ func check_motion_clearances() -> Dictionary:
 			if ship_node.visible:
 				min_hook_clearance = minf(min_hook_clearance, load_pos.distance_to(ship_node.position) - 5.5)
 		if player_berth_ship != null and player_berth_ship.visible:
-			min_hook_clearance = minf(min_hook_clearance, (load_pos.y - 1.6) - (player_berth_ship.position.y + player_berth_half_extents.y))
+			# Only loads over the berth's footprint can meet the docked ship.
+			var over_berth := absf(load_pos.x - player_berth_ship.position.x) < player_berth_half_extents.x + 4.0 and absf(load_pos.z - player_berth_ship.position.z) < player_berth_half_extents.z + 4.0
+			if over_berth:
+				min_hook_clearance = minf(min_hook_clearance, (load_pos.y - 1.6) - (player_berth_ship.position.y + player_berth_half_extents.y))
 
 	var min_berth_traffic_gap := INF
 	var min_bay_wingtip_gap := INF
@@ -1248,7 +1382,11 @@ func advance(delta: float) -> void:
 			surface.set_blend_shape_value(0, lift_height)
 		if s_lift.has("rider"):
 			s_lift["rider"].position.y = lerpf(2.4, 3.5, lift_height)
+	for shuttle in crane_shuttles:
+		shuttle.apply(age)
 	for crane in bridge_cranes:
+		if crane.has("shuttled"):
+			continue
 		var p: float = crane["phase"]
 		var bridge: Node3D = crane["bridge"]
 		var trolley: Node3D = crane["trolley"]
