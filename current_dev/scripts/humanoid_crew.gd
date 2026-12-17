@@ -2952,6 +2952,10 @@ func _choreography_pose(t: float) -> Dictionary:
 # Crane resupply between repair shifts
 # ---------------------------------------------------------------------------------------------
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and resupply != null:
+		resupply.dispose()
+
 func setup_resupply(station: StationHangar, crate: SupplyCrate) -> void:
 	supply_crate = crate
 	resupply = CraneResupply.new()

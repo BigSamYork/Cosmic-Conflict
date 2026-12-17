@@ -102,6 +102,13 @@ static func berth_finish(clean: bool) -> ShaderMaterial:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSFORM_CHANGED and bay_clean != null and is_inside_tree():
 		_update_reflections()
+	elif what == NOTIFICATION_PREDELETE:
+		# Crane plans hold closures over themselves; break those cycles so they are freed with the hangar.
+		for shuttle in crane_shuttles:
+			shuttle.dispose()
+		crane_shuttles.clear()
+		if is_instance_valid(humanoid_crew) and humanoid_crew.resupply != null:
+			humanoid_crew.resupply.dispose()
 
 func _update_reflections() -> void:
 	var from_world := global_transform.affine_inverse()
@@ -1375,9 +1382,10 @@ func advance(delta: float) -> void:
 			surface.set_blend_shape_value(0, lift_height)
 		if s_lift.has("rider"):
 			s_lift["rider"].position.y = lerpf(2.4, 3.5, lift_height)
+	for shuttle in crane_shuttles:
+		shuttle.apply(age)
 	for crane in bridge_cranes:
-		if crane.has("shuttle"):
-			(crane["shuttle"] as CraneShuttle).apply(age)
+		if crane.has("shuttled"):
 			continue
 		var p: float = crane["phase"]
 		var bridge: Node3D = crane["bridge"]

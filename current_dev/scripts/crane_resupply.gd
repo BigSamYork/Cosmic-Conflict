@@ -265,6 +265,12 @@ func apply(c: float, age_at_window_start: float) -> Vector3:
 	rig.pose(hook_p, st["yaw"], st["dims"], st["bowls"])
 	return hook_p
 
+## Break the closure cycles (segments capture this plan) so the plan is freed with the hangar.
+func dispose() -> void:
+	segments.clear()
+	loads.clear()
+	keys.clear()
+
 ## Overhead patrol: spreader stowed across the turbine, slings on its lugs.
 func rest() -> void:
 	crate.set_lid_open(0.0)

@@ -30,7 +30,7 @@ var zone := Vector2.ZERO
 func setup(p_station: StationHangar, crane_index: int, pad_a: Node3D, pad_b: Node3D, box_ids: Array[String], p_phase: float) -> void:
 	station = p_station
 	crane = station.bridge_cranes[crane_index]
-	crane["shuttle"] = self
+	crane["shuttled"] = true
 	crane["payload_drop"] = CraneRig.TURBINE_HANG
 	phase = p_phase
 	pads = [pad_a, pad_b]
@@ -293,6 +293,13 @@ func evaluate() -> Dictionary:
 
 static func _shrink(b: AABB, m: float) -> AABB:
 	return AABB(b.position + Vector3.ONE * m, (b.size - Vector3.ONE * 2.0 * m).max(Vector3.ONE * 0.01))
+
+## Break the closure cycles (segments capture this plan) so the shuttle is freed with the hangar.
+func dispose() -> void:
+	segments.clear()
+	legs.clear()
+	items.clear()
+	keys.clear()
 
 # Every solid fitting on both pads (flat decals skipped; the drone's whole patrol envelope included).
 func _pad_fixtures() -> Array[Dictionary]:
