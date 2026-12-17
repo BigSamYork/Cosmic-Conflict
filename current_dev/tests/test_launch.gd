@@ -38,7 +38,7 @@ func run() -> void:
 	check(bay.player_berth_ship != null, "The selected ship occupies its berth before launch")
 	game._depart_market(game.campaign.sector)
 	check(bay.player_berth_ship == null and bay.player_shadow == null and not bay.berth_light.visible
-			and bay.docked_view_active and bay.traffic_ships[0].node.visible,
+			and bay.docked_view_active and bay.dock_ships[0].node.visible,
 			"Launching clears the pilot and its shadow from the deck while local traffic continues")
 	check(game.station == station and game.station.global_transform.is_equal_approx(station_before) and game.camera.global_transform.is_equal_approx(camera_before), "Market departure preserves the existing station and camera exactly")
 	await verify_route(game, 45)

@@ -399,20 +399,30 @@ func _run() -> void:
 		"Upper-right Hangar bar preserves all station navigation buttons")
 
 	var st: StationHangar = game.station as StationHangar
-	var crane_z0: float = (st.bridge_cranes[0]["bridge"] as Node3D).position.z
-	var trolley_x0: float = (st.bridge_cranes[0]["trolley"] as Node3D).position.x
+	var crane_pos0: Array[Vector3] = []
+	for crane in st.bridge_cranes:
+		crane_pos0.append((crane["hook"] as Node3D).global_position)
 	var bot_z0: float = (st.repair_robots[0]["root"] as Node3D).position.z
 	var bot_yaw0: float = (st.repair_robots[0]["turret"] as Node3D).rotation.y
 	var drone_pos0: Vector3 = (st.repair_drones[0]["node"] as Node3D).position
-	var launch_pos0: Vector3 = (st.traffic_ships[0]["node"] as Node3D).position
-	var dock_pos0: Vector3 = (st.traffic_ships[1]["node"] as Node3D).position
+	var launch0: Array[Vector3] = []
+	for e in st.launch_ships:
+		launch0.append((e["node"] as Node3D).position)
+	var dock_pos0: Vector3 = (st.dock_ships[0]["node"] as Node3D).position
 	st.advance(2.4)
-	check(not is_equal_approx((st.bridge_cranes[0]["bridge"] as Node3D).position.z, crane_z0) and not is_equal_approx((st.bridge_cranes[0]["trolley"] as Node3D).position.x, trolley_x0),
-		"Overhead hangar bridge cranes and trolleys actively travel along the concourse")
+	var cranes_working := false
+	for i in st.bridge_cranes.size():
+		cranes_working = cranes_working or not (st.bridge_cranes[i]["hook"] as Node3D).global_position.is_equal_approx(crane_pos0[i])
+	check(cranes_working,
+		"Overhead hangar bridge cranes, trolleys and hoists actively work along the concourse")
 	check(st.repair_robots.size() == 7 and st.repair_drones.size() == 7 and st.humanoid_robot != null and not is_equal_approx((st.repair_robots[0]["root"] as Node3D).position.z, bot_z0) and not is_equal_approx((st.repair_robots[0]["turret"] as Node3D).rotation.y, bot_yaw0) and not (st.repair_drones[0]["node"] as Node3D).position.is_equal_approx(drone_pos0),
 		"Eight tracked repair robots, eight hovering drones, and one humanoid robot actively fix damaged ships")
-	check(st.traffic_ships.size() == 4 and (st.traffic_ships[0]["node"] as Node3D).visible and not (st.traffic_ships[0]["node"] as Node3D).position.is_equal_approx(launch_pos0) and not (st.traffic_ships[1]["node"] as Node3D).position.is_equal_approx(dock_pos0),
-		"Other starships actively take off and dock along the hangar flight lanes")
+	var departing := false
+	for i in st.launch_ships.size():
+		var n := st.launch_ships[i]["node"] as Node3D
+		departing = departing or (n.visible and not n.position.is_equal_approx(launch0[i]))
+	check(st.launch_ships.size() == StationHangar.LAUNCH_ROSTER.size() and st.dock_ships.size() == 2 and departing and not (st.dock_ships[0]["node"] as Node3D).position.is_equal_approx(dock_pos0),
+		"Other starships actively take off through the aft launch door and dock along the hangar flight lanes")
 	await _save_shot(game.get_viewport(), "07_hangar_overview_upper_right_nav.png")
 
 	var cam2_btn := _find_button_by_text(game.hud.menu, "[2] CRANE LOAD CAM")
