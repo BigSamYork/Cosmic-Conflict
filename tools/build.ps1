@@ -98,9 +98,25 @@ try {
     }
     Assert-VoiceRecordings (Join-Path $voiceFolder 'bosses') 'generated-bosses.json' $bossLines 'Boss cast'
     Invoke-Godot @('--headless', '--path', $project, '--editor', '--import', '--quit')
-    foreach ($test in @('test_generated_sfx.gd', 'test_android_controls.gd', 'test_opening.gd', 'test_expansion.gd', 'test_flight.gd', 'test_combat.gd', 'test_campaign.gd', 'test_campaign_completion.gd', 'test_release_polish.gd', 'test_cockpit_layout.gd', 'test_gun_art.gd', 'test_continuous_flight.gd', 'test_orbital_arrival.gd', 'test_asteroid_mining.gd', 'test_encounter_objectives.gd', 'test_thermal_hazards.gd', 'test_frontier_hazard.gd', 'test_radar_rocks_hangar.gd', 'test_secondary_systems.gd', 'test_launch.gd', 'test_countermeasures.gd', 'test_ground_routes.gd', 'test_primary_systems.gd', 'test_sectors.gd', 'test_vespera.gd', 'test_computer_voice.gd', 'test_voice_editor.gd', 'test_xylo.gd', 'test_surface_patrol.gd', 'test_pilot_avionics.gd', 'test_siege_tactics.gd', 'test_boss_weapons.gd', 'test_graphics_shields_store.gd', 'test_v1022_upgrades.gd')) {
+    $tests = @(
+        'test_generated_sfx.gd', 'test_android_controls.gd', 'test_opening.gd', 'test_expansion.gd',
+        'test_flight.gd', 'test_combat.gd', 'test_campaign.gd', 'test_campaign_completion.gd',
+        'test_release_polish.gd', 'test_cockpit_layout.gd', 'test_gun_art.gd', 'test_continuous_flight.gd',
+        'test_orbital_arrival.gd', 'test_asteroid_mining.gd', 'test_encounter_objectives.gd', 'test_thermal_hazards.gd',
+        'test_frontier_hazard.gd', 'test_radar_rocks_hangar.gd', 'test_secondary_systems.gd', 'test_launch.gd',
+        'test_countermeasures.gd', 'test_ground_routes.gd', 'test_primary_systems.gd', 'test_sectors.gd',
+        'test_vespera.gd', 'test_computer_voice.gd', 'test_voice_editor.gd', 'test_xylo.gd',
+        'test_surface_patrol.gd', 'test_pilot_avionics.gd', 'test_siege_tactics.gd', 'test_boss_weapons.gd',
+        'test_graphics_shields_store.gd', 'test_v1022_upgrades.gd', 'test_star_voyage.gd', 'test_bulletin_board.gd',
+        'test_port_console.gd', 'test_system_sky.gd', 'test_pilot_controls.gd', 'test_planet_expedition.gd',
+        'test_galaxy_combat.gd', 'test_customs_run.gd', 'test_cantina_cast.gd', 'test_cantina_shift.gd',
+        'test_dish_station.gd', 'test_stage_two.gd'
+    )
+    foreach ($test in $tests) {
         Invoke-Godot @('--headless', '--path', $project, '--script', "res://tests/$test", '--quit-after', '600') -RequireTestCompletion
     }
+    # The trade, transit and six rescues run through the real flight loop.
+    Invoke-Godot @('--headless', '--path', $project, '--fixed-fps', '60', '--script', 'res://tests/test_voyage_tour.gd', '--quit-after', '120000') -RequireTestCompletion
     Invoke-Godot @('--headless', '--path', $project, '--script', 'res://tests/test_voice_editor.gd', '--', '--editor-exit-test') -RequireTestCompletion
     if ($TestOnly) { return }
     if ($Platform -ne 'Windows') {

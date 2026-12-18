@@ -30,7 +30,9 @@ var previous_targets: Dictionary[int, Vector3] = {}
 func cycle_range() -> void:
 	range_index = (range_index + 1) % RANGES.size()
 
-func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], missiles: Array[EnemyMissile], pickups: Array[MineralPickup], supplies: Array, tracked: EnemyFighter, cursor: Vector2) -> void:
+func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], missiles: Array[EnemyMissile], pickups: Array[MineralPickup], supplies: Array, tracked: EnemyFighter, cursor: Vector2, view: Camera3D = null) -> void:
+	if view == null:
+		view = pilot
 	# The artificial horizon tracks each rendered bank. Contact scans stay at 10 Hz.
 	var up := pilot.global_basis.inverse() * Vector3.UP
 	horizon_bank = atan2(up.x, up.y)
@@ -83,7 +85,7 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 		if state.primary_level == 1 and target is EnemyFighter and local.z < -1 and relative.length() < GUN_RANGE:
 			var id := target.get_instance_id()
 			next_positions[id] = target.global_position
-			var aim_error := pilot.unproject_position(target.global_position).distance_squared_to(cursor)
+			var aim_error := view.unproject_position(target.global_position).distance_squared_to(cursor)
 			if aim_error < best_aim_error and previous_targets.has(id) and dt > 0.001 and dt < 0.5:
 				var target_velocity := (target.global_position - previous_targets[id]) / dt
 				var intercept := plasma_intercept(relative, target_velocity)
@@ -124,7 +126,7 @@ func _scan_belt(state: FlightState, eye: Vector3, obstacles: Array[RangeTarget])
 	# The director bends the path around each row of rocks. Extending a tangent
 	# from the last camera sample predicts impacts even on a clear centre line.
 	var frames: Array[Transform3D] = []
-	var seconds := minf(WARNING_WINDOW, state.duration - state.elapsed)
+	var seconds := minf(WARNING_WINDOW, state.remaining_seconds())
 	for i in range(1, ceili(seconds / UPDATE_INTERVAL) + 1):
 		var distance := state.distance + state.speed * minf(i * UPDATE_INTERVAL, seconds)
 		frames.append(belt.asteroid_course * FlightDirector.asteroid_frame(distance))
@@ -144,7 +146,7 @@ func _first_contact(state: FlightState, eye: Vector3, frames: Array[Transform3D]
 	var path := PackedVector3Array([eye])
 	var offset := state.offset
 	var response := state.response * (1.4 if state.power_mode == "engines" else 1.0)
-	var remaining := state.duration - state.elapsed
+	var remaining := state.remaining_seconds()
 	for i in frames.size():
 		var dt := minf(UPDATE_INTERVAL, remaining - i * UPDATE_INTERVAL)
 		var t := i * UPDATE_INTERVAL + dt

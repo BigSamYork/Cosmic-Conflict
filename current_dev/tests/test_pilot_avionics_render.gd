@@ -62,6 +62,7 @@ func run() -> void:
 	game._update_camera()
 	check(normal.y.dot(game.camera.global_basis.y) > 0.98 and game.flight.deflect_projectile(), "Reduced motion keeps the canopy level and preserves roll protection")
 	await check_instruments(game)
+	await check_chase(game)
 	await preload("res://tests/native_render.gd").close_game(game)
 	print("PILOT_AVIONICS_RENDER_FAILURES=", failures)
 	quit(failures)
@@ -123,6 +124,26 @@ func check_instruments(game: Node) -> void:
 	traffic[7].selected = false
 	var deselected := await read_atlas(hud)
 	check(contacts != deselected.get_region(scope).get_data(), "Selected return remains distinct on a full scope")
+
+func check_chase(game: Node) -> void:
+	game.flight.roll_remaining = 0
+	game.flight.shields = 0
+	game.flight.max_shields = 0
+	game._update_camera()
+	game._update_contacts()
+	press(game, "camera_view")
+	var seen := await capture("avionics-chase.png")
+	check(game.chase_camera.current and not game.hud.instrument_panels.visible and not game.get_node("CockpitArtworkLayer").visible,
+		"Chase view removes cockpit artwork and its perspective displays")
+	game.display_ship.hide()
+	game.flight.max_shields = 100
+	game.flight.shields = 100
+	var clear := await capture("avionics-chase-clear.png")
+	var hull := Rect2i(785, 730, 350, 125)
+	var defense := Rect2i(56, 885, 197, 45)
+	check(seen.get_region(hull).get_data() != clear.get_region(hull).get_data(), "The exterior hull renders below the reticle")
+	check(seen.get_region(defense).get_data() != clear.get_region(defense).get_data(), "The flat chase display reflects deflector installation")
+	press(game, "camera_view")
 
 func press(game: Node, action: StringName) -> void:
 	var event := InputEventAction.new()

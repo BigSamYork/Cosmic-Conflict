@@ -17,18 +17,23 @@ signal sector_cancelled
 signal debug_action(action: String)
 signal hall_requested
 signal named_games_requested
+signal cargo_requested
+signal port_requested(action: String, arg: Variant, count: int)
 signal hangar_view_toggled(active: bool)
 signal hangar_camera_selected(preset: int)
 signal station_tab_requested(tab: String)
 
 const WHITE := Color("#e5f2f2")
 const Console := preload("res://scripts/flight_console_theme.gd")
+const PilotBindings := preload("res://scripts/pilot_bindings.gd")
+const PilotKeyEditor := preload("res://scripts/pilot_key_editor.gd")
 const MarketPreview := preload("res://scripts/market_preview.gd")
 const MUTED := Console.SECONDARY
 const AMBER := Color("#ffa65c")
 const CYAN := Color("#70e2e7")
 
 const FlightLabels := preload("res://scripts/flight_label_layout.gd")
+const TouchControls := preload("res://scripts/android_flight_controls.gd")
 const GLASS_INK := Color("#02111be8")
 const FLIGHT_AMBER := Color("#ffcb84")
 const FLIGHT_PALE := Color("#eafaff")
@@ -36,6 +41,7 @@ const FLIGHT_RED := Color("#ff8878")
 const INCOMING_SIZE := Vector2(48, 48)
 
 var flight_labels := FlightLabels.new()
+var touch_controls: TouchControls
 var impact_reflection := ColorRect.new()
 
 var flight: FlightState
@@ -43,6 +49,7 @@ var mode: String = "title"
 var cursor: Vector2 = Vector2(960, 540)
 var show_target_ranges := false
 var show_target_text := true
+var friendly_aim := false
 var contacts: Array[Dictionary] = []
 var hoop_labels: Array[Vector2] = []
 var guide_center := Vector2.ZERO
@@ -53,6 +60,8 @@ var radar_contacts: Array[Dictionary] = []
 var sensors := FlightDeckSensors.new()
 var lead_marker := Vector2.ZERO
 var show_lead := false
+var hostile_bearing := Vector2.ZERO
+var salvage_bearing := false
 var incoming: Array[Vector2] = []
 var salvage_contacts: Array[Vector2] = []
 var blast_warning: bool = false
@@ -65,7 +74,8 @@ var frost_warning: bool = false
 var gate_warning: bool = false
 var lightning_warning := false
 var acid_warning: bool = false
-var autopilot: bool = false
+var in_transit: bool = false
+var chase_active := false
 var transit_seconds: int = 0
 var menu: PanelContainer
 var station_nav: PanelContainer
@@ -223,7 +233,7 @@ func _process(_delta: float) -> void:
 	var active: bool = mode in ["flight", "pause", "debug", "notice"]
 	if rail_lit and mode != "flight":
 		_draw_canopy_rail(Color.BLACK, 0.0)
-	instrument_panels.visible = active
+	instrument_panels.visible = active and not chase_active
 	if active and flight != null:
 		instrument_panels.transform = CockpitInstruments.artwork_transform(size)
 		var now: int = Time.get_ticks_usec()
@@ -232,9 +242,9 @@ func _process(_delta: float) -> void:
 		var flares: int = campaign.flares if campaign != null and not flight.training else -1
 		var immediate: bool = not instruments_active or flight != instrument_canvas.flight or phase_title != instrument_canvas.phase_title or flight.ammo != displayed_ammo or int(flight.hull) != displayed_hull or int(flight.shields) != displayed_shields or incoming.size() != displayed_incoming or flight.power_mode != displayed_power or (flight.overheat_remaining > 0) != displayed_overheat or (flight.evade_remaining > 0) != displayed_evasion or multiplier != displayed_combo or station != displayed_secondary or flares != displayed_flares
 		# Restore selected returns on the very first frame clear of interference.
-		immediate = immediate or displayed_static != (flight.radar_static_remaining > 0.0) or boss_warning != instrument_canvas.boss_warning or autopilot != instrument_canvas.autopilot
+		immediate = immediate or displayed_static != (flight.radar_static_remaining > 0.0) or boss_warning != instrument_canvas.boss_warning or in_transit != instrument_canvas.in_transit
 		# Digital instruments refresh at 30 Hz. Controls and the world stay full-rate.
-		if immediate or objective != instrument_canvas.objective or release_fire_hint != instrument_canvas.release_fire_hint or (autopilot and transit_seconds != instrument_canvas.transit_seconds) or now >= next_instrument_update:
+		if immediate or objective != instrument_canvas.objective or release_fire_hint != instrument_canvas.release_fire_hint or (in_transit and transit_seconds != instrument_canvas.transit_seconds) or now >= next_instrument_update:
 			next_instrument_update = now + 33333
 			displayed_ammo = flight.ammo
 			displayed_hull = int(flight.hull)
@@ -262,7 +272,7 @@ func _process(_delta: float) -> void:
 			instrument_canvas.frost_warning = frost_warning
 			instrument_canvas.gate_warning = gate_warning
 			instrument_canvas.acid_warning = acid_warning
-			instrument_canvas.autopilot = autopilot
+			instrument_canvas.in_transit = in_transit
 			instrument_canvas.transit_seconds = transit_seconds
 			instrument_canvas.reduced_effects = settings.get("reduced_effects", false)
 			instrument_canvas.boss_fraction = boss_fraction
@@ -326,14 +336,30 @@ func show_message(text: String) -> void:
 	message = text
 	message_until = Time.get_ticks_msec() / 1000.0 + 3.0
 
-func scan_flight_deck(pilot: Camera3D, targets: Array[RangeTarget], missiles: Array[EnemyMissile], pickups: Array[MineralPickup], supplies: Array, tracked: EnemyFighter) -> void:
-	sensors.scan(pilot, flight, targets, missiles, pickups, supplies, tracked, cursor)
+func scan_flight_deck(pilot: Camera3D, targets: Array[RangeTarget], missiles: Array[EnemyMissile], pickups: Array[MineralPickup], supplies: Array, tracked: EnemyFighter, view: Camera3D = null) -> void:
+	if view == null:
+		view = pilot
+	sensors.scan(pilot, flight, targets, missiles, pickups, supplies, tracked, cursor, view)
+	hostile_bearing = Vector2.ZERO
+	if is_instance_valid(tracked) and not tracked.destroyed and flight.radar_static_remaining <= 0:
+		track_bearing(view, tracked.global_position)
 	radar_contacts = sensors.returns
 	show_lead = flight.radar_static_remaining <= 0 and is_instance_valid(sensors.lead_target)
 	if show_lead:
-		show_lead = not sensors.lead_target.destroyed and not pilot.is_position_behind(sensors.lead_world)
+		show_lead = not sensors.lead_target.destroyed and not view.is_position_behind(sensors.lead_world)
 		if show_lead:
-			lead_marker = pilot.unproject_position(sensors.lead_world)
+			lead_marker = view.unproject_position(sensors.lead_world)
+
+func track_bearing(view: Camera3D, point: Vector3, salvage := false) -> void:
+	hostile_bearing = Vector2.ZERO
+	salvage_bearing = salvage
+	if view.is_position_behind(point) or not get_viewport_rect().grow(-28).has_point(view.unproject_position(point)):
+		# Unprojecting a ship behind the camera mirrors its bearing.
+		# Use the local angular error so the chevrons show the correct turn.
+		var delta := view.to_local(point)
+		var yaw := atan2(delta.x, -delta.z)
+		var pitch := atan2(-delta.y, Vector2(delta.x, delta.z).length())
+		hostile_bearing = Vector2(yaw, pitch).normalized()
 
 func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 	mode = next_mode
@@ -343,6 +369,11 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 		station_status_label = null
 	menu.visible = mode != "flight"
 	if not menu.visible:
+		# Don't keep a live chart or cast rendering underneath a flight.
+		if is_instance_valid(port_console) and port_console.is_inside_tree():
+			port_console.get_parent().remove_child(port_console)
+			port_console.queue_free()
+			port_console = null
 		return
 	if mode == "title":
 		show_station_hangar(null)
@@ -447,14 +478,15 @@ func _pause_readout(stack: VBoxContainer) -> void:
 		_add_label(status, "Non-lethal proving range. Campaign progress is unchanged.", 17, MUTED)
 	else:
 		_paired_metrics(status, [
-			["Shield", "%d / %d" % [flight.shields, flight.max_shields], "Hull", "%d / %d" % [flight.hull, flight.max_hull]],
+			["Shield", "%d / %d" % [flight.shields, flight.max_shields] if flight.max_shields > 0 else "Not fitted", "Hull", "%d / %d" % [flight.hull, flight.max_hull]],
 			["Heat", "%d%%    /    Vent %.1f s" % [flight.heat, flight.overheat_remaining], "Cooling", "Level %d" % flight.heat_sink_level],
 			["Reactor", flight.power_mode.capitalize(), "Evasion", "%.1f s" % flight.evade_cooldown],
 			["Streak", "%d kills    /    %d×" % [campaign.combo_kills, campaign.combo_multiplier()], "Combat score", str(campaign.combat_score)]])
 		_add_label(status, "Primary    %s    /    %s" % [flight.primary_name(), flight.primary_damage_label()], 17, WHITE)
 		_add_secondary_selector(status, campaign)
 		if campaign.countermeasures:
-			_add_label(status, "C    /    Flares %d of %d     ·     Recharge %.1f s" % [campaign.flares, CampaignState.FLARE_CAPACITY, flight.countermeasure_cooldown], 16, CYAN)
+			var flare := "FLARE" if OS.has_feature("android") else PilotBindings.caption("countermeasures")
+			_add_label(status, "%s    /    Flares %d of %d     ·     Recharge %.1f s" % [flare, campaign.flares, CampaignState.FLARE_CAPACITY, flight.countermeasure_cooldown], 16, CYAN)
 		var checkpoint := _add_label(status, "Checkpoint    /    " + phase_title, 17, AMBER)
 		checkpoint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_add_label(status, "Exiting restarts this phase at its saved boundary.", 16, MUTED)
@@ -463,6 +495,8 @@ func _pause_readout(stack: VBoxContainer) -> void:
 	_add_button(actions, "LOAD GAME" if flight.training else "SAVE / LOAD GAME", func() -> void: named_games_requested.emit())
 	if flight.training:
 		_add_button(actions, "RESTART TRAINING", func() -> void: launch_requested.emit())
+	elif campaign.voyage.enabled:
+		_add_button(actions, "CARGO / JETTISON", func() -> void: cargo_requested.emit())
 
 func _training_debrief(stack: VBoxContainer) -> void:
 	_add_label(stack, "PROVING RANGE    /    FLIGHT COMPLETE", 16, CYAN)
@@ -477,12 +511,36 @@ func _training_debrief(stack: VBoxContainer) -> void:
 	_primary(_add_button(stack, "FLY AGAIN", func() -> void: launch_requested.emit()))
 
 func _control_reference(stack: VBoxContainer) -> void:
+	var commands := _row(stack, 14)
 	var note: String
 	if OS.has_feature("android"):
-		note = "Drag the left stick or touch the canopy to aim and steer.\nHold FIRE while aiming. ORD launches your secondary weapon."
+		note = "Drag to steer. Hold LINE to stay on course. Hold FIRE to shoot. ORD launches ordnance.\nSLOW / FAST set throttle. AUTO requires a fitted autopilot. VIEW switches cameras.\nSYS opens reactor power, surge, auto burst, radar range and boss recon."
 	else:
-		note = "Mouse aim and steer   /   WASD thrusters   /   Hold F to hold line\nShift dash   /   B roll   /   LMB fire   /   V burst governor   /   Space secondary\nC flares   /   X shield surge   /   R scope range   /   I repeat boss recon\n0–3 reactor   /   G or [ ] graphics   /   RMB or Esc pause   /   F11 fullscreen"
-	_add_label(stack, note, 17, MUTED)
+		note = "Mouse aim & steer   /   %s thrust   /   Hold %s to hold line\n%s slower   /   %s faster   /   %s autopilot   /   %s view\nLMB fire   /   %s roll   /   %s dash   /   RMB or %s pause" % [
+			PilotBindings.movement_caption(), PilotBindings.caption("precision_hold"),
+			PilotBindings.caption("throttle_down"), PilotBindings.caption("throttle_up"), PilotBindings.caption("autopilot"),
+			PilotBindings.caption("camera_view"), PilotBindings.caption("barrel_roll"), PilotBindings.caption("evade"), PilotBindings.caption("pause")]
+	var legend := _add_label(commands, note, 17, MUTED)
+	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	legend.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var remap := _add_button(commands, "KEYBOARD CONTROLS", _show_pilot_keys)
+	remap.name = "RemapKeyboard"
+	remap.size_flags_horizontal = Control.SIZE_SHRINK_END
+	remap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+func _show_pilot_keys() -> void:
+	var origin := mode
+	mode = "pilot_keys"
+	var editor := PilotKeyEditor.new(settings.get("pilot_keys", {}))
+	editor.finished.connect(func(keys: Dictionary) -> void:
+		if not keys.is_empty():
+			setting_changed.emit("pilot_keys", keys)
+		if origin == "market":
+			show_station_settings(campaign, settings)
+		else:
+			show_menu(origin, settings))
+	_menu_stack(1500, 94, 210, 30).add_child(editor)
 
 func show_notice(title: String, body: String, actions: Array[Dictionary]) -> void:
 	mode = "notice"
@@ -566,10 +624,10 @@ func _trigger_station_tab(tab: String, state: CampaignState) -> void:
 			title_requested.emit()
 
 func _station_tabs(nav: HBoxContainer, state: CampaignState) -> void:
-	_station_key(nav, "ASTRA MARKET", station_tab == "market", func() -> void: _trigger_station_tab("market", state))
+	_station_key(nav, "OUTFITTER" if state.voyage.enabled else "ASTRA MARKET", station_tab == "market", func() -> void: _trigger_station_tab("market", state))
 	_station_key(nav, "STATS", station_tab == "stats", func() -> void: _trigger_station_tab("stats", state))
 	_station_key(nav, "HANGAR", station_tab == "hangar", func() -> void: _trigger_station_tab("hangar", state))
-	_station_key(nav, "SECTOR MAP", station_tab == "sector", func() -> void: _trigger_station_tab("sector", state))
+	_station_key(nav, "STAR CHART" if state.voyage.enabled else "SECTOR MAP", station_tab == "sector", func() -> void: _trigger_station_tab("sector", state))
 	_station_key(nav, "SAVE / LOAD", station_tab == "saves", func() -> void: _trigger_station_tab("saves", state))
 	_station_key(nav, "SETTINGS", station_tab == "settings", func() -> void: _trigger_station_tab("settings", state))
 	_station_key(nav, "HALL OF FAME", station_tab == "hall", func() -> void: _trigger_station_tab("hall", state))
@@ -623,9 +681,11 @@ func refresh_live_hull(state: CampaignState, repairing: bool) -> void:
 func _build_station_header(stack: VBoxContainer, state: CampaignState, error: String = "") -> void:
 	var top := _row(stack, 18)
 	var title := "Astra Market" if station_tab == "market" else "Pilot statistics"
+	if state.voyage.enabled and station_tab == "market":
+		title = "Outfitter"
 	_add_label(top, title, 26, WHITE).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var location := _add_label(top, "%s    /    TOUR %d    /    %d OF %d WORLDS" % [
-		SectorCatalog.name_for(state.sector).to_upper(), state.tour,
+		state.voyage.here().port.to_upper() if state.voyage.enabled else SectorCatalog.name_for(state.sector).to_upper(), state.tour,
 		state.cleared_sectors.size(), state.required_sectors.size()], 16, CYAN)
 	location.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	location.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -633,6 +693,8 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 		var repairing := state.hull < state.hull_capacity() - 0.1
 		var pct := roundi(clampf(100.0 * state.hull / state.hull_capacity(), 0.0, 100.0))
 		market_repair_label = _add_label(top, ("HANGAR ROBOTS REPAIRING HULL — %d%%" % pct) if repairing else "HULL INTEGRITY 100%", 15, CYAN if repairing else Color("#9bd5bd"))
+		if state.voyage.enabled and repairing:
+			market_repair_label.text = "HULL %d%%   /   REPAIR AT SHIP SERVICES" % pct
 		market_repair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var wallet := _card_panel(Console.INSET, Console.LINE, 1, 14, 4)
 	wallet.custom_minimum_size.x = 160
@@ -644,8 +706,12 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 
 	var arrival := _row(stack, 16)
 	var status := "DOCKED AT ASTRA"
+	if state.voyage.enabled:
+		status = "HOLD %d / %d t" % [state.voyage.hold_used(), state.voyage.capacity(state.ship)]
 	if state.last_result == "completed":
 		status = SectorCatalog.name_for(state.sector).to_upper() + " COMPLETE"
+	elif state.last_result == "escort_lost":
+		status = "CONVOY LOST"
 	elif state.last_result == "ejected":
 		status = "PILOT RECOVERED"
 	var credit := int(state.debrief.get("rescue", 0))
@@ -655,8 +721,12 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 		status += "    ·    DEVELOPER-ASSISTED"
 	_add_label(arrival, status, 15, AMBER)
 	var note := "Hangar repair robots restore damaged hulls automatically upon landing. Upgrades transfer across ships."
+	if state.voyage.enabled:
+		note = "Star chart opens the exchange, fuel, ship services, pub and bulletin board."
 	if not error.is_empty():
 		note = error
+	elif state.last_result == "escort_lost":
+		note = "Evacuation failed. Return to %s to retry the rescue." % SectorCatalog.name_for(state.sector)
 	elif state.last_result == "completed":
 		note = "LARK    /    " + SectorCatalog.home_report(state.sector, state.home_manifest, state.vespera_boarding, state.xylo_reeds)
 	var report := _add_label(arrival, note, 15, MUTED if error.is_empty() else Color("#ffac8f"))
@@ -737,6 +807,8 @@ func _market_loadout(parent: HBoxContainer, state: CampaignState) -> void:
 		["Systems", "Standard" if utilities.is_empty() else ", ".join(utilities)],
 		["Parked fleet", "Empty" if parked.is_empty() else ", ".join(parked)]
 	]
+	if state.voyage.enabled:
+		entries[1][1] = "%d shield" % state.shield_capacity() if state.shield_capacity() else "Not fitted"
 	for entry: Array in entries:
 		_add_label(table, entry[0], 16, MUTED)
 		var value := _add_label(table, entry[1], 16, WHITE)
@@ -782,13 +854,19 @@ func _market_catalogue(parent: HBoxContainer, state: CampaignState) -> void:
 		"headlight": ["Forward Headlight", "Projects a wide high-intensity beam ahead in dark sectors & space."],
 		"tractor": ["Tractor Beam", "Pulls salvage & cores within 32m (+%d shield each)." % MineralPickup.SHIELD_CHARGE],
 		"armor": ["Hull Plating Lv %d/2" % state.hull_armor_level, "+25 max hull per tier (2 tiers). Transfers across hulls."],
-		"countermeasures": ["Chaff / Flare Pod", "[C] diverts up to 4 missiles (8s cooldown). Includes 3 flares."],
+		"countermeasures": ["Chaff / Flare Pod", "[%s] diverts up to 4 missiles (8s cooldown). Includes 3 flares." % ("FLARE" if OS.has_feature("android") else PilotBindings.caption("countermeasures"))],
 		"flare_reload": ["Flare Reload (%d/%d)" % [state.flares, CampaignState.FLARE_CAPACITY], "Refills dedicated countermeasure pod to 3 flare charges."]
 	}
 	if state.primary_level == 0:
 		descriptions["primary"] = ["Quad Plasma (Lv 1)", "4 converging plasma bolts x1 dmg, 4 volleys/s. Uses heat."]
 	elif state.primary_level == 1:
 		descriptions["primary"] = ["Tachyon Beam (Lv 2)", "3 dmg/tick, 8 ticks/s. Pierces small fighters."]
+	if state.voyage.enabled:
+		for hull_id in ["rook", "hawk", "titan", "bastion"]:
+			var hull_info: Dictionary = CampaignState.SHIPS[hull_id]
+			descriptions[hull_id][1] = "%d t hold / %d hull / %d ammo. Optional deflector rated for %d." % [state.voyage.capacity(hull_id), hull_info.hull, hull_info.ammo, hull_info.shield]
+		descriptions.shield[1] = "Adds a recharging shield generator. Second tier adds 25 shield."
+		descriptions.tractor[1] = "Pulls wreckage and mineral cores within 32 m into the hold."
 
 	var grid := _command_grid(parent, 4)
 	grid.name = "MarketCatalogGrid"
@@ -952,6 +1030,8 @@ func _evacuation_log(parent: HBoxContainer, state: CampaignState) -> void:
 	_add_label(title, "EVACUATION LOG", 16, CYAN).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_add_label(title, "%d OF %d CLEARED" % [state.cleared_sectors.size(), state.required_sectors.size()], 16, WHITE)
 	var outcome := "Sector cleared" if state.last_result == "completed" else "Pilot recovered" if state.last_result == "ejected" else "Awaiting first launch"
+	if state.last_result == "escort_lost":
+		outcome = "Convoy lost"
 	_add_label(column, "Last sortie    /    %s    /    %s" % [SectorCatalog.name_for(state.sector), outcome], 17, AMBER)
 	_add_label(column, "%d shots    /    %d hits    /    %s accuracy" % [state.debrief.shots, state.debrief.hits, _figure(state.debrief, "accuracy")], 16, WHITE)
 	_add_label(column, "Streak %d    /    %d× multiplier    /    Enemy hull %.0f%%" % [state.combo_kills, state.combo_multiplier(), state.health_multiplier() * 100.0], 16, MUTED)
@@ -1088,13 +1168,14 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	label.custom_minimum_size.x = 118
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var names := ["[1] OVERVIEW", "[2] CRANE LOAD CAM", "[3] FLIGHT TRAFFIC", "[4] MY SHIP"]
+	var names := ["OVERVIEW", "CRANE LOAD CAM", "FLIGHT TRAFFIC", "MY SHIP"]
 	for i in names.size():
 		var preset := i
-		_station_key(cameras, names[i], cam_index == i, func() -> void:
+		var legend := "[%s] %s" % [PilotBindings.caption("hangar_%d" % (i + 1)), names[i]]
+		_station_key(cameras, legend, cam_index == i, func() -> void:
 			show_station_hangar(state, preset)
 			hangar_camera_selected.emit(preset))
-	var hint := _add_label(cameras, "Tap to change view" if OS.has_feature("android") else "· Drag / WASD Pan · Wheel Zoom", 13, MUTED)
+	var hint := _add_label(cameras, "Tap to change view" if OS.has_feature("android") else "· Drag to pan · Wheel to zoom", 13, MUTED)
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 func show_named_games(names: PackedStringArray, can_save: bool, status: String, save: Callable, load_slot: Callable, back: Callable, docked_state: CampaignState = null) -> void:
@@ -1132,67 +1213,27 @@ func show_named_games(names: PackedStringArray, can_save: bool, status: String, 
 		_add_button(reader, "LOAD SELECTED GAME", func() -> void: load_slot.call(slots.get_item_text(slots.selected)))
 	_add_button(stack, "BACK", back)
 
-func show_sector_map(state: CampaignState = null) -> void:
+const PortConsole := preload("res://scripts/port_console.gd")
+var port_console: PortConsole
+
+func show_sector_map(state: CampaignState = null, page := "chart") -> void:
 	mode = "sector"
 	if state != null:
 		campaign = state
 		station_tab = "sector"
 		_show_persistent_station_nav(state)
-	var stack := _menu_stack(1700, 92 if state != null else 151, 110, 24, 16, state != null)
-	var head := _row(stack, 24)
-	_add_label(head, "Sector navigation", 34, WHITE)
-	var brief := _add_label(head, "Lark has the distress traffic. Choose the next convoy to reach.", 20, MUTED)
-	brief.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var grid := _command_grid(stack, 3)
-	grid.name = "SectorSelection"
-	grid.add_theme_constant_override("h_separation", 16)
-	grid.add_theme_constant_override("v_separation", 16)
-	for id: String in SectorCatalog.NAMES:
-		var cleared := state != null and state.cleared_sectors.has(id)
-		var available := SectorCatalog.AVAILABLE.has(id)
-		var permitted := available and (state == null or state.can_visit(id))
-		var accent: Color = SectorCatalog.ACCENTS[id].lerp(WHITE, 0.16)
-		var card := _card_panel(Console.INSET, Console.LINE, 1, 18, 16)
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.custom_minimum_size = Vector2(515, 304)
-		grid.add_child(card)
-		var contents := VBoxContainer.new()
-		contents.add_theme_constant_override("separation", 8)
-		card.add_child(contents)
-		var profile := _row(contents, 16)
-		var icon := SectorIcon.new()
-		icon.sector = id
-		icon.custom_minimum_size = Vector2(112, 112)
-		profile.add_child(icon)
-		var data := VBoxContainer.new()
-		data.alignment = BoxContainer.ALIGNMENT_CENTER
-		data.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		profile.add_child(data)
-		_add_label(data, SectorCatalog.name_for(id), 26, accent)
-		var description := _add_label(data, SectorCatalog.DESCRIPTIONS[id], 17, MUTED)
-		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		var rescued := id == "thalassa" and state != null and (state.home_manifest.has("thalassa") or cleared or state.tour > 1)
-		var distress: String = SectorCatalog.DISTRESS[id]
-		var channel := _row(contents)
-		var call_title := _add_label(channel, "AEGIS-4" if rescued else distress.get_slice(" / ", 0), 16, WHITE)
-		call_title.add_theme_font_override("font", heading_font)
-		call_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_add_label(channel, "COMPLETE" if cleared else "DISTRESS" if available else "OFFLINE", 15, CYAN if cleared else AMBER if available else MUTED)
-		var request := _add_label(contents, "Aegis-4 is home. Patrol the tow lane." if rescued else distress.get_slice(" / ", 1), 18, WHITE)
-		request.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		request.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		var destination := id
-		var action := "IN DEVELOPMENT" if not available else "REPLAY SECTOR" if cleared and permitted else "CLEARED / FINISH REMAINING SECTORS" if cleared else "SELECT SECTOR"
-		var button := _add_button(contents, action, func() -> void: sector_selected.emit(destination))
-		button.disabled = not permitted
-		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var footer := _row(stack, 26)
-	var back := _add_button(footer, "BACK", func() -> void: sector_cancelled.emit())
-	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	back.custom_minimum_size.x = 210
-	if state != null and state.replays_unlocked:
-		var replay := _add_label(footer, "TOUR %d    /    REPLAYS UNLOCKED    /    ENEMY HEALTH %.0f%%     ·     Clear all %d required worlds for this tour's debrief." % [state.tour, state.health_multiplier() * 100, state.required_sectors.size()], 18, MUTED)
-		replay.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var stack := _menu_stack(1852, 84, 34, 16, 0, state != null)
+	var session := state
+	if session == null or not session.voyage.enabled:
+		session = CampaignState.new()
+		session.start_voyage()
+	port_console = PortConsole.new()
+	port_console.reduced_effects = settings.get("reduced_effects", false)
+	port_console.custom_minimum_size = Vector2(0, 924)
+	stack.add_child(port_console)
+	port_console.command.connect(func(action: String, arg: Variant, count: int) -> void:
+		port_requested.emit(action, arg, count))
+	port_console.setup(session, page)
 
 func _record_header(stack: VBoxContainer, record: Dictionary, worlds: int) -> void:
 	var top := _row(stack, 22)
@@ -1349,7 +1390,7 @@ func _add_secondary_selector(stack: VBoxContainer, state: CampaignState, compact
 	var available := not state.ship.is_empty() and (state.secondary or state.swarm_launcher or state.emp_launcher)
 	var capacity := 0 if state.ship.is_empty() else int(CampaignState.SHIPS[state.ship].ammo)
 	var heading := _row(stack)
-	var label := _add_label(heading, "SECONDARY    /    SPACE" if not OS.has_feature("android") else "SECONDARY    /    ORD", 15, CYAN if available else MUTED)
+	var label := _add_label(heading, "SECONDARY    /    " + ("ORD" if OS.has_feature("android") else PilotBindings.caption("secondary")), 15, CYAN if available else MUTED)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var remaining := _add_label(heading, "BAY    %d / %d" % [state.ammo, capacity], 15, AMBER if available and state.ammo == 0 else WHITE)
@@ -1473,10 +1514,10 @@ class MarketIcon extends CataloguePortrait:
 
 func _add_settings(stack: VBoxContainer) -> void:
 	var area := _inset(stack, 5, 10)
-	var switches := _row(area, 16)
+	var switches := _row(area, 10)
 	var training := mode in ["pause", "complete"] and flight != null and flight.training
 	var text_key := "hide_training_target_text" if training else "hide_mission_target_text"
-	for item in [["mute", "Mute audio"], ["shake", "Camera motion"], ["target_ranges", "Brackets & ranges"], [text_key, "Hide target text"]]:
+	for item in [["mute", "Mute"], ["shake", "Shake"], ["chase_camera", "Chase view"], ["target_ranges", "Brackets & ranges"], [text_key, "Hide target text"]]:
 		var check := CheckBox.new()
 		check.text = item[1]
 		check.add_theme_font_size_override("font_size", 17)
@@ -1488,7 +1529,7 @@ func _add_settings(stack: VBoxContainer) -> void:
 			SynthAudio.play_ui(get_tree(), "ui_adjust"))
 		switches.add_child(check)
 	var selectors := _row(area, 16)
-	_add_label(selectors, "Graphics [G]", 18, MUTED).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_add_label(selectors, "Graphics [%s]" % PilotBindings.caption("graphics_cycle"), 18, MUTED).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var gfx_options := _option_button()
 	gfx_options.name = "GraphicsQualitySelector"
 	for gfx_label in ["Low", "Medium", "High"]:
@@ -1591,7 +1632,8 @@ func _draw_console() -> void:
 	var venting := flight.overheat_remaining > 0.0
 	var heat_color := Color("#ff7860") if venting else AMBER if flight.heat > 55 else CYAN
 	draw_set_transform_matrix(CockpitInstruments.artwork_transform(size))
-	_annunciator(447, "CAUTION" if hazard else "DEFLECTOR", flight.shields / flight.max_shields,
+	var heading := "DEFLECTOR" if flight.max_shields > 0 else "NO DEFLECTOR"
+	_annunciator(447, "CAUTION" if hazard else heading, flight.shield_fraction(),
 		AMBER if hazard else power, hazard, reduced)
 	_annunciator(798, "VENTING" if venting else "THERMAL LOAD", flight.heat / 100.0,
 		heat_color, venting, reduced)
@@ -1646,8 +1688,16 @@ func _cue_path(points: PackedVector2Array, ink: Color, width := 1.8) -> void:
 	draw_polyline(points, ink, width, true)
 
 func _draw_flight_path(center: Vector2) -> void:
-	if autopilot:
+	if in_transit:
 		return
+	if not hostile_bearing.is_zero_approx() and not flight.training:
+		var turn := center + hostile_bearing * 152
+		var normal := hostile_bearing.orthogonal()
+		for i in 2:
+			var tip := turn - hostile_bearing * i * 10
+			var base := tip - hostile_bearing * 10
+			_cue_path(PackedVector2Array([base - normal * 10, tip, base + normal * 10]), CYAN if salvage_bearing else FLIGHT_RED, 3.1)
+		flight_labels.reserve(turn - hostile_bearing * 10, 17)
 	var level := Vector2.from_angle(sensors.horizon_bank)
 	var horizon := center + Vector2(0, -sensors.below_horizon * 90)
 	for side: float in [-1.0, 1.0]:
@@ -1686,6 +1736,9 @@ func _draw_reticle(center: Vector2, sight: Vector2) -> void:
 		_cue_path(PackedVector2Array([center + Vector2(-8, 0), center + Vector2(-3, 0),
 			center + Vector2(0, 4), center + Vector2(3, 0), center + Vector2(8, 0)]), CYAN, 1.6)
 	var ink := Color("#ffdf9e") if flight.hit_flash > 0 else Color("#94f4f7")
+	if friendly_aim:
+		ink = FLIGHT_AMBER
+		_cue_line(sight + Vector2(-12, 12), sight + Vector2(12, -12), ink, 3.2)
 	# Some high pursuit modules project onto the combiner. Preserve the
 	# exact point of aim while clearing its text and the time display.
 	var compact := flight_labels.combiner.grow(-9).has_point(sight)
@@ -1855,7 +1908,7 @@ func _cursor_slots(sight: Vector2, extent: Vector2, above: bool) -> PackedVector
 		var top := flight_labels.combiner.end.y + FlightLabels.GAP + 1
 		candidates.append(Vector2(sight.x + 46, top))
 		candidates.append(Vector2(sight.x - 46 - extent.x, top))
-	if guide_radius > 0 and not autopilot:
+	if guide_radius > 0 and not in_transit:
 		var transfer := flight_labels.project(guide_center)
 		var edge := guide_radius / flight_labels.scale + 25
 		candidates.append(Vector2(transfer.x + edge, sight.y - extent.y * 0.5))
@@ -1863,7 +1916,7 @@ func _cursor_slots(sight: Vector2, extent: Vector2, above: bool) -> PackedVector
 	return candidates
 
 func _draw_cursor_prompts(sight: Vector2) -> void:
-	if release_fire_hint and not autopilot:
+	if release_fire_hint and not in_transit:
 		var hint := "RELEASE AND PRESS FIRE"
 		var extent := Vector2(_flight_width(hint, 19) + 28, 36)
 		var prompt := flight_labels.panel(&"release", extent, _cursor_slots(sight, extent, true))
@@ -1953,6 +2006,40 @@ func _contact_label(point: Vector2, label: String, tint: Color, radius: float, u
 	_flight_backing(box, glyph, urgent)
 	_text(box.position + Vector2(10, 20), label, 16, glyph)
 
+func _escort_marker(at: Vector2, health: float, trailer: Rect2) -> void:
+	# Protection is safety information, even with all target text hidden.
+	var tint := FLIGHT_AMBER if friendly_aim or health < 0.34 else Color("#80ffbf")
+	var extent := Vector2(48, 43)
+	var offsets := PackedVector2Array([at - Vector2(24, 68), at - Vector2(97, 21),
+		at + Vector2(49, -21), at + Vector2(-24, 26)])
+	if trailer.has_area():
+		# The towed module shares its tug's health. Mark its corners too.
+		var bounds := Rect2(flight_labels.project(trailer.position), trailer.size / flight_labels.scale).grow(3)
+		for sign_x in [-1, 1]:
+			for sign_y in [-1, 1]:
+				var tip := bounds.get_center() + bounds.size * Vector2(sign_x, sign_y) * 0.5
+				if not flight_labels.free_at(Rect2(tip - Vector2(13, 9), Vector2(26, 18))):
+					continue
+				_cue_path(PackedVector2Array([tip - Vector2(sign_x * 13, 0), tip, tip - Vector2(0, sign_y * 9)]), tint, 2)
+		flight_labels.blocked.append(bounds)
+	var box := flight_labels.nearest(extent, offsets)
+	if not box.has_area():
+		box = Rect2(offsets[0], extent)
+	var badge := box.get_center() - Vector2(0, 4)
+	var shield := PackedVector2Array()
+	for p in [Vector2(-13, -10), Vector2(0, -14), Vector2(13, -10), Vector2(12, 3),
+			Vector2(8, 9), Vector2(0, 14), Vector2(-8, 9), Vector2(-12, 3), Vector2(-13, -10)]:
+		shield.append(badge + p)
+	draw_colored_polygon(shield, GLASS_INK)
+	_cue_path(shield, tint, 2.1)
+	draw_line(badge + Vector2.LEFT * 6, badge + Vector2.RIGHT * 6, tint, 2.7, true)
+	draw_line(badge + Vector2.UP * 6, badge + Vector2.DOWN * 6, tint, 2.7, true)
+	for i in 5:
+		var p := badge + Vector2(-19 + 8 * i, 21)
+		_cue_line(p, p + Vector2(6, 0), tint if i < ceili(health * 5) else Color("#465363"), 3.5)
+	flight_labels.blocked.append(box)
+	flight_labels.reserve(at, 26)
+
 func _draw_contact_labels() -> void:
 	for point in incoming:
 		_incoming_marker(point)
@@ -1962,6 +2049,19 @@ func _draw_contact_labels() -> void:
 	for contact in contacts:
 		var point := flight_labels.project(contact.screen)
 		if not flight_labels.area.has_point(point):
+			continue
+		if contact.has("escort_hull"):
+			_escort_marker(point, contact.escort_hull, contact.tow)
+			continue
+		if contact.get("priority_target", false):
+			for i in 4:
+				var axis := Vector2.from_angle(i * PI * 0.5)
+				var flank := point + axis * 23
+				_cue_path(PackedVector2Array([flank + axis.orthogonal() * 10, point + axis * 33,
+					flank - axis.orthogonal() * 10]), FLIGHT_RED, 2.5)
+			flight_labels.reserve(point, 35)
+			if show_target_ranges and show_target_text:
+				tracks.append({"point": point, "tint": FLIGHT_RED, "distance": contact.distance})
 			continue
 		if show_target_ranges:
 			var bounds := Rect2(point - Vector2.ONE * 27, Vector2.ONE * 54)
@@ -2011,7 +2111,7 @@ func _masthead_backing(left: float, right: float) -> void:
 
 func _draw_masthead() -> void:
 	# Match the safe area used by PAUSE and reserve the centre for the combiner.
-	var area := preload("res://scripts/android_flight_controls.gd").safe_bounds(get_viewport(), size)
+	var area := TouchControls.safe_bounds(get_viewport(), size)
 	var factor := minf(1.0, minf(area.size.x / 1920.0, area.size.y / 1080.0))
 	if factor <= 0.0:
 		return
@@ -2023,8 +2123,14 @@ func _draw_masthead() -> void:
 	_text(Vector2(114, 66), "COSMIC CONFLICT", 30)
 	_text(Vector2(114, 93), "ASTRA RESCUE COMMAND    /    %s" % ProjectSettings.get_setting("application/config/version"), 14, caption)
 	var id := campaign.sector if campaign != null and not flight.training else "ignis"
+	var system := SectorCatalog.name_for(id).to_upper()
+	if campaign != null and not flight.training and not campaign.voyage.run.is_empty():
+		system = CampaignState.Atlas.name_for(campaign.voyage.system_id).to_upper()
+	var pixels := 23
+	while pixels > 12 and _flight_width(system, pixels) > 253:
+		pixels -= 1
 	_masthead_backing(right - 326, right - 44)
-	_text(Vector2(right - 310, 65), SectorCatalog.name_for(id).to_upper(), 23, SectorCatalog.ACCENTS[id])
+	_text(Vector2(right - 310, 65), system, pixels, SectorCatalog.ACCENTS[id])
 	_text(Vector2(right - 310, 92), "RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK", 14, caption)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	draw_line(Vector2(44, 125), Vector2(size.x - 44, 125), Color("#33424c"), 1)
@@ -2032,29 +2138,35 @@ func _draw_masthead() -> void:
 func _draw() -> void:
 	if flight == null or font == null:
 		return
-	if mode == "title" or (mode == "market" and station_tab == "hangar"):
+	if mode in ["title", "pilot_keys", "sector", "market"]:
 		return
 	_draw_masthead()
 	if mode != "flight":
 		return
-	_draw_console()
-	var safe := preload("res://scripts/android_flight_controls.gd").safe_bounds(get_viewport(), size)
-	_draw_projection(safe, OS.has_feature("android"))
+	if not chase_active:
+		_draw_console()
+	var safe := TouchControls.safe_bounds(get_viewport(), size)
+	_draw_projection(safe, touch_controls != null or OS.has_feature("android"))
 
 func _draw_projection(safe: Rect2, touch: bool) -> void:
 	if not safe.has_area():
 		return
-	flight_labels.start(safe, size, touch)
+	flight_labels.start(safe, size, touch, chase_active)
+	if touch_controls and touch_controls.systems_open:
+		var avionics := touch_controls.panel_rect(safe)
+		flight_labels.blocked.append(Rect2(flight_labels.project(avionics.position), avionics.size / flight_labels.scale))
 	if show_target_text:
 		preload("res://scripts/flight_tags.gd").reserve(get_viewport(), flight_labels.blocked, safe.position, flight_labels.scale)
 	draw_set_transform(safe.position, 0.0, Vector2.ONE * flight_labels.scale)
+	if chase_active:
+		_draw_chase_instruments(touch)
 	var center := flight_labels.project(size * 0.5)
 	var sight := flight_labels.project(cursor)
 	flight_labels.reserve(sight, 33)
 	flight_labels.reserve(center, 13)
 	var transfer := flight_labels.project(guide_center)
 	var radius := guide_radius / flight_labels.scale
-	var visible_guide := radius > 0 and not autopilot and flight_labels.area.grow(radius + 17).has_point(transfer)
+	var visible_guide := radius > 0 and not in_transit and flight_labels.area.grow(radius + 17).has_point(transfer)
 	if visible_guide:
 		flight_labels.reserve(transfer, radius + 17)
 	if show_target_text:
@@ -2081,6 +2193,27 @@ func _draw_projection(safe: Rect2, touch: bool) -> void:
 	_draw_reticle(center, sight)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
+func _draw_chase_instruments(touch: bool) -> void:
+	# Reuse the live cockpit atlas, laid flat along the edges of the chase
+	# view. Leave room for the hull and the two mobile thumb controls.
+	var area := flight_labels.area
+	var left := 488.0 if touch else 44.0
+	var right := area.end.x - (442.0 if touch else 44.0)
+	var factor := 0.64 if touch else 0.92
+	var width := 256.0 * factor
+	var bottom := area.end.y - 224.0 * factor - 26.0
+	var positions := {
+		"combiner": Vector2(area.get_center().x - 256, 10),
+		"left": Vector2(left, bottom),
+		"radar": Vector2(left + width + 18.0, bottom),
+		"right": Vector2(right - width, bottom),
+	}
+	for key: String in positions:
+		var source: Rect2 = CockpitInstruments.PANELS[key].rect
+		var box := Rect2(positions[key], source.size * (1.0 if key == "combiner" else factor))
+		_flight_backing(box.grow(6), CYAN, false)
+		draw_texture_rect_region(instrument_viewport.get_texture(), box, source)
+
 func _draw_flight_message() -> void:
 	if message.is_empty() or Time.get_ticks_msec() * 0.001 >= message_until:
 		return
@@ -2097,7 +2230,7 @@ func _draw_flight_message() -> void:
 
 func _draw_flight_readouts(touch: bool) -> void:
 	var port := Vector2(44, flight_labels.glass.position.y)
-	if not fork_notice.is_empty() and not autopilot and not flight.training:
+	if not fork_notice.is_empty() and not in_transit and not flight.training:
 		var heading := fork_notice.get_slice("\n", 0)
 		var lanes := fork_notice.get_slice("\n", 1)
 		var extent := Vector2(maxf(_flight_width(heading, 21), _flight_width(lanes, 17)) + 32, 70)
@@ -2107,16 +2240,31 @@ func _draw_flight_readouts(touch: bool) -> void:
 			_text(box.position + Vector2(16, 29), heading, 21, FLIGHT_AMBER)
 			_text(box.position + Vector2(16, 55), lanes, 17, FLIGHT_PALE)
 			port.y = box.end.y + 8
-	if not touch:
-		var keys := "WASD  THRUST     B  ROLL     R  RADAR     RMB / ESC  FLIGHT CONTROLS"
-		var extent := Vector2(_flight_width(keys, 15) + 28, 31)
-		var box := flight_labels.panel(&"keys", extent, PackedVector2Array([port]))
+	if not in_transit:
+		var keys := "%s / %s  SPEED     %s  ROLL     %s  RADAR     %s  VIEW     %s  PAUSE" % [
+			PilotBindings.caption("throttle_down"), PilotBindings.caption("throttle_up"), PilotBindings.caption("barrel_roll"),
+			PilotBindings.caption("radar_range"), PilotBindings.caption("camera_view"), PilotBindings.caption("pause")]
+		var active := flight.autopilot_active
+		var state := "AUTO" if active else "MANUAL"
+		if not touch and flight.autopilot_fitted:
+			state += " [%s]" % PilotBindings.caption("autopilot")
+		var extent := Vector2(282 if touch else maxf(_flight_width(state, 17) + 212, _flight_width(keys, 15) + 28), 40 if touch else 68)
+		var box := flight_labels.panel(&"throttle" if touch else &"keys", extent, PackedVector2Array([port]))
 		if box.has_area():
 			_flight_backing(box, CYAN, false)
-			_text(box.position + Vector2(14, 21), keys, 15, Color("#c6dce6"))
+			_text(box.position + Vector2(14, 26), state, 17, CYAN if active else FLIGHT_PALE)
+			var speed := "%d m/s" % roundi(flight.speed)
+			_text(box.position + Vector2(box.size.x - 14 - _flight_width(speed, 18), 26), speed, 18, FLIGHT_PALE)
+			var fill := (flight.throttle_percent - FlightState.THROTTLE_MIN) / float(FlightState.THROTTLE_STEP)
+			for i in 11:
+				var tick := box.position + Vector2(box.size.x - 178 + i * 8, 14 if i == 5 else 17)
+				draw_rect(Rect2(tick, Vector2(5, 14 if i == 5 else 11)),
+					(FLIGHT_AMBER if i > 5 else CYAN) if i <= fill else Color("#355662"))
+			if not touch:
+				_text(box.position + Vector2(14, 55), keys, 15, Color("#c6dce6"))
 	var show_score := not flight.training and campaign != null
 	var belt := sensors.belt
-	var show_hoops := show_score and not autopilot and is_instance_valid(belt) and campaign.phase == "asteroids"
+	var show_hoops := show_score and not in_transit and is_instance_valid(belt) and not belt.mining and campaign.phase == "asteroids"
 	var kills := "%02d" % flight.destroyed
 	var accuracy := "%d%%" % int(flight.accuracy())
 	var credits := "%d CR" % campaign.credits if show_score else ""

@@ -46,7 +46,7 @@ func drop_from_hit(at: Vector3, heading: Basis, director: FlightDirector = null,
 		# handoff. Place the opening in the flight frame where it will be crossed.
 		var hit := director.ground_course.affine_inverse() * at
 		var first := flight.distance + flight.speed * 0.5
-		var last := flight.duration * flight.speed - 1.0
+		var last := FlightState.GROUND_DISTANCE - 1.0
 		if first > last:
 			return
 		var distance := clampf(-hit.z, first, last)
@@ -54,15 +54,15 @@ func drop_from_hit(at: Vector3, heading: Basis, director: FlightDirector = null,
 		var hazard := route != null and route.selected
 		var frame := GroundRoute.frame(distance) if hazard else FlightState.rail_frame(distance)
 		var offset := frame.affine_inverse() * hit
-		var pose := _surface_pose(frame, offset, sector)
+		var pose := surface_pose(frame, offset, sector)
 		_spawn(director.ground_course * pose)
 		if route != null and not route.locked and distance > GroundRoute.FORK:
 			# A long shot can score before the pilot has chosen a lane.
 			pending_fork = route
-			hazard_pose = director.ground_course * _surface_pose(GroundRoute.frame(distance), offset, sector)
+			hazard_pose = director.ground_course * surface_pose(GroundRoute.frame(distance), offset, sector)
 	cooldown = rng.randf_range(10, 18)
 
-static func _surface_pose(frame: Transform3D, offset: Vector3, sector: String) -> Transform3D:
+static func surface_pose(frame: Transform3D, offset: Vector3, sector: String) -> Transform3D:
 	# Keep the hoop between the roadside batteries, with steering room above
 	# and below. The canyon shoulders can rise into this band on either route.
 	var lift := FlightState.CORRIDOR.y - 1.5
@@ -89,7 +89,10 @@ func advance(delta: float, previous: Vector3, current: Vector3, campaign: Campai
 		symbol.position.y = RADIUS + RIM + maxf(0.82, 41.0 * symbol.pixel_size)
 		if crossed(hoop.to_local(previous), hoop.to_local(current), flight.collision_radius):
 			_remove_hoop()
-			campaign.reward(value)
+			if campaign.voyage.enabled:
+				campaign.combat_score += value
+			else:
+				campaign.reward(value)
 			return value
 		if age > 15:
 			_remove_hoop()
@@ -98,7 +101,7 @@ func advance(delta: float, previous: Vector3, current: Vector3, campaign: Campai
 func _spawn(pose: Transform3D) -> void:
 	spawn_fixed(pose, prize(rng.randi_range(0, 99)))
 
-func spawn_fixed(pose: Transform3D, amount: int) -> void:
+func spawn_fixed(pose: Transform3D, amount: int, score_only := false) -> void:
 	_remove_hoop()
 	age = 0
 	value = amount
@@ -109,7 +112,7 @@ func spawn_fixed(pose: Transform3D, amount: int) -> void:
 	var accent := Color("#ffd08c") if amount >= 500 else Color("#cbffea")
 	symbol = Label3D.new()
 	symbol.layers = preload("res://scripts/flight_tags.gd").TEXT_MASK
-	symbol.text = "%d CR" % amount
+	symbol.text = ("%d PTS" if score_only else "%d CR") % amount
 	symbol.font_size = 54
 	symbol.outline_size = 10
 	symbol.pixel_size = 0.042

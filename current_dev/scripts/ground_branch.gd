@@ -160,10 +160,10 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, campaign: Campaign
 		messages.append("HAZARD TRENCH COMPLETE / REJOINING MAIN ROUTE")
 	return messages
 
-func fork_notice(distance: float, lateral := 0.0) -> String:
+func fork_notice(distance: float, lateral := 0.0, speed := FlightState.SPEED) -> String:
 	if route.locked or distance < GroundRoute.FORK - GroundRoute.WARNING_DISTANCE or distance >= GroundRoute.FORK:
 		return ""
-	var seconds := ceili((GroundRoute.FORK - distance) / FlightState.SPEED)
+	var seconds := ceili((GroundRoute.FORK - distance) / maxf(0.001, speed))
 	var right := lateral >= GroundRoute.HAZARD_COMMIT_X
 	var choice := "HAZARD" if right else "SAFE"
 	var lanes := "LEFT OR CENTER: SAFE     RIGHT: HAZARD"

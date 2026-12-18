@@ -1,9 +1,20 @@
 extends Node3D
 
-enum Mode { TITLE, FLIGHT, PAUSE, COMPLETE, TRANSITION, MARKET, DEBUG, SAVE_ERROR, CAMPAIGN_COMPLETE, NAMED_GAMES }
+enum Mode { TITLE, FLIGHT, PAUSE, COMPLETE, TRANSITION, MARKET, DEBUG, SAVE_ERROR, CAMPAIGN_COMPLETE, NAMED_GAMES, EXPEDITION, HOLD, JUMP, SHIFT }
+const Atlas := preload("res://scripts/star_atlas.gd")
+const PlanetExpedition := preload("res://scripts/planet_expedition.gd")
+const CargoManifest := preload("res://scripts/cargo_manifest.gd")
+const JumpTransit := preload("res://scripts/jump_transit.gd")
+var expedition: PlanetExpedition
+var surface_started := 0.0
+var hold_origin: Mode
+var modal: CanvasLayer
+var checkpoint_elapsed := 0.0
 var named_games_origin: Mode
+var terrain_warmup := -1
 
 var flight := FlightState.new()
+const PilotBindings := preload("res://scripts/pilot_bindings.gd")
 const AndroidFlightControls := preload("res://scripts/android_flight_controls.gd")
 var touch_controls: AndroidFlightControls
 var mode: Mode = Mode.TITLE:
@@ -14,7 +25,10 @@ var mode: Mode = Mode.TITLE:
 			Input.emulate_mouse_from_touch = mode != Mode.FLIGHT
 			if mode == Mode.FLIGHT:
 				cursor = get_viewport().get_visible_rect().size * 0.5
+		_sync_flight_view()
+const ChaseCamera := preload("res://scripts/chase_camera.gd")
 var camera: Camera3D
+var chase_camera: ChaseCamera
 const SKY_LIGHT := [Vector3(0.56, 0.43, 0.51), Vector3(1.0, 0.78, 0.60), Vector3(0.97, 0.99, 1.0), Vector3(0.13, 0.18, 0.27)]
 const STUDIO_KEY := Vector3(-0.46, 0.81, 0.36)
 # Haze tint and extinction in inverse metres. The denser wet valleys lose
@@ -172,6 +186,7 @@ var rock_fragments: Array[Asteroid] = []
 var rock_debris: Array[RockBreakup] = []
 const MAX_ROCK_FRAGMENTS: int = 48
 const MAX_MINERAL_PICKUPS: int = 32
+var salvage_rng := RandomNumberGenerator.new()
 var campaign: CampaignState
 var hangar_observation: bool = false
 var hangar_cam_preset: int = 0
@@ -203,10 +218,12 @@ var plasma_bolts: Array[PlasmaBolt] = []
 var tachyon_beam: TachyonBeam
 var cursor := Vector2(960, 540)
 var fire_armed: bool = false
+var settings_path := "" if DisplayServer.get_name() == "headless" else "user://settings.cfg"
 var settings: Dictionary = {
 	"graphics_quality": 1, "reduced_effects": false, "mute": false, "shake": true, "target_ranges": false,
 	"hide_mission_target_text": true, "hide_training_target_text": false,
-	"response": 1, "voice_volume": 70, "music_volume": AmbientMusic.DEFAULT_VOLUME
+	"response": 1, "voice_volume": 70, "music_volume": AmbientMusic.DEFAULT_VOLUME,
+	"pilot_keys": {}, "chase_camera": false
 }
 var _applied_graphics_quality: int = 1
 var _applied_reduced_effects: bool = false
@@ -242,7 +259,6 @@ var screenshot_directory: String = ""
 func _ready() -> void:
 	player_probe.shape = player_probe_shape
 	player_probe.collision_mask = 1 | FleetArt.PILOT_LAYER
-	_define_inputs()
 	_build_environment()
 	display_ship = FrontierArt.player_ship(cockpit_skin, gun_level_displayed)
 	FleetArt.set_pristine(display_ship, true)
@@ -275,6 +291,7 @@ func _ready() -> void:
 	if OS.has_feature("android"):
 		touch_controls = AndroidFlightControls.new()
 		layer.add_child(touch_controls)
+		hud.touch_controls = touch_controls
 		touch_controls.aimed.connect(func(point: Vector2) -> void: cursor = point)
 		touch_controls.commanded.connect(func(action: StringName) -> void:
 			var command := InputEventAction.new()
@@ -292,6 +309,8 @@ func _ready() -> void:
 	hud.mission_requested.connect(_request_new_campaign)
 	hud.continue_requested.connect(_continue_campaign)
 	hud.named_games_requested.connect(_open_named_games)
+	hud.cargo_requested.connect(_open_hold)
+	hud.port_requested.connect(_port_order)
 	hud.hall_requested.connect(_show_hall_of_fame)
 	hud.purchase_requested.connect(_market_purchase)
 	hud.secondary_selected.connect(_select_secondary)
@@ -322,16 +341,11 @@ func _ready() -> void:
 	add_child(computer_voice)
 	_load_settings()
 	_parse_automation()
-	# Cache keys include the tier. Warming Medium before reading a Low
-	# preference forces a fresh mesh build at each 128 m boundary.
-	for i in range(-1, VectorArt.TERRAIN_CACHE_CHUNKS):
-		var chunk: Node3D = VectorArt.terrain_chunk(i * VectorArt.CHUNK_LENGTH)
-		chunk.free()
-		chunk = VesperaArt.terrain_chunk(i * VectorArt.CHUNK_LENGTH, true)
-		chunk.free()
-		if i * VectorArt.CHUNK_LENGTH < GroundRoute.REJOIN and (i + 1) * VectorArt.CHUNK_LENGTH > GroundRoute.FORK:
-			var branch_chunk: Node3D = VectorArt.terrain_chunk(i * VectorArt.CHUNK_LENGTH, true)
-			branch_chunk.free()
+	# Cache keys include the graphics tier. On Android build a strip per
+	# docked frame so that skip doesn't wait for two entire surface routes.
+	if not OS.has_feature("android"):
+		while terrain_warmup < VectorArt.TERRAIN_CACHE_CHUNKS:
+			_warm_terrain_strip()
 	if CompletionSequence.returning_from_cutscene:
 		CompletionSequence.returning_from_cutscene = false
 		if CompletionSequence.return_to_debrief:
@@ -342,43 +356,13 @@ func _ready() -> void:
 				return
 	show_title()
 
-func _define_inputs() -> void:
-	var primary := InputEventMouseButton.new()
-	primary.button_index = MOUSE_BUTTON_LEFT
-	var pause_mouse := InputEventMouseButton.new()
-	pause_mouse.button_index = MOUSE_BUTTON_RIGHT
-	var escape := InputEventKey.new()
-	escape.physical_keycode = KEY_ESCAPE
-	var secondary := InputEventKey.new()
-	secondary.physical_keycode = KEY_SPACE
-	var fullscreen := InputEventKey.new()
-	fullscreen.physical_keycode = KEY_F11
-	var debug_key := InputEventKey.new()
-	debug_key.physical_keycode = KEY_QUOTELEFT
-	var evade_key := InputEventKey.new()
-	evade_key.physical_keycode = KEY_SHIFT
-	var flare_key := InputEventKey.new()
-	flare_key.physical_keycode = KEY_C
-	var bindings: Dictionary = {"primary": [primary], "pause": [pause_mouse, escape], "secondary": [secondary], "fullscreen": [fullscreen], "debug": [debug_key], "evade": [evade_key], "countermeasures": [flare_key]}
-	var pilot_keys := {"barrel_roll": KEY_B, "radar_range": KEY_R, "boss_intel": KEY_I, "precision_hold": KEY_F, "heat_governor": KEY_V, "shield_surge": KEY_X, "strafe_left": KEY_A, "strafe_right": KEY_D, "strafe_up": KEY_W, "strafe_down": KEY_S, "graphics_cycle": KEY_G, "graphics_down": KEY_BRACKETLEFT, "graphics_up": KEY_BRACKETRIGHT}
-	for action: String in pilot_keys:
-		var key := InputEventKey.new()
-		key.physical_keycode = pilot_keys[action]
-		bindings[action] = [key]
-	for action: String in bindings:
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		for event: InputEvent in bindings[action]:
-			InputMap.action_add_event(action, event)
-	for i in range(CampaignState.POWER_MODES.size()):
-		var key := InputEventKey.new()
-		key.physical_keycode = KEY_0 + i
-		var action: String = "power_" + CampaignState.POWER_MODES[i]
-		if InputMap.has_action(action):
-			continue
-		InputMap.add_action(action)
-		InputMap.action_add_event(action, key)
+func _warm_terrain_strip() -> void:
+	var start := terrain_warmup * VectorArt.CHUNK_LENGTH
+	VectorArt.terrain_chunk(start).free()
+	VesperaArt.terrain_chunk(start, true).free()
+	if start < GroundRoute.REJOIN and start + VectorArt.CHUNK_LENGTH > GroundRoute.FORK:
+		VectorArt.terrain_chunk(start, true).free()
+	terrain_warmup += 1
 
 func _build_environment() -> void:
 	var environment := Environment.new()
@@ -424,6 +408,8 @@ func _build_environment() -> void:
 	camera.near = 0.15
 	camera.far = VectorArt.VIEW_DISTANCE
 	add_child(camera)
+	chase_camera = ChaseCamera.new()
+	add_child(chase_camera)
 	camera.add_child(surface_weather)
 	for lamp: SpotLight3D in [headlamp, weapon_lamp]:
 		camera.add_child(lamp)
@@ -558,6 +544,7 @@ func _set_cockpit(ship: String, primary_level: int = 0) -> void:
 	elif display_ship != null and display_ship.get_meta("primary_level") != equipped:
 		GunAppearance.fit_exterior(display_ship, ship, equipped)
 	muzzle_points = PackedVector2Array([Vector2(488, 544), Vector2(888, 544)]) if cockpit_skin.is_empty() else GunAppearance.muzzle_points(equipped)
+	_sync_flight_view()
 
 func _build_world(training: bool = true) -> void:
 	var sector: String = campaign.sector if not training and campaign != null else "ignis"
@@ -726,7 +713,7 @@ func start_flight() -> void:
 	docked = false
 	_apply_settings()
 	hud.flight = flight
-	hud.autopilot = false
+	hud.in_transit = false
 	for target in targets:
 		target.reset()
 	_clear_beams()
@@ -760,7 +747,7 @@ func show_title() -> void:
 	one_hit_kill = false
 	sequence = ""
 	mode = Mode.TITLE
-	hud.autopilot = false
+	hud.in_transit = false
 	_set_pointer(false)
 	_set_ground_environment(false)
 	_set_sky_planet_visibility(0.0)
@@ -792,6 +779,8 @@ func pause_flight() -> void:
 	if mode != Mode.FLIGHT and not (mode == Mode.TRANSITION and not sequence.is_empty()):
 		return
 	resume_mode = mode
+	if mode == Mode.FLIGHT:
+		_save_space_progress()
 	mode = Mode.PAUSE
 	fire_armed = false
 	_set_pointer(false)
@@ -812,7 +801,7 @@ func resume_flight() -> void:
 	SynthAudio.play_ui(get_tree(), "pause_resume")
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not automated_session and automation.is_empty():
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST] and not automated_session and automation.is_empty():
 		pause_flight()
 
 func _set_pointer(captured: bool, warp: bool = false) -> void:
@@ -843,12 +832,29 @@ func _grant_test_credits() -> void:
 	hud.show_message("DEVELOPER GRANT / +1,000 CR")
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_campaign and mode in [Mode.FLIGHT, Mode.MARKET, Mode.DEBUG] and event is InputEventKey and event.pressed and not event.echo and (event.unicode == 43 or event.keycode in [KEY_PLUS, KEY_KP_ADD] or (event.keycode == KEY_EQUAL and event.shift_pressed)):
+	if mode in [Mode.EXPEDITION, Mode.HOLD, Mode.JUMP, Mode.SHIFT]:
+		return
+	if hud.mode == "pilot_keys":
+		return
+	if is_campaign and mode == Mode.DEBUG and event is InputEventKey and event.pressed and not event.echo and (event.unicode == 43 or event.keycode in [KEY_PLUS, KEY_KP_ADD] or (event.keycode == KEY_EQUAL and event.shift_pressed)):
 		_grant_test_credits()
 		return
+	if _hangar_controls_active() and event is InputEventKey and event.pressed and not event.echo:
+		for idx in 4:
+			if event.is_action_pressed("hangar_%d" % (idx + 1)):
+				_select_hangar_camera(idx)
+				hud.show_station_hangar(null if mode == Mode.TITLE else campaign, idx)
+				return
 	if mode == Mode.FLIGHT and is_campaign:
+		if event.is_action_pressed("cargo_hold"):
+			_open_hold()
+			return
 		for power: String in CampaignState.POWER_MODES:
 			if event.is_action_pressed("power_" + power):
+				if power == "shields" and flight.max_shields <= 0:
+					hud.show_message("NO DEFLECTOR / PURCHASE SHIELDS AT A STATION")
+					sound.play_cue("systems_denied")
+					return
 				var changed: bool = flight.power_mode != power
 				flight.power_mode = power
 				campaign.power_mode = power
@@ -875,10 +881,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		hangar_look_offset.x = clampf(hangar_look_offset.x - event.relative.x * 0.0045, -1.35, 1.35)
 		hangar_look_offset.y = clampf(hangar_look_offset.y - event.relative.y * 0.0038, -0.75, 0.75)
 		_apply_hangar_camera()
-	elif _hangar_controls_active() and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
-		var idx: int = int(event.keycode) - int(KEY_1)
-		_select_hangar_camera(idx)
-		hud.show_station_hangar(null if mode == Mode.TITLE else campaign, idx)
 	elif event.is_action_pressed("debug"):
 		_toggle_debug()
 	elif event.is_action_pressed("pause"):
@@ -890,6 +892,18 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_named_games()
 		elif mode == Mode.DEBUG:
 			_debug_action("close")
+	elif mode == Mode.FLIGHT and (event.is_action_pressed("throttle_up") or event.is_action_pressed("throttle_down")):
+		var was_auto := flight.autopilot_active
+		flight.change_throttle(1 if event.is_action_pressed("throttle_up") else -1)
+		if was_auto:
+			hud.show_message("THROTTLE OVERRIDE / AUTOPILOT OFF")
+		sound.play_cue("avionics_switch")
+	elif mode == Mode.FLIGHT and event.is_action_pressed("autopilot"):
+		hud.show_message(flight.toggle_autopilot())
+		sound.play_cue("avionics_switch" if flight.autopilot_fitted else "systems_denied")
+	elif mode == Mode.FLIGHT and event.is_action_pressed("camera_view"):
+		_change_setting("chase_camera", not bool(settings.chase_camera))
+		sound.play_cue("avionics_switch")
 	elif event.is_action_pressed("secondary") and mode == Mode.FLIGHT:
 		fire_secondary()
 	elif event.is_action_pressed("countermeasures") and mode == Mode.FLIGHT:
@@ -931,6 +945,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if mode != Mode.FLIGHT:
 		return
+	if is_campaign and campaign.voyage.enabled:
+		campaign.voyage.board.elapsed += delta
+	if is_campaign and campaign.voyage.shock and flight.elapsed > 0.8:
+		campaign.voyage.shock = false
+		var screened := campaign.voyage.drive >= 3 and campaign.heat_sink_level == 2 and campaign.shield_level == 2
+		_apply_pilot_damage("MAGNETAR DISCHARGE", 45.0 if screened else 320.0, true)
+		hud.show_message("MAGNETAR DISCHARGE / HULL BREACH")
 	if is_campaign and flight.hull <= 0.0:
 		mode = Mode.TRANSITION
 		_eject.call_deferred()
@@ -938,10 +959,15 @@ func _physics_process(delta: float) -> void:
 	var physics_start: int = Time.get_ticks_usec()
 	var viewport_size: Vector2 = get_viewport().get_visible_rect().size
 	flight.aim = (cursor / viewport_size * 2.0 - Vector2.ONE).clamp(-Vector2.ONE, Vector2.ONE)
+	var throttle_axis := roundi(Input.get_axis("throttle_down", "throttle_up"))
+	if touch_controls != null:
+		touch_controls.set_avionics(flight, boss != null and not boss.defeated())
+		throttle_axis += touch_controls.throttle_axis()
+	flight.hold_throttle(delta, throttle_axis)
 	flight.strafe = Vector2(Input.get_axis("strafe_left", "strafe_right"), Input.get_axis("strafe_up", "strafe_down"))
 	if touch_controls != null and touch_controls.stick_finger != -1:
 		flight.strafe = touch_controls.stick
-	flight.precision_hold = Input.is_action_pressed("precision_hold")
+	flight.precision_hold = Input.is_action_pressed("precision_hold") or (touch_controls != null and touch_controls.holding_line())
 	var held: bool = Input.is_action_pressed("primary") or (touch_controls != null and touch_controls.firing())
 	if not held:
 		fire_armed = true
@@ -956,11 +982,14 @@ func _physics_process(delta: float) -> void:
 	if flight.training:
 		if before_step < FlightState.TRAINING_HEAT_START and flight.training_heat_active():
 			hud.objective = "INTERCEPT A MISSILE / USE SHORT BURSTS"
-			hud.show_message("HEAT ONLINE / USE SHORT BURSTS" if touch_controls != null else "HEAT ONLINE / SHORT BURSTS OR [V] AUTO")
+			hud.show_message("HEAT ONLINE / USE SHORT BURSTS" if touch_controls != null else "HEAT ONLINE / SHORT BURSTS OR [%s] AUTO" % PilotBindings.caption("heat_governor"))
 		elif before_step < FlightState.TRAINING_HEAT_START - 5 and flight.elapsed >= FlightState.TRAINING_HEAT_START - 5:
 			hud.objective = "HEAT TRAINING NEXT / PRACTICE SHORT BURSTS"
-	if is_campaign and campaign.phase in ["ground", "orbit"] and flight.duration - flight.elapsed <= 18.0 and not automated_session and automation.is_empty():
-		computer_voice.start_boss_radio(campaign.sector, campaign.phase == "orbit")
+	if is_campaign and campaign.voyage.run.is_empty() and not automated_session and automation.is_empty():
+		if campaign.phase == "ground" and flight.remaining_seconds() <= 18.0:
+			computer_voice.start_boss_radio(campaign.sector, false)
+		elif campaign.phase == "orbit" and mission_world != null and mission_world.remaining_enemies() <= MissionWorld.WAVE_SIZE:
+			computer_voice.start_boss_radio(campaign.sector, true)
 	_advance_rotors(delta, held and fire_armed and flight.overheat_remaining <= 0.0)
 	if previous_vent > 0 and flight.overheat_remaining == 0:
 		sound.play_cue("vent_ready")
@@ -980,12 +1009,14 @@ func _physics_process(delta: float) -> void:
 				sound.play_cue("patrol_gate")
 				_voice_route(ground_branch.route.selected)
 		if mission_world != null:
-			mission_world.advance(delta, director.frame)
+			mission_world.advance(delta, director.frame, flight.distance)
+			_update_space_objective()
 		var had_lock := is_instance_valid(director.tracked) and not director.tracked.destroyed and not director.tracked.expired
-		director.advance(campaign.phase, delta, flight.distance, flight.elapsed, targets, flight.aim, flight.precision_hold)
+		director.advance(campaign.phase, delta, flight.distance, flight.elapsed, targets,
+			flight.aim, flight.precision_hold, flight.autopilot_active or automated_session, flight.speed)
 		if not had_lock and is_instance_valid(director.tracked):
 			sound.play_cue("radar_ping")
-		if campaign.first_rescue():
+		if campaign.first_rescue() or campaign.voyage.encounter == "defense":
 			_advance_rescue_flight(delta)
 	if not is_campaign or campaign.phase.begins_with("ground"):
 		_stream_ground(flight.distance)
@@ -1000,11 +1031,12 @@ func _physics_process(delta: float) -> void:
 		# swept collisions, pickups and cockpit instruments sample the player.
 		surface_events.advance(self, delta, to_global(previous), camera.global_position)
 		camera.global_transform = surface_events.pilot_pose(camera.global_transform)
+		_sync_flight_view()
 		var claw := surface_events.effect
 		_set_canopy_shade(claw.eclipse_strength(camera.global_position) if claw != null else 0.0)
 	_advance_rock_fragments(delta, previous, camera.position)
 	_advance_parasites(delta)
-	if is_campaign and campaign.phase == "asteroids" and campaign.sector == "xylo":
+	if is_campaign and campaign.phase == "asteroids" and campaign.sector == "xylo" and campaign.voyage.run.is_empty():
 		_guide_clinic(delta)
 	for target in targets:
 		if target is Asteroid or target is EggShip:
@@ -1025,7 +1057,7 @@ func _physics_process(delta: float) -> void:
 	if boss != null:
 		var core_was_exposed := boss.core.unlocked
 		boss.ocean_age = ocean_age + delta
-		boss.advance(delta, camera.position, (camera.position - previous) / delta, flight.collision_radius)
+		boss.advance(delta, camera.position, (camera.position - previous) / delta, flight.collision_radius, flight.speed)
 		if boss.core.unlocked and not core_was_exposed and not boss.defeated():
 			sound.play_cue("boss_breach")
 		if boss.death_time < 0 and boss.rage_stage > 0:
@@ -1038,17 +1070,18 @@ func _physics_process(delta: float) -> void:
 	_check_obstacles(previous, camera.position, canyon_contact)
 	if is_campaign:
 		var collected := credit_hoops.advance(delta, to_global(previous), camera.global_position, campaign, flight)
-		var belt_credits := 0
+		var belt_points := 0
 		if mission_world != null and campaign.phase == "asteroids":
-			belt_credits = mission_world.collect_belt_hoops(delta, to_global(previous), camera.global_position, campaign, flight)
-		if collected + belt_credits > 0:
-			var payout := "CREDIT HOOP / +%d CR" % (collected + belt_credits)
-			if belt_credits > 0:
-				if mission_world.perfect_belt():
-					payout = "PERFECT BELT / +%d CR / +%d SCORE" % [collected + belt_credits, MissionWorld.PERFECT_BELT_SCORE]
-				payout += " / RETURN TO CENTER"
-			hud.show_message(payout)
-			sound.play_cue("credit_%d" % maxi(collected, belt_credits))
+			belt_points = mission_world.collect_belt_hoops(delta, to_global(previous), camera.global_position, campaign, flight)
+		if collected + belt_points > 0:
+			var perfect := belt_points > 0 and mission_world.perfect_belt()
+			var amount := collected + belt_points
+			var unit := "PTS" if campaign.voyage.enabled else "CR"
+			var notice := "HOOP / +%d %s" % [amount, unit]
+			if perfect:
+				notice = "PERFECT BELT / +%d %s / +%d BONUS PTS" % [amount, unit, MissionWorld.PERFECT_BELT_SCORE]
+			hud.show_message(notice + (" / RETURN TO CENTER" if belt_points > 0 else ""))
+			sound.play_cue("radar_ping" if campaign.voyage.enabled else "credit_%d" % maxi(collected, belt_points))
 	_advance_missiles(delta, previous, camera.position)
 	if is_campaign and flight.hull <= 0.0:
 		flight.shots -= shots
@@ -1101,7 +1134,7 @@ func _physics_process(delta: float) -> void:
 		for message in ground_branch.advance(delta, to_global(previous), camera.global_position, campaign, flight):
 			hud.show_message(message)
 		hud.objective = ground_branch.objective(flight.distance)
-		hud.fork_notice = ground_branch.fork_notice(flight.distance, flight.fork_offset())
+		hud.fork_notice = ground_branch.fork_notice(flight.distance, flight.fork_offset(), flight.speed)
 	if mission_world != null and mission_world.advance_webs(delta, previous, camera.position, flight.collision_radius):
 		if _apply_pilot_damage("LASER TRIPWIRE", LaserWeb.DAMAGE):
 			sound.play_cue("tripwire_contact")
@@ -1116,9 +1149,14 @@ func _physics_process(delta: float) -> void:
 	if is_campaign and flight.hull <= 0.0:
 		mode = Mode.TRANSITION
 		_eject.call_deferred()
-	elif is_campaign and ((boss != null and boss.defeated()) or (flight.complete() and not surface_events.pilot_caught)):
+	elif is_campaign and _phase_complete():
 		mode = Mode.TRANSITION
 		_finish_phase.call_deferred()
+	elif _can_checkpoint_space():
+		checkpoint_elapsed += delta
+		if checkpoint_elapsed >= 8.0:
+			checkpoint_elapsed = 0
+			_save_space_progress()
 	elif not is_campaign and flight.complete():
 		mode = Mode.COMPLETE
 		_set_pointer(false)
@@ -1126,6 +1164,90 @@ func _physics_process(delta: float) -> void:
 		hud.show_menu("complete", settings)
 		SynthAudio.play_ui(get_tree(), "ground_victory")
 	physics_cost_ms = float(Time.get_ticks_usec() - physics_start) / 1000.0
+
+func _phase_complete() -> bool:
+	if campaign.phase == "orbit":
+		if campaign.voyage.encounter == "trader" and not mineral_pickups.is_empty():
+			return false
+		return mission_world != null and mission_world.orbit_cleared()
+	if boss != null:
+		return boss.defeated()
+	return flight.complete() and not surface_events.pilot_caught
+
+func _update_space_objective() -> void:
+	if mission_world.mining:
+		var loadout := "%d/%d" % [campaign.voyage.hold_used(), campaign.voyage.capacity(campaign.ship)]
+		hud.objective = "SHOOT GOLD / FLY THROUGH ORE / HOLD " + loadout
+	elif campaign.phase == "orbit":
+		var count := mission_world.remaining_enemies()
+		if not mission_world.encounter.is_empty():
+			hud.objective = _intercept_objective(count)
+			return
+		var threat := campaign.voyage.threat.to_upper() if campaign.voyage.run == "skirmish" else "HOSTILES"
+		var objective := "%s / %d LEFT" % [threat, count]
+		if flight.elapsed < 6:
+			hud.objective = objective + " / " + MissionWorld.DOGFIGHT_BRIEFS[campaign.sector]
+		else:
+			hud.objective = "%s / WAVE %d OF %d / CLEAR ALL SHIPS" % [objective, mission_world.wave_index, mission_world.wave_limit]
+
+func _has_emp_charge() -> bool:
+	return campaign.emp_launcher and (infinite_ammo or flight.ammo >= CampaignState.SECONDARIES.emp.ammo)
+
+func _intercept_objective(count: int) -> String:
+	var callsign := mission_world.callsign.to_upper()
+	match mission_world.encounter:
+		"trader":
+			if count > 0:
+				if _has_emp_charge():
+					if campaign.selected_secondary != "emp":
+						return "SELECT EMP TO DISABLE / KILL = MURDER"
+					return "EMP WITHIN %d M TO DISABLE / KILL = MURDER" % CampaignState.Voyage.FREIGHTER_EMP_RANGE
+				return "PURSUE %s / CIVILIAN / MURDER CHARGE" % callsign
+			if not campaign.voyage.scoops:
+				return "CARGO SCOOPS REQUIRED / LEAVING CARGO"
+			var space := campaign.voyage.capacity(campaign.ship) - campaign.voyage.hold_used()
+			if space == 0:
+				if touch_controls != null:
+					return "HOLD FULL / PAUSE TO JETTISON"
+				return "HOLD FULL / [%s] JETTISON OR LEAVE CARGO" % PilotBindings.caption("cargo_hold")
+			if not mineral_pickups.is_empty():
+				var cargo := mineral_pickups[0]
+				return "FLY THROUGH CARGO / %d FREE / %ds LEFT" % [space, ceili(cargo.lifetime - cargo.age)]
+			return "CARGO SECURED"
+		"fugitive":
+			return callsign + (" / WARRANT VERIFIED" if campaign.voyage.authorized() else " / NO WARRANT / MURDER CHARGE")
+		"assassin":
+			var mark := "TARGET DOWN" if 0 in mission_world.defeated else "ELIMINATE " + callsign
+			return "%s / CLEAR ESCORTS / %d LEFT" % [mark, count]
+		"defense":
+			if campaign.voyage.defense_damage >= RescueConvoy.STATION_HULL:
+				return "TENDER LOST / SURVIVE %d RAIDERS" % count
+			return "GUARD %s / HULL %d%% / %d RAIDERS" % [callsign, RescueConvoy.STATION_HULL - campaign.voyage.defense_damage, count]
+	return "PATROL / WAVE %d OF %d / %d RAIDERS LEFT" % [mission_world.wave_index, mission_world.wave_limit, count]
+
+func _flight_view() -> Camera3D:
+	return chase_camera if hud.chase_active else camera
+
+func _sync_flight_view() -> void:
+	if hud == null or display_ship == null or chase_camera == null:
+		return
+	# The original pilot pose still drives flight, collisions and weapons.
+	# Launch, docking, ejection and the hangar retain their authored cameras.
+	var flying := mode == Mode.FLIGHT or (mode == Mode.PAUSE and resume_mode == Mode.FLIGHT)
+	if mode in [Mode.DEBUG, Mode.NAMED_GAMES, Mode.HOLD]:
+		flying = hud.chase_active
+	var use_chase := flying and bool(settings.chase_camera) and not hangar_observation and ship_loss == null and not cockpit_skin.is_empty()
+	if use_chase:
+		chase_camera.follow(camera, display_ship, flight)
+		if not chase_camera.current:
+			chase_camera.make_current()
+		$CockpitArtworkLayer.hide()
+	elif hud.chase_active:
+		display_ship.hide()
+		camera.make_current()
+		if not hangar_observation and ship_loss == null:
+			$CockpitArtworkLayer.show()
+	hud.chase_active = use_chase
 
 func _update_camera(apply_grip: bool = true) -> void:
 	camera.transform = director.frame if is_campaign else FlightState.rail_frame(flight.distance)
@@ -1140,6 +1262,7 @@ func _update_camera(apply_grip: bool = true) -> void:
 		camera.global_transform = surface_events.pilot_pose(camera.global_transform)
 	if approaching_boss != null and approaching_boss.convoy != null:
 		approaching_boss.convoy.join_formation(director.transition_end, director.transition_duration - director.transition_time)
+	_sync_flight_view()
 
 func _limit_canyon_travel() -> bool:
 	var frame := director.ground_course.affine_inverse() * director.frame
@@ -1270,6 +1393,15 @@ func _play_story_knock() -> void:
 func _advance_rescue_flight(delta: float) -> void:
 	if is_instance_valid(rescue_convoy):
 		rescue_convoy.advance(delta, director.frame, campaign.rescue_method == "detour")
+		var stopped := rescue_convoy.intercept(missiles)
+		if stopped != null:
+			var beam := Discharge.channel(Color("#75f8bd"), 0.47, Discharge.Shape.TRACER)
+			Discharge.align(beam, rescue_convoy.to_global(RescueConvoy.GUARD_PORT), stopped.global_position)
+			_add_flash(beam, 0.15)
+			_spawn_burst(stopped.global_position, -stopped.direction)
+			sound.play_cue("tracking_jam")
+	if campaign.voyage.encounter == "defense":
+		return
 	if campaign.phase == "orbit" and campaign.sector == "cryo":
 		if orbit_story_beat == 0 and flight.elapsed >= 9:
 			orbit_story_beat = 1
@@ -1292,15 +1424,22 @@ func _apply_frost() -> void:
 		sound.play_cue("frost_contact")
 		if not automation.is_empty():
 			automation_frost_events += 1
-		hud.show_message("FROST / STEERING DAMPED FOR 2s / SHIFT REMAINS AVAILABLE" if flight.frost_slowdown else "FROST IMPACT / STEERING UNCHANGED")
+		hud.show_message("FROST / STEERING DAMPED FOR 2s / DASH REMAINS AVAILABLE" if flight.frost_slowdown else "FROST IMPACT / STEERING UNCHANGED")
 		if flight.frost_slowdown:
 			_voice_event("frost_hit")
+
+func _weapon_direction(origin: Vector3, reach := 490.0) -> Vector3:
+	if hud.chase_active:
+		return chase_camera.sight_direction(camera, origin, cursor, reach)
+	return camera.project_ray_normal(cursor)
 
 func fire_primary() -> void:
 	var high_gfx := int(settings.get("graphics_quality", 1)) >= 2
 	var night := is_campaign and campaign != null and campaign.sky_quarter == 3
+	var origin: Vector3 = camera.project_ray_origin(cursor)
+	var direction := _weapon_direction(origin)
 	if not settings["reduced_effects"] and (night or high_gfx):
-		weapon_lamp.look_at(camera.global_position + camera.project_ray_normal(cursor), camera.global_basis.y)
+		weapon_lamp.look_at(camera.global_position + direction, camera.global_basis.y)
 		weapon_lamp.light_color = PrimaryArt.TINT[flight.primary_level]
 		weapon_lamp.light_energy = (7.2 if night else 4.0) if high_gfx else 5.0
 	else:
@@ -1309,8 +1448,6 @@ func fire_primary() -> void:
 		_trace_tachyon(true)
 		sound.play_cue("gun_tachyon")
 		return
-	var origin: Vector3 = camera.project_ray_origin(cursor)
-	var direction: Vector3 = camera.project_ray_normal(cursor)
 	var end: Vector3 = origin + direction * 490.0
 	var query := PhysicsRayQueryParameters3D.create(origin, end, 7)
 	query.collide_with_areas = true
@@ -1337,6 +1474,8 @@ func fire_primary() -> void:
 	sound.play_cue("gun_pulse")
 
 func _primary_origins() -> PackedVector3Array:
+	if hud.chase_active:
+		return chase_camera.muzzle_origins()
 	var origins := PackedVector3Array()
 	for point in muzzle_points:
 		var screen: Vector2 = CockpitInstruments.artwork_transform(get_viewport().get_visible_rect().size) * point
@@ -1386,9 +1525,9 @@ func _tachyon_contact(origin: Vector3, direction: Vector3, excluded: Array[RID])
 				distance = depth
 	return nearest
 
-func _trace_tachyon(damaging: bool) -> Vector3:
+func _trace_tachyon(damaging: bool, check_escort := false) -> Vector3:
 	var origin: Vector3 = camera.project_ray_origin(cursor)
-	var direction: Vector3 = camera.project_ray_normal(cursor)
+	var direction := _weapon_direction(origin, TachyonBeam.RANGE)
 	var end: Vector3 = origin + direction * TachyonBeam.RANGE
 	var excluded: Array[RID] = []
 	var hit: bool = false
@@ -1402,6 +1541,8 @@ func _trace_tachyon(damaging: bool) -> Vector3:
 			contact["direction"] = direction
 			hit = _strike(contact, flight.weapon_damage, false, false) or hit
 		if not penetrable:
+			if check_escort:
+				hud.friendly_aim = collider == rescue_convoy
 			# An aperture edge can stop the beam. Keep all four muzzles aimed
 			# along the reticle ray and use that contact's depth for the cutoff.
 			var point: Vector3 = contact["position"]
@@ -1427,6 +1568,26 @@ func _record_weapon_hit() -> void:
 func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, record_hit: bool = true) -> bool:
 	var collider: Object = result["collider"]
 	var at: Vector3 = result["position"]
+	if collider is RescueConvoy and not collider.destroyed and is_campaign:
+		var remaining: int = collider.max_damage - collider.damage
+		var station := campaign.voyage.encounter == "defense"
+		collider.apply_damage(damage * 8 if station else damage)
+		_confirm_impact(result, remaining, collider.destroyed)
+		_spawn_breakup(collider, collider.destroyed)
+		sound.play_cue("hazard_alert")
+		if campaign.voyage.enabled:
+			if station:
+				campaign.voyage.defense_damage = collider.damage
+			else:
+				campaign.voyage.escort_damage = collider.damage
+			hud.show_message(campaign.escort_hit(collider.destroyed))
+			if campaign.escort_lost():
+				hud.phase_title = "ESCORT LOST / SURVIVE TO RETRY"
+			_checkpoint_escort_hit()
+		else:
+			campaign.break_combo()
+			hud.show_message("ESCORT LOST / POINT DEFENSE OFFLINE" if collider.destroyed else "FRIENDLY FIRE / WATCH YOUR AIM")
+		return false # Intercept the shot without awarding accuracy or a hostile kill.
 	if collider is BurrowEye:
 		if collider.destroyed or collider.collision_layer == 0:
 			return false
@@ -1497,7 +1658,7 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 		if record_hit:
 			_record_weapon_hit()
 		var applied_damage: int = maxi(damage, collider.armor) if one_hit_kill and is_campaign else damage
-		if collider is EggShip and collider.protected_brood and is_campaign and campaign.rescue_method != "detour":
+		if collider is EggShip and collider.protected_brood and is_campaign and not campaign.escort_lost() and campaign.rescue_method != "detour":
 			campaign.rescue_method = "detour"
 			sound.play_cue("hazard_alert")
 			hud.objective = "FOLLOW THE CLINIC BOAT / OUTSIDE PASSAGE"
@@ -1529,7 +1690,11 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 			if collider is DestructibleTower:
 				flight.towers_destroyed += 1
 			if is_campaign:
-				if campaign.phase in ["ground", "orbit", "asteroids"] and not (collider is Asteroid and collider.fragment):
+				if campaign.phase == "orbit" and collider is EnemyFighter and mission_world != null:
+					mission_world.register_defeat(collider)
+				if campaign.voyage.enabled:
+					_drop_wreckage(collider, at)
+				elif campaign.phase in ["ground", "orbit", "asteroids"] and not (collider is Asteroid and collider.fragment):
 					credit_hoops.drop_from_hit(at, director.frame.basis, director if campaign.phase == "ground" else null, flight, campaign.sector)
 				if collider is Asteroid:
 					_resolve_asteroid(collider, false)
@@ -1560,6 +1725,8 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 					campaign.stats["enemies"] += 1
 					_award_combat_kill(PirateSkirmisher.BOUNTY)
 					hud.show_message("GUARDIAN DISABLED" if collider.biological else "PIRATE DISABLED")
+				elif collider is EnemyFighter and collider.merchant:
+					campaign.break_combo() # Civilian traffic never counts as a hostile kill.
 				elif collider is BossPart:
 					if boss != null and collider.get_parent() == boss and boss.defeated() and boss.death_time < 0:
 						_award_combat_kill(120)
@@ -1604,21 +1771,28 @@ func _guide_clinic(delta: float) -> void:
 		return
 	if is_instance_valid(rescue_convoy):
 		if rescue_convoy.escort(delta, director.frame, flight, parasites.is_empty()):
-			campaign.reward(100)
-			sound.play_cue("credit_100")
-			hud.show_message("CLINIC BOAT ESCORTED / +100 CR")
+			if campaign.voyage.enabled:
+				campaign.combat_score += 100
+				sound.play_cue("patrol_rescue")
+				hud.show_message("CLINIC BOAT ESCORTED / +100 PTS")
+			else:
+				campaign.reward(100)
+				sound.play_cue("credit_100")
+				hud.show_message("CLINIC BOAT ESCORTED / +100 CR")
 	if not parasites.is_empty():
 		for parasite in parasites:
 			if parasite.can_shake_off() and flight.evade_cooldown <= 0.000001:
-				hud.objective = "ROLL NOW / SHAKE PARASITE LOOSE" if touch_controls != null else "[B] ROLL NOW / SHAKE PARASITE LOOSE"
+				hud.objective = "ROLL NOW / SHAKE PARASITE LOOSE" if touch_controls != null else "[%s] ROLL NOW / SHAKE PARASITE LOOSE" % PilotBindings.caption("barrel_roll")
 				return
 		hud.objective = "CANOPY PARASITE / ROLL BEFORE A BITE"
 	elif not is_instance_valid(rescue_convoy):
 		hud.objective = "DODGE EGG SHIPS / GOLD CARGO / GUARDIANS RETALIATE IF ATTACKED"
+	elif rescue_convoy.destroyed:
+		hud.objective = "RESCUE FAILED / SURVIVE THE BELT TO RETRY"
 	elif rescue_convoy.escorted:
 		hud.objective = "CLINIC ESCORT COMPLETE / SPARE RED BROOD"
 	elif rescue_convoy.wing_light != null and rescue_convoy.wing_light.visible:
-		hud.objective = "CLINIC / HOLD GREEN RING %.1fs / +100 CR" % (RescueConvoy.ESCORT_DURATION - rescue_convoy.formation_time)
+		hud.objective = "CLINIC / HOLD GREEN RING %.1fs / +100 %s" % [RescueConvoy.ESCORT_DURATION - rescue_convoy.formation_time, "PTS" if campaign.voyage.enabled else "CR"]
 	elif campaign.rescue_method == "detour":
 		hud.objective = "FOLLOW THE CLINIC BOAT / OUTSIDE PASSAGE"
 	else:
@@ -1714,6 +1888,29 @@ func _award_combat_kill(base_credits: int) -> void:
 		sound.play_cue("streak_gain")
 		_voice_event("streak_ten" if campaign.combo_multiplier() == 4 else "streak_gain")
 
+func _drop_wreckage(target: RangeTarget, at: Vector3) -> void:
+	if target is EnemyFighter and target.merchant:
+		_release_freight(target.global_position)
+		return
+	if not (target is EnemyFighter or target is PirateSkirmisher or target is GroundTurret or target is RadarDish or target is DestructibleTower):
+		return
+	if campaign.phase == "orbit" and mission_world != null and mission_world.orbit_cleared():
+		return # The jump out starts immediately after the last kill.
+	var chance := 0.65 if target is PirateSkirmisher or (target is EnemyFighter and target.heavy) else 0.36
+	if salvage_rng.randf() > chance:
+		return
+	if campaign.phase == "ground":
+		# Debris from a ground target can fall below the canyon floor. Project
+		# it into the same reachable flight lane as a supply cache.
+		var local := director.ground_course.affine_inverse() * at
+		var distance := maxf(-local.z, flight.distance + flight.speed * 0.65)
+		if distance >= FlightState.GROUND_DISTANCE:
+			return
+		var frame := GroundRoute.frame(distance) if director.ground_route != null and director.ground_route.selected else FlightState.rail_frame(distance)
+		var offset := frame.affine_inverse() * local
+		at = director.ground_course * MissionWorld.CreditHoops.surface_pose(frame, offset, campaign.sector).origin
+	_spawn_mineral(at, false, "scrap")
+
 func _resolve_asteroid(rock: Asteroid, from_blast: bool) -> void:
 	if rock.fragment:
 		return
@@ -1722,7 +1919,7 @@ func _resolve_asteroid(rock: Asteroid, from_blast: bool) -> void:
 	if from_blast:
 		campaign.stats["chain_rocks"] += 1
 	if rock.mineral:
-		_spawn_mineral(rock.global_position)
+		_spawn_mineral(rock.global_position, false, "ore", rock.deposit_id)
 	if rock.volatile:
 		var blast := VolatileBlast.new()
 		blast.position = rock.global_position
@@ -1732,16 +1929,41 @@ func _resolve_asteroid(rock: Asteroid, from_blast: bool) -> void:
 		sound.play_cue("volatile_ignite")
 		hud.show_message("VOLATILE CORE IGNITED / CLEAR THE BLAST ZONE")
 
-func _spawn_mineral(at: Vector3, biological: bool = false) -> void:
+func _release_freight(at: Vector3) -> void:
+	# Eject along the approach so a careful pilot can line up multiple
+	# canisters in one pass. A resumed wreck retains its bearing and age.
+	var direction := camera.global_position.direction_to(at)
+	var side := camera.global_basis.x
+	flight.autopilot_active = false
+	for i in campaign.voyage.loot.size():
+		var good := campaign.voyage.loot[i]
+		if campaign.voyage.canisters.has(good):
+			var pod: Dictionary = campaign.voyage.canisters[good]
+			var pickup := _spawn_mineral(camera.to_global(Vector3(pod.x, pod.y, pod.z)), false, good)
+			pickup.age = pod.age
+			pickup.lifetime = pod.lifetime
+			continue
+		var offset := direction * (i * 4.8) + side * (1.1 if i % 2 else -1.1)
+		_spawn_mineral(at + offset, false, good)
+	var notice := "STEER TO THE CARGO" if campaign.voyage.scoops else "CARGO SCOOPS NOT FITTED"
+	hud.show_message(("PIRACY / CREW SAFE / " if campaign.voyage.merchant_disabled else "MANUAL FLIGHT / ") + notice)
+	sound.play_cue("radar_ping")
+
+func _spawn_mineral(at: Vector3, biological: bool = false, good := "ore", deposit_id := -1) -> MineralPickup:
 	if mineral_pickups.size() >= MAX_MINERAL_PICKUPS:
 		mineral_pickups[0].queue_free()
 		mineral_pickups.pop_front()
 		hud.show_message("SALVAGE CLOUD FULL / OLDEST CORE DISPERSED")
 	var pickup := MineralPickup.new()
 	pickup.biological = biological
+	pickup.good = "scrap" if biological else good
+	pickup.deposit_id = deposit_id
+	if is_campaign and campaign.voyage.enabled:
+		pickup.lifetime = MineralPickup.CARGO_LIFETIME
 	pickup.position = at
 	add_child(pickup)
 	mineral_pickups.append(pickup)
+	return pickup
 
 func _detonate_volatile(blast: VolatileBlast) -> void:
 	if not is_campaign:
@@ -1771,17 +1993,43 @@ func _advance_salvage(delta: float, previous_pilot: Vector3, pilot: Vector3) -> 
 		return
 	for i in range(mineral_pickups.size() - 1, -1, -1):
 		var pickup: MineralPickup = mineral_pickups[i]
-		if pickup.advance(delta, previous_pilot, pilot, is_campaign and campaign.tractor):
-			if is_campaign:
-				campaign.collect_mineral()
-				var charge := clampf(flight.max_shields - flight.shields, 0, MineralPickup.SHIELD_CHARGE)
-				flight.shields += charge
-				var recovered := "NUTRIENT CARGO" if pickup.biological else "MINERAL CORE"
-				hud.show_message(recovered + (" / +%d SHIELDS" % roundi(charge) if charge >= 0.5 else " / SHIELDS FULL"))
-				sound.play_cue("salvage_nutrient" if pickup.biological else "salvage_mineral")
+		var full := is_campaign and campaign.voyage.enabled and campaign.voyage.hold_used() >= campaign.voyage.capacity(campaign.ship)
+		var unfitted := pickup.needs_scoops() and not campaign.voyage.scoops
+		if pickup.needs_scoops():
+			# A fitted pilot may open the hold and jettison a stack mid-pass.
+			if full or unfitted:
+				pickup.lifetime = minf(pickup.lifetime, pickup.age + (2.5 if unfitted else 8.0))
+			else:
+				pickup.lifetime = MineralPickup.CARGO_LIFETIME
+		if full and not pickup.full_notified and pickup.global_position.distance_to(pilot) < MineralPickup.TRACTOR_RANGE:
+			pickup.full_notified = true
+			hud.show_message("HOLD FULL / SALVAGE LEFT BEHIND")
+		if pickup.advance(delta, previous_pilot, pilot, is_campaign and campaign.tractor, not full and not unfitted) and is_campaign:
+			_recover_cargo(pickup)
 		if not pickup.active:
+			if pickup.needs_scoops():
+				campaign.voyage.loot.erase(pickup.good)
+				campaign.voyage.canisters.erase(pickup.good)
 			pickup.queue_free()
 			mineral_pickups.remove_at(i)
+
+func _recover_cargo(pickup: MineralPickup) -> void:
+	var recovered := "NUTRIENT CARGO" if pickup.biological else "MINERAL CORE"
+	if campaign.voyage.enabled:
+		if campaign.voyage.add_cargo(campaign.ship, pickup.good, 1) == 0:
+			return
+		if pickup.deposit_id >= 0 and mission_world != null and mission_world.mining:
+			mission_world.defeated.append(pickup.deposit_id)
+			campaign.voyage.mined()
+		var cargo_name: String = CampaignState.Voyage.GOODS[pickup.good][0]
+		recovered = "+1 %s / HOLD %d/%d" % [cargo_name.to_upper(), campaign.voyage.hold_used(), campaign.voyage.capacity(campaign.ship)]
+	campaign.collect_mineral()
+	if flight.max_shields > 0 and (pickup.good == "ore" or pickup.biological):
+		var charge := clampf(flight.max_shields - flight.shields, 0, MineralPickup.SHIELD_CHARGE)
+		flight.shields += charge
+		recovered += " / +%d SHIELDS" % roundi(charge) if charge >= 0.5 else " / SHIELDS FULL"
+	hud.show_message(recovered)
+	sound.play_cue("salvage_nutrient" if pickup.biological else "salvage_mineral")
 
 func _clear_salvage() -> void:
 	for pickup in mineral_pickups:
@@ -1899,6 +2147,13 @@ func _spawn_rock_fragments(parent: Asteroid) -> void:
 		chunk.variant = (parent.variant + i) % AsteroidArt.VARIANTS
 		chunk.phase = parent.phase + i * 2.1
 		var direction := Vector3(cos(i * TAU / 3 + parent.phase), 0.4 * sin(i * 2.1 + 0.3), sin(i * TAU / 3 + parent.phase)).normalized()
+		if parent.deposit_id >= 0 and parent.mineral:
+			# A mining charge splits the vein outwards. A short-range shot
+			# still risks a collision, but a clean shot leaves a scoop lane.
+			var frame := parent.course * FlightDirector.asteroid_frame(parent.travel)
+			var side := signf((frame.affine_inverse() * parent.global_position).x)
+			var angle := (i - 1) * 1.24 + sin(parent.phase) * 0.21
+			direction = frame.basis * Vector3(side * cos(angle), sin(angle), 0.1).normalized()
 		chunk.routed = true
 		chunk.course_position = parent.global_position + direction * parent.radius * 0.5
 		chunk.fragment_velocity = direction * (6 + i * 1.5)
@@ -2103,14 +2358,14 @@ func fire_secondary() -> void:
 	var shot_count: int = maxi(1, projectiles)
 	flight.shots += shot_count
 	campaign.stats["shots"] += shot_count
-	flight.secondary_cooldown = 1.2 if weapon == "emp" else 0.8
+	flight.secondary_cooldown = FlightState.EMP_COOLDOWN if weapon == "emp" else 0.8
 	if weapon == "emp":
 		_fire_emp()
 	else:
 		for i in range(projectiles):
 			var torpedo := PlayerTorpedo.new()
 			torpedo.position = camera.to_global(Vector3((i - 1) * 0.8 if weapon == "swarm" else 0.0, -0.35, -3.5))
-			torpedo.direction = camera.project_ray_normal(cursor)
+			torpedo.direction = _weapon_direction(torpedo.position)
 			if weapon == "swarm":
 				torpedo.homing = true
 				torpedo.speed = 155.0
@@ -2129,9 +2384,10 @@ func fire_secondary() -> void:
 
 func _secondary_visible(at: Vector3, radius: float, permitted_body: CollisionObject3D = null) -> bool:
 	var distance: float = camera.global_position.distance_to(at)
-	if distance < camera.near or distance > radius or camera.is_position_behind(at):
+	var view := _flight_view()
+	if distance < camera.near or distance > radius or view.is_position_behind(at):
 		return false
-	if not get_viewport().get_visible_rect().has_point(camera.unproject_position(at)):
+	if not get_viewport().get_visible_rect().has_point(view.unproject_position(at)):
 		return false
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position, at, 1)
 	var obstruction: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
@@ -2155,6 +2411,7 @@ func _swarm_targets() -> Array[RangeTarget]:
 func _fire_emp() -> void:
 	var cleared: int = 0
 	var stunned: int = 0
+	var freighter: EnemyFighter
 	for missile in missiles:
 		if missile.active and _secondary_visible(missile.global_position, EMPPulse.RANGE) and missile.receive_hit():
 			cleared += 1
@@ -2166,6 +2423,8 @@ func _fire_emp() -> void:
 		if target is EnemyFighter or target is PirateSkirmisher:
 			target.stun()
 			stunned += 1
+			if target is EnemyFighter and target.merchant and camera.global_position.distance_to(target.global_position) <= CampaignState.Voyage.FREIGHTER_EMP_RANGE:
+				freighter = target
 		elif target is GroundTurret:
 			target.jam_tracking(FlightState.EMP_STUN_DURATION)
 			stunned += 1
@@ -2185,7 +2444,14 @@ func _fire_emp() -> void:
 	pulse.position = camera.to_global(Vector3(0, 0, -24))
 	add_child(pulse)
 	emp_pulses.append(pulse)
-	hud.show_message("EMP NOVA / %d PROJECTILES CLEARED / %d SYSTEMS STUNNED" % [cleared, stunned])
+	if freighter != null and campaign.voyage.disable_merchant():
+		# Jettison towards the pursuer, clear of the intact ship's stern.
+		mission_world.disengage_merchant(freighter, camera.global_basis.y)
+		_release_freight(camera.global_position.lerp(freighter.global_position, 0.75))
+		_update_space_objective()
+		_save_space_progress()
+	else:
+		hud.show_message("EMP NOVA / %d PROJECTILES CLEARED / %d SYSTEMS STUNNED" % [cleared, stunned])
 
 func _advance_torpedoes(delta: float, colliding: bool = true) -> void:
 	_advance_emp_pulses(delta)
@@ -2324,9 +2590,19 @@ func _fire_enemy_laser(fighter: EnemyFighter) -> void:
 	var obstruction := get_world_3d().direct_space_state.intersect_ray(query)
 	if not obstruction.is_empty(): end = obstruction.position
 	var closest := Geometry3D.get_closest_point_to_segment(camera.global_position, origin, end)
-	if camera.global_position.distance_to(closest) <= flight.collision_radius and flight.roll_remaining <= 0:
+	if camera.global_position.distance_to(closest) <= flight.collision_radius and flight.roll_remaining <= 0 and flight.evade_remaining <= 0:
 		end = closest
 		_apply_pilot_damage("INTERCEPTOR LASER", 6)
+	elif campaign.voyage.encounter == "defense" and obstruction.get("collider") is RescueConvoy and not rescue_convoy.destroyed:
+		rescue_convoy.apply_damage(8)
+		campaign.voyage.defense_damage = rescue_convoy.damage
+		_spawn_burst(end, -direction)
+		if rescue_convoy.destroyed:
+			_spawn_breakup(rescue_convoy, true)
+			hud.show_message("CONTRACT FAILED / DESTROY REMAINING RAIDERS")
+			_save_space_progress()
+		else:
+			hud.show_message("TENDER UNDER FIRE / DESTROY THE BOMBER")
 	var muzzle := fighter.laser_port()
 	var beam := Discharge.channel(Color("#ff4536"), 0.58, Discharge.Shape.TRACER)
 	Discharge.align(beam, muzzle, end)
@@ -2401,16 +2677,38 @@ func _update_transfer_guide() -> void:
 	if campaign.phase == "ground" and ground_branch != null and is_instance_valid(ground_branch.rescue):
 		var rescue := ground_branch.rescue
 		if rescue.wing_light != null:
-			hud.track_transfer(camera, rescue.wing_light.global_position, rescue.WING_RADIUS, rescue.formation / rescue.HOLD_SECONDS, rescue.in_formation)
+			hud.track_transfer(_flight_view(), rescue.wing_light.global_position, rescue.WING_RADIUS, rescue.formation / rescue.HOLD_SECONDS, rescue.in_formation)
 		elif campaign.sector == "xylo" and rescue.cargo != null:
-			hud.track_transfer(camera, rescue.cargo.global_position, rescue.REED_RADIUS)
+			hud.track_transfer(_flight_view(), rescue.cargo.global_position, rescue.REED_RADIUS)
 	elif campaign.phase == "asteroids" and is_instance_valid(rescue_convoy):
 		var light := rescue_convoy.wing_light
 		if light != null and light.visible:
 			var progress := rescue_convoy.formation_time / RescueConvoy.ESCORT_DURATION
-			hud.track_transfer(camera, light.global_position, RescueConvoy.ESCORT_RADIUS, progress, progress > 0)
+			hud.track_transfer(_flight_view(), light.global_position, RescueConvoy.ESCORT_RADIUS, progress, progress > 0)
+
+func _track_escort(view: Camera3D) -> void:
+	hud.friendly_aim = false
+	if not is_instance_valid(rescue_convoy) or rescue_convoy.destroyed:
+		return
+	# The muzzle, the cockpit camera and the chase view do not coincide.
+	# Test the same sight ray as the primary so a hostile in front of a
+	# protected vessel can still be engaged safely.
+	if flight.primary_level == 2:
+		# A tachyon beam can pass through light fighters on the same ray.
+		_trace_tachyon(false, true)
+	else:
+		var start := camera.project_ray_origin(cursor)
+		var ray := PhysicsRayQueryParameters3D.create(start, start + _weapon_direction(start) * 490, 7)
+		ray.collide_with_areas = true
+		hud.friendly_aim = get_world_3d().direct_space_state.intersect_ray(ray).get("collider") == rescue_convoy
+	if not view.is_position_behind(rescue_convoy.global_position):
+		hud.contacts.append({"screen": view.unproject_position(rescue_convoy.global_position),
+			"escort_hull": 1.0 - float(rescue_convoy.damage) / rescue_convoy.max_damage,
+			"tow": rescue_convoy.tow_screen_bounds(view) if rescue_convoy.section != null else Rect2(),
+			"urgent": true})
 
 func _update_contacts() -> void:
+	var view := _flight_view()
 	_update_transfer_guide()
 	var previous_tractor: bool = hud.tractor_active
 	var previous_hazard_alert := _has_hazard_warning()
@@ -2422,13 +2720,14 @@ func _update_contacts() -> void:
 	var focus_radius_squared := 38.0 * 38.0
 	hud.contacts.clear()
 	hud.incoming.clear()
+	_track_escort(view)
 	var previous_collision := hud.sensors.collision_seconds
 	hud.sensors.belt = mission_world if is_campaign and campaign.phase == "asteroids" else null
 	hud.hoop_labels.clear()
 	for hoops in [credit_hoops, mission_world.belt_hoops if hud.sensors.belt != null else null]:
-		if hoops != null and hoops.hoop != null and hoops.symbol.visible and not camera.is_position_behind(hoops.symbol.global_position):
-			hud.hoop_labels.append(camera.unproject_position(hoops.symbol.global_position))
-	hud.scan_flight_deck(camera, targets, missiles, mineral_pickups, ground_branch.supplies if ground_branch != null else [], director.tracked if is_instance_valid(director.tracked) else null)
+		if hoops != null and hoops.hoop != null and hoops.symbol.visible and not view.is_position_behind(hoops.symbol.global_position):
+			hud.hoop_labels.append(view.unproject_position(hoops.symbol.global_position))
+	hud.scan_flight_deck(camera, targets, missiles, mineral_pickups, ground_branch.supplies if ground_branch != null else [], director.tracked if is_instance_valid(director.tracked) else null, view)
 	if is_inf(previous_collision) and is_finite(hud.sensors.collision_seconds):
 		sound.play_cue("hazard_alert")
 	hud.salvage_contacts.clear()
@@ -2442,32 +2741,32 @@ func _update_contacts() -> void:
 	hud.gate_warning = false
 	hud.lightning_warning = false
 	hud.acid_warning = false
-	if surface_events.warning() and not camera.is_position_behind(surface_events.effect.global_position):
+	if surface_events.warning() and not view.is_position_behind(surface_events.effect.global_position):
 		var point: Vector3 = surface_events.effect.global_position
-		hud.contacts.append({"screen": camera.unproject_position(point), "distance": camera.global_position.distance_to(point), "color": VectorArt.AMBER, "label": surface_events.warning_text(), "urgent": true})
+		hud.contacts.append({"screen": view.unproject_position(point), "distance": camera.global_position.distance_to(point), "color": VectorArt.AMBER, "label": surface_events.warning_text(), "urgent": true})
 	for field in xylo_fields:
-		if field.kind == XyloField.Kind.ACID and (field.warning() or field.active(field.age)) and camera.global_position.distance_to(field.global_position) < 120 and not camera.is_position_behind(field.global_position):
+		if field.kind == XyloField.Kind.ACID and (field.warning() or field.active(field.age)) and camera.global_position.distance_to(field.global_position) < 120 and not view.is_position_behind(field.global_position):
 			hud.acid_warning = true
 	for gate in laser_gates:
-		if (not gate.emitters[0].destroyed or not gate.emitters[1].destroyed) and camera.global_position.distance_to(gate.global_position) < 160 and not camera.is_position_behind(gate.global_position):
+		if (not gate.emitters[0].destroyed or not gate.emitters[1].destroyed) and camera.global_position.distance_to(gate.global_position) < 160 and not view.is_position_behind(gate.global_position):
 			hud.gate_warning = true
 	for vent in heat_vents:
-		if (vent.warning() or vent.erupting(vent.age)) and camera.global_position.distance_to(vent.global_position) < 120 and not camera.is_position_behind(vent.global_position):
+		if (vent.warning() or vent.erupting(vent.age)) and camera.global_position.distance_to(vent.global_position) < 120 and not view.is_position_behind(vent.global_position):
 			hud.vent_warning = true
 	for frost in frost_fields:
-		if (frost.warning() or frost.active(frost.age)) and camera.global_position.distance_to(frost.global_position) < 120 and not camera.is_position_behind(frost.global_position):
+		if (frost.warning() or frost.active(frost.age)) and camera.global_position.distance_to(frost.global_position) < 120 and not view.is_position_behind(frost.global_position):
 			hud.frost_warning = true
 	for lightning in lightning_fields:
 		var strike_point := lightning.to_global(lightning.landing)
-		if (lightning.warning() or lightning.active(lightning.age)) and camera.global_position.distance_to(strike_point) < 240 and not camera.is_position_behind(strike_point):
+		if (lightning.warning() or lightning.active(lightning.age)) and camera.global_position.distance_to(strike_point) < 240 and not view.is_position_behind(strike_point):
 			hud.lightning_warning = true
-			hud.contacts.append({"screen": camera.unproject_position(strike_point + Vector3.UP * 3), "distance": camera.global_position.distance_to(strike_point), "color": VectorArt.AMBER, "label": "LIGHTNING / CLEAR STRIKE POINT", "urgent": true})
+			hud.contacts.append({"screen": view.unproject_position(strike_point + Vector3.UP * 3), "distance": camera.global_position.distance_to(strike_point), "color": VectorArt.AMBER, "label": "LIGHTNING / CLEAR STRIKE POINT", "urgent": true})
 	for turret in turrets:
 		if not turret.destroyed:
 			hud.radar_jam = maxf(hud.radar_jam, turret.tracking_jammed)
 	if mission_world != null:
 		for web in mission_world.webs:
-			if not web.disabled and camera.global_position.distance_to(web.global_position) < 120.0 and not camera.is_position_behind(web.global_position):
+			if not web.disabled and camera.global_position.distance_to(web.global_position) < 120.0 and not view.is_position_behind(web.global_position):
 				hud.web_warning = true
 	for target in targets:
 		var distance: float = camera.position.distance_to(target.global_position)
@@ -2475,7 +2774,7 @@ func _update_contacts() -> void:
 			continue
 		if target is EggShip and distance > (200.0 if target.protected_brood else 140.0):
 			continue
-		if target.destroyed or distance < 8.0 or distance > 450.0 or camera.is_position_behind(target.global_position):
+		if target.destroyed or distance < 8.0 or distance > 450.0 or view.is_position_behind(target.global_position):
 			continue
 		if target is FallingIce and target.expired:
 			continue
@@ -2504,6 +2803,14 @@ func _update_contacts() -> void:
 			tint = VesperaArt.SIGNAL.darkened(0.25)
 			stealth_seen = stealth_seen or distance < 160
 		var label: String = "SHIMMER" if not target.guided_lockable and target is EnemyFighter and distance < 160 else ("EMITTER" if distance < 160 else "") if target is GateEmitter else "RADAR / JAM TRACKING" if target is RadarDish else "WEB NODE" if target is WebNode else ""
+		if target is EnemyFighter and target.guided_lockable and mission_world != null:
+			label = mission_world.contact_label(target)
+			if target.assault_target != null:
+				tint = VectorArt.HOSTILE
+			elif target.merchant:
+				tint = VectorArt.AMBER
+				if distance <= CampaignState.Voyage.FREIGHTER_EMP_RANGE and campaign.selected_secondary == "emp" and flight.secondary_cooldown <= 0.0 and _has_emp_charge():
+					label += " / EMP IN RANGE"
 		if target is BurrowEye:
 			tint = Color("#ff5953")
 			label = "EYE" if distance < 110.0 else ""
@@ -2516,9 +2823,12 @@ func _update_contacts() -> void:
 			label = "BROOD / HOLD FIRE" if target.infested else "NUTRIENT CARGO" if target.cargo else ""
 			if flight.elapsed > 12:
 				_voice_event("xylo_egg")
-		var contact := {"screen": camera.unproject_position(target.aim_point()), "distance": distance, "color": tint, "label": label}
+		var contact := {"screen": view.unproject_position(target.aim_point()), "distance": distance, "color": tint, "label": label}
+		if target is EnemyFighter and (target.assault_target != null or (target.encounter_id == 0 and mission_world != null and mission_world.encounter in ["assassin", "fugitive", "trader", "patrol"])):
+			contact["urgent"] = true
+			contact["priority_target"] = true
 		if target is EggShip and target.infested:
-			contact["label_screen"] = target.warning_anchor(camera)
+			contact["label_screen"] = target.warning_anchor(view)
 		if target is FallingIce or (target is EggShip and target.infested):
 			contact["urgent"] = true
 		if target is BossPart:
@@ -2544,12 +2854,25 @@ func _update_contacts() -> void:
 	if ground_branch != null and is_campaign and campaign.phase == "ground":
 		for supply in ground_branch.supplies:
 			var distance: float = camera.global_position.distance_to(supply.global_position)
-			if supply.active and supply.is_visible_in_tree() and distance < 250 and not camera.is_position_behind(supply.global_position):
-				hud.contacts.append({"screen": camera.unproject_position(supply.global_position), "distance": distance, "color": supply.color(), "label": supply.label(campaign, flight), "urgent": true})
+			if supply.active and supply.is_visible_in_tree() and distance < 250 and not view.is_position_behind(supply.global_position):
+				hud.contacts.append({"screen": view.unproject_position(supply.global_position), "distance": distance, "color": supply.color(), "label": supply.label(campaign, flight), "urgent": true})
+	var nearest_cargo: MineralPickup
+	var nearest_range := INF
 	for pickup in mineral_pickups:
 		hud.tractor_active = hud.tractor_active or pickup.being_pulled
-		if pickup.active and not camera.is_position_behind(pickup.global_position) and camera.position.distance_to(pickup.global_position) < 200:
-			hud.salvage_contacts.append(camera.unproject_position(pickup.global_position))
+		var distance := camera.global_position.distance_to(pickup.global_position)
+		if pickup.needs_scoops() and distance < nearest_range:
+			nearest_cargo = pickup
+			nearest_range = distance
+		if pickup.active and not view.is_position_behind(pickup.global_position) and distance < 200:
+			var screen := view.unproject_position(pickup.global_position)
+			if pickup.needs_scoops():
+				var cargo_name: String = CampaignState.Voyage.GOODS[pickup.good][0]
+				hud.contacts.append({"screen": screen, "distance": distance, "color": VectorArt.AMBER if pickup.good == "capsule" else VectorArt.CYAN, "label": cargo_name.to_upper(), "urgent": true})
+			else:
+				hud.salvage_contacts.append(screen)
+	if nearest_cargo != null and campaign.voyage.scoops:
+		hud.track_bearing(view, nearest_cargo.global_position, true)
 	if hud.tractor_active and not previous_tractor:
 		sound.play_cue("tractor_lock")
 	for blast in volatile_blasts:
@@ -2559,12 +2882,14 @@ func _update_contacts() -> void:
 		sound.play_cue("hazard_alert")
 	for missile in missiles:
 		if missile.active and not missile.diverted:
-			if camera.is_position_behind(missile.position):
-				var local: Vector3 = camera.to_local(missile.position)
+			if view.is_position_behind(missile.position):
+				var local: Vector3 = view.to_local(missile.position)
 				var viewport: Vector2 = get_viewport().get_visible_rect().size
-				hud.incoming.append(Vector2(viewport.x * (0.96 if local.x >= 0 else 0.04), viewport.y * 0.7))
+				# Keep the projection outside the glass so the warning draws
+				# as a bearing pointer, never an aimable missile diamond.
+				hud.incoming.append(Vector2(viewport.x * (1.05 if local.x >= 0 else -0.05), viewport.y * 0.7))
 			else:
-				hud.incoming.append(camera.unproject_position(missile.position))
+				hud.incoming.append(view.unproject_position(missile.position))
 
 func _has_hazard_warning() -> bool:
 	return hud.frost_warning or hud.vent_warning or hud.gate_warning or hud.lightning_warning or hud.acid_warning or hud.web_warning or hud.blast_warning
@@ -2576,6 +2901,8 @@ func _refresh_cabin_hazards(delta: float) -> void:
 	cabin_hazards.update_state(delta, flight, ship_id, active_cockpit, paused, bool(settings["reduced_effects"]))
 
 func _process(delta: float) -> void:
+	if terrain_warmup < VectorArt.TERRAIN_CACHE_CHUNKS and mode in [Mode.TITLE, Mode.MARKET]:
+		_warm_terrain_strip()
 	_refresh_cabin_hazards(delta)
 	if interference.running:
 		if mode in [Mode.FLIGHT, Mode.PAUSE, Mode.DEBUG, Mode.NAMED_GAMES]:
@@ -2634,7 +2961,7 @@ func _process(delta: float) -> void:
 	if boss != null and mode == Mode.FLIGHT:
 		hud.objective = boss.objective()
 		hud.boss_fraction = boss.health_fraction()
-		if boss.rage_stage > 0:
+		if boss.rage_stage > 0 and not (is_campaign and campaign.escort_lost()):
 			var title: String = SectorCatalog.ORBITAL_BOSSES[boss.sector] if boss.orbital else SectorCatalog.GROUND_BOSSES[boss.sector]
 			hud.phase_title = title.to_upper() + (" / ENRAGED" if boss.rage_stage == 2 else " / RETALIATING")
 		hud.boss_warning = boss.attack_warning()
@@ -2658,8 +2985,8 @@ func _process(delta: float) -> void:
 func _load_settings() -> void:
 	var config := ConfigFile.new()
 	var has_quality_key := false
-	if not automated_session and automation.is_empty() and DisplayServer.get_name() != "headless" and FileAccess.file_exists("user://settings.cfg"):
-		var error: Error = config.load("user://settings.cfg")
+	if not automated_session and automation.is_empty() and not settings_path.is_empty() and FileAccess.file_exists(settings_path):
+		var error: Error = config.load(settings_path)
 		if error != OK:
 			push_error("Cannot read settings: " + error_string(error))
 			hud.show_message("SETTINGS COULD NOT BE READ. DEFAULTS ARE ACTIVE.")
@@ -2672,6 +2999,10 @@ func _load_settings() -> void:
 					hud.show_message("INVALID SETTING: " + key.to_upper())
 				else:
 					settings[key] = value
+	if PilotBindings.validated(settings.pilot_keys).is_empty():
+		settings.pilot_keys = {}
+		hud.show_message("INVALID KEY ASSIGNMENTS / DEFAULTS RESTORED")
+	PilotBindings.install(settings.pilot_keys)
 	if has_quality_key:
 		settings["reduced_effects"] = int(settings["graphics_quality"]) == 0
 	else:
@@ -2699,7 +3030,9 @@ func _step_graphics_quality(delta_step: int, wrap: bool) -> void:
 
 func _change_setting(key: String, value: Variant) -> void:
 	settings[key] = value
-	if key == "graphics_quality":
+	if key == "pilot_keys":
+		PilotBindings.install(value)
+	elif key == "graphics_quality":
 		var q := clampi(int(value), 0, 2)
 		settings["graphics_quality"] = q
 		settings["reduced_effects"] = (q == 0)
@@ -2712,12 +3045,12 @@ func _change_setting(key: String, value: Variant) -> void:
 		_applied_reduced_effects = r
 		_applied_graphics_quality = int(settings["graphics_quality"])
 	_apply_settings()
-	if automated_session or not automation.is_empty() or DisplayServer.get_name() == "headless":
+	if automated_session or not automation.is_empty() or settings_path.is_empty():
 		return
 	var config := ConfigFile.new()
 	for name: String in settings:
 		config.set_value("flight_lab", name, settings[name])
-	var error: Error = config.save("user://settings.cfg")
+	var error: Error = config.save(settings_path)
 	if error != OK:
 		push_error("Cannot save settings: " + error_string(error))
 		hud.show_message("SETTINGS COULD NOT BE SAVED.")
@@ -2739,6 +3072,7 @@ func _apply_settings() -> void:
 	hud.show_target_ranges = settings["target_ranges"]
 	hud.show_target_text = not settings["hide_mission_target_text" if is_campaign else "hide_training_target_text"]
 	camera.set_cull_mask_value(preload("res://scripts/flight_tags.gd").TEXT_LAYER, hud.show_target_text)
+	_sync_flight_view()
 	flight.response = FlightState.RESPONSE_RATES[int(settings["response"])]
 	if is_campaign and campaign != null and not campaign.ship.is_empty():
 		flight.response *= float(CampaignState.SHIPS[campaign.ship]["response"])
@@ -2823,6 +3157,7 @@ func _clear_stage(preserve_boss_radio := false) -> void:
 		cabin_hazards.reset()
 	hud.guide_radius = 0
 	rescue_convoy = null # Parented to world; world owns its lifetime.
+	hud.friendly_aim = false
 	hud.story_seconds = 0
 	if not preserve_boss_radio:
 		computer_voice.end_boss_radio()
@@ -3143,6 +3478,8 @@ func _set_ground_environment(ground: bool, update_sky: bool = true) -> void:
 	for child in get_children():
 		if child is WorldEnvironment:
 			child.environment.fog_enabled = ground
+			var system := campaign.voyage.system_id if is_campaign and campaign != null and campaign.voyage.enabled else -1
+			preload("res://scripts/system_sky.gd").apply(child.environment.sky.sky_material, system)
 			child.environment.sky.sky_material.set_shader_parameter("atmosphere_mix", 1.0 if ground else 0.0)
 			child.environment.fog_density = _sector_extinction() if ground else 0.0
 			child.environment.fog_light_color = _sector_fog()
@@ -3185,11 +3522,23 @@ func _set_sky_planet_visibility(value: float) -> void:
 
 func _request_new_campaign() -> void:
 	if FileAccess.file_exists(normal_save_path):
-		hud.show_notice("REPLACE SAVED OPERATION?", "A new operation starts with a Rook Scout and zero credits.\nYour existing campaign checkpoint will be replaced. Training does not affect it.", [
-			{"label": "CHOOSE NEW SECTOR", "action": _open_sector_map.bind(true)},
+		hud.show_notice("REPLACE SAVED OPERATION?", "Start at Astra with a Rook Scout, 112 CR and 20 units of fuel.\nYour existing automatic checkpoint will be replaced. Named saves remain available.", [
+			{"label": "START AT ASTRA", "action": _start_voyage},
 			{"label": "CANCEL", "action": show_title}])
 	else:
-		_open_sector_map(true)
+		_start_voyage()
+
+func _start_voyage() -> void:
+	var next := CampaignState.new()
+	next.start_voyage()
+	computer_voice.stop_speech(true)
+	infinite_ammo = false
+	one_hit_kill = false
+	zero_heat = false
+	choosing_new_operation = false
+	store = CampaignStore.new(normal_save_path)
+	if _save_campaign(next, _start_voyage):
+		_resume_checkpoint()
 
 func _open_sector_map(new_operation: bool) -> void:
 	if not new_operation and (campaign == null or campaign.ship.is_empty()):
@@ -3258,14 +3607,338 @@ func _continue_campaign() -> void:
 func _resume_checkpoint() -> void:
 	is_campaign = true
 	god_mode = false
+	if campaign.voyage.run in campaign.voyage.SHIFTS:
+		_begin_shift(campaign.voyage.run)
+		return
+	if campaign.voyage.run == "surface":
+		_open_expedition()
+		return
+	if campaign.voyage.run == "customs":
+		_inspection()
+		return
 	if campaign.phase == "market":
 		if not campaign.ship.is_empty() and campaign.tour_result.is_empty():
 			_reset_hangar_overview()
-			hud.station_tab = "hangar"
+			hud.station_tab = "sector" if campaign.voyage.enabled else "hangar"
 		_show_market()
 		_voice_event("recovery" if campaign.last_result == "ejected" else "docking")
 	else:
 		_load_phase()
+
+func _port_order(action: String, arg: Variant, count: int) -> void:
+	if mode != Mode.MARKET or not is_campaign or not campaign.voyage.ready(campaign):
+		return
+	match action:
+		"outfit":
+			_on_station_tab_requested("market")
+			return
+		"rescue":
+			_depart_market(arg)
+			return
+		"target_planet":
+			hud.port_console.open("system")
+			hud.port_console._choose_on_map(arg)
+			return
+		"shift":
+			_begin_shift(arg)
+			return
+	var next := campaign.copy()
+	var v := next.voyage
+	var error := ""
+	match action:
+		"jump": error = v.jump(next, arg)
+		"plot":
+			if arg != -1 and not v.known(arg):
+				return
+			v.waypoint = arg
+			v.message = "Waypoint cleared." if arg == -1 else "Course plotted to %s." % Atlas.name_for(arg)
+		"visit": error = v.visit(next, arg)
+		"buy":
+			var cost := next.price(arg)
+			error = next.purchase(arg)
+			v.message = "Ship services complete. Paid %d CR." % cost
+		"trade": error = v.trade(next, arg, count)
+		"pod": error = v.resolve_pod(next, arg)
+		"fuel": error = v.refuel(next, arg)
+		"accept": error = v.accept(next, arg)
+		"enlist": error = v.board.enlist(v, arg)
+		"sign": error = v.board.sign(next, arg)
+		"observe": error = v.board.inspect_departures(v)
+		"intercept": error = v.intercept(next, arg)
+		"abandon":
+			if not v.contract.is_empty():
+				v.abandon()
+			else:
+				v.board.cancel(v, "Posting abandoned.")
+		"mining", "surface": error = v.begin_run(next, action)
+		_: return
+	if not error.is_empty():
+		hud.port_console.refresh(campaign, error)
+		SynthAudio.play_ui(get_tree(), "ui_denied")
+		return
+	_commit_port(next, action)
+
+func _commit_port(next: CampaignState, action: String) -> void:
+	var retrying := mode == Mode.SAVE_ERROR
+	if not _save_campaign(next, _commit_port.bind(next, action)):
+		return
+	var v := campaign.voyage
+	if action == "jump":
+		mode = Mode.JUMP
+		var transit := JumpTransit.new()
+		_overlay(transit)
+		transit.arrived.connect(_arrive)
+		transit.setup(v.departure / 10, v.system_id, v.fuel, settings.reduced_effects)
+		sound.play_cue("hyperspace")
+		return
+	if action in ["surface", "mining", "intercept", "customs"]:
+		_resume_checkpoint()
+		return
+	if retrying or not is_instance_valid(hud.port_console) or not hud.port_console.is_inside_tree():
+		hud.station_tab = "sector"
+		_show_market()
+		if action == "shift":
+			hud.port_console.open("cantina")
+	else:
+		mode = Mode.MARKET
+		hud.refresh_live_hull(campaign, false)
+		hud.port_console.refresh(campaign)
+		if action == "plot":
+			hud.port_console.open("chart")
+			if v.waypoint >= 0:
+				hud.port_console._choose_on_map(v.waypoint, true)
+	if action == "buy" and station is StationHangar:
+		station.set_player_hull_damage(1.0 - campaign.hull / campaign.hull_capacity())
+	if action in ["buy", "fuel", "trade", "accept", "sign", "shift"]:
+		SynthAudio.play_ui(get_tree(), "market_purchase")
+	elif action == "visit":
+		sound.play_cue("docking_latch")
+
+func _overlay(content: Control) -> void:
+	modal = CanvasLayer.new()
+	modal.layer = 5
+	add_child(modal)
+	modal.add_child(content)
+
+func _close_overlay() -> void:
+	if modal != null:
+		modal.hide()
+		modal.queue_free()
+		modal = null
+
+func _arrive() -> void:
+	_close_overlay()
+	_resume_checkpoint()
+
+func _begin_shift(kind: String) -> void:
+	if kind not in campaign.voyage.SHIFTS or modal != null:
+		return
+	mode = Mode.SHIFT
+	var shift: Control = preload("res://scripts/cantina_shift.gd").new() if kind == "tables" else preload("res://scripts/dish_station.gd").new()
+	hud.hide()
+	_overlay(shift)
+	shift.finished.connect(_shift_paid)
+	shift.checkpoint.connect(_shift_checkpoint.bind(kind))
+	var v := campaign.voyage
+	if kind == "tables":
+		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift)
+	else:
+		shift.setup(kind, v.shift_seed(), v.shift)
+
+func _shift_checkpoint(state: Dictionary, kind: String) -> void:
+	if mode != Mode.SHIFT or modal == null:
+		return
+	# Commit the shift without settling the tips or the contract clock.
+	# The result is applied once when the player clocks out.
+	var next := campaign.copy()
+	next.voyage.run = kind
+	next.voyage.shift = state.duplicate(true)
+	if store.save_game(next) != OK:
+		push_warning("Kitchen checkpoint unavailable. " + store.message)
+		return
+	campaign = next
+	hud.campaign = next
+
+func _shift_paid(credits: int) -> void:
+	if mode != Mode.SHIFT:
+		return
+	var elapsed: float = modal.get_child(0).elapsed_seconds()
+	_close_overlay()
+	hud.show()
+	_set_pointer(false)
+	var next := campaign.copy()
+	next.voyage.run = ""
+	next.voyage.shift.clear()
+	next.voyage.shift_count += 1
+	next.voyage.board.elapsed += elapsed
+	next.reward(credits)
+	next.voyage.message = "The cook paid you %d CR for the shift." % credits if credits else "Shift over. No tips this time."
+	next.voyage.board.settle(next)
+	_commit_port(next, "shift")
+
+func _inspection(status := "") -> void:
+	mode = Mode.JUMP
+	_set_pointer(false)
+	var v := campaign.voyage
+	var list := PackedStringArray()
+	for good in v.cargo:
+		if v.banned(v.system_id, good):
+			list.append("%d t of %s" % [v.cargo[good], v.GOODS[good][0]])
+	hud.show_notice("CUSTOMS   /   " + Atlas.name_for(v.system_id).to_upper(),
+		"Port control requests a scan. Restricted cargo includes %s.\n%s" % [", ".join(list), status], [
+			{"label": "SURRENDER RESTRICTED CARGO", "action": _clearance.bind("surrender")},
+			{"label": "PAY THE INSPECTOR   /   %d CR" % v.bribe_cost(), "action": _clearance.bind("bribe")},
+			{"label": "EVADE THE SCAN", "action": _evade_scan},
+			{"label": "BREAK THE CORDON", "action": _clearance.bind("run")}])
+
+func _evade_scan() -> void:
+	if modal != null or campaign.voyage.run != "customs":
+		return
+	var challenge := preload("res://scripts/customs_run.gd").new()
+	_overlay(challenge)
+	challenge.ship = campaign.ship
+	challenge.reduced_effects = settings.reduced_effects
+	challenge.finished.connect(func(escaped: bool) -> void:
+		_close_overlay()
+		_clearance("evaded" if escaped else "run"))
+	challenge.setup(Atlas.roll(campaign.voyage.system_id, 404 + campaign.voyage.jumps, 1000000))
+
+func _clearance(decision: String) -> void:
+	var next := campaign.copy()
+	var error := next.voyage.customs(next, decision)
+	if not error.is_empty():
+		_inspection(error)
+	else:
+		_commit_port(next, "customs")
+
+func _open_expedition() -> void:
+	mode = Mode.EXPEDITION
+	docked = false
+	_set_pointer(false)
+	_clear_stage()
+	sound.stop_all()
+	computer_voice.stop_speech(true)
+	hud.hide()
+	$CockpitArtworkLayer.hide()
+	var v := campaign.voyage
+	surface_started = v.board.elapsed
+	var orders := {}
+	if v.board.at_site(v.system_id, v.orbit):
+		orders = {"kind": v.board.active.kind, "remaining": v.board.remaining(), "hull": campaign.hull,
+			"shields": campaign.shields, "max_hull": campaign.hull_capacity(), "max_shields": campaign.shield_capacity()}
+	expedition = PlanetExpedition.new()
+	add_child(expedition)
+	expedition.camera_changed.connect(func(chase: bool) -> void: _change_setting("chase_camera", chase))
+	expedition.cargo_requested.connect(_open_hold)
+	expedition.checkpoint.connect(_surface_checkpoint)
+	expedition.exit_requested.connect(_surface_checkpoint.bind("title"))
+	expedition.returned.connect(_surface_checkpoint.bind("return"))
+	expedition.setup(v.here(), v.expedition, v.surface_target(), campaign.ship, campaign.autopilot,
+		campaign.primary_level, settings.get("chase_camera", false), COCKPITS[campaign.ship], orders,
+		int(v.surveys.get(str(v.system_id * 10 + v.orbit), 0)))
+
+func _surface_checkpoint(data: Dictionary, destination := "") -> void:
+	if expedition == null or campaign.voyage.run != "surface":
+		return
+	var next := campaign.copy()
+	var v := next.voyage
+	var op: Dictionary = data.operation
+	v.board.elapsed = surface_started + expedition.elapsed
+	if not op.is_empty():
+		var old: Dictionary = v.expedition.get("operation", {})
+		next.hull_damage += maxf(0.0, op.damage - float(old.get("damage", 0)))
+		next.hull = op.hull
+		next.shields = op.shields
+		v.board.elapsed = v.board.started + v.board.active.limit - op.remaining
+	v.expedition = data.duplicate(true)
+	var key := str(v.system_id * 10 + v.orbit)
+	v.surveys[key] = int(v.surveys.get(key, 0)) | int(data.surveyed)
+	if destination == "return":
+		if next.hull <= 0.0:
+			next.eject()
+		else:
+			v.finish_run(next, data.completed_site)
+	if destination.is_empty():
+		if store.save_game(next) == OK:
+			campaign = next
+			hud.campaign = next
+		else:
+			expedition._hint("Save failed. " + store.message)
+		return
+	expedition.queue_free()
+	expedition = null
+	$CockpitArtworkLayer.show()
+	hud.show()
+	_finish_surface_save(next, destination)
+
+func _finish_surface_save(next: CampaignState, destination: String) -> void:
+	if not _save_campaign(next, _finish_surface_save.bind(next, destination)):
+		return
+	if destination == "title":
+		show_title()
+	else:
+		hud.station_tab = "sector"
+		_show_market()
+		if not next.ship.is_empty():
+			hud.port_console.open("system")
+
+func _open_hold() -> void:
+	if not is_campaign or not campaign.voyage.enabled or mode not in [Mode.FLIGHT, Mode.PAUSE, Mode.EXPEDITION]:
+		return
+	hold_origin = mode
+	mode = Mode.HOLD
+	fire_armed = false
+	_set_pointer(false)
+	sound.pause_sounds(true)
+	computer_voice.pause_speech(true)
+	var manifest := CargoManifest.new()
+	_overlay(manifest)
+	manifest.discard.connect(_discard.bind(manifest))
+	manifest.closed.connect(_close_hold)
+	manifest.setup(campaign)
+
+func _discard(good: String, quantity: int, manifest: CargoManifest) -> void:
+	if mode != Mode.HOLD:
+		return
+	var in_space := _can_checkpoint_space() and campaign.phase != "market"
+	var next := _snapshot() if in_space else campaign.copy()
+	var error := next.voyage.jettison(good, quantity)
+	if not error.is_empty():
+		manifest.refresh(campaign, error)
+		return
+	# Story routes checkpoint at phase boundaries. Do not preserve a live
+	# pickup in a phase that will replay, but do preserve a discarded stack.
+	var checkpoint := next
+	if not in_space and hold_origin != Mode.EXPEDITION:
+		var old := CampaignStore.new(store.path)
+		if old.load_game() != OK:
+			manifest.refresh(campaign, old.message)
+			return
+		checkpoint = old.state
+		var removed := mini(quantity, checkpoint.voyage.cargo.get(good, 0))
+		if removed:
+			checkpoint.voyage.jettison(good, removed)
+	if store.save_game(checkpoint) != OK:
+		manifest.refresh(campaign, store.message)
+		return
+	campaign = next
+	hud.campaign = next
+	if in_space:
+		mission_world.defeated = next.voyage.defeated
+	manifest.confirm = ""
+	manifest.refresh(campaign, next.voyage.message)
+
+func _close_hold() -> void:
+	if mode != Mode.HOLD:
+		return
+	_close_overlay()
+	mode = hold_origin
+	if mode == Mode.EXPEDITION:
+		expedition.resume_cockpit()
+	elif mode == Mode.FLIGHT:
+		_set_pointer(true, true)
+		sound.pause_sounds(false)
+		computer_voice.pause_speech(false)
 
 func _open_named_games() -> void:
 	if mode not in [Mode.MARKET, Mode.PAUSE]:
@@ -3296,11 +3969,18 @@ func _save_named_game(text: String, overwrite: bool = false) -> void:
 			{"label": "OVERWRITE", "action": _save_named_game.bind(label, true)},
 			{"label": "CANCEL", "action": _named_games_menu}])
 		return
-	# Live combat rewards must roll back with the rest of the phase on load.
-	var checkpoint := CampaignStore.new(store.path)
-	if checkpoint.load_game() != OK:
-		_named_games_menu(checkpoint.message)
-	elif slot.save_game(checkpoint.state) != OK:
+	# A named save of a live encounter must not depend on the autosave
+	# being writable. Scripted phases still roll back to their boundary.
+	var state: CampaignState
+	if named_games_origin == Mode.PAUSE and resume_mode == Mode.FLIGHT and _can_checkpoint_space():
+		state = _snapshot()
+	else:
+		var checkpoint := CampaignStore.new(store.path)
+		if checkpoint.load_game() != OK:
+			_named_games_menu(checkpoint.message)
+			return
+		state = checkpoint.state
+	if slot.save_game(state) != OK:
 		_named_games_menu(slot.message)
 	else:
 		_named_games_menu("Saved: " + label)
@@ -3324,7 +4004,7 @@ func _load_named_game(label: String) -> void:
 	infinite_ammo = false
 	one_hit_kill = false
 	sequence = ""
-	hud.autopilot = false
+	hud.in_transit = false
 	campaign = slot.state
 	if campaign.phase == "market":
 		_clear_stage()
@@ -3348,11 +4028,58 @@ func _save_campaign(next: CampaignState, retry: Callable) -> bool:
 
 func _snapshot() -> CampaignState:
 	var next: CampaignState = campaign.copy()
+	if mission_world != null and (campaign.phase == "orbit" or campaign.voyage.run == "mining"):
+		next.voyage.defeated.assign(mission_world.defeated)
+		if next.voyage.enabled:
+			next.voyage.flight_systems = flight.system_checkpoint()
+		if next.voyage.encounter == "trader":
+			next.voyage.canisters.clear()
+			for pickup in mineral_pickups:
+				if pickup.active and pickup.needs_scoops():
+					var offset := camera.to_local(pickup.global_position)
+					next.voyage.canisters[pickup.good] = {"x": offset.x, "y": offset.y, "z": offset.z,
+						"age": pickup.age, "lifetime": pickup.lifetime}
+		if campaign.voyage.run == "mining":
+			next.voyage.belt_distance = minf(flight.distance, MissionWorld.MINING_DISTANCE)
 	next.hull = flight.hull
 	next.shields = flight.shields
 	next.ammo = flight.ammo
 	next.power_mode = flight.power_mode
 	return next
+
+func _can_checkpoint_space() -> bool:
+	return is_campaign and campaign.voyage.enabled and mission_world != null and flight.hull > 0.0 and (campaign.phase == "orbit" or campaign.voyage.run == "mining")
+
+func _save_space_progress() -> void:
+	# An in-flight checkpoint must not replace the live arrays used by
+	# MissionWorld. Restore kills/deposits and cargo as one transaction.
+	if _can_checkpoint_space() and store.save_game(_snapshot()) != OK:
+		hud.show_message("CHECKPOINT UNAVAILABLE / " + store.message)
+
+func _checkpoint_escort_hit() -> void:
+	if _can_checkpoint_space():
+		_save_space_progress()
+		return
+	# Boss fights and the clinic belt restart at their phase boundary. Apply
+	# only the escort consequences there. Replaying the phase must not duplicate
+	# new salvage, combat score, repairs or enemy kills.
+	var checkpoint := CampaignStore.new(store.path)
+	if checkpoint.load_game() != OK:
+		hud.show_message("CHECKPOINT UNAVAILABLE / " + checkpoint.message)
+		return
+	var saved := checkpoint.state
+	if saved.operation_id != campaign.operation_id or saved.sortie_id != campaign.sortie_id or saved.phase != campaign.phase:
+		hud.show_message("CHECKPOINT UNAVAILABLE / DIFFERENT SORTIE")
+		return
+	saved.voyage.escort_damage = campaign.voyage.escort_damage
+	saved.voyage.wanted = campaign.voyage.wanted
+	saved.voyage.warrants = campaign.voyage.warrants.duplicate()
+	saved.voyage.standing.assign(campaign.voyage.standing)
+	saved.credits = campaign.credits
+	saved.spent = campaign.spent
+	saved.break_combo()
+	if store.save_game(saved) != OK:
+		hud.show_message("CHECKPOINT UNAVAILABLE / " + store.message)
 
 func _load_phase() -> void:
 	mode = Mode.TRANSITION
@@ -3360,13 +4087,15 @@ func _load_phase() -> void:
 	sequence = ""
 	docked = false
 	_set_pointer(false)
-	hud.show_notice("ENTERING " + campaign.phase.replace("_", " ").to_upper(), SectorCatalog.name_for(campaign.sector).to_upper() + " OPERATION / CHECKPOINT SAVED", [])
+	var destination := SectorCatalog.name_for(campaign.sector) if campaign.voyage.run.is_empty() else Atlas.name_for(campaign.voyage.system_id)
+	hud.show_notice("ENTERING " + campaign.phase.replace("_", " ").to_upper(), destination.to_upper() + " / CHECKPOINT SAVED", [])
 	await get_tree().process_frame
 	_clear_stage()
 	director = FlightDirector.new()
 	_enter_phase(false)
 
 func _enter_phase(continuous: bool) -> void:
+	checkpoint_elapsed = 0
 	hud.fork_notice = ""
 	hud.release_fire_hint = false
 	orbit_story_beat = 0
@@ -3394,15 +4123,17 @@ func _enter_phase(continuous: bool) -> void:
 	flight.offset = old_offset
 	_set_cockpit(campaign.ship, campaign.primary_level)
 	flight.duration = FlightDirector.ASTEROID_DURATION if campaign.phase == "asteroids" else FlightState.ASSAULT_DURATION
-	if campaign.phase.ends_with("_boss"):
+	if campaign.phase.ends_with("_boss") or campaign.phase == "orbit":
 		flight.duration = INF
+	if campaign.voyage.run == "mining":
+		flight.duration = MissionWorld.MINING_DISTANCE / FlightDirector.ASTEROID_SPEED
+		flight.distance = campaign.voyage.belt_distance
+		flight.elapsed = flight.distance / FlightDirector.ASTEROID_SPEED
 	if campaign.phase == "ground_boss":
 		flight.distance = canyon_distance
-	if campaign.phase == "orbit":
-		flight.speed = FlightDirector.DOGFIGHT_SPEED
-	elif campaign.phase == "asteroids":
-		flight.speed = FlightDirector.ASTEROID_SPEED
 	director.begin_phase(campaign.phase, entry, flight.distance)
+	if campaign.voyage.run == "mining":
+		director.frame = director.origin * FlightDirector.asteroid_frame(flight.distance)
 	hud.flight = flight
 	hud.boss_fraction = -1.0
 	_apply_settings()
@@ -3468,6 +4199,18 @@ func _enter_phase(continuous: bool) -> void:
 				_clear_stage()
 			scene = MissionWorld.new()
 			scene.health_scale = campaign.health_multiplier()
+			if campaign.voyage.enabled and (campaign.phase == "orbit" or campaign.voyage.run == "mining"):
+				scene.defeated = campaign.voyage.defeated
+			if campaign.voyage.run == "skirmish":
+				scene.encounter = campaign.voyage.encounter
+				scene.callsign = campaign.voyage.callsign
+				scene.scanner = campaign.voyage.scanner
+				scene.wave_limit = campaign.voyage.waves()
+				if campaign.voyage.threat == "Siege":
+					scene.health_scale *= 1.7
+			elif campaign.voyage.run == "mining":
+				scene.mining = true
+				scene.mining_seed = campaign.voyage.system_id
 			add_child(scene)
 			scene.missile_requested.connect(_launch_missile)
 			scene.sweep_requested.connect(_start_thermal_sweep)
@@ -3485,8 +4228,10 @@ func _enter_phase(continuous: bool) -> void:
 		boss = scene.boss
 	if boss != null:
 		boss.missile_requested.connect(_launch_missile.bind(boss))
-	var titles: Dictionary = {"ground": "GROUND ASSAULT / " + SectorCatalog.name_for(campaign.sector).to_upper(), "ground_boss": SectorCatalog.GROUND_BOSSES[campaign.sector].to_upper() + " / PURSUIT", "orbit": "ORBITAL DOGFIGHT / AUTO TRACKING", "orbit_boss": SectorCatalog.ORBITAL_BOSSES[campaign.sector].to_upper() + " / PURSUIT", "asteroids": "ASTEROID ESCAPE / AVOIDANCE ONLINE"}
+	var titles: Dictionary = {"ground": "GROUND ASSAULT / " + SectorCatalog.name_for(campaign.sector).to_upper(), "ground_boss": SectorCatalog.GROUND_BOSSES[campaign.sector].to_upper() + " / PURSUIT", "orbit": "ORBITAL DOGFIGHT / CLEAR ALL HOSTILES", "orbit_boss": SectorCatalog.ORBITAL_BOSSES[campaign.sector].to_upper() + " / PURSUIT", "asteroids": "ASTEROID ESCAPE / COLLISION ALERTS"}
 	hud.phase_title = titles[campaign.phase]
+	if not campaign.voyage.run.is_empty():
+		hud.phase_title = "%s / %s" % [Atlas.name_for(campaign.voyage.system_id).to_upper(), "MINING BELT" if campaign.voyage.run == "mining" else campaign.voyage.threat.to_upper()]
 	if campaign.phase == "asteroids" and campaign.sector == "xylo":
 		hud.phase_title = "HIVE FLEET / EGG-SHIP SURVIVAL"
 	hud.objective = "GOLD: MINE / CYAN: COLLECT / VIOLET: VOLATILE / RUST: EVADE" if campaign.phase == "asteroids" else "WEB NODES: SHOOT OR DODGE / RED RADAR: HOSTILES" if campaign.phase == "orbit" else "RADARS JAM TURRETS / AIM HIGH TO SHEAR A TOWER"
@@ -3508,7 +4253,7 @@ func _enter_phase(continuous: bool) -> void:
 	print("PHASE_ENTERED ", campaign.phase)
 	mode = Mode.FLIGHT
 	resume_mode = Mode.FLIGHT
-	hud.autopilot = false
+	hud.in_transit = false
 	sequence = ""
 	hud.show_menu("flight", settings)
 	_set_pointer(true, not continuous)
@@ -3526,9 +4271,19 @@ func _enter_phase(continuous: bool) -> void:
 		_voice_event(campaign.sector + "_arrival")
 	elif campaign.phase == "asteroids" and campaign.sector == "xylo":
 		_voice_event("xylo_hive")
+	if campaign.voyage.encounter == "defense":
+		rescue_convoy = mission_world.convoy
+		rescue_convoy.apply_damage(campaign.voyage.defense_damage)
+	elif campaign.voyage.encounter == "trader" and mission_world.orbit_cleared():
+		_release_freight(camera.global_transform * Vector3(0, 0, -74))
+	if mission_world != null and (mission_world.mining or not mission_world.encounter.is_empty()):
+		_update_space_objective()
+	if boss != null:
+		hud.objective = boss.objective()
 	if campaign.first_rescue():
 		if (campaign.phase == "orbit_boss" and campaign.sector in RescueConvoy.ORBIT_SECTORS) or (campaign.phase == "asteroids" and campaign.sector == "xylo"):
 			rescue_convoy = mission_world.ensure_convoy()
+			rescue_convoy.apply_damage(campaign.voyage.escort_damage)
 			sound.play_cue("radar_ping")
 			rescue_convoy.advance(0, director.frame, false)
 		if campaign.sector == "ignis" and campaign.phase == "orbit":
@@ -3537,7 +4292,12 @@ func _enter_phase(continuous: bool) -> void:
 			for target in targets:
 				if target is EggShip and target.infested: target.mark_brood()
 			hud.objective = "GUIDE THE CLINIC BOAT / SPARE RED BROOD / RAIDERS ARE HOSTILE"
-			_boarding_cue("xylo_landmark")
+			if not campaign.escort_lost():
+				_boarding_cue("xylo_landmark")
+	if campaign.escort_lost():
+		hud.phase_title = "ESCORT LOST / SURVIVE TO RETRY"
+	elif is_instance_valid(rescue_convoy) and not rescue_convoy.destroyed and campaign.voyage.enabled:
+		hud.show_message("PROTECT THE ESCORT / AMBER SIGHT MEANS HOLD FIRE")
 	if automation.is_empty() and DisplayServer.get_name() != "headless" and not get_window().has_focus():
 		pause_flight()
 	if not automation.is_empty() and not screenshot_directory.is_empty():
@@ -3550,9 +4310,21 @@ func _finish_phase() -> void:
 	var previous_phase: String = campaign.phase
 	print("PHASE_FINISHED ", previous_phase, " active_seconds=", flight.elapsed)
 	var next: CampaignState = _snapshot()
+	if next.voyage.run in ["mining", "skirmish"]:
+		next.voyage.finish_run(next)
+		if not _save_campaign(next, _finish_phase):
+			return
+		_disarm_primary()
+		_clear_stage()
+		hud.station_tab = "sector"
+		_show_market()
+		sound.play_cue("docking_latch")
+		return
+	next.voyage.reset_encounter()
 	var index: int = CampaignState.PHASES.find(previous_phase)
 	next.phase = CampaignState.PHASES[index + 1]
-	if previous_phase == "asteroids" and next.first_rescue() and next.sector == "xylo" and next.rescue_method != "detour":
+	var escorted := not next.escort_lost()
+	if previous_phase == "asteroids" and escorted and next.first_rescue() and next.sector == "xylo" and next.rescue_method != "detour":
 		next.rescue_method = "brood_passage"
 	next.shields = next.shield_capacity()
 	if not _save_campaign(next, _finish_phase):
@@ -3565,12 +4337,12 @@ func _finish_phase() -> void:
 		"orbit_boss":
 			_begin_sequence("orbital_victory")
 			if campaign.sector == "vespera" and not campaign.vespera_boarding.is_empty(): _boarding_cue("last_car")
-			elif campaign.first_rescue():
+			elif escorted and campaign.first_rescue():
 				var endings := {"cryo":"cryo_manifest", "ignis":"ignis_cooled", "thalassa":"thalassa_out"}
 				if endings.has(campaign.sector): _boarding_cue(endings[campaign.sector])
 		"asteroids":
 			_begin_sequence("belt_exit")
-			if campaign.sector == "xylo" and campaign.first_rescue(): _boarding_cue("xylo_passed")
+			if escorted and campaign.sector == "xylo" and campaign.first_rescue(): _boarding_cue("xylo_passed")
 
 func _begin_sequence(kind: String) -> void:
 	hud.fork_notice = ""
@@ -3589,7 +4361,7 @@ func _begin_sequence(kind: String) -> void:
 		transit_time_at_leg_start += TRANSIT_LEGS[leg]
 	hud.transit_seconds = ceili(transit_time_at_leg_start)
 	mode = Mode.TRANSITION
-	hud.autopilot = true
+	hud.in_transit = true
 	hud.boss_fraction = -1.0
 	hud.show_menu("flight", settings)
 	hud.phase_title = kind.replace("_", " ").to_upper()
@@ -4135,7 +4907,7 @@ func _on_station_tab_requested(tab: String) -> void:
 			show_title()
 
 func _advance_docked_repairs(delta: float) -> void:
-	if not is_campaign or campaign == null or campaign.ship.is_empty() or not (station is StationHangar):
+	if not is_campaign or campaign == null or campaign.voyage.enabled or campaign.ship.is_empty() or not (station is StationHangar):
 		return
 	var bay := station as StationHangar
 	var max_h := campaign.hull_capacity()
@@ -4169,7 +4941,7 @@ func _advance_docked_repairs(delta: float) -> void:
 func _show_campaign_result() -> void:
 	mode = Mode.CAMPAIGN_COMPLETE
 	sequence = ""
-	hud.autopilot = false
+	hud.in_transit = false
 	_set_pointer(false)
 	sound.stop_all()
 	computer_voice.stop_speech(true)
@@ -4394,14 +5166,13 @@ func _debug_action(action: String) -> void:
 	var next_one_hit: bool = not one_hit_kill if action == "one_hit" else one_hit_kill
 	next.assisted = true
 	if next.ship.is_empty() and (sector_warp or action in ["max", "refill", "all_ships"] or (action.begins_with("phase:") and action != "phase:market")):
-		next.parked_ships.erase("rook")
-		next.ship = "rook"
+		next._equip_hull("rook")
 	if ship_select:
-		next.parked_ships.erase(action)
-		if next.ship != action and next.ship not in ["", "emergency"] and not next.parked_ships.has(next.ship):
-			next.parked_ships.append(next.ship)
-		next.ship = action
-		next.ammo = mini(next.ammo, int(CampaignState.SHIPS[next.ship]["ammo"]))
+		if next.voyage.hold_used() > next.voyage.capacity(action) or next.voyage.board.active.get("cabins", 0) > next.voyage.cabin_limit(action):
+			hud.show_message("UNLOAD CARGO OR COMPLETE THE PASSENGER CONTRACT FIRST")
+			return
+		if next.ship != action:
+			next._equip_hull(action)
 	elif action == "all_ships":
 		for hull_id: String in ["rook", "hawk", "titan", "bastion"]:
 			if hull_id != next.ship and not next.parked_ships.has(hull_id):
@@ -4409,9 +5180,16 @@ func _debug_action(action: String) -> void:
 	if action == "reset_credits":
 		next.credits = 0
 	elif action in ["max", "refill"]:
+		if next.voyage.enabled:
+			next.voyage.fuel = next.voyage.TANK
 		next.secondary = true
 		next.ammo = int(CampaignState.SHIPS[next.ship]["ammo"])
 		if action == "max":
+			if next.voyage.enabled:
+				next.autopilot = true
+				next.voyage.drive = Atlas.RANGES.size() - 1
+				for fitting in next.voyage.FLAGS:
+					next.voyage.set(fitting, true)
 			next.primary_level = 2
 			next.shield_level = 2
 			next.heat_sink_level = 2
@@ -4425,6 +5203,21 @@ func _debug_action(action: String) -> void:
 	if new_debug_mission or sector_warp or ship_select or action in ["all_ships", "refill", "max"]:
 		next.hull = next.hull_capacity()
 		next.shields = next.shield_capacity()
+	if next.voyage.enabled and (sector_warp or action.begins_with("phase:")):
+		var v := next.voyage
+		v.leave_encounter()
+		if sector_warp or action != "phase:market":
+			var sector := action.trim_prefix("sector:") if sector_warp else next.sector
+			v.system_id = Atlas.RESCUES.find_key(sector)
+			v.orbit = 0
+			if not v.visited.has(v.system_id):
+				v.visited.append(v.system_id)
+			v.hints.erase(v.system_id)
+			var port := str(v.system_id)
+			v.visits[port] = int(v.visits.get(port, 0)) | 1
+		if sector_warp:
+			next.rescue_method = ""
+			next.vespera_boarding = ""
 	if action.begins_with("phase:"):
 		next.phase = action.trim_prefix("phase:")
 		if next.phase == "market":
@@ -4506,6 +5299,7 @@ func _parse_automation() -> void:
 			automation_frost_damage_only = true
 	if not automation.is_empty():
 		automated_session = true
+		PilotBindings.install()
 		if DisplayServer.get_name() != "headless":
 			get_window().unresizable = true
 			get_window().unfocusable = true
@@ -4888,7 +5682,7 @@ func _run_space_benchmark() -> void:
 		_automated_aim()
 	elif mode == Mode.TRANSITION and sequence == "blockade_exit" and not capture_marks.has("orbital-stage-completed"):
 		capture_marks["orbital-stage-completed"] = true
-		_check(is_equal_approx(flight.elapsed, 90.0) and flight.hull > 0, "Full orbital stage completes at normal speed without invincibility")
+		_check(mission_world.orbit_cleared() and mission_world.defeated.size() == mission_world.wave_limit * MissionWorld.WAVE_SIZE and flight.hull > 0, "Every orbital fighter was destroyed at normal speed without invincibility")
 		_check(campaign.stats["webs"] > 0, "Orbital benchmark includes real deployed and disabled tripwires")
 		_check(flight.primary_level == automation_primary and flight.hits > 0 and flight.hits <= flight.shots and campaign.stats["hits"] <= campaign.stats["shots"], "Orbital benchmark uses the requested primary with bounded projectile/tick accuracy")
 	elif automation == "--boss-benchmark" and mode == Mode.TRANSITION and sequence == "orbital_victory" and sequence_time >= FlightDirector.VICTORY_DURATION * 0.5:

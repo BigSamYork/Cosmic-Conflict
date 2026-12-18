@@ -11,6 +11,15 @@ project owner; rights to those images remain with their creator, who confirms
 that they may be redistributed with the game.
 No recordings, music, or models from the historical reference games are included.
 
+Stage Two
+The cantina illustrations, backdrop and character texture sheets in
+current_dev/assets/frontier were created for Cosmic Conflict with OpenAI
+image generation. The four seated character models, skeletons and props
+were built for these illustrations using tools/model-cantina.gd. The
+canteen, hand and dish meshes, procedural landscapes, new shaders and
+synthesized galley sounds are original game assets. No external character
+models, motion capture or astronomical database are required.
+
 Music by Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
 https://creativecommons.org/licenses/by/4.0/

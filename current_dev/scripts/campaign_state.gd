@@ -1,7 +1,12 @@
 class_name CampaignState
 extends RefCounted
 
-const SCHEMA: int = 13
+const SCHEMA: int = 14
+const Atlas := preload("res://scripts/star_atlas.gd")
+const Voyage := preload("res://scripts/star_voyage.gd")
+const DRIVE_COST := [6800, 62000, 415000]
+const HULL_PRICES := {"emergency": 0, "rook": 600, "hawk": 4200, "titan": 37500, "bastion": 95000}
+const REPAIR_RATE := 5
 const FIRST_RESCUE_MINIMUM := 200
 const EMPTY_DEBRIEF := {"completion": 0, "hull": 0, "accuracy": 0, "shots": 0, "hits": 0, "rescue": 0}
 const SKY_TIMES := ["Twilight", "Morning", "Day", "Midnight"]
@@ -50,7 +55,12 @@ const METHODS := {
 }
 
 func first_rescue() -> bool:
-	return tour == 1 and not cleared_sectors.has(sector)
+	return voyage.run.is_empty() and tour == 1 and not cleared_sectors.has(sector)
+
+func escort_lost() -> bool:
+	const Convoy := preload("res://scripts/rescue_convoy.gd")
+	return voyage.enabled and voyage.run.is_empty() and sector in Convoy.ROLES and voyage.escort_damage >= Convoy.HULL
+
 var credits: int = 0
 var earned: int = 0
 var spent: int = 0
@@ -78,6 +88,9 @@ var best_streak: int = 0
 var combat_score: int = 0
 var combo_bonus_credits: int = 0
 var tractor: bool = false
+var autopilot := false
+var legacy_deflector := false
+var voyage := Voyage.new()
 var mineral_credits: int = 0
 var stats: Dictionary = {"enemies": 0, "bosses": 0, "asteroids": 0, "shots": 0, "hits": 0, "ejections": 0, "sorties": 0, "minerals": 0, "chain_rocks": 0, "radars": 0, "webs": 0, "pirates": 0, "eggs": 0, "guardians": 0}
 var sortie_start_shots: int = 0
@@ -85,7 +98,20 @@ var sortie_start_hits: int = 0
 var accuracy_bonus_credits: int = 0
 var debrief: Dictionary = EMPTY_DEBRIEF.duplicate()
 
+## Player operations begin docked. Isolated training and mission simulations
+## still create a bare CampaignState to select their own equipment and phase.
+func start_voyage() -> void:
+	voyage.enabled = true
+	phase = "market"
+	settled_sortie_id = sortie_id
+	credits = 112
+	shields = 0.0
+	voyage.visits[str(Atlas.HOME)] = 1
+	voyage.message = "Astra grows grain. Caph buys it. Load the hold at the exchange before jumping."
+
 func shield_capacity() -> float:
+	if voyage.enabled and not legacy_deflector:
+		return 0.0 if ship.is_empty() or shield_level == 0 else float(SHIPS[ship].shield) + (shield_level - 1) * 25.0
 	return 0.0 if ship.is_empty() else float(SHIPS[ship]["shield"]) + shield_level * 25.0
 
 func hull_capacity() -> float:
@@ -131,17 +157,32 @@ func break_combo() -> void:
 func collect_mineral() -> void:
 	stats["minerals"] += 1
 
+func escort_hit(destroyed: bool) -> String:
+	break_combo()
+	var fine := mini(credits, 120 if destroyed else 8)
+	credits -= fine
+	spent += fine
+	voyage.record_crime(3 if destroyed else 1)
+	voyage.change_standing(0, -4 if destroyed else -1)
+	return "%s / %d CR FINE / WANTED %d" % ["ESCORT LOST" if destroyed else "FRIENDLY FIRE", fine, voyage.wanted]
+
 func dock(completed: bool, progressive_repair: bool = false, landed_hull: float = -1.0) -> void:
-	if settled_sortie_id != sortie_id:
+	var settling := settled_sortie_id != sortie_id
+	var failed := completed and escort_lost()
+	if settling:
 		debrief = EMPTY_DEBRIEF.duplicate()
 		debrief["shots"] = stats["shots"] - sortie_start_shots
 		debrief["hits"] = stats["hits"] - sortie_start_hits
-		if completed:
+		if failed:
+			rescue_method = ""
+			if sector == "xylo":
+				xylo_reeds = ""
+		elif completed:
 			if first_rescue() and rescue_method in METHODS[sector]:
 				home_manifest[sector] = rescue_method
 				# The first rescue guarantees a starter upgrade even if no hoop
 				# was collected. Docking again or loading a save cannot repeat it.
-				if stats["sorties"] == 0 and stats["bosses"] >= 2 and credits < FIRST_RESCUE_MINIMUM:
+				if not voyage.enabled and stats["sorties"] == 0 and stats["bosses"] >= 2 and credits < FIRST_RESCUE_MINIMUM:
 					debrief["rescue"] = FIRST_RESCUE_MINIMUM - credits
 					reward(debrief["rescue"])
 			stats["sorties"] += 1
@@ -150,16 +191,26 @@ func dock(completed: bool, progressive_repair: bool = false, landed_hull: float 
 			if tour_complete():
 				replays_unlocked = true
 		settled_sortie_id = sortie_id
-		last_result = "completed" if completed else "ejected"
+		last_result = "escort_lost" if failed else "completed" if completed else "ejected"
 	phase = "market"
 	break_combo()
-	if progressive_repair and completed and not ship.is_empty():
+	if (progressive_repair or voyage.enabled) and completed and not ship.is_empty():
 		var incoming := landed_hull if landed_hull >= 0.0 else hull
 		hull = clampf(incoming, 1.0, hull_capacity())
 	else:
 		hull = hull_capacity()
 	shields = shield_capacity()
-	if completed and tour_complete() and tour_result.is_empty():
+	if voyage.enabled and completed and settling:
+		voyage.reset_encounter()
+		if failed:
+			voyage.message = "Convoy destroyed. The %s rescue failed. Return to the planet to try again." % SectorCatalog.name_for(sector)
+		else:
+			voyage.message = "%s evacuated. %s" % [SectorCatalog.name_for(sector), voyage.intel(self)]
+		if not voyage.board.active.is_empty() and voyage.board.remaining() <= 0.:
+			var summary := voyage.message
+			voyage.board.cancel(voyage, "Deadline missed.")
+			voyage.message = summary + " " + voyage.message
+	if completed and not failed and tour_complete() and tour_result.is_empty():
 		homecoming_pending = tour == 1 and required_sectors.size() == SectorCatalog.AVAILABLE.size()
 		_seal_tour()
 
@@ -250,6 +301,10 @@ func eject() -> void:
 	flares = 0
 	ammo = 0
 	tractor = false
+	autopilot = false
+	legacy_deflector = false
+	if voyage.enabled:
+		voyage.lost_ship()
 	dock(false)
 
 func can_visit(destination: String) -> bool:
@@ -266,6 +321,10 @@ func depart(destination: String) -> String:
 		return "That sector is not available in this build."
 	if not can_visit(destination):
 		return "Clear the remaining available sectors before starting a replay."
+	if voyage.enabled and (not voyage.ready(self) or voyage.here().story != destination):
+		return "Jump to the distress beacon and enter the planet's orbit first."
+	voyage.escort_damage = 0
+	voyage.reset_encounter()
 	sector = destination
 	rescue_method = ""
 	vespera_boarding = ""
@@ -282,7 +341,30 @@ func select_sky(second: int) -> void:
 	sky_quarter = clampi(second, 0, 59) / 15
 
 func price(item: String) -> int:
+	if voyage.enabled:
+		if item in HULL_PRICES:
+			return HULL_PRICES[item]
+		match item:
+			"shield": return 650 if shield_level == 0 else 5400
+			"primary": return 1900 if primary_level == 0 else 18500
+			"armor": return 1450 if hull_armor_level == 0 else 14750
+			"cooling": return 1150 if heat_sink_level == 0 else 10400
+			"tractor": return 1050
+			"secondary": return 900
+			"swarm": return 3800
+			"emp": return 5100
+			"countermeasures": return 700
 	match item:
+		"scanner": return 1700
+		"scoops": return 850
+		"analyzer": return 6300
+		"camera": return 2700
+		"cabin": return 2200
+		"drive": return DRIVE_COST[mini(2, voyage.drive)]
+		"autopilot": return 1250
+		"repair": return REPAIR_RATE * ceili(maxf(0.0, hull_capacity() - hull))
+		"patch": return mini(price("repair"), REPAIR_RATE * 5)
+		"amnesty": return voyage.wanted * 80
 		"rook", "hawk", "titan", "bastion", "emergency": return int(SHIPS[item]["cost"])
 		"primary": return 250 * (primary_level + 1)
 		"shield": return 200 + shield_level * 100
@@ -298,15 +380,40 @@ func price(item: String) -> int:
 		"armor": return 240 + hull_armor_level * 120
 	return -1
 
+func drive_requirement() -> String:
+	if voyage.drive >= 3:
+		return "Hyperdrive is fully upgraded."
+	if shield_level == 0:
+		return "Fit a deflector before installing the first hyperdrive upgrade."
+	if voyage.drive >= 1 and mini(primary_level, mini(hull_armor_level, heat_sink_level)) < voyage.drive:
+		return "Requires tier %d weapons, hull plating and cooling." % voyage.drive
+	if voyage.drive == 2 and (shield_level < 2 or ship not in ["titan", "bastion"]):
+		return "Requires a Titan or Bastion and a tier 2 deflector."
+	return ""
+
 func purchase(item: String) -> String:
-	if phase != "market":
+	if phase != "market" or not voyage.run.is_empty():
 		return "Purchases are only available at Astra Market."
 	if not tour_result.is_empty():
 		return "Continue to the next tour before changing the completed loadout."
 	var cost: int = price(item)
 	if cost < 0:
 		return "Unknown market item."
-	if item == "emergency" and (not ship.is_empty() or credits >= int(SHIPS["rook"]["cost"])):
+	if item == "drive" and not drive_requirement().is_empty():
+		return drive_requirement()
+	if item == "autopilot" and autopilot:
+		return "Autopilot is already fitted."
+	if item in Voyage.FLAGS and voyage.get(item):
+		return "This system is already fitted."
+	if item == "cabin" and voyage.cabins >= Voyage.cabin_limit(ship):
+		return "No cabin berths available on this hull."
+	if SHIPS.has(item) and voyage.board.active.get("cabins", 0) > Voyage.cabin_limit(item):
+		return "This hull cannot support your current passengers."
+	if item in ["patch", "repair", "amnesty"] and cost <= 0:
+		return "No service required."
+	if SHIPS.has(item) and voyage.hold_used() > voyage.capacity(item):
+		return "Unload cargo before changing to a smaller hull."
+	if item == "emergency" and (not ship.is_empty() or credits >= price("rook")):
 		return "The free rescue ship is available only when no replacement is affordable."
 	if item == ship:
 		return "This ship is already equipped."
@@ -348,6 +455,19 @@ func purchase(item: String) -> String:
 		purchase_counts[item] = int(purchase_counts.get(item, 0)) + 1
 	if SHIPS.has(item):
 		_equip_hull(item)
+	elif item == "drive":
+		voyage.drive += 1
+	elif item == "autopilot":
+		autopilot = true
+	elif item in Voyage.FLAGS:
+		voyage.set(item, true)
+	elif item == "cabin":
+		voyage.cabins += 1
+	elif item in ["patch", "repair"]:
+		hull = minf(hull_capacity(), hull + float(cost) / REPAIR_RATE)
+	elif item == "amnesty":
+		voyage.wanted = 0
+		voyage.warrants.clear()
 	elif item == "primary":
 		primary_level += 1
 	elif item == "shield":
@@ -373,16 +493,13 @@ func purchase(item: String) -> String:
 		headlight = true
 	elif item == "armor":
 		hull_armor_level += 1
-		hull = hull_capacity()
+		hull = hull + 25.0 if voyage.enabled else hull_capacity()
 	elif item == "countermeasures":
 		countermeasures = true
 		flares = FLARE_CAPACITY
 	elif item == "flare_reload":
 		flares = FLARE_CAPACITY
-	if SHIPS.has(item):
-		hull = hull_capacity()
-	else:
-		hull = clampf(hull, 0.0, hull_capacity())
+	hull = clampf(hull, 0.0, hull_capacity())
 	shields = shield_capacity()
 	return ""
 
@@ -390,19 +507,30 @@ func _equip_hull(item: String) -> void:
 	parked_ships.erase(item)
 	if not ship.is_empty() and ship != "emergency":
 		parked_ships.append(ship)
+		if voyage.enabled:
+			voyage.parked_damage[ship] = maxf(0.0, hull_capacity() - hull)
 	ship = item
+	var berths := voyage.cabins + voyage.stored_cabins
+	voyage.cabins = mini(berths, Voyage.cabin_limit(item))
+	voyage.stored_cabins = berths - voyage.cabins
 	ammo = mini(ammo, int(SHIPS[ship]["ammo"]))
-	hull = hull_capacity()
+	hull = maxf(1.0, hull_capacity() - float(voyage.parked_damage.get(ship, 0)))
+	voyage.parked_damage.erase(ship)
 	shields = shield_capacity()
 
 func switch_hull(item: String) -> String:
-	if phase != "market" or not tour_result.is_empty() or not parked_ships.has(item):
+	if phase != "market" or not voyage.run.is_empty() or not tour_result.is_empty() or not parked_ships.has(item):
 		return "Only a parked hull can be selected at Astra Market."
+	if voyage.hold_used() > voyage.capacity(item):
+		return "Unload cargo before switching to a smaller hull."
+	if voyage.board.active.get("cabins", 0) > Voyage.cabin_limit(item):
+		return "This hull cannot support your current passengers."
 	_equip_hull(item)
 	return ""
 
 func to_dict() -> Dictionary:
 	return {"schema": SCHEMA, "phase": phase, "sector": sector, "sky_quarter": sky_quarter, "headlight": headlight, "cleared_sectors": cleared_sectors.duplicate(), "replays_unlocked": replays_unlocked, "ship": ship, "credits": credits, "earned": earned, "spent": spent,
+		"autopilot": autopilot, "legacy_deflector": legacy_deflector, "voyage": voyage.to_dict(),
 		"vespera_boarding": vespera_boarding, "parked_ships": parked_ships.duplicate(), "purchase_counts": purchase_counts.duplicate(), "primary_level": primary_level, "shield_level": shield_level, "heat_sink_level": heat_sink_level, "power_mode": power_mode, "secondary": secondary, "ammo": ammo,
 		"rescue_method": rescue_method, "xylo_reeds": xylo_reeds,
 		"home_manifest": home_manifest.duplicate(), "homecoming_pending": homecoming_pending,
@@ -549,7 +677,7 @@ func restore(source: Dictionary) -> String:
 		seen.append(destination)
 	if not data.get("required_sectors") is Array or (data["required_sectors"] != SectorCatalog.AVAILABLE and data["required_sectors"] != SectorCatalog.LEGACY):
 		return "Invalid tour sector requirements."
-	if not ["new", "departed", "completed", "ejected"].has(data["last_result"]):
+	if not ["new", "departed", "completed", "ejected", "escort_lost"].has(data["last_result"]):
 		return "Unknown sortie result."
 	if not POWER_MODES.has(data["power_mode"]):
 		return "Unknown reactor power mode."
@@ -721,6 +849,27 @@ func restore(source: Dictionary) -> String:
 		return "Only a completed legacy tour may retain four-world requirements."
 	elif phase == "market" and tour_complete() and not ship.is_empty():
 		return "A completed campaign is missing its final result."
+	voyage = Voyage.new()
+	if source_schema < 14:
+		# Keep the hardware, health and frozen scores of touring pilots.
+		# The original route returns to Astra when their current sortie ends.
+		voyage.enabled = true
+		legacy_deflector = not ship.is_empty()
+		autopilot = false
+		for id: int in Atlas.RESCUES:
+			if Atlas.RESCUES[id] in cleared_sectors:
+				voyage.reveal(id)
+		voyage.intel(self)
+	else:
+		if not data.get("autopilot") is bool or not data.get("legacy_deflector") is bool:
+			return "Invalid equipment record."
+		autopilot = data.autopilot
+		legacy_deflector = data.legacy_deflector
+		var error := voyage.restore(data.get("voyage"), self)
+		if not error.is_empty():
+			return error
+		if shields > shield_capacity() or (ship.is_empty() and (autopilot or legacy_deflector)):
+			return "Missing ship or deflector."
 	return ""
 
 static func _whole(value: Variant) -> bool:

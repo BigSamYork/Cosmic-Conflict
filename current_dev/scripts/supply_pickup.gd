@@ -46,7 +46,12 @@ func _description(amount: float) -> String:
 	return ""
 
 func label(campaign: CampaignState, flight: FlightState) -> String:
-	return _description(_available(campaign, flight)) + " / FLY THROUGH"
+	var amount := _available(campaign, flight)
+	if amount <= 0 and campaign.voyage.enabled:
+		if campaign.voyage.hold_used() >= campaign.voyage.capacity(campaign.ship):
+			return "SPARE PARTS / HOLD FULL"
+		return "SPARE PARTS / FLY THROUGH FOR SCRAP"
+	return _description(amount) + " / FLY THROUGH"
 
 func advance(delta: float, previous: Vector3, pilot: Vector3, enabled: bool, campaign: CampaignState, flight: FlightState) -> String:
 	if not active:
@@ -63,6 +68,11 @@ func advance(delta: float, previous: Vector3, pilot: Vector3, enabled: bool, cam
 	hide()
 	var amount := _available(campaign, flight)
 	if amount <= 0:
+		if campaign.voyage.enabled:
+			if campaign.voyage.add_cargo(campaign.ship, "scrap", 1) == 0:
+				return "HOLD FULL / SPARE PARTS LEFT BEHIND"
+			sound_requested.emit("salvage_mineral")
+			return "SPARE PARTS / +1 SCRAP"
 		campaign.reward(SALVAGE_CREDITS)
 		sound_requested.emit("salvage_mineral")
 		return _description(amount)

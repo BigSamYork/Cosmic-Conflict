@@ -1,6 +1,7 @@
 class_name CockpitInstruments
 extends Control
 
+const PilotBindings := preload("res://scripts/pilot_bindings.gd")
 const SOURCE_SIZE := Vector2(1376, 768)
 const ATLAS_SIZE := Vector2(1024, 512)
 const PANELS: Dictionary = {
@@ -52,7 +53,7 @@ var vent_warning: bool = false
 var frost_warning: bool = false
 var gate_warning: bool = false
 var acid_warning: bool = false
-var autopilot: bool = false
+var in_transit: bool = false
 var transit_seconds: int = 0
 var reduced_effects := false
 var font: Font = ThemeDB.fallback_font
@@ -109,7 +110,7 @@ func _draw() -> void:
 			"left": _left_mfd()
 			"right": _right_mfd()
 			"radar": _radar()
-			"shield_gauges": _gauges(flight.shields / flight.max_shields, false)
+			"shield_gauges": _gauges(flight.shield_fraction(), false)
 			"ammo_gauges": _gauges(flight.heat / 100.0, true)
 	draw_set_transform(Vector2.ZERO)
 
@@ -136,11 +137,11 @@ func objective_rows(text: String) -> PackedStringArray:
 	return PackedStringArray([text.left(split), text.substr(split + 1)])
 
 func _combiner() -> void:
-	# During autopilot the director supplies the active leg fraction in
+	# During transit the director supplies the active leg fraction in
 	# boss_fraction. Its clock counts down across the entire transit.
-	var progress := flight.elapsed / maxf(flight.duration, 0.001)
+	var progress := flight.course_progress()
 	var tag := ""
-	if autopilot:
+	if in_transit:
 		progress = maxf(0.0, boss_fraction)
 		tag = "LEG"
 	elif boss_fraction >= 0.0:
@@ -158,13 +159,16 @@ func _combiner() -> void:
 		_line(20, 67, 472, _rows[1], 19, WHITE)
 	elif not _rows.is_empty():
 		_line(20, 56, 472, _rows[0], 23, WHITE)
-	var seconds := transit_seconds if autopilot else int(flight.elapsed)
-	_line(20, 101, 92, "%02d:%02d" % [seconds / 60, seconds % 60], 29, WHITE)
+	if not in_transit and is_inf(flight.duration):
+		_line(20, 101, 92, "%d m/s" % roundi(flight.speed), 25, WHITE)
+	else:
+		var seconds := transit_seconds if in_transit else int(flight.elapsed)
+		_line(20, 101, 92, "%02d:%02d" % [seconds / 60, seconds % 60], 29, WHITE)
 	draw_line(Vector2(119, 79), Vector2(119, 103), RULE, 2)
 	_director()
 	draw_rect(Rect2(20, 111, 472, 5), Color("#233e4a"))
 	if progress > 0.0:
-		draw_rect(Rect2(20, 111, 472 * progress, 5), CYAN if autopilot else AMBER)
+		draw_rect(Rect2(20, 111, 472 * progress, 5), CYAN if in_transit else AMBER)
 	for i in range(1, 10):
 		draw_rect(Rect2(roundf(20.0 + 47.2 * i), 111, 1, 5), DARK)
 
@@ -172,14 +176,15 @@ func _alert(text: String, tint: Color) -> void:
 	_line(132, 98, 360, text, 18, tint)
 
 func _director() -> void:
-	if autopilot:
-		_alert("AUTOPILOT / TIME TO ARRIVAL", CYAN)
+	if in_transit:
+		_alert("TRANSIT / TIME TO ARRIVAL", CYAN)
 	elif not boss_warning.is_empty():
 		_alert(boss_warning, ALERT)
 	elif flight.roll_remaining > 0:
 		_alert("BARREL ROLL / DEFLECTING", CYAN)
 	elif intercept_seconds < 2.5:
-		_alert("MISSILE %.1fs / BREAK OR ROLL [B]" % intercept_seconds, ALERT)
+		var roll := "ROLL" if OS.has_feature("android") else "ROLL [%s]" % PilotBindings.caption("barrel_roll")
+		_alert("MISSILE %.1fs / BREAK OR %s" % [intercept_seconds, roll], ALERT)
 	elif collision_seconds < FlightDeckSensors.WARNING_WINDOW:
 		var warning := "IMPACT %.1fs / EVADE" % collision_seconds
 		if escape_side != 0:
@@ -213,14 +218,19 @@ func _director() -> void:
 		_alert("HEAT VENT / KEEP CLEAR OF THE PLUME", AMBER)
 	elif flight.precision_hold:
 		_alert("LINE HELD / GUNS FREE", CYAN)
+	elif flight.autopilot_active:
+		_alert("AUTOPILOT / GUNS FREE", CYAN)
 	else:
-		_alert("FLIGHT DIRECTOR / PILOT CONTROL", MUTED)
+		_alert("MANUAL / THROTTLE %d%%" % flight.throttle_percent, MUTED)
 
 func _left_mfd() -> void:
 	_line(16, 31, 224, "TRAINING SHIELD" if flight.training else "DEFLECTOR", 21, CYAN)
 	var low := flight.shields < 0.20 * flight.max_shields
-	_line(16, 76, 88, "%03d" % int(flight.shields), 39, AMBER if low else WHITE)
-	_line(109, 75, 120, "/  %03d" % int(flight.max_shields), 26, MUTED)
+	if flight.max_shields <= 0:
+		_line(16, 75, 224, "NOT FITTED", 30, AMBER)
+	else:
+		_line(16, 76, 88, "%03d" % int(flight.shields), 39, AMBER if low else WHITE)
+		_line(109, 75, 120, "/  %03d" % int(flight.max_shields), 26, MUTED)
 	# The inset Android ROLL key follows this divider. Reserve rows 85–111.
 	draw_line(Vector2(16, 98), Vector2(240, 98), RULE, 2)
 	_line(16, 135, 64, "HULL", 19, MUTED)
@@ -231,20 +241,22 @@ func _left_mfd() -> void:
 		_line(88, 135, 58, "%03d" % int(flight.hull), 28, ALERT if critical else WHITE)
 		_line(153, 134, 87, "/ %03d" % int(flight.max_hull), 22, MUTED)
 	var touch := OS.has_feature("android")
-	var reserve := "SURGE READY" if touch else "SURGE [X] READY"
+	var reserve := "SYS / SURGE READY" if touch else "SURGE [%s] READY" % PilotBindings.caption("shield_surge")
 	if flight.surge_remaining > 0.0:
 		reserve = "SURGE %ds" % ceili(flight.surge_remaining)
 	if flight.training:
 		reserve = "%02d SHIELD HITS" % flight.impacts
+	elif flight.max_shields <= 0:
+		reserve = "HULL EXPOSED"
 	elif flight.shields < flight.max_shields:
 		reserve = "RESTART %.1fs" % flight.recharge_delay if flight.recharge_delay > 0.0 else "CHARGING / " + reserve
 	_line(16, 169, 224, reserve, 18, MUTED)
-	var evade := "DASH" if touch else "SHIFT [B]"
+	var evade := "DASH" if touch else "%s / %s" % [PilotBindings.caption("evade"), PilotBindings.caption("barrel_roll")]
 	evade += " READY" if flight.evade_cooldown <= 0 else " %.1fs" % flight.evade_cooldown
 	var flares := campaign != null and campaign.countermeasures and not flight.training
 	_line(16, 202, 147 if flares else 224, evade, 18, CYAN)
 	if flares:
-		var stock := "FLARE" if touch else "[C]"
+		var stock := "FLARE" if touch else "[%s]" % PilotBindings.caption("countermeasures")
 		stock += " ×%d" % campaign.flares if flight.countermeasure_cooldown <= 0 else " %.1fs" % flight.countermeasure_cooldown
 		_line(166, 202, 74, stock, 18, CYAN if campaign.flares > 0 else AMBER, HORIZONTAL_ALIGNMENT_RIGHT)
 
@@ -363,7 +375,8 @@ func _scope_return(contact: Dictionary) -> void:
 
 func _radar() -> void:
 	_line(16, 29, 174, "TAC / %d m" % roundi(scope_range), 21, CYAN)
-	_line(195, 28, 45, "[R]", 16, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+	var key := "SYS" if OS.has_feature("android") else "[%s]" % PilotBindings.caption("radar_range")
+	_line(176, 28, 64, key, 16, MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
 	_line(94, 49, 68, "FWD", 14, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_scope_grid()
 	if flight.radar_static_remaining > 0.0:

@@ -1,0 +1,143 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+
+// Painted diffuse, eyelid and phoneme swatches share a registered UV atlas.
+// Silhouette, lighting, jaw, wrists, fingers and props move on the 3D rig.
+uniform sampler2D costume : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D uniforms : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D profiles : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D faces : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform vec2 eye_a;
+uniform vec2 eye_b;
+uniform vec2 mouth;
+uniform float blink;
+uniform float speech;
+uniform float attention;
+uniform float gaze;
+uniform float prop_focus;
+uniform float accent;
+uniform float phase;
+varying vec3 side_uv;
+
+void vertex() {
+	side_uv = CUSTOM0.xyz;
+}
+
+float oval(vec2 p, vec2 centre, vec2 axes) {
+	return 1.0 - smoothstep(.45, 1., length((p - centre) / axes));
+}
+
+void fragment() {
+	vec2 p = UV * vec2(2022., 778.);
+	float part = UV2.x;
+	float role = UV2.y;
+	vec3 painted = texture(costume, UV).rgb;
+	bool mask = role > .5 && role < 1.5;
+	// Body, sleeve and prop UVs use distinct swatches beneath a moving hand.
+	if (part > 4.5 && part < 5.5) {
+		float inside = mask ? smoothstep(280., 326., p.y) : smoothstep(370., 430., p.y);
+		if (role > 1.5 && role < 2.5) {
+			inside = max(inside, smoothstep(344.,377.,p.y) * oval(p, vec2(1262.,375.), vec2(138.,74.)));
+		}
+		painted = mix(painted, texture(uniforms, UV).rgb, inside);
+	}
+	if (mask && part > .5 && part < 1.5 && p.y > 285.) {
+		painted = texture(uniforms, UV).rgb;
+	}
+	if (part > 5.5 && part < 6.5) {
+		vec2 arm = p;
+		if (role < .5 && p.x < 112. && p.y > 580.) {
+			arm.y = mix(580. - (p.y - 580.) * .65, p.y, smoothstep(87.,112.,p.x));
+		}
+		if (role < .5 && p.x > 350. && p.y < 497.) {
+			float shoulder = 392. + (p.y - 370.) * .54;
+			arm.x = shoulder - abs(shoulder - arm.x);
+		}
+		if (role < .5 && p.x > 294. && p.x < 353. && p.y > 542.) { arm.x = 353. + (353. - p.x); }
+		if (mask && p.x < 720. && p.y > 551.) { arm.y = 551. - (p.y - 551.) * .61; }
+		if (role > 1.5 && role < 2.5 && p.x >= 1461. && p.y > 551.) { arm.x = 1461. - (p.x - 1461.); }
+		arm.y = 613. - abs(613. - arm.y);
+		painted = texture(costume, arm / vec2(2022.,778.)).rgb;
+		if (role > 2.5 && p.x < 1785. && p.y > 515.) {
+			// The cup conceals a short strip of the medic's sleeve.
+			float seam = smoothstep(515., 550., p.y) * smoothstep(1646., 1680., p.x);
+			float x = 1659. - abs(p.x - 1711.) * .6;
+			painted = mix(painted, texture(costume, vec2(x, arm.y) / vec2(2022.,778.)).rgb, seam);
+		}
+	}
+	if (part > 7.5 && part < 8.5) {
+		// The courier's resting glove is behind the mug in the elevation.
+		vec2 glove = vec2(356. + (p.x - 258.) * .55, 577. + (p.y - 572.) * .72);
+		painted = texture(costume, glove / vec2(2022., 778.)).rgb;
+	} else if (part > 6.5 && part < 7.5) {
+		if (role < .5 && p.x < 333. && p.y > 514. && p.y < 611.) {
+			painted = texture(costume, vec2(260. + (p.x - 256.) * .93, 477. + (p.y - 510.) * .15) / vec2(2022.,778.)).rgb;
+		}
+		if (mask && p.x > 700. && p.x < 830. && p.y < 593.) {
+			float under = smoothstep(700.,733.,p.x) * (1. - smoothstep(806.,830.,p.x)) * (1. - smoothstep(584.,593.,p.y));
+			vec2 lid = vec2(677. + (p.x - 741.) * .46, p.y);
+			painted = mix(painted, texture(costume, lid / vec2(2022.,778.)).rgb, under);
+		}
+		if (role > 2.5 && p.y > 493.) {
+			vec2 panel = vec2(1908. + (p.x - 1909.) * .48, 510. - (p.y - 518.) * .47);
+			painted = mix(painted, texture(costume, panel / vec2(2022.,778.)).rgb, smoothstep(493.,520.,p.y));
+		}
+	}
+	if (part > .5 && part < 1.5) {
+		float eyes = max(oval(p, eye_a, vec2(26., 14.)), oval(p, eye_b, vec2(23., 14.)));
+		float lips = oval(p, mouth, vec2(39., 28.));
+		float level = max(blink * eyes, speech * lips);
+		if (mask) {
+			vec2 d = p - vec2(775., 251.);
+			float slit = oval(vec2(d.x, d.y - d.x * .21), vec2(0.), vec2(64., 20.));
+			level = slit * (.25 + .75 * speech) * attention;
+			painted += vec3(.95, .23, .006) * slit * (.22 * accent + .5 * speech) * exp(-.05*abs(d.x - sin(phase*2.)*35.));
+		} else {
+			// Let the eyes lead a turn. Limit the offset to the visible
+			// iris so the painted lids still register on their joints.
+			vec2 socket = length(p - eye_a) < length(p - eye_b) ? eye_a : eye_b;
+			vec2 d = p - socket;
+			float lid = (eye_b.y - eye_a.y) / max(eye_b.x - eye_a.x, 1.);
+			float pupil = oval(vec2(d.x, d.y - d.x * lid), vec2(0.), vec2(13., 6.));
+			float travel = 2.1 * gaze + prop_focus;
+			vec2 offset = vec2(travel, travel * lid + prop_focus * 1.8) * (1. - blink) * pupil;
+			painted = texture(costume, UV - offset / vec2(2022., 778.)).rgb;
+		}
+		painted = mix(painted, texture(faces, UV).rgb, level);
+	}
+	vec3 n = normalize(NORMAL);
+	if (n.z < 0.) { n = -n; }
+	float rim = pow(1.0 - abs(n.z), 2.0);
+	vec3 shade = COLOR.rgb;
+	if (!OUTPUT_IS_SRGB) { shade = pow(shade, vec3(2.2)); }
+	float fill = .53 + .33 * dot(n, normalize(vec3(-.45, .65, .54)));
+	vec3 side = shade * fill;
+	if (side_uv.z > .0) {
+		side = mix(side, texture(profiles, side_uv.xy).rgb, side_uv.z);
+	}
+	if (part > 6.5 && part < 7.5) {
+		// The tablet, case and steel mug catch long reflections of the
+		// brass rail and the windows behind the table as the wrist turns.
+		float streak = pow(max(0., cos(11. * n.x + 4. * n.y)), 8.);
+		float brushed = fract(sin(dot(floor(p * vec2(.1, 1.)), vec2(15.11,6.32))) * 37413.);
+		side *= .92 + .16 * brushed;
+		side += mix(vec3(.27,.142,.042), vec3(.18,.26,.33), smoothstep(-.2,.6,n.x)) * streak;
+	}
+	vec3 col = mix(side, painted, COLOR.a);
+	col *= .92 + .10 * n.z + .10 * attention;
+	col += vec3(.08,.22,.33) * (.05 + attention * .25) * rim * max(-n.x,0.);
+	if ((part > 1.5 && part < 4.5) || (part > 6.5 && part < 7.5)) {
+		float glint = pow(max(0., dot(n, normalize(vec3(.55, .55, .75)))), 20.);
+		col += vec3(1., .73, .35) * glint * (.12 + .4 * attention + .42 * prop_focus);
+	}
+	if (part > 2.5 && part < 3.5) {
+		col += vec3(.025,.37,.83) * accent * (.3 + .7 * max(0., n.x));
+	} else if (role > 1.5 && role < 2.5) {
+		float bounce = oval(p, vec2(1322.,452.), vec2(149.,142.));
+		col += vec3(.009,.08,.17) * bounce * prop_focus * accent;
+	}
+	if (role > 2.5) {
+		col += vec3(.007,.033,.05) * accent * oval(p, vec2(1802.,310.), vec2(75.,60.));
+	}
+	ALBEDO = col;
+}

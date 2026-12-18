@@ -1,32 +1,50 @@
-extends Node3D
+extends StaticBody3D
 
-## Render-only civilians: they are never offered to weapon locks or combat AI.
+## Civilian hulls block player fire, but are never offered to guided locks.
 const Service := preload("res://scripts/service_art.gd")
 const Tags := preload("res://scripts/flight_tags.gd")
-const ROLES := {"ignis":"foundry", "cryo":"ward", "xylo":"clinic", "thalassa":"tow"}
+const ROLES := {"ignis":"foundry", "cryo":"ward", "xylo":"clinic", "thalassa":"tow", "station":"foundry"}
 const NAMES := {"xylo":"CLINIC BOAT", "thalassa":"AEGIS-4 / MAINTENANCE TOW",
-	"ignis":"FOUNDRY TUG", "cryo":"WARD TRANSPORT"}
+	"ignis":"FOUNDRY TUG", "cryo":"WARD TRANSPORT", "station":"STATION TENDER"}
 var boat: Node3D
 var section: Node3D
+var section_bounds := AABB()
 var label: Label3D
 var clinic_lamp: Node3D
 var cable: Node3D
 var outside := 0.0
 var sector := ""
+var callsign := ""
 const FORMATION := Vector3(-20, 4, -69)
 const ORBIT_SECTORS := ["ignis", "cryo", "thalassa"]
 const ESCORT_OFFSET := Vector2(-1.8, 0.5)
 const ESCORT_RADIUS := 1.1
 const ESCORT_DURATION := 2.0
+const HULL := 12
+const STATION_HULL := 100
+const GUARD_PORT := Vector3(2.169, 0.65, -1.88)
+const DEFENSE_RANGE := 108.0
 var wing_light: Marker3D
 var formation_time := 0.0
 var escorted := false
+var damage := 0
+var max_damage := HULL
+var destroyed := false
+var age := 0.0
+var guard_cooldown := 1.0
+var defense_lamp: Node3D
 
 func configure(destination: String) -> void:
 	sector = destination
+	max_damage = STATION_HULL if sector == "station" else HULL
+	collision_layer = 2
+	collision_mask = 0
 	boat = FleetArt.model("traffic")
 	Service.attach(boat, ROLES[sector])
 	add_child(boat)
+	_add_hull(boat)
+	defense_lamp = Service.beacon(GUARD_PORT, Vector3(0.84, 0.38, -0.35), 0.31)
+	boat.add_child(defense_lamp)
 	if sector == "xylo":
 		clinic_lamp = Service.beacon(Service.CLINIC_PORT, Vector3(0.47, 0.023, 0.88), 0.273)
 		boat.add_child(clinic_lamp)
@@ -38,12 +56,69 @@ func configure(destination: String) -> void:
 		section.scale *= 1.5
 		section.position = Vector3(0, -1.5, 23)
 		add_child(section)
+		section_bounds = _add_hull(section)
 		# Both endpoints are defined on their own fittings. Transform the
 		# trailer's connection through its actual scale and vertical offset.
 		cable = Service.tow_line(boat.transform * Service.WINCH, section.transform * Service.HITCH)
 		add_child(cable)
-	label = Tags.make(NAMES[sector])
+	if callsign.is_empty():
+		callsign = NAMES[sector]
+	label = Tags.make(callsign)
 	add_child(label)
+
+func _add_hull(transport: Node3D) -> AABB:
+	# Give the occupied deck its own volume. Shots through the empty space
+	# between the module and the fuselage should miss both.
+	var combined := AABB()
+	for part: MeshInstance3D in transport.find_children("*", "MeshInstance3D", true, false):
+		var bounds: AABB = (global_transform.affine_inverse() * part.global_transform) * part.get_aabb()
+		var contact := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = bounds.size
+		contact.position = bounds.get_center()
+		contact.shape = box
+		add_child(contact)
+		combined = combined.merge(bounds) if combined.has_volume() else bounds
+	return combined
+
+func tow_screen_bounds(view: Camera3D) -> Rect2:
+	var rect := Rect2(view.unproject_position(section.global_position), Vector2.ZERO)
+	for i in 8:
+		rect = rect.expand(view.unproject_position(to_global(section_bounds.get_endpoint(i))))
+	return rect
+
+func apply_damage(amount: int) -> void:
+	damage = clampi(damage + amount, 0, max_damage)
+	destroyed = damage == max_damage
+	if destroyed:
+		collision_layer = 0
+		if wing_light != null:
+			wing_light.hide()
+		hide()
+	elif damage > 0:
+		label.modulate = Tags.AMBER
+
+func intercept(missiles: Array[EnemyMissile]) -> EnemyMissile:
+	if destroyed or guard_cooldown > 0.0:
+		return null
+	var origin := to_global(GUARD_PORT)
+	var closest: EnemyMissile
+	var limit := DEFENSE_RANGE
+	for missile in missiles:
+		if not missile.active or missile.diverted:
+			continue
+		var distance := origin.distance_to(missile.global_position)
+		if distance >= limit:
+			continue
+		var obstruction := PhysicsRayQueryParameters3D.create(origin, missile.global_position, 1)
+		if not get_world_3d().direct_space_state.intersect_ray(obstruction).is_empty():
+			continue
+		limit = distance
+		closest = missile
+	if closest != null:
+		closest.receive_hit()
+		guard_cooldown = 6.5 + 6.0 * damage / max_damage
+	return closest
 
 func join_formation(finish: Transform3D, remaining: float) -> void:
 	# Follow a quarter circle into the escort lane. Radius is set by the
@@ -57,9 +132,24 @@ func join_formation(finish: Transform3D, remaining: float) -> void:
 	_identifier()
 
 func advance(delta: float, pilot: Transform3D, detour: bool) -> void:
+	if destroyed:
+		return
+	age += delta
+	guard_cooldown = maxf(0, guard_cooldown - delta)
+	Service.pulse(defense_lamp, age, 0.3 if guard_cooldown > 0 else 1.1 + 0.55 * sin(age * 6))
 	outside = move_toward(outside, 1 if detour else 0, delta * 0.35)
-	global_transform = pilot.translated_local(FORMATION + Vector3(-26, 8, 0) * outside)
-	label.text = "CLINIC BOAT / OUTSIDE PASSAGE" if detour and sector == "xylo" else NAMES[sector]
+	var weave := Vector3(sin(age * 0.62) * 5.3, sin(age * 0.91) * 2.2, sin(age * 0.44) * 7.5)
+	var station := FORMATION + Vector3(-26, 8, 0) * outside
+	var blend := smoothstep(0, 1.5, age)
+	# Climb clear of the cruiser's port battery after the intercept turn.
+	# The low tow otherwise masks an entire bank of required boss modules.
+	if sector in ORBIT_SECTORS:
+		station += Vector3(-6, 10, 0) * blend
+	global_transform = pilot.translated_local(station + weave * blend)
+	rotate_object_local(Vector3.FORWARD, -0.13 * blend * sin(age * 0.62))
+	label.text = "CLINIC BOAT / OUTSIDE PASSAGE" if detour and sector == "xylo" else callsign
+	if damage > 0:
+		label.text += " / %d%%" % roundi(100.0 * (max_damage - damage) / max_damage)
 	_identifier()
 
 func _identifier() -> void:
@@ -83,9 +173,9 @@ func _identifier() -> void:
 # Guide alongside the clinic without requiring the pilot to fly into the
 # outer swarm. The light marks a safe offset from the moving flight path.
 func escort(delta: float, frame: Transform3D, flight: FlightState, clear_view: bool) -> bool:
-	if sector != "xylo" or escorted:
+	if sector != "xylo" or escorted or destroyed:
 		return false
-	if not clear_view or flight.elapsed < 20.0 or flight.duration - flight.elapsed < ESCORT_DURATION - formation_time:
+	if not clear_view or flight.elapsed < 20.0 or flight.remaining_seconds() < ESCORT_DURATION - formation_time:
 		if wing_light != null:
 			wing_light.hide()
 		clinic_lamp.hide()

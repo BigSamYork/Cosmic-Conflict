@@ -16,17 +16,61 @@ uniform float surface_time = 0.0;
 uniform sampler2D cloud_atlas : hint_default_black, repeat_enable, filter_linear_mipmap;
 uniform float planet_visibility : hint_range(0.0, 1.0) = 1.0;
 
+// The title, training flight and standalone material previews keep the
+// original projection. A charted flight supplies the local star catalog.
+uniform bool charted = false;
+uniform mat3 chart_frame;
+uniform vec2 chart_offset;
+uniform vec3 chart_veil;
+uniform vec3 chart_core;
+uniform vec4 chart_sun;
+uniform vec4 chart_points[12];
+uniform vec3 chart_colors[12];
+
 #include "stellar_field.gdshaderinc"
 #include "celestial_bodies.gdshaderinc"
+
+vec3 local_stars(vec3 ray, float pixel) {
+	vec3 light = vec3(0.0);
+	for (int i = 0; i < 12; i++) {
+		vec3 delta = ray - chart_points[i].xyz;
+		float separation = dot(delta, delta);
+		if (separation < 0.00056) {
+			float radius = chart_points[i].w;
+			float width = radius * radius + pixel * pixel * 0.73;
+			float u = separation / width;
+			float core = 1.63 * exp(-u) + 0.049 * exp(-0.074 * u);
+			light += chart_colors[i] * core * radius * radius / width;
+		}
+	}
+	return light;
+}
 
 vec3 deep_space(vec3 ray) {
 	// Directional projection keeps the dust continuous across longitude zero
 	// and the poles. Denser material hides both stars and the light behind it.
-	vec3 normal = normalize(vec3(-0.29, 0.90, 0.31));
-	vec3 along = normalize(cross(normal, vec3(0.0, 0.0, 1.0)));
-	vec2 sky = vec2(dot(ray, along), dot(ray, normal));
-	vec3 field = texture(cloud_atlas, sky * vec2(0.32, 0.51) + ray.z * 0.091 + vec2(0.147, 0.22)).rgb;
-	vec3 detail = texture(cloud_atlas, sky * vec2(0.84, 1.75) + vec2(0.413, 0.761)).rgb;
+	vec2 sky;
+	vec3 field;
+	vec3 detail;
+	if (charted) {
+		// New approaches can look along the old projection plane. Blend in
+		// its perpendicular face before gas filaments stretch into lines.
+		sky = ray.xy;
+		float side = smoothstep(0.50, 0.84, abs(ray.x));
+		vec2 fine = -1.91 * chart_offset.yx;
+		vec2 a = ray.xy * vec2(0.32, 0.51) + ray.z * 0.091 + chart_offset;
+		vec2 b = ray.zy * vec2(0.32, 0.51) + ray.x * 0.091 + chart_offset;
+		field = mix(texture(cloud_atlas, a + vec2(0.147, 0.22)).rgb,
+			texture(cloud_atlas, b + vec2(0.52, 0.65)).rgb, side);
+		detail = mix(texture(cloud_atlas, ray.xy * vec2(0.84, 1.75) + fine + vec2(0.413, 0.761)).rgb,
+			texture(cloud_atlas, ray.zy * vec2(0.84, 1.75) + fine + vec2(0.29, 0.14)).rgb, side);
+	} else {
+		vec3 normal = normalize(vec3(-0.29, 0.90, 0.31));
+		vec3 along = normalize(cross(normal, vec3(0.0, 0.0, 1.0)));
+		sky = vec2(dot(ray, along), dot(ray, normal));
+		field = texture(cloud_atlas, sky * vec2(0.32, 0.51) + ray.z * 0.091 + vec2(0.147, 0.22)).rgb;
+		detail = texture(cloud_atlas, sky * vec2(0.84, 1.75) + vec2(0.413, 0.761)).rgb;
+	}
 	float arch = sky.y + (field.r - 0.5) * 0.18 + (detail.r - 0.5) * 0.062;
 	float width = 0.060 + 0.20 * field.b;
 	float diffuse = exp(-(arch * arch) / (width * width));
@@ -35,6 +79,9 @@ vec3 deep_space(vec3 ray) {
 	float clear = 1.0 - 0.83 * dust * diffuse;
 	float clusters = diffuse * smoothstep(0.30, 0.93, 0.71 * detail.r + 0.29 * field.g);
 	vec3 light = mix(vec3(0.004, 0.0072, 0.012), vec3(0.014, 0.0084, 0.0065), detail.b);
+	if (charted) {
+		light = mix(chart_veil, chart_core, smoothstep(0.19, 0.82, 0.64 * detail.b + 0.36 * field.g));
+	}
 	vec3 glow = light * (0.41 * diffuse + core * 0.94 + clusters) * (0.33 + field.g) * clear;
 	vec3 stars = star_map(ray, 86.0, 0.032 + 0.107 * clusters, 5.0) * 1.72;
 	if (graphics_tier > 0.5) {
@@ -165,8 +212,19 @@ void sky() {
 	vec3 ray = normalize(EYEDIR);
 	vec3 sun = normalize(vec3(-0.44, sun_height, -1.0));
 	float pixel = clamp(length(fwidth(ray)) * 0.56, 0.00008, 0.014);
-	vec3 space = deep_space(ray);
-	vec4 solar = solar_disc(ray, sun, pixel);
+	vec3 bearing = charted ? chart_frame * ray : ray;
+	vec3 space = deep_space(bearing);
+	vec4 solar = solar_disc(ray, sun, pixel, 1.0);
+	if (charted) {
+		space += local_stars(bearing, pixel);
+		solar.rgb *= chart_sun.rgb;
+		if (chart_sun.w > 0.0) {
+			vec3 companion = normalize(vec3(-0.44 + chart_sun.w, sun_height + chart_sun.w * 0.31, -1.0));
+			vec4 second = solar_disc(ray, companion, pixel, 0.73);
+			solar.rgb = solar.rgb * second.a + second.rgb * vec3(0.39, 0.74, 1.56);
+			solar.a *= second.a;
+		}
+	}
 	vec3 color = space * solar.a + solar.rgb;
 	if (atmosphere_mix > 0.0) {
 		color = mix(color, lower_sky(ray, sun, space, solar.rgb), atmosphere_mix);
