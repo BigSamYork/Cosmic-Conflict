@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://c4po688tpw3wg"
+path="res://.godot/imported/Sunward Ferry 1.ogg-1844308d811c1a1fac59dde15c3f191f.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Sunward Ferry 1.ogg"
+dest_files=["res://.godot/imported/Sunward Ferry 1.ogg-1844308d811c1a1fac59dde15c3f191f.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

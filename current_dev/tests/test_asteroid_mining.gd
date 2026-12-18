@@ -109,6 +109,9 @@ func run() -> void:
 	plus.keycode = KEY_KP_ADD
 	plus.pressed = true
 	game._unhandled_input(plus)
+	check(game.campaign.credits == 0 and not game.campaign.assisted, "A plus key during flight cannot mint trading credits")
+	game.mode = game.Mode.DEBUG
+	game._unhandled_input(plus)
 	plus.echo = true
 	game._unhandled_input(plus)
 	check(game.campaign.credits == 1000 and game.campaign.assisted and game.campaign.earned == 0, "Test grant is once per keypress and never counts as earnings")

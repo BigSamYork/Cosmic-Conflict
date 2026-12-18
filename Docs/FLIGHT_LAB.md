@@ -1,4 +1,4 @@
-# Cosmic Conflict - Player Guide (v2.0.1)
+# Cosmic Conflict - Player Guide (Stage Two)
 
 Watch or skip the opening to enter **Astra Hangar / Overview**. Choose
 **Training**, **New Operation** or **Continue** on the upper-right bar.
@@ -11,6 +11,191 @@ with a local Hall of Fame and repeat tours.
 The 75-second training range is non-lethal. Practice freely for 55 seconds,
 then try to intercept a missile with live weapon heat. Use short bursts or
 press **V** on desktop to let the governor manage cooling.
+
+## Your first flight
+
+**New Operation** starts at the counter in Astra Station. Nobody knows you
+yet. You have 0 CR, no ship and an offer to wash dishes. Choose **Start
+shift**. You can revisit any job you have unlocked for more pay. Only the
+newest job builds the next reference.
+
+| Station reputation | New opportunity | Pay |
+| --- | --- | --- |
+| 0 | Wash dishes | 2 CR per plate on the clean rack |
+| 6 | Bus tables | 1 CR to serve and 1 CR for a safe return |
+| 12 | Clean hallways | 3 CR per clean bay |
+| 18 | Work the hangar | 6 CR per secured load |
+| 24 | Inspect and buy a Rook Scout | Costs 60 CR once |
+
+Finish at least two of the three tasks on a shift to earn reputation.
+Each completed task earns one point and each strike cancels one point
+from that shift. You keep your previous references. Two perfect shifts
+per job earn 78 CR and flight clearance. See [station work](#station-work)
+for controls. **Continue** keeps a returning pilot’s registration.
+
+Choose **Inspect Rook Scout** and then **Buy Rook Scout**. Your first ship
+comes with a gun, a short-range drive, 20 units of fuel and a four-tonne
+hold. Buy a deflector and autopilot separately.
+
+1. Open **Exchange**. With 18 CR left from eight perfect shifts, buy
+   one tonne of grain. Leave two tonnes of cargo space free if you take
+   Mara’s first shipment as well.
+2. Open **Star chart** and select Caph. **Jump** costs four units of fuel.
+   Use the **Intel** tab to review what you’ve learned. A blank file means
+   you haven’t received a report yet.
+3. At Caph, sell the grain. Compare the titanium bid at Astra with the local
+   ask before you buy a return load. Price changes apply to each tonne in
+   an order. Check your fuel before spending your last credits.
+4. For a rescue, head to Aldebaran. Open **Planets**, enter the orbit of
+   Ignis Prime and choose **Launch rescue**. Other stations offer contracts,
+   local traffic, surface exploration or asteroid runs.
+
+Drag the chart to orbit the stars, right-drag to pan and scroll to zoom.
+On touchscreens, drag with one finger to rotate, drag with two to pan
+and pinch to zoom. Tap a star or planet to select it.
+**Here** selects your present location. **Center** resets the camera.
+**Plot route** records a destination and **Next hop** selects a reachable
+step. Confirm each jump separately. Bring the target into range and have
+enough fuel on board. The tank holds 42 units. All stations sell fuel.
+The local **Planets** display lets you move between ports in the same system.
+
+Once a list has ten entries, use **Find system** to filter the chart or
+the exchange by name or four-digit number. The chart also accepts the
+names of known rescue worlds. Press Enter for the first match. If you lose
+a ship on approach, the plotter avoids routing you through that system
+until you return successfully. You can always select it yourself.
+
+Coordinates and field reports are different things. You can pick a star
+without knowing its government or market. Contracts and rescues uncover
+new destinations. Visits fill in local trade, jurisdiction, faction,
+warrants and encounter history. The 4,096 systems, planetary layouts and
+star names are the same on each playthrough.
+
+### Making a living
+
+Each port buys and sells at its own rates. **Exchange** lists ordinary
+cargo, restricted goods and salvage. Compare what a port produces with
+what the next one needs. Buy in small lots when cash is tight. Repeating
+a trade moves the price against you until local supply recovers.
+
+| Hull | Hold | Cabin slots | New hull |
+| --- | ---: | ---: | ---: |
+| Rescue Skiff | 2 t | 0 | Emergency issue |
+| Rook Scout | 4 t | 1 | 600 CR |
+| Vector Hawk | 7 t | 1 | 4,200 CR |
+| Aegis Titan | 18 t | 2 | 37,500 CR |
+| Nova Bastion | 28 t | 2 | 95,000 CR |
+
+Open **Ship services** for repairs, cabins, scanners, scoops and drive
+upgrades. The first deflector is 650 CR at the **Outfitter**. Autopilot
+costs 1,250 CR. Drive ranges progress from 5.4 to 9.2, 13.0 and 16.8 ly.
+Successive drives cost 6,800, 62,000 and 415,000 CR. The larger units
+need improvements to the rest of the ship. Check the installation
+requirements before buying a new hull.
+
+In a star system with a belt, choose **Mine asteroid belt** on the planet
+screen. Break rocks and collect cores. Wreckage, ore, traded goods and
+sealed freight all share your hold. Press **J** in flight to make room.
+Dumping a sealed shipment forfeits the contract.
+
+### Cantina
+
+At **The Last Orbit**, select a patron or their name. Tap the flask,
+case, blue crystal or tablet to ask about it, or use **Ask for details**
+before taking the job. Mara Quill needs clinic supplies delivered.
+Nine Knives deals in forged transponders. Old Fen pays for fresh ore from
+a particular belt. Dr. Sable sends you to a specific landing site.
+A successful job pays credits and can reveal coordinates. The four regulars
+speak their replies. Adjust **Crew, patrons and bosses** to change voice
+volume. Captions and facial animation still work with voices turned off.
+
+The house band plays twelve originals in a changing order. Listen for
+the players swapping solos and the table that erupts in laughter. Tap
+the song title to skip ahead. The music continues into the kitchen and
+dining room. Use **Cantina crowd** to turn down the conversation and
+laughter while keeping the band, job sounds and spoken dialogue.
+
+### Station work
+
+Before your first flight the station work board opens automatically.
+As a pilot, select **Cantina** and **All shifts**. Even stations without
+a public bar have a service entrance. The galley and dining room give
+you up to 75 seconds each. The clock waits for input on a resumed shift.
+
+- **Wash dishes**. Pick up a plate from the dirty stack, drag the sponge
+  across individual stains and lift between strokes. Three scratches end
+  the shift. After rinsing, put the plate on the clean rack to get paid.
+  Keyboard players can move with WASD or arrows and use Space to work.
+
+- **Bus tables**. Move with WASD and look around with the mouse. The map
+  at the lower right shows pickups and deliveries. Face the counter or
+  the right table and click or press Space to serve. On a touchscreen,
+  walk with the left stick, drag to turn and tap the action prompt or
+  the round button to interact. Mixed orders need a stop at the bar
+  after the galley. Clear the next numbered table on the map and
+  bring used dishes back. Seven patrons cross the floor. Red dots on the
+  map show their positions and headings. Bump a patron empty-handed and
+  they’ll tell you off. Bump the same one again and they’ll remember you.
+  Spill a tray or break a dish and you’ll have to collect a replacement.
+  Three spills or breakages end the shift.
+- **Clean hallways**. In 90 seconds, clear three marked bays. Move with
+  WASD and steer with the mouse. Keep the brushes over the dirt. Hold the
+  left mouse button or Ctrl to scrub, or tap Space to toggle. Release to
+  cool the motor. On a touchscreen, walk with the stick, drag to steer
+  and tap **Scrub** or **Stop**. Look both ways before crossing the
+  freight lanes.
+- **Work the hangar**. You have 85 seconds to berth three containers.
+  Move the trolley with WASD or arrows, ease off the controls and wait
+  for the swinging hook to settle. Click or press Space to lift. Move to
+  the matching berth, settle again and lower the load. On a touchscreen,
+  use the stick and the lift or lower button.
+
+### Contracts and local law
+
+You can carry one contract at a time across the cantina, **Bulletin board**
+and **Naval office**. Board deadlines count flight, transit and time on shift.
+You can read the offers while docked without using up the clock.
+
+- **Hauling and charters** need the listed tonnes or fitted cabins. A
+  parcel uses just one tonne. A passenger’s enemies can follow you.
+- **Bounties** require a signed warrant for the target or a police scanner
+  for independent hunts. Killing without authorization risks a murder charge.
+- **Covert hits** start in the departure log. Check the named pilot’s
+  departure, wait for the jump and trace the cloud within 120 seconds.
+  Encrypted traces require a cloud analyzer. Follow the destination and
+  launch the interception. A covert contract gives no legal immunity.
+- **Piracy** starts at local traffic. Keep the freighter in sight and
+  fire an EMP Nova within 70 m to force it to drop cargo. The crew
+  survives and you face a piracy charge. Destroying the ship brings a
+  murder charge and leaves an escape pod. Cargo scoops recover intact
+  goods and pods. Under **Exchange → Salvage**, transfer survivors to
+  a clinic, demand ransom or sell them to slavers where available.
+  Ransom and trafficking add to your warrant.
+- **Smuggling** depends on local law. On approach, surrender restricted
+  cargo, pay the inspector, fly the evasion course or break through the
+  cordon. Review local warrants under **Intel** and settle outstanding
+  fines at **Ship services**.
+- **Naval service** with the Astra Union or Vanguard Command offers
+  dispatches, patrols, escorts, reconnaissance and strikes. Promotion can
+  bring trouble in rival territory. Lieutenant opens military staging
+  areas and strike orders. Commander grants access to the corresponding
+  capital, Sol or Achenar. Free Captains, the Hive and neutral systems
+  have their own local conditions.
+
+### Planetary work
+
+Choose **Transfer to orbit** and then **Launch to surface** on a landable
+planet. **Tab** cycles pads. Steer toward the marker and slow with **Q**.
+Press **L** to land when in range and again to get out. Walk with WASD,
+use **Tab** to face the next objective and **L** to work the equipment.
+Complete both tasks, return to the hatch, board with **L** and lift off
+with **E**. Use the surface menu to return to orbit.
+
+Military flights have a separate objective. Fit a survey camera for recon.
+Face the installation within camera range, or pass directly over the
+target for a strike. Press **Space** for the mission action. Fire your
+primary at the defenses, clear the area and return to the issuing system
+before the deadline.
 
 ## Choosing a graphics level
 
@@ -64,7 +249,7 @@ During a ground sortie, a sound and an amber contact mark warn where a local haz
 | Thalassa Reach | A branching lightning leader can hit a ship, tower, or offshore platform. Solid structures can intercept the discharge. |
 | Kharon Dunes | The siege walker plants its feet before striking. Its chassis and limbs take hits; twelve 3-damage Tachyon hits disable it. Disable it before the strike and it slumps without bringing the ram down. |
 
-Selecting a sector locks its lighting for the sortie. Seconds 00–14 of the current
+Launching a rescue locks its lighting for the sortie. Seconds 00–14 of the current
 minute give twilight, 15–29 morning, 30–44 daylight, and 45–59 midnight.
 Vale and Lark comment on arrival. Astra Market sells a forward headlight for 200
 credits. Target text starts **off in missions** and **on in training**.
@@ -80,13 +265,13 @@ Completed sectors carry a checkmark on the current tour’s map.
 In Astra Market, **On Board** shows the current hull's fittings and ammunition.
 Each purchase made with this version also leaves a **Purchased** count on its
 card. Receipts survive ejection; the equipment does not. Older saves still
-show their actual loadout, but cannot reconstruct past receipts. During flight
-or at the market, **+** (including keypad plus) grants 1,000 testing credits.
+show their actual loadout, but cannot reconstruct past receipts. In the developer
+panel, **+** (including keypad plus) grants 1,000 testing credits.
 This marks the run assisted and does not increase earned credits or score.
 Buying a hull parks your previous hull (except the free rescue skiff). Select
 **In Hangar / Switch Free** to change ships without buying one twice. Fittings
 transfer; ammunition is limited by the new bay. Ejection costs the active hull
-and its fittings, not parked ships. Older saves with ejections don't identify
+and its fittings. Parked ships and your drive license survive. Older saves with ejections don't identify
 which hulls survived, so receipts alone don't restore those ships.
 
 The ground fork gives about 20 seconds' warning and previews your route.
@@ -98,14 +283,14 @@ separate by up to 116 m before rejoining.
 
 ### Two Knocks Home (first tour)
 
-The six evacuations can be flown in any order. Meet the local crew on approach:
+Fly the six evacuations as you reach their systems. Meet the local crew on approach.
 
 | Sector | What the crew needs from you |
 |---|---|
 | Ignis | Shoot the marked battery so the apprentice can bring the old mold across. Cover the foundry tug until she clears the plate for launch. |
 | Cryo | Stay beside the power tender's wing light for two seconds to transfer the ward's converter. Listen for the nurse's amended passenger count after the orbital battle. |
 | Vespera | Hold fire through the center lane as the attendant boards three groups. |
-| Xylo | Collect the reed pallet. In the belt, spare the red brood. A hit sends the clinic boat by the outside passage. On either route, hold the ship inside the green formation ring for two continuous seconds to earn 100 credits. |
+| Xylo | Collect the reed pallet. In the belt, spare the red brood. A hit sends the clinic boat by the outside passage. On either route, hold the ship inside the green formation ring for two continuous seconds to earn 100 points. |
 | Thalassa | Listen for three knocks and fly beside the tug to guide its cradle. The maintenance section comes home with the Aegis-4, even if a long cable is needed. |
 | Kharon | Left: cover the pad courier. Right: disable the walker at the wired relay. Hear all three pilots read back their coordinates before they jump. |
 
@@ -173,28 +358,32 @@ Combat ships with a clear nose-on firing line can fire lasers; cover blocks them
 | Thalassa Reach | Light interceptors fire forked salvos from opposite wingtips. |
 | Kharon Dunes | Heavy sentries periodically brake and turn their shields toward you. Flank them. |
 
-Shoot down a target, then fly through the green hoop. Its value appears
-above the rim. Amber pointers mark prizes of 500 credits or more. Ground drops
-move into the flight lane when the target is too low or far to the side.
-Each hoop pays once. A 100-credit drop is common (60%). A 1,000-credit
-drop is rare (1%).
+Orbital combat continues until every enemy ship is destroyed. An active
+contract can expire while you fight. Watch where you aim around transports.
+An escort hit draws a fine and a warrant. Losing the rescue ship can cost
+you the rescue and require a second attempt.
 
-In the belt, look for three extra 100-credit hoops on the right, left and
-right. Return to center after each pass. The panel below your score tracks
-each pass. Collect all three for 600 bonus points. Staying centered skips
-these hoops.
-On your first successful rescue after both bosses, Astra brings a balance
-below 200 credits up to 200 so you can afford a first upgrade.
+Some destroyed targets leave wreckage. Fly through the marked salvage or
+let a fitted tractor draw it in. If your hold is full, use **J** to jettison
+a less valuable load. Sell what you bring back at the exchange. Combat
+streaks and formation challenges count toward the score.
 
-Choose **New Operation** to start a live mission, or **Continue**
+Choose **New Operation** to start at Astra, or **Continue**
 to resume a checkpoint. Starting a new operation asks before
 replacing an existing save.
 
-For a topic-based, player-only guide, see the
-[illustrated Word user manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx).
+The [illustrated Word user manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx)
+describes the published 2.0.1 release. For the Stage Two career, controls
+and chart, start with [Your first flight](#your-first-flight) above.
 See “Read the cockpit” (page 7) for the clocks and “Choose Safe or Hazard”
 (page 12) for both fork previews. Each sector has a rescue page and an
 annotated boss guide (pages 16–27). The printable flight card is on page 40.
+
+## Earlier release notes
+
+The versioned sections below describe the game when each feature shipped.
+See [Your first flight](#your-first-flight) for current navigation, prices,
+cargo, equipment and rescue progression.
 
 ## Release 1.0
 
@@ -872,8 +1061,8 @@ Developer assistance remains marked for the entire operation, including later to
 
 - Ships shed fragments on hits and break into drifting, tumbling hull panels
   when destroyed. The original training damage balance is unchanged.
-- A full Ignis loop: 90-second ground assault, Vulcan Siege Runner boss, 90-second
-  orbital battle, Solar Flare Cruiser boss, and 60-second asteroid escape.
+- The Ignis loop includes a ground assault, Vulcan Siege Runner, an orbital
+  battle, Solar Flare Cruiser and an asteroid escape.
 - Boss fights are untimed and beatable with the starting primary weapon. Follow the
   sector-specific briefing. For example, the Tempest Gunship sinks when both
   ballast pods rupture, and the Obelisk Sovereign can suffer a magazine chain
@@ -895,14 +1084,19 @@ Developer assistance remains marked for the entire operation, including later to
 
 ## Controls
 
-- Move the mouse to aim and steer. In orbital dogfights, moving the pointer well off center turns the ship onto a new heading. Center it to resume automatic pursuit.
+These are the default bindings. Use **Settings** to change keyboard controls.
+
+- Move the mouse to aim and steer. In orbital dogfights, move the pointer off center to turn.
+- Press **E** to increase throttle and **Q** to decrease it. **P** toggles a fitted autopilot.
+- Press **Numpad 0** for chase view. The regular **0** still balances reactor power.
+- Press **J** to inspect the hold or jettison cargo. On the surface, **Tab** selects a waypoint and **L** lands, boards or interacts.
 - Use **WASD** to move the ship independently of the reticle. Hold **F** to hold your line and traverse the guns. The thrusters still work while F is held.
 - Press **B** for a barrel roll toward the pointer. The roll evades incoming fire for 0.92 seconds and shares a six-second capacitor with the Shift dash. On Xylo, wait for **ROLL NOW** just before a parasite bites to shake it off.
 - Leave clearance around ships, canyon walls and solid scenery. A collision pushes your ship away from the point of contact and damages the hull through active shields, even during a roll. A continuous scrape counts as one impact. The training range keeps you flying at one hull point.
 - Press **V** to toggle the thermal governor. It breaks sustained fire into cooling bursts.
-- Press **X** to restore up to 23% of maximum shield in a campaign sortie. The surge adds 34 heat and recharges in 16 seconds. It requires enough thermal headroom.
+- With a deflector fitted, press **X** to restore up to 23% of maximum shield in a campaign sortie. The surge adds 34 heat and recharges in 16 seconds. It requires enough thermal headroom.
 - Press **R** to cycle the tactical radar through 180, 360 and 720 meters. Press **I** during a boss encounter to hear the computer repeat its recon.
-- Hold left mouse to fire. Holding through an automatic flight transition resumes fire at handoff. After clicking a menu, release and press again if the cockpit shows **LOCKED**.
+- Hold the left mouse button or Ctrl to fire. Holding through an automatic flight transition resumes fire at handoff. After clicking a menu, release and press again if the cockpit shows **LOCKED**.
 - Right mouse or Escape: pause and inspect status. Use Resume or Escape to return.
 - Space: fire the selected secondary station if its shared ordnance cost is available.
 - F11: toggle fullscreen.
@@ -950,8 +1144,7 @@ missile is launched rather than maintaining a straight intercept course.
 Mine gold rocks early enough to collect their cores as you approach. Without
 a tractor, steer through the core; with a tractor, remain within 32 meters
 with a clear line of sight. The cyan tether shows when the tractor has a lock.
-Every recovered core or nutrient pod restores up to 15 shield points, whether
-you fly through it or use the tractor.
+Keep room in the hold for each core you recover. Sell surplus ore at the exchange.
 
 Shoot violet rocks from a distance. Each newly ignited core has its own warning
 fuse, so a chain can continue toward your flight path. Blast damage can break a
@@ -974,7 +1167,7 @@ A concussion hit both deals damage and briefly halts the gunship's movement and
 firing. Shield-blocked primary shots do not count as hits or earn rewards.
 
 Ships, ground turrets, collapsing towers, and defeated boss cores advance the
-combat streak. Hoops fund the wallet independently of the score multiplier.
+combat streak. Sell recovered cargo at the exchange to earn credits.
 Training permits practice evasions but does not earn campaign score or credits.
 
 The artwork retains its original transparency and aspect ratio. The HUD uses the
@@ -986,43 +1179,38 @@ rendering remain full-rate.
 
 ## Market, repairs, and recovery
 
-After a successful sortie, docking opens **Hangar / Overview** with the
-station controls at the upper right. Watch the crew repair your ship or
-select **[4] My Ship** for a closer look. Choose **Astra Market** when
-you want to shop. Ejection still takes you to the market for a replacement,
-and completing the tour still opens the final debrief.
+Docking recharges any fitted shields. Hull damage stays on the ship, even
+if you park it. A **Patch** restores up to five points. **Repair** restores
+the full hull. Both cost 5 CR per point, rounded up to a whole point.
+Select **[4] My Ship** in the hangar for a closer look.
 
-All docking repairs are free: intact ships regain full hull and shield strength.
-Shields also recharge at phase boundaries; hull damage carries between combat
-phases until docking.
+Buy a hull at the outfitter. Switching to an owned ship is free. Equipment
+transfers, ammunition is limited to the new bay, and any spare cabins stay
+in storage. Your cargo and current passengers must fit the replacement.
 
-Buying another hull replaces the previous hull and transfers fitted upgrades.
-This includes the tractor beam; ejection loses it with the ship.
-Ammunition is limited to the new hull's bay capacity. The Rook Scout costs 300
-credits. The Vector Hawk costs 900 and trades some hull/shield strength for faster
-response, a smaller hitbox, and an eight-round bay.
-The Aegis Titan costs 2,400 credits (240 hull / 160 shield / 12 ordnance);
-the Nova Bastion costs 3,600 (200 hull / 220 shield / 16 ordnance).
-Their steering responses are 70% and 80% of the Rook's, with larger hitboxes.
+Ejection loses the active ship, fitted equipment, ammunition and cargo.
+The drive license, parked ships, remaining credits and previous rescues
+survive. After a failed approach you recover at the departure port.
+If you cannot afford a replacement, claim a Rescue Skiff. A kitchen shift
+can pay for fuel even with an empty wallet.
 
-Ejection loses the ship, fitted upgrades, and ammunition, but keeps credits
-earned before ejection. A failed sortie receives no completion/survival bonus.
-If no replacement is affordable, claim the free Rescue Skiff; no debt is added.
-After obtaining a ship, choose an eligible sector for station launch, hyperspace,
-descent and ground assault. Cleared-sector progress survives ejection. Complete
-all currently available sectors to unlock normal-reward replays. Pilots who
-already unlocked replays in earlier builds keep that access. Completing all six
-opens the final debrief; choose Continue to start the next tour, or Retire to
-record the result and return to the title without losing the saved campaign.
+Complete all six rescues to unlock replays and the final debrief. Choose
+**Continue** for the next tour or **Retire** to record a result and return
+to the title without losing the saved campaign.
 
 ## Checkpoints and developer tools
 
 Campaign saves are stored in `%APPDATA%\Cosmos Conflict\campaign.json`.
 This legacy folder name is deliberately retained after the Cosmic Conflict
 rename so existing saves and preferences continue to work.
-Autosaves occur at phase boundaries, on recovery/docking, and after market
-changes. Exiting during combat restarts that phase at its saved boundary:
-unfinished phase earnings, damage, and ammo usage roll back together.
+Autosaves cover jumps, purchases, contracts, cargo changes, recovery,
+docking and rescue phases. Space encounters keep periodic checkpoints
+of defeated ships or broken rocks, cargo and ship condition. Surface
+checkpoints include landing state, fieldwork and any naval orders.
+A restarted rescue phase retains recorded escort damage and penalties.
+Station shifts keep unfinished orders, stains, traffic, crane motion,
+cargo on the hook and elapsed time. Continue a saved shift and clock
+out to bank the pay and any new reputation.
 Training never changes campaign progress.
 Power selection and cooling upgrades are included in phase-boundary saves.
 An unfinished launch resumes from the station. Reaching the canyon writes the
@@ -1042,7 +1230,8 @@ contents as `campaign.json.v1-<timestamp>-<counter>.bak` or
 `campaign.json.v8-<timestamp>-<counter>.bak` or
 `campaign.json.v9-<timestamp>-<counter>.bak` or
 `campaign.json.v10-<timestamp>-<counter>.bak` or
-`campaign.json.v11-<timestamp>-<counter>.bak`, matching the old schema.
+`campaign.json.v11-<timestamp>-<counter>.bak` through
+`campaign.json.v14-<timestamp>-<counter>.bak`, matching the old schema.
 Reloading a phase restores its score, streak, credits, and encounters together;
 it does not duplicate rewards.
 The docking approach has its own checkpoint. Resuming it repeats alignment and
@@ -1125,7 +1314,7 @@ and public/commercial rights, title and signing decisions remain open.
 ### Editing game sound effects
 
 Add a cue ID, an English description of the sound, and its duration in seconds
-to `current_dev/data/sfx_core.json` or `sfx_gameplay.json`. Call
+to `current_dev/data/sfx_core.json`, `sfx_gameplay.json` or `sfx_cantina.json`. Call
 `sound.play_cue("your_id")` at the event that should produce the sound. The
 renderer writes 48 kHz mono Ogg Vorbis clips under `current_dev/audio/generated_sfx/`.
 Godot plays these files offline.
@@ -1314,6 +1503,22 @@ $env:COSMIC_TTS_PYTHON = (Resolve-Path .tools\chatterbox\Scripts\python.exe).Pat
 .\tools\build.ps1
 ```
 
+The cantina has its own script in `current_dev/assets/voice/cantina.json`.
+Each event lists speakers in the order used by `cantina_jobs.gd` or
+`cantina_floor_audio.gd`. With FFmpeg and the same Turbo environment, record
+one or more lines by event and zero-based speaker index. Omit `--only` to
+rebuild the whole cast.
+
+```powershell
+& $env:COSMIC_TTS_PYTHON tools/build_cantina_voice.py render --only stew_1 clean_3
+python tools/build_cantina_voice.py verify
+```
+
+Commit the updated Ogg files under `current_dev/audio/cantina` and the
+`generated-cantina.json` index together. The index ties each caption to
+its audio and stores mouth and helmet movement at 25 samples per second.
+Verification uses only the Python standard library.
+
 The generator replaces only the named generated clips and validates their audio
 format. The build checks each recording's text fingerprint, independently of
 frequency settings. Editing the source file does not change a separate installed
@@ -1373,10 +1578,19 @@ catalog renders again after changing the playable ships. See the
 
 #### Android
 
+Android plays the bundled voice catalogue directly. The desktop voice
+editor and its editable copy of the catalogue stay on desktop.
+
 The left thumbstick aims and steers. Touch the canopy with a second finger to aim
 independently while steering. Hold **FIRE** for the primary guns, or tap **ORD**,
-**FLARE**, **ROLL**, **DASH**, or **PAUSE**. The controls appear during flight on
-Android. Menus accept ordinary taps.
+**FLARE**, **ROLL**, **DASH**, or **PAUSE**. Hold **LINE** to keep flying
+straight as you aim. **SLOW** and **FAST** adjust the throttle. **AUTO**
+engages a fitted autopilot and **VIEW** switches the camera.
+
+Tap **SYS** to route reactor power, use a shield surge, toggle automatic
+bursts, change the radar range or replay boss intel. Gold marks an active
+setting. Dim controls are unavailable. Open **Pause → Cargo / Jettison**
+to make room in the hold. Docked menus accept ordinary taps.
 
 On Windows, set `JAVA_HOME` to a JDK 17 or newer and `ANDROID_HOME` to an Android
 SDK with Platform-Tools and Build-Tools 35.0.0 or newer. To make a test install:

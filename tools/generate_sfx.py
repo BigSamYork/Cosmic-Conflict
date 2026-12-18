@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MODEL = "OpenMOSS-Team/MOSS-SoundEffect-v2.0"
 REVISION = "e35df4d82fbe87fcd5d14e5d100e349c0c3c076d"
 STEPS = 32
-LOOPS = {"engine_surface", "engine_space"}
+LOOPS = {"engine_surface", "engine_space", "cantina_room", "cantina_tap", "cantina_sponge"}
 RATE = 48000
 MIN_SOURCE_PEAK = 0.001
 # Ogg uses the same polynomial as crc32 with the opposite bit order.

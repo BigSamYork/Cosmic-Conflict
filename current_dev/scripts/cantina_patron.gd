@@ -1,0 +1,224 @@
+extends Node3D
+## A seated patron, in metres, facing local -Z. Their eyes, speech, posture
+## and hands respond independently to proximity, conversation and service.
+const MODELS := [preload("res://assets/frontier/mara.scn"), preload("res://assets/frontier/knives.scn"),
+	preload("res://assets/frontier/fen.scn"), preload("res://assets/frontier/sable.scn")]
+const Marks := preload("res://scripts/cantina_landmarks.gd")
+const CENTRES := Marks.CENTRES
+const PX := Marks.PX
+const FACES := Marks.FACES
+
+var rig: Skeleton3D
+var costume := ShaderMaterial.new()
+var role := 0
+var attention := 0.
+var looking := 0.
+var action := ""
+var clock := 0.
+var event_time := 60.
+var speech_seconds := 0.
+var target := 0.
+var gaze := 0.
+var pointed_at := false
+var _prop_focus := 0.
+var _guest := Vector2.ZERO
+var _turn := Vector2.ZERO
+var rest := {}
+var joints := {}
+var reduce := false
+var _blend := 1.
+var _voice := 0.
+var _cadence := PackedFloat32Array()
+var _mouth := 0.
+
+func setup(index: int) -> void:
+	role = index
+	name = "Patron_%d" % index
+	rig = MODELS[role].instantiate()
+	add_child(rig)
+	for i in rig.get_bone_count():
+		var joint := rig.get_bone_name(i)
+		rest[joint] = rig.get_bone_rest(i).origin
+		joints[joint] = i
+	costume.shader = preload("res://shaders/patron.gdshader")
+	costume.set_shader_parameter("costume", preload("res://assets/frontier/cantina.png"))
+	costume.set_shader_parameter("uniforms", preload("res://assets/frontier/uniforms.png"))
+	costume.set_shader_parameter("profiles", preload("res://assets/frontier/profiles.png"))
+	costume.set_shader_parameter("faces", preload("res://assets/frontier/cantina_dialogue.png"))
+	costume.set_shader_parameter("eye_a", FACES[index][0])
+	costume.set_shader_parameter("eye_b", FACES[index][1])
+	costume.set_shader_parameter("mouth", FACES[index][2])
+	rig.get_node("Costume").material_override = costume
+	_pose()
+
+func engage(strength: float) -> void:
+	target = clampf(strength, 0., 1.)
+
+func face_toward(direction: float) -> void:
+	looking = clampf(direction, -1., 1.)
+
+# A guest can approach the table from either side of the aisle. Split
+# the turn between the neck and skull and keep the shoulders at the table.
+func follow_guest(offset: Vector3) -> void:
+	var bearing := rad_to_deg(atan2(-offset.x, -offset.z))
+	var elevation := rad_to_deg(atan2(offset.y, Vector2(offset.x, offset.z).length()))
+	var near := (1. - smoothstep(2.45, 4.55, offset.length())) * (1. - smoothstep(96., 135., absf(bearing)))
+	_guest = Vector2(clampf(bearing * .74, -42., 42.), clampf(elevation * .63, -6., 13.)) * near
+	face_toward(bearing * near / 55.)
+
+func react(gesture: String, duration := 1.95, line := "", articulation := PackedByteArray()) -> void:
+	event_time = 0.
+	speech_seconds = duration
+	action = gesture
+	_cadence.clear()
+	# Recorded speech drives the jaw even with voice playback muted. Keep
+	# the letter-based fallback for text-only reactions and previews.
+	if not articulation.is_empty():
+		for fraction in articulation:
+			_cadence.append(fraction / 255.0)
+		return
+	for letter in line.to_lower():
+		if letter in ".!?":
+			_cadence.append_array(PackedFloat32Array([.0, .0, .0, .0]))
+		elif letter in ",–—":
+			_cadence.append_array(PackedFloat32Array([.0, .0]))
+		elif letter in "bmp ":
+			_cadence.append(.0)
+		elif letter in "aou":
+			_cadence.append(1.)
+		elif letter in "eiy":
+			_cadence.append(.71)
+		elif letter != "'":
+			_cadence.append(.23)
+
+func listen() -> void:
+	# A new speaker can take over in the middle of a gesture.
+	speech_seconds = minf(speech_seconds, event_time + .12)
+	_cadence.clear()
+
+func _articulation() -> float:
+	if _cadence.is_empty():
+		return clampf(.75 * sin(23. * event_time) + .24 * cos(33. * event_time) + .21 * sin(8. * event_time), 0., 1.)
+	var frame := event_time * _cadence.size() / maxf(.01, speech_seconds)
+	var i := floori(frame)
+	if i >= _cadence.size():
+		return .0
+	var next := _cadence[i + 1] if i + 1 < _cadence.size() else .0
+	return lerpf(_cadence[i], next, smoothstep(.2, 1., frame - i))
+
+func _process(delta: float) -> void:
+	if rig == null or not is_visible_in_tree():
+		return
+	clock += delta
+	event_time += delta
+	var follow := clampf(1. - exp(-delta * 7.), 0., 1.)
+	attention = lerpf(attention, target, follow)
+	gaze = lerpf(gaze, looking, follow)
+	_turn = _turn.lerp(_guest, 1. - exp(-delta * 4.4))
+	_blend = 1. - exp(-delta * 23.)
+	_pose()
+
+func _rotate(bone: String, pitch: float, yaw: float, tilt: float) -> void:
+	var id: int = joints[bone]
+	var target_rotation := Quaternion.from_euler(Vector3(pitch, yaw, tilt) * (PI / 180.))
+	rig.set_bone_pose_rotation(id, rig.get_bone_pose_rotation(id).slerp(target_rotation, _blend))
+
+func _shift(bone: String, right: float, up: float, front: float) -> void:
+	var id: int = joints[bone]
+	var position_delta := Vector3(-right, up, -front) / PX
+	rig.set_bone_pose_position(id, rig.get_bone_pose_position(id).lerp(rest[bone] + position_delta, _blend))
+
+func _pose() -> void:
+	var t := clock + role * 2.344
+	var breath := sin(t * (1.37 + role * .122))
+	var idle := sin(t * .84 + .23 * sin(t * 2.3))
+	var strength := .25 if reduce else 1.
+	var beat := smoothstep(0., .37, event_time) * (1. - smoothstep(.88, 1.64, event_time))
+	var answer := smoothstep(.17, .62, event_time) * (1. - smoothstep(1.85, 2.66, event_time))
+	var speaking := smoothstep(.0, .23, event_time) * (1. - smoothstep(speech_seconds - .2, speech_seconds, event_time))
+	_voice = lerpf(_voice, speaking, _blend)
+	_mouth = lerpf(_mouth, _voice * _articulation(), 1. - pow(1. - _blend, 2.))
+	var phoneme := _mouth
+	var down := action in ["late", "reject"]
+	var emphasis := action in ["accept", "serve"]
+	var show_item := answer if action == "inspect" else 0.
+	_prop_focus = lerpf(_prop_focus, maxf(show_item, .45 if pointed_at else 0.), _blend * .52)
+	var nod := sin(event_time * 8.) * beat * (4.7 if emphasis else 2.3)
+	var no := sin(event_time * 9.) * beat * 7. if down else 0.
+	# Stagger the first blink and vary the interval with each idle cycle.
+	var blink := fmod(t + 1.23 + .31 * sin(t * .77), 4.29 - role * .41)
+	var eyes := smoothstep(.0, .06, blink) * (1. - smoothstep(.1, .19, blink))
+	var lean := (attention * 14. + beat * (14. if not down else -16.)) * strength
+	_shift("Spine", idle * strength * 1.9, (.8 + breath * 1.6) * strength, 0.)
+	_shift("Chest", 0., breath * 1.6 * strength, lean)
+	_rotate("Neck", (breath * .56 - nod * .42 + _turn.y * .35) * strength,
+		(gaze * 2.2 + _turn.x * .28) * strength, 0.)
+	var glance := sin(.67 * t) * 2.3 * (1. - attention)
+	var look_down := _prop_focus * (9. if role < 2 else 6.)
+	var look_right := _prop_focus * (5. if role >= 2 else 1.5)
+	_rotate("Head", (nod - (1. - attention) * (1. if role < 2 else 5.2) + _turn.y * .65 - look_down) * strength,
+		(gaze * 7. + glance + no + _turn.x * .72 + look_right) * strength, (idle * .93 + beat * (3.3 if down else -1.4)) * strength)
+	_rotate("Jaw", -phoneme * 4.2, 0., 0.)
+	if role != 1:
+		var frown := -1. if down else 1.
+		var lift := beat * frown * (5. if action == "explain" else 3.)
+		var smile := answer * (3.2 if emphasis else -2.8 if down else .8)
+		var narrow := .9 * answer if down else .0
+		_shift("Lid.R", 0., -(6. * eyes + narrow), .3 * eyes)
+		_shift("Lid.L", 0., -(5.8 * eyes + narrow), .3 * eyes)
+		_shift("Brow.R", .0, lift + 1.2 * _voice, .32 * lift)
+		_shift("Brow.L", .0, lift * .6 - eyes + .4 * _voice, .22 * lift)
+		_shift("Cheek.R", -.57 * smile, smile - phoneme, .25 * smile)
+		_shift("Cheek.L", .46 * smile, .75 * smile - phoneme, .18 * smile)
+	costume.set_shader_parameter("blink", eyes)
+	costume.set_shader_parameter("gaze", gaze)
+	costume.set_shader_parameter("prop_focus", _prop_focus)
+	costume.set_shader_parameter("speech", phoneme)
+	costume.set_shader_parameter("phase", t)
+	costume.set_shader_parameter("attention", maxf(attention, speaking))
+	var pulse := .0
+	match role:
+		0:
+			# Wrist counter-rotates to keep the mug mostly upright.
+			var toast := (1. if emphasis else .58 if not down else .16) * answer * strength
+			_rotate("Arm.R", 4. * toast, 0., toast * 2.)
+			_rotate("Elbow.R", 8. * toast, toast * 3., -11. * toast)
+			_rotate("Hand.R", -6. * toast, -2. * toast + show_item * 7. * strength, toast * 3.)
+			_rotate("Tankard", 0., 0., toast * 3.)
+			_shift("Hand.R", 0., toast * 7., show_item * 35. * strength)
+		1:
+			var tap := maxf(0., sin((event_time - .26) * 12.)) * beat
+			var drum := maxf(0., sin(t * 10.)) * smoothstep(.77, 1., idle) * (1. - beat)
+			_rotate("Knuckles", (tap * 8. + drum * 4.) * strength, 0., -tap * 4.)
+			_shift("Hand.R", 0., (tap * 4. + drum * 3.) * strength, 0.)
+			# The fingers lift in sequence from the anchored case, then
+			# curl back under their rings. Inspecting it draws a second roll.
+			for digit in 4:
+				var phase := (event_time - .07 * digit) * 10.
+				var roll := maxf(0., sin(phase)) * maxf(beat, show_item)
+				var flex := (roll * 23. + drum * (3. + digit * 2.)) * strength
+				_rotate("Finger%d" % digit, flex, 0., -flex * .19)
+				_rotate("Tip%d" % digit, -flex * .58, 0., 0.)
+			_rotate("Elbow.L", beat * -1.7, -answer * 1.4, -answer * 4.)
+			_rotate("Hand.L", beat * 3.1, 0., answer * 8.)
+			pulse = .4 + .6 * sin(t * 2.) + phoneme
+		2:
+			var strike := pow(maxf(0., cos((event_time - .96) * 6.)), 6.) * show_item
+			var tap := maxf(0., sin((t + .1) * 3.)) * (1. - answer)
+			var raise := (answer * (.42 if down else 1.1) + tap * .65 - strike * 1.07) * strength
+			_rotate("Elbow.R", raise * 3., 0., -raise * 5.)
+			_rotate("Hand.R", 0., 0., -raise * 6.)
+			_rotate("Probe", 0., raise * 5., -raise * 8.)
+			_rotate("Elbow.L", 0., 0., 8. * answer * strength)
+			_rotate("Geode", 0., answer * 14., -answer * 6.)
+			pulse = strength * (.14 + .55 * answer + strike + .7 * pow(maxf(0., -cos((t + .1) * 3.)), 14.))
+		3:
+			var raise := (answer * (1. if emphasis else -.28 if down else .74) + .09 * (1. + idle)) * strength
+			_rotate("Elbow.R", 3. * raise, 0., -4. * raise)
+			_rotate("Elbow.L", 5. * raise, 0., 1. * raise)
+			_shift("Hand.L", 0., 10. * raise, 1. * raise)
+			_rotate("Slate", raise * 6., -raise * 2., 2. * raise)
+			var swipe := show_item * sin((event_time - .35) * 5.)
+			_rotate("Thumb", swipe * 11. * strength, 0., (sin(t*6.) * 5. - answer * 10. + swipe * 15.) * strength)
+			pulse = .08 + .41 * raise
+	costume.set_shader_parameter("accent", pulse)

@@ -1,0 +1,294 @@
+{
+  "high_tables": {
+    "seed": 496113,
+    "seconds": 29,
+    "prompt": "Lively interior pub crowd walla. Lots of people talking at once around small tables in a packed noisy pub, natural dense animated overlapping male and female conversations, indistinct and unintelligible. Occasional chuckle and clinking glass. Steady real location sound, no music.",
+    "kind": "room",
+    "trim": [
+      0.19,
+      28.66
+    ],
+    "pan": -0.39,
+    "sha256": "a793eb1ca03db3cb271b5b90a6f95606d0116f73c808c459e777328d3a90e40f"
+  },
+  "back_bar": {
+    "seed": 10352,
+    "seconds": 28,
+    "prompt": "Crowd babble in a popular tavern on a busy night. Continuous thick murmur of many adult voices talking over each other, lots of low male voices with animated rises and falls. Recorded from the middle of the room. Nobody intelligible. No music.",
+    "kind": "room",
+    "trim": [
+      0.1,
+      27.7
+    ],
+    "pan": 0.32,
+    "sha256": "7cc9c3a5d9df5ce80b87147a3ccdf5142121201b6fc835a42acca9ecec608e44"
+  },
+  "kitchen_door": {
+    "seed": 74794330,
+    "seconds": 30,
+    "prompt": "Busy restaurant atmosphere. A room full of adults talking over one another, natural overlapping indistinct speech babble and conversational buzz, with occasional plates and metal cutlery clinking. Medium lively room ambience, distant and continuous, no music.",
+    "kind": "room",
+    "trim": [
+      1.7,
+      29.7
+    ],
+    "pan": -0.15,
+    "sha256": "96e2c3f075244ca697eca39d527f7a89d7c2432bafda7449811cc1e219ae5843"
+  },
+  "card_game": {
+    "seed": 842339,
+    "seconds": 27,
+    "prompt": "Walla, hubbub of busy bar indoors. Dense overlapping unintelligible conversations of excited adults sitting together, rich and lively with a little laughter and loud bursts of chatter. Recorded amid a packed room of real people. No music.",
+    "kind": "room",
+    "trim": [
+      0.24,
+      26.6
+    ],
+    "pan": 0.41,
+    "sha256": "90c3dffba5a581b5b3bc15a64253f64e9eb93881ed659247262f8aee89c6c177"
+  },
+  "diners": {
+    "seed": 424306,
+    "seconds": 28,
+    "prompt": "Room tone of a bustling cafe filled with adults. Broad animated conversational hubbub of simultaneous voices, indistinct natural chatter in the middle distance. Cutlery and glasses in the background. No music.",
+    "kind": "room",
+    "trim": [
+      0.33,
+      25.5
+    ],
+    "pan": -0.46,
+    "sha256": "b92d512463b8b8115a0d34802e1ddd868c8c7508c2bbea6bdef7f7598105b849"
+  },
+  "low_ceiling": {
+    "seed": 890112,
+    "seconds": 29,
+    "prompt": "A packed pub on Friday evening, many overlapping adult male and female voices talking loudly around the crowded bar, dense continuous unintelligible conversation and chatter, sounds of glasses and light laughter. Realistic interior location ambience without music.",
+    "kind": "room",
+    "trim": [
+      0.38,
+      28.5
+    ],
+    "pan": 0.1,
+    "sha256": "3efd87211bcdb757561dfafc80859726ca3c575cd2590d41676935de8926e75d"
+  },
+  "lounge": {
+    "seed": 454018,
+    "seconds": 28,
+    "prompt": "Busy roadhouse bar pub. Indistinct female and male crowd murmur from nearby tables. Overlapping unintelligible buzz of a mixed adult crowd, lively conversational babble and cutlery, recorded on location indoors, no music.",
+    "kind": "room",
+    "trim": [
+      0.28,
+      27.4
+    ],
+    "pan": 0.18,
+    "sha256": "1a3125be43850d18730d6db7a9bb2a6b6cf8fc80cfb34ce5bb783160af6b9ec5"
+  },
+  "balcony": {
+    "seed": 324529,
+    "seconds": 29,
+    "prompt": "Interior. Cocktail reception. Excited party crowd babbling, crowd walla of many adult women and men engaged in lively overlapping conversations. Realistic background ambience, indistinct and continuous. No music.",
+    "kind": "room",
+    "trim": [
+      0.27,
+      28.67
+    ],
+    "pan": -0.28,
+    "sha256": "5a15f4fcc26abd0d8454908b4d35e2491eab471c23cffb2bff018a1aa9823615"
+  },
+  "floor": {
+    "seed": 1299117,
+    "seconds": 30,
+    "prompt": "Realistic stereo field recording inside a popular beer hall. Continuous busy pub crowd, many voices, mostly male, crowd talking, laughing and chattering excitedly. Glasses clinking. No clear individual speakers. No music.",
+    "kind": "room",
+    "trim": [
+      0.12,
+      29.92
+    ],
+    "pan": 0.25,
+    "sha256": "4238df5dea265ec6bed7da7d048147e4d3e562aebe472807ab61146c6314f310"
+  },
+  "guffaw": {
+    "seed": 5852169,
+    "seconds": 6,
+    "prompt": "Hearty deep booming belly laugh of one large drunk man. He suddenly bursts into loud raucous genuine laughter in several breathless guffaws, then sighs, out of breath. Natural human laughter sound effect isolated, clean, no words.",
+    "kind": "laugh",
+    "trim": [
+      2.495,
+      5.13
+    ],
+    "pan": 0.6,
+    "sha256": "4b73ee068f3e53aad8554eb534c7831051525c9db7690c1421d82f206a86cb70"
+  },
+  "chortle": {
+    "seed": 10068,
+    "seconds": 5,
+    "prompt": "An obnoxiously loud older man breaks into wheezy chortling laughter. Very human throaty irregular bursts of a hearty laugh with a breathy rasp on the inhale. Laugh only, no words. Isolated.",
+    "kind": "laugh",
+    "trim": [
+      0.09,
+      1.38
+    ],
+    "pan": -0.4,
+    "sha256": "48166949abe1e7eb7f723c343bc8a6e1ad4ab036d1e215095c6bca15670224be"
+  },
+  "booth": {
+    "seed": 956313,
+    "seconds": 7,
+    "prompt": "A small group of rowdy adult friends suddenly erupt in loud spontaneous laughter together. A man's loud guffaw over two women cackling. Staggered chuckles trail off at the end. Realistic group laughter, no applause, no words or music.",
+    "kind": "laugh",
+    "trim": [
+      0,
+      3.56
+    ],
+    "pan": -0.23,
+    "sha256": "1164bbea2fc401580897e4185b99b74cb44742deeebfe50e12193ae3d6707edf"
+  },
+  "regulars": {
+    "seed": 78394,
+    "seconds": 6,
+    "prompt": "Rowdy male group laughter, several grown men burst out laughing together at the pub, loud sudden overlapping guffaws and some wheezing, fade to chuckling. No other sounds.",
+    "kind": "laugh",
+    "trim": [
+      0.06,
+      5.97
+    ],
+    "pan": 0.15,
+    "sha256": "bf2a6fa188445ee27ae705838fe0e000133ec86314f504affd000c3d4f88c586"
+  },
+  "howler": {
+    "seed": 3722150,
+    "seconds": 5,
+    "prompt": "An older woman suddenly cracks up laughing with a loud raspy staccato cackle, inhaling sharply between short bursts of laughter, raucous, contagious. Overheard indoors from a little distance. Natural recording.",
+    "kind": "laugh",
+    "trim": [
+      0.15,
+      2.025
+    ],
+    "pan": -0.49,
+    "sha256": "60fbfb94d499b57b57b72a3dc26da24e5db05210f1c42661cfe58abb3caff935"
+  },
+  "supper": {
+    "seed": 310520,
+    "seconds": 6,
+    "prompt": "Several seated adults at dinner break into laughter together. Rowdy natural laughter in short overlapping bursts from a mixed group of 4 people around a small table, then dies away. No applause or words.",
+    "kind": "laugh",
+    "trim": [
+      0.25,
+      5.98
+    ],
+    "pan": 0.43,
+    "sha256": "526bce32131d1c93d98941d00504711a635e3833dd1e2812c46ce4d95ba91325"
+  },
+  "chuckle": {
+    "source": "guffaw",
+    "kind": "laugh",
+    "trim": [
+      0.05,
+      2.34
+    ],
+    "pan": 0.34,
+    "sha256": "89133383be82df2335bca79abba8c7b7ddae2decbb8d8861482e7e4185d060e3"
+  },
+  "cackle": {
+    "source": "howler",
+    "kind": "laugh",
+    "trim": [
+      2.06,
+      4.98
+    ],
+    "pan": -0.54,
+    "sha256": "cb0858d83a151822fcf83fa1cc47c77d268a0d672d77d52656fa672175252b53"
+  },
+  "rack": {
+    "seed": 911738,
+    "seconds": 7,
+    "prompt": "Several clean glasses and beer bottles clinking together as a bartender puts them on a shelf in quick succession. Resonant little glass ringing sounds, natural isolated foley with a quiet background.",
+    "kind": "detail",
+    "trim": [
+      3.33,
+      6.13
+    ],
+    "pan": 0.6,
+    "sha256": "32542f2b6b41ba25effbadda312b29536e66568e400a3768cfa3d81e6ddb9e8f"
+  },
+  "toast": {
+    "source": "rack",
+    "kind": "detail",
+    "trim": [
+      0,
+      1.04
+    ],
+    "pan": -0.29,
+    "sha256": "0857f45639245c77eaf2c3256e130c8ee41a4a40b8cf79e9938e18ce2ed2247d"
+  },
+  "pints": {
+    "seed": 346967,
+    "seconds": 5,
+    "prompt": "Three heavy beer glasses set down hard one after another on a solid oak bar counter making a series of dull thumps and little glass chinks. Close realistic isolated foley.",
+    "kind": "detail",
+    "trim": [
+      0.03,
+      0.87
+    ],
+    "pan": -0.52,
+    "sha256": "4c4bbdd72513168d642d5fa3c2f65d18ecdf4e1225d764c9f75c8a59db2ff12a"
+  },
+  "pool_break": {
+    "seed": 427650,
+    "seconds": 5,
+    "prompt": "A hard billiard shot breaks a rack of pool balls. Sharp cue strike followed by many quick clacks of billiard balls bouncing off each other and soft rolling tails on the baize. Isolated sport sound effect.",
+    "kind": "detail",
+    "trim": [
+      3.11,
+      4.72
+    ],
+    "pan": 0.69,
+    "sha256": "5e078a716014e08b470f89302d7df9b50a3a179b957fbb8d6bbe2a9e78a3c9d5"
+  },
+  "counter": {
+    "seed": 230536,
+    "seconds": 7,
+    "prompt": "Bartender vigorously shaking a cocktail shaker full of ice cubes, then putting down the metal shaker on a bar counter. Natural pub foley, clean isolated sound.",
+    "kind": "detail",
+    "trim": [
+      0,
+      2.25
+    ],
+    "pan": -0.37,
+    "sha256": "64f8fce20ae83fc40ae27256fbb90bb473449c5a81bd3354ef2e4ec48abf6a36"
+  },
+  "stool": {
+    "seed": 406110,
+    "seconds": 4,
+    "prompt": "Grating wood scrape of chair legs sliding on a wooden cafe floor. A wooden chair scrapes across a plank floor with a little creak as a person gets up. Isolated foley effect.",
+    "kind": "detail",
+    "trim": [
+      1.92,
+      3.9
+    ],
+    "pan": 0.46,
+    "sha256": "18b40260e0ec618b887568f944bc238346ca4eaa8af8fa4ed4a1a320ae0e2b65"
+  },
+  "rattle": {
+    "seed": 298102,
+    "seconds": 5,
+    "prompt": "A full cutlery drawer being pulled out, knives and forks rattling and jangling as the drawer slides shut. Natural clean restaurant kitchen foley.",
+    "kind": "detail",
+    "trim": [
+      2.24,
+      4.92
+    ],
+    "pan": -0.41,
+    "sha256": "06957d4d2db8423e5f80e7b39a9ffd95812a01e4af8b159a019b43253cdd5a78"
+  },
+  "cutlery": {
+    "source": "rattle",
+    "kind": "detail",
+    "trim": [
+      0,
+      1.99
+    ],
+    "pan": 0.13,
+    "sha256": "dc9d1148bd288598d676b36817f8e30f6ef4f3ba37b47c314e28df3cf7b7bb97"
+  }
+}

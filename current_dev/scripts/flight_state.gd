@@ -4,6 +4,9 @@ extends RefCounted
 const DURATION: float = 75.0
 const TRAINING_HEAT_START := DURATION - 20.0
 const SPEED: float = 42.0
+const THROTTLE_MIN := 50
+const THROTTLE_MAX := 150
+const THROTTLE_STEP := 10
 const ASSAULT_DURATION := 90.0
 const GROUND_DISTANCE := SPEED * ASSAULT_DURATION
 const FIRE_INTERVAL: float = 0.125
@@ -23,6 +26,16 @@ const FROST_RESPONSE: float = 0.65
 const SPORE_DURATION: float = 2.0
 const SHIELD_RECOVERY_DELAY: float = 1.5
 const EVADE_EDGE: float = CORRIDOR.x * 0.85
+const OVERHEAT_DURATION := 2.0
+const IMPACT_COOLDOWN := 0.7
+const EMP_COOLDOWN := 1.2
+const SYSTEM_LIMITS := {
+	"heat": 100.0, "overheat_remaining": OVERHEAT_DURATION, "fire_cooldown": FIRE_INTERVAL * 2,
+	"secondary_cooldown": EMP_COOLDOWN, "countermeasure_cooldown": COUNTERMEASURE_COOLDOWN,
+	"impact_cooldown": IMPACT_COOLDOWN, "recharge_delay": SHIELD_RECOVERY_DELAY,
+	"evade_cooldown": EVADE_COOLDOWN, "surge_remaining": SURGE_RECHARGE
+}
+const SYSTEM_SWITCHES := ["autopilot_active", "heat_governor", "governor_cooling"]
 
 var elapsed: float = 0.0
 var distance: float = 0.0
@@ -58,6 +71,12 @@ var last_hit_hull := false
 var training: bool = true
 var duration: float = DURATION
 var speed: float = SPEED
+var cruise_speed := SPEED
+var throttle_percent := 100
+var _repeat_delay := 0.0
+var autopilot_fitted := false
+var autopilot_active := false
+var distance_course := false
 var hull: float = 100.0
 var max_hull: float = 100.0
 var max_shields: float = 100.0
@@ -94,13 +113,61 @@ var frost_slowdown: bool = true
 var radar_static_remaining: float = 0.0
 var spore_events: int = 0
 
+func _set_throttle(percent: int) -> void:
+	throttle_percent = clampi(percent, THROTTLE_MIN, THROTTLE_MAX)
+	speed = cruise_speed * throttle_percent / 100.0
+
+func change_throttle(direction: int) -> void:
+	autopilot_active = false
+	_set_throttle(throttle_percent + signi(direction) * THROTTLE_STEP)
+	_repeat_delay = 0.35
+
+func hold_throttle(delta: float, axis: int) -> void:
+	if axis == 0:
+		_repeat_delay = 0.0
+		return
+	_repeat_delay -= delta
+	while _repeat_delay <= 0.0:
+		autopilot_active = false
+		_set_throttle(throttle_percent + signi(axis) * THROTTLE_STEP)
+		_repeat_delay += 0.14
+
+func toggle_autopilot() -> String:
+	if not autopilot_fitted:
+		return "AUTOPILOT NOT FITTED / VISIT STATION OUTFITTING" if not training else "MANUAL FLIGHT TRAINING"
+	autopilot_active = not autopilot_active
+	if autopilot_active:
+		_set_throttle(100)
+		return "AUTOPILOT ENGAGED / ADJUST THROTTLE TO RELEASE"
+	return "AUTOPILOT OFF / MANUAL CONTROL"
+
+func shield_fraction() -> float:
+	return shields / max_shields if max_shields > 0.0 else 0.0
+
+# Ground and belt courses have fixed end points. Their nominal durations
+# define route length at cruise. Weapon, hazard and heat clocks use real time.
+func remaining_seconds() -> float:
+	if distance_course:
+		return maxf(0.0, duration * cruise_speed - distance) / maxf(0.001, speed)
+	return maxf(0.0, duration - elapsed)
+
+func course_progress() -> float:
+	if distance_course:
+		return distance / maxf(0.001, duration * cruise_speed)
+	return elapsed / maxf(0.001, duration)
+
 func advance(delta: float, firing: bool, active: bool = true) -> int:
 	assert(delta >= 0.0)
 	if not active or complete():
 		return 0
-	var step: float = minf(delta, duration - elapsed)
-	elapsed = minf(duration, elapsed + step)
+	var remaining := remaining_seconds()
+	var step: float = minf(delta, remaining)
+	elapsed += step
 	distance += step * speed
+	if distance_course and remaining - step < 0.000001:
+		distance = duration * cruise_speed
+	elif not distance_course and remaining <= step:
+		elapsed = duration
 	var before := offset
 	if precision_hold and not holding_line:
 		held_offset = offset
@@ -140,7 +207,7 @@ func advance(delta: float, firing: bool, active: bool = true) -> int:
 	recharge_delay = maxf(0.0, recharge_delay - step)
 	secondary_cooldown = maxf(0.0, secondary_cooldown - step)
 	countermeasure_cooldown = maxf(0.0, countermeasure_cooldown - step)
-	if recharge_delay == 0.0:
+	if recharge_delay == 0.0 and max_shields > 0:
 		shields = minf(max_shields, shields + recovery_time * (8.0 if power_mode == "shields" else 5.0))
 	# Split a long tick at the lesson boundary so only the last 20 s build heat.
 	if training and training_heat_active() and elapsed - step < TRAINING_HEAT_START:
@@ -197,7 +264,9 @@ func request_evasion() -> String:
 
 func flight_stick() -> Vector2:
 	# Manual thrusters on one axis leave the other axis under pointer control.
-	var stick := Vector2.ZERO if precision_hold else aim
+	# Autopilot follows the course while the pointer traverses the guns.
+	# Manual thruster input still permits a dodge or a deliberate route fork.
+	var stick := Vector2.ZERO if precision_hold or autopilot_active else aim
 	if strafe.x != 0.0:
 		stick.x = strafe.x
 	if strafe.y != 0.0:
@@ -251,6 +320,8 @@ func roll_bank(reduced_motion: bool) -> float:
 func request_shield_surge() -> String:
 	if training or hull <= 0.0 or complete():
 		return "SHIELD SURGE / CAMPAIGN FLIGHT ONLY"
+	if max_shields <= 0:
+		return "NO DEFLECTOR / PURCHASE SHIELDS AT A STATION"
 	if shields >= max_shields - 0.01:
 		return "DEFLECTOR FULL"
 	if surge_remaining > 0:
@@ -269,7 +340,7 @@ func add_external_heat(amount: float) -> bool:
 		return false
 	heat = minf(100.0, heat + amount)
 	if heat >= 100.0:
-		overheat_remaining = 2.0
+		overheat_remaining = OVERHEAT_DURATION
 		overheat_events += 1
 		return true
 	return false
@@ -300,6 +371,8 @@ func deflect_projectile() -> bool:
 	return true
 
 func inherit_evasion(previous: FlightState) -> void:
+	autopilot_active = autopilot_fitted and previous.autopilot_active
+	_set_throttle(previous.throttle_percent)
 	roll_remaining = previous.roll_remaining
 	roll_side = previous.roll_side
 	roll_count = previous.roll_count
@@ -359,7 +432,7 @@ func _advance_primary(delta: float, firing: bool, live_heat: bool) -> int:
 				var per_shot: float = base_heat * (1.0 - heat_sink_level * 0.18) * (0.72 if power_mode == "weapons" else 1.0)
 				heat = minf(100.0, heat + per_shot)
 				if heat >= 100.0:
-					overheat_remaining = 2.0
+					overheat_remaining = OVERHEAT_DURATION
 					overheat_events += 1
 	shots += emitted * primary_samples()
 	return emitted
@@ -395,7 +468,7 @@ func impact(reason: String = "PROXIMITY IMPACT", damage: float = 18.0, direct_hu
 		shields -= absorbed
 		hull = maxf(0.0, hull - (damage - absorbed))
 	if not direct_hull:
-		impact_cooldown = 2.0 if training else 0.7
+		impact_cooldown = 2.0 if training else IMPACT_COOLDOWN
 		recharge_delay = 2.0 if training else SHIELD_RECOVERY_DELAY
 	damage_flash = 0.35
 	last_hit_hull = hull < previous_hull
@@ -406,22 +479,66 @@ func accuracy() -> float:
 	return 100.0 * float(hits) / float(shots) if shots > 0 else 0.0
 
 func complete() -> bool:
-	return elapsed >= duration
+	return distance >= duration * cruise_speed if distance_course else elapsed >= duration
+
+# Live encounters can resume between shots. Carry the cost of a maneuver or
+# surge with its benefit, without replaying an in-progress roll or dash.
+func system_checkpoint() -> Dictionary:
+	var data := {}
+	for key in SYSTEM_LIMITS:
+		if get(key) > 0.0:
+			data[key] = get(key)
+	for key in SYSTEM_SWITCHES:
+		if get(key):
+			data[key] = true
+	if throttle_percent != 100:
+		data.throttle_percent = throttle_percent
+	return data
+
+static func valid_systems(data: Variant, autopilot: bool) -> bool:
+	if not data is Dictionary:
+		return false
+	for key in data:
+		var value: Variant = data[key]
+		if key in SYSTEM_SWITCHES:
+			if not value is bool:
+				return false
+		elif key in SYSTEM_LIMITS:
+			if not (value is int or value is float) or not is_finite(value) or value < 0 or value > SYSTEM_LIMITS[key]:
+				return false
+		elif key == "throttle_percent":
+			if not (value is int or value is float) or not is_finite(value) or value < THROTTLE_MIN or value > THROTTLE_MAX or fmod(value, THROTTLE_STEP) != 0:
+				return false
+		else:
+			return false
+	return not data.get("autopilot_active", false) or (autopilot and data.get("throttle_percent", 100) == 100)
 
 func configure_campaign(campaign: CampaignState) -> void:
 	training = false
+	distance_course = campaign.phase in ["ground", "asteroids"]
+	cruise_speed = FlightDirector.DOGFIGHT_SPEED if campaign.phase == "orbit" else FlightDirector.ASTEROID_SPEED if campaign.phase == "asteroids" else SPEED
+	_set_throttle(100)
+	autopilot_fitted = campaign.autopilot
+	autopilot_active = false
 	lateral_limit = WIDE_HALF_WIDTH if campaign.phase in ["ground", "ground_boss", "orbit_boss", "asteroids"] else CORRIDOR.x
 	max_hull = campaign.hull_capacity()
 	max_shields = campaign.shield_capacity()
 	hull = campaign.hull
-	shields = campaign.shields
+	shields = minf(campaign.shields, max_shields)
 	primary_level = campaign.primary_level
 	weapon_damage = 3 if primary_level == 2 else 1
 	ammo = campaign.ammo
 	collision_radius = float(CampaignState.SHIPS[campaign.ship]["radius"])
 	heat_sink_level = campaign.heat_sink_level
-	power_mode = campaign.power_mode
+	power_mode = "balanced" if campaign.power_mode == "shields" and max_shields <= 0 else campaign.power_mode
 	cooling_multiplier = 1.25 if campaign.ship == "hawk" else 1.0
+	var systems := campaign.voyage.flight_systems
+	if not systems.is_empty():
+		for key in SYSTEM_LIMITS:
+			set(key, float(systems.get(key, 0.0)))
+		for key in SYSTEM_SWITCHES:
+			set(key, systems.get(key, false))
+		_set_throttle(int(systems.get("throttle_percent", 100)))
 
 static func rail_point(travel: float) -> Vector3:
 	return Vector3(sin(travel * 0.0035) * 16.0, 12.0 + sin(travel * 0.005) * 2.0, -travel)

@@ -143,7 +143,9 @@ static func create_radio_bus(label: String) -> String:
 
 func _load_catalog() -> String:
 	if catalog_path.is_empty():
-		catalog_path = CATALOG if OS.has_feature("editor") else VoiceCatalog.USER_PATH
+		# Android has no desktop voice editor. Read the bundled catalog even
+		# if an interrupted launch left an incomplete writable copy behind.
+		catalog_path = CATALOG if OS.has_feature("editor") or OS.has_feature("android") else VoiceCatalog.USER_PATH
 	if catalog_path == VoiceCatalog.USER_PATH and not FileAccess.file_exists(catalog_path):
 		var write_error: String = VoiceCatalog.write_text(catalog_path, FileAccess.get_file_as_string(CATALOG))
 		if not write_error.is_empty():

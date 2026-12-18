@@ -131,7 +131,7 @@ func verify_route(game: Node3D, fps: int) -> void:
 	check(game.mode == game.Mode.FLIGHT and game.campaign.phase == "ground" and game.flight.elapsed == 0 and game.flight.duration == 90, "The complete launch leaves all ninety ground-combat seconds at %d Hz" % fps)
 	check(saw_warp and paused.has("hyperspace") and paused.has("planet_descent"), "Launch includes visible hyperspace and atmospheric descent")
 	check(absf(phase_times["hyperspace"] - 3.0) <= 1.0 / fps + 0.00001 and warp_peak > 0.99, "Hyperspace lasts three seconds (75 percent shorter) and reaches its full streak effect at %d Hz" % fps)
-	check(countdown_correct and ticks == 22 * fps and not game.hud.autopilot, "Combiner counts down the entire 22-second launch across pauses and leg changes at %d Hz" % fps)
+	check(countdown_correct and ticks == 22 * fps and not game.hud.in_transit, "Combiner counts down the entire 22-second launch across pauses and leg changes at %d Hz" % fps)
 	check(saw_departure_climb, "The ship smoothly pulls up after clearing the station and before hyperspace")
 	check(not early_planet and saw_planet, "The destination planet is absent before/during hyperspace and appears only after emergence")
 	check(not early_terrain and curved_reveal, "Terrain waits until below 280m and first appears wrapped to the planet, not as a distant flat sheet")

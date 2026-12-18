@@ -1,0 +1,188 @@
+{
+  "unknown": [
+    "New here? The cook's short on help. Grab a sponge and start with the dishes.",
+    "No ship, no references. Lucky for you, the sink doesn't ask questions.",
+    "Easy on that glaze. Lift the sponge between stains or you'll scratch the plates.",
+    "Leave the clean ones on the right. I'll put in a word if you keep it up."
+  ],
+  "server": [
+    "You're on the floor tonight. Stew from the kitchen, ale from the bar.",
+    "You can handle a tray now? Good. Keep the hot end away from my coat.",
+    "Those dots on your map are people. People who've been drinking. Give them room.",
+    "Serve the order, then clear the empties. Take them to the hatch between the counters."
+  ],
+  "porter": [
+    "You've got a job on the concourse. Watch for traffic while you clean those floors.",
+    "You got a station badge. Now you can go clean up after people with money.",
+    "Let the motor cool between passes. Burn it out and you'll be here all night.",
+    "Those cargo carts can't stop on a wet floor. Give them the right of way."
+  ],
+  "rigger": [
+    "I've got a berth for you on the hangar crew. Get those loads aboard in one piece.",
+    "A crane operator, eh? Don't ask what's in the crates. Just match the markings.",
+    "Line up the hook and let it settle before you lift. Same again when you set her down.",
+    "Heard about the scout for sale? The deck chief has to sign off on you first."
+  ],
+  "dealer": [
+    "Your papers came through. That old scout is yours if you've got the credits.",
+    "A whole ship for sixty credits. Better check the air seals.",
+    "She's a little light on equipment. Save some money for your first cargo.",
+    "You came in here looking for work. Next time you come in, I'll have to call you Captain."
+  ],
+  "greet": [
+    "Sit. The freezer on my tender blew a seal. Get these doses to the clinic before someone notices the temperature log.",
+    "No names on the boxes. No questions at customs. The last courier took a patrol round through the canopy.",
+    "Don't bring me old stock. I need fresh cores from the belt to prove a claim. Save room in that hold.",
+    "Our survey team went quiet. Fly to their pad and finish the work on foot. I'll pay when you're back in orbit."
+  ],
+  "inspect": [
+    "Feel how cold that is? My vaccine coolers use the same lining. I need two tonnes of space all the way to the clinic.",
+    "Every code in this case belonged to a ship that burned. Don't let customs hear any of them calling home.",
+    "Watch the blue vein when I touch it. That's iridium. Bring me two fresh cores like this one.",
+    "See that last pulse on the screen? It's a suit beacon. Land at the marked pad and check it on foot."
+  ],
+  "details": [
+    "Two tonnes. Leave both coolers sealed. They come off your manifest when you dock at the clinic.",
+    "One tonne. Keep the transponders in the hold, even if a patrol starts asking questions. I pay on delivery.",
+    "Take the belt run. Blast the rocks, then fly through the glowing cores. A tractor makes it a whole lot easier.",
+    "Check the pad code against your orders. Land, get out and do both halves of the job before you fly back."
+  ],
+  "agreed": [
+    "I'll tell the clinic you're coming. Bring those doses home.",
+    "We've never met. You know where to take the case.",
+    "There's my claim. Let's see what you can get out of it.",
+    "Your landing coordinates are in. Bring back the report."
+  ],
+  "declined": [
+    "I'll find another pilot. Try not to waste their time too.",
+    "Walk away. And forget you saw this case.",
+    "Fine. There's always someone hungry enough to work a belt.",
+    "I'd hoped for better. That team can't wait much longer."
+  ],
+  "reminder": [
+    "The clinic has your transponder code. Leave the seals on until they take the coolers off your hands.",
+    "You're still here? Customs will hear about that case before long.",
+    "Two fresh cores from the claim. Let the dock scales tell me how good you are.",
+    "Find the pad in your orders. If you hear a distress call, answer it in person."
+  ],
+  "busy": [
+    "I can read a manifest. Come back when you've finished your run.",
+    "Too many names on your paperwork already. Lose a few.",
+    "Finish the job you’ve got. Rocks aren't going anywhere.",
+    "Someone else is counting on you. See to them first."
+  ],
+  "refused": [
+    "Check your manifest. I need room for those coolers.",
+    "Fix that manifest. Then we'll talk.",
+    "Check your hold first, pilot.",
+    "Take another look at your manifest."
+  ],
+  "late": [
+    "Still waiting, pilot!",
+    "How long does it take?",
+    "Hey! You forget about me?",
+    "I'm due back in surgery."
+  ],
+  "serve": [
+    "There we go. Thanks.",
+    "Took you long enough.",
+    "Just what I needed.",
+    "Much appreciated."
+  ],
+  "clear": [
+    "Mind the flask.",
+    "Leave the case.",
+    "Careful with that crystal.",
+    "Thank you."
+  ],
+  "request": [
+    "I asked for a plate, pilot. Today.",
+    "Still waiting on that clean plate.",
+    "That grease won't scrub itself.",
+    "I'd like my lunch before the next jump."
+  ],
+  "slow": [
+    "Is that food welded on? Get a move on!",
+    "I could've eaten by now.",
+    "Put your back into it!",
+    "We're running out of time."
+  ],
+  "glaze": [
+    "Easy on the glaze. Lift that sponge.",
+    "Lift between stains.",
+    "That's a plate, not a drill bit!",
+    "Less pressure. Lift the sponge."
+  ],
+  "scratch": [
+    "Hey! You scratched it!",
+    "You just ruined the glaze!",
+    "That's another scratch!",
+    "Watch it! That's a scratch."
+  ],
+  "rinse": [
+    "Give it a rinse.",
+    "Rinse it off.",
+    "Under the tap.",
+    "Rinse, then stack."
+  ],
+  "clean": [
+    "That'll do.",
+    "Finally.",
+    "That's more like it.",
+    "Spotless."
+  ],
+  "bump": [
+    "Hey! Watch it!",
+    "Eyes up, pilot!",
+    "Mind the optics!",
+    "Out of my way!",
+    "Hey! That's my shoulder!",
+    "Watch where you're going!",
+    "Keep your distance!"
+  ],
+  "again": [
+    "Back off!",
+    "I said, eyes up!",
+    "Again? Give me space!",
+    "You looking for trouble?",
+    "Hands off!",
+    "Do that again. I dare you.",
+    "That was your last warning."
+  ],
+  "stew": [
+    "Ow! That's burning hot!",
+    "You got stew in my gills!",
+    "You fried my circuits!",
+    "Get this hot mess off me!",
+    "Ow! You burned me!",
+    "Hot stew down my neck!",
+    "You scalded me, you idiot!"
+  ],
+  "ale": [
+    "You soaked my boots!",
+    "Hey! I'm drenched!",
+    "You soaked my servos!",
+    "My hat! You ruined it!",
+    "That's my clean uniform!",
+    "What the hell? I'm drenched!",
+    "Look at my coat! You're paying for that!"
+  ],
+  "both": [
+    "The whole damn tray?! Get me a towel!",
+    "Get it off me! Now! Who's paying for this?",
+    "You'll pay for that damage!",
+    "That's it! Where's the boss?",
+    "You dumped it all on me! Are you insane?!",
+    "Are you out of your mind?! That's boiling!",
+    "You'll pay for this!"
+  ],
+  "broken": [
+    "You nearly cut my foot!",
+    "Shards in my boots!",
+    "Glass in my gears!",
+    "Watch the glass, idiot!",
+    "You could've cut someone!",
+    "Look what you did!",
+    "Clean that up! Now!"
+  ]
+}

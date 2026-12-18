@@ -6,6 +6,8 @@ const AMBER := Color("#f1bd84")
 const BLUE := Color("#8cdee1")
 const LEAD := 0.16
 const STAGE_SCRIPT := preload("res://scripts/opening_stage.gd")
+const HANGAR := "res://main.tscn"
+var preparing_hangar := false
 var book: Dictionary
 var cues: Array
 var index := -1
@@ -73,6 +75,8 @@ func _ready() -> void:
 		$Overlay/Skip.text = "Skip"
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_next_cue()
+	if OS.has_feature("android"):
+		preparing_hangar = ResourceLoader.load_threaded_request(HANGAR, "PackedScene") == OK
 
 func _next_cue() -> void:
 	index += 1
@@ -230,7 +234,25 @@ func _finish() -> void:
 	dialogue.stop()
 	hull.stop()
 	score.stop()
-	get_tree().change_scene_to_file("res://main.tscn")
+	if OS.has_feature("android"):
+		$Overlay/Skip.hide()
+		$Overlay/Feeds.hide()
+		$Overlay/Speaker.hide()
+		$Overlay.write("")
+		$Overlay.move_child($Overlay/Fade, 0)
+		$Overlay/Fade.color.a = 0.6
+		$Overlay/Location.text = "ASTRA STATION"
+		$Overlay/Title.text = "Preparing hangar…"
+		$Overlay/Title.show()
+		await RenderingServer.frame_post_draw
+	if preparing_hangar:
+		while ResourceLoader.load_threaded_get_status(HANGAR) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await get_tree().process_frame
+		var hangar := ResourceLoader.load_threaded_get(HANGAR) as PackedScene
+		if hangar != null:
+			get_tree().change_scene_to_packed(hangar)
+			return
+	get_tree().change_scene_to_file(HANGAR)
 
 func _exit_tree() -> void:
 	ComputerVoice.release_radio_bus(radio_bus)

@@ -171,7 +171,7 @@ func verify_events() -> void:
 	check(recorder.requests.count("recon_thalassa_orbit") == 1, "Orbital entry briefs the Storm Ark instead of the surface walker")
 	game.campaign.phase = "orbit"
 	await game._load_phase()
-	game.flight.elapsed = game.flight.duration - 17.9
+	game.mission_world.wave_limit = 1 # The boss hails the pilot during the final wave.
 	game._physics_process(1.0 / 60)
 	check(recorder.boss_sector == "thalassa" and recorder.boss_orbital, "The Storm Ark opens its radio channel on approach")
 	var intrusion = game.interference

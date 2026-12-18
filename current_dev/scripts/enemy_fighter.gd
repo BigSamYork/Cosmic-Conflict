@@ -21,6 +21,13 @@ var spawn_frame: Transform3D
 var approach_axis := Vector3.BACK
 var spawn_position: Vector3
 var velocity: Vector3
+# Mission wings must be destroyed. Only unnumbered support drones and
+# scripted flybys can leave the battlefield when their flight path ends.
+var encounter_id := -1
+var attack_frame := Basis.IDENTITY
+var pursuing := false
+var merchant := false
+var assault_target: Node3D
 var lifetime: float = 23.0
 var new_design: bool = false
 var winged: bool = false
@@ -48,6 +55,14 @@ const CURVED_SHIELD_SHADER := preload("res://shaders/enemy_shield.gdshader")
 
 func _ready() -> void:
 	super._ready()
+	if merchant:
+		var bounds := _hull_shield_bounds()
+		for child in get_children():
+			if child is CollisionShape3D:
+				child.shape.size = bounds.size
+				child.position = bounds.get_center()
+		reset()
+		return
 	if sector != "ignis" or winged or delta_wing or new_design or (dogfight and heavy):
 		for child in get_children():
 			if child is CollisionShape3D:
@@ -86,12 +101,15 @@ func reset() -> void:
 	armor = ceili((10 if has_directional_shield() else 4 if web_layer else 5 if heavy else 2) * health_scale)
 	if sector_tactic:
 		armor = ceili((18 if heavy else 9 if web_layer else 6) * health_scale)
+	if merchant:
+		armor = ceili(14 * health_scale)
 	laser_cooldown = 1.5
 	initial_armor = armor
 	skipped = false
 	drive_clock = 0
 	cooldown = 1.0 + fmod(phase, 2.0)
 	expired = false
+	pursuing = false
 	age = 0.0
 	motion_age = 0.0
 	stun_remaining = 0.0
@@ -137,27 +155,37 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 	if dogfight:
 		age += delta
 		motion_age += moving_delta
-		if age >= lifetime:
+		if merchant:
+			_flee(moving_delta, pilot)
+			return
+		if encounter_id < 0 and age >= lifetime:
 			expired = true
 			collision_layer = 0
 			hide()
 			return
 		var anchored := sector_tactic and sector == "kharon" and heavy and fposmod(motion_age + phase, 8.0) > 4.5
 		var boosting := sector_tactic and sector == "ignis" and not heavy and fposmod(motion_age + phase, 6.0) > 4.3
-		drive_clock += moving_delta * (0.08 if anchored else 2.8 if boosting else 1.0)
-		global_position = spawn_position + self.velocity * drive_clock + spawn_frame.basis * Vector3(sin(motion_age * 0.9 + phase) * 5, sin(motion_age * 0.7 + phase) * 3, 0)
-		if sector == "thalassa":
-			global_position += spawn_frame.basis.y * sin(motion_age * 0.45 + phase) * 5
-		elif sector == "kharon":
-			global_position += spawn_frame.basis.x * sin(motion_age * 0.65 + phase) * 3
-		var bow := global_position.direction_to(pilot) if anchored else self.velocity.normalized()
+		if encounter_id >= 0 and sector_tactic and motion_age > 5.6:
+			pursuing = true
+		if pursuing:
+			_intercept(moving_delta, pilot, anchored, boosting)
+		else:
+			drive_clock += moving_delta * (0.08 if anchored else 2.8 if boosting else 1.0)
+			global_position = spawn_position + self.velocity * drive_clock + spawn_frame.basis * Vector3(sin(motion_age * 0.9 + phase) * 5, sin(motion_age * 0.7 + phase) * 3, 0)
+			if sector == "thalassa":
+				global_position += spawn_frame.basis.y * sin(motion_age * 0.45 + phase) * 5
+			elif sector == "kharon":
+				global_position += spawn_frame.basis.x * sin(motion_age * 0.65 + phase) * 3
+		var bombing := assault_target != null and assault_target.visible
+		var aim := assault_target.global_position if bombing else pilot
+		var bow := global_position.direction_to(aim) if anchored or bombing else self.velocity.normalized()
 		if not bow.is_zero_approx():
 			global_basis = Basis.looking_at(bow, Vector3.RIGHT if absf(bow.y) > 0.99 else Vector3.UP)
-		if sector_tactic and not web_layer and not heavy:
-			var pass_time := fposmod(motion_age + phase, 11.0)
+		if sector_tactic and not web_layer and not anchored and not bombing:
+			var pass_time := fposmod(motion_age + phase, 8.5)
 			var sight := global_position.direction_to(pilot)
 			if not sight.is_zero_approx():
-				var track := smoothstep(4.0, 6.0, pass_time) * (1.0 - smoothstep(7.5, 9.0, pass_time))
+				var track := smoothstep(2.5, 3.7, pass_time) * (1.0 - smoothstep(5.2, 6.7, pass_time))
 				global_basis = global_basis.slerp(Basis.looking_at(sight, Vector3.RIGHT if absf(sight.y) > 0.99 else Vector3.UP), track)
 		var bank: float = sin(motion_age * 0.8 + phase) * 0.28
 		if has_directional_shield():
@@ -170,18 +198,27 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 		return
 	if sector_tactic and not web_layer:
 		laser_cooldown = maxf(0, laser_cooldown - moving_delta)
-		var gap := pilot - global_position
+		var gap := (assault_target.global_position if assault_target != null else pilot) - global_position
 		if laser_cooldown == 0 and gap.length() < LASER_RANGE and (-global_basis.z).dot(gap.normalized()) > cos(deg_to_rad(3)):
 			laser_requested.emit(self)
-			laser_cooldown = 3.5
+			laser_cooldown = 3.0
 			if cloak != null:
 				cloak.reveal(1.4)
 				guided_lockable = true
+	if assault_target != null:
+		return # Guns committed to the station tender.
 	if (not dogfight and (pilot - global_position).dot(approach_axis) < 35.0) or global_position.distance_to(pilot) > (180.0 if dogfight else 330.0):
 		return
-	if dogfight and not web_layer and velocity.length_squared() > 0.1 and velocity.normalized().dot((global_position - pilot).normalized()) < -0.15:
-		return
-	cooldown -= moving_delta
+	if dogfight and not web_layer:
+		# A launcher reloads during the flanking pass, but waits for a clear
+		# approach before firing. It cannot store a burst of missed shots.
+		cooldown = maxf(0.0, cooldown - moving_delta)
+		if global_position.distance_to(pilot) < 26.0:
+			return # Break away rather than launching point-blank.
+		if velocity.length_squared() > 0.1 and velocity.normalized().dot((global_position - pilot).normalized()) < -0.15:
+			return
+	else:
+		cooldown -= moving_delta
 	if cooldown <= 0.0:
 		if web_layer:
 			web_requested.emit()
@@ -197,7 +234,55 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 			if cloak != null:
 				cloak.reveal(1.4)
 				guided_lockable = true
-			cooldown += (5.0 if heavy else 6.5) if dogfight else (3.2 if heavy else 4.5)
+			cooldown += (4.4 if heavy else 5.6) if dogfight else (3.2 if heavy else 4.5)
+
+func _flee(delta: float, pilot: Vector3) -> void:
+	if delta <= 0:
+		return
+	# An unarmed freighter runs ahead of the pursuer, jinking harder when
+	# hit. At the edge of the engagement it banks back for another pass.
+	var offset := global_position - pilot
+	var heading := -spawn_frame.basis.z
+	var evade := 9.0 if armor == initial_armor else 17.0
+	var desired := heading * (29.0 + 5.0 * sin(motion_age * 0.7))
+	desired += spawn_frame.basis * Vector3(cos(motion_age * 1.1) * evade, sin(motion_age * 1.5) * evade * 0.44, 0)
+	if offset.length() > 155.0 or offset.dot(heading) < 36.0:
+		pursuing = true
+	if pursuing:
+		var lane := attack_frame * Vector3(22 * cos(motion_age), 5, -104)
+		desired = (lane - offset).limit_length(60.0)
+		if offset.distance_to(lane) < 45.0:
+			spawn_frame.basis = attack_frame
+			pursuing = false
+	velocity = velocity.move_toward(desired, delta * 38.0)
+	global_position += velocity * delta
+	var bow := velocity.normalized()
+	if not bow.is_zero_approx():
+		var attitude := Basis.looking_at(bow, Vector3.RIGHT if absf(bow.y) > 0.99 else Vector3.UP)
+		global_basis = global_basis.slerp(attitude.rotated(bow, sin(motion_age * 1.1) * 0.31), minf(1, 4 * delta))
+
+func _intercept(delta: float, pilot: Vector3, anchored: bool, boosting: bool) -> void:
+	# Chase a moving firing lane rather than copying the pilot's transform.
+	# The closing speed can outrun full throttle even after a missed pass.
+	if delta <= 0:
+		return
+	var pass_angle := motion_age * 0.49 + phase
+	var side := -1.0 if encounter_id % 2 else 1.0
+	var flank := side * (11.0 if heavy else 28.0)
+	var run := 75.0 + 24.0 * cos(pass_angle)
+	var lane := Vector3(flank + sin(pass_angle * 1.4) * 19, sin(pass_angle * 1.8) * 9.0, -run)
+	# Pass on the near side of the pilot before cutting across the nose.
+	# Charging directly through the player's blind spot causes unavoidable
+	# contact damage, particularly at full throttle in the starter hull.
+	var local := attack_frame.inverse() * (global_position - pilot)
+	var pass_side := signf(local.x) if absf(local.x) > 1.0 else side
+	lane.x = lerpf(lane.x, pass_side * 30.0, smoothstep(-38.0, -8.0, local.z))
+	var gap := pilot + attack_frame * lane - global_position
+	var approach := (gap * 1.25).limit_length(90.0 if boosting else 74.0)
+	if anchored and global_position.distance_to(pilot) < 150:
+		approach *= 0.08
+	velocity = velocity.move_toward(approach, delta * (44.0 if heavy else 68.0))
+	global_position += velocity * delta
 
 func has_directional_shield() -> bool:
 	return dogfight and (heavy or shielded_escort)
@@ -463,6 +548,8 @@ static func _create_shield() -> Node3D:
 	return _create_curved_shield(default_bounds, VectorArt.graphics_quality, mat)
 
 func create_model() -> Node3D:
+	if merchant:
+		return FleetArt.model("traffic")
 	if FrontierArt.is_frontier(sector):
 		return FrontierArt.fighter(sector, heavy)
 	if sector == "xylo":

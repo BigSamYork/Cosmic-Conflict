@@ -275,7 +275,7 @@ func _test_game_sequences() -> void:
 	game.campaign.phase = "ground"
 	await game._load_phase()
 	game.god_mode = true
-	game.flight.distance = FlightState.SPEED * 90.0
+	game.flight.distance = FlightState.GROUND_DISTANCE - FlightState.SPEED / 60.0
 	game._physics_process(1.0 / 60.0)
 	var approach_battery: GroundTurret
 	for turret: GroundTurret in game.turrets:
@@ -286,7 +286,9 @@ func _test_game_sequences() -> void:
 		approach_battery.cooldown = 0.4
 		var remaining_armor := approach_battery.armor
 		var launches := approach_battery.launches
-		game._finish_phase()
+		# Crossing the end of the route schedules the handoff on its own.
+		await process_frame
+		check(game.campaign.phase == "ground_boss", "Reaching the end of the ground course initiates pursuit")
 		check(game.turrets.has(approach_battery) and game.targets.has(approach_battery) and approach_battery.armor == remaining_armor and approach_battery.cooldown == 0.4, "Boss handoff preserves the same target, damage and firing clock")
 		for _i in range(30): game._physics_process(1.0 / 60)
 		check(approach_battery.launches == launches + 1, "The carried battery fires on its existing countdown during pursuit")

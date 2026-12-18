@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bo0fdbw58jcn0"
+path="res://.godot/imported/The Long Eclipse 1.ogg-0e5582bb160833d9b5d30ee95af88aec.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/The Long Eclipse 1.ogg"
+dest_files=["res://.godot/imported/The Long Eclipse 1.ogg-0e5582bb160833d9b5d30ee95af88aec.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

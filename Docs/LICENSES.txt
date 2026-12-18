@@ -11,6 +11,22 @@ project owner; rights to those images remain with their creator, who confirms
 that they may be redistributed with the game.
 No recordings, music, or models from the historical reference games are included.
 
+Stage Two
+The cantina illustrations, backdrop and character texture sheets in
+current_dev/assets/frontier were created for Cosmic Conflict with OpenAI
+image generation. The four seated character models, skeletons and props
+were built for these illustrations using tools/model-cantina.gd. The
+canteen, hand and dish meshes, procedural landscapes, new shaders and
+synthesized galley sounds are original game assets. No external character
+models, motion capture or astronomical database are required.
+
+The Last Orbit house band
+Twelve original instrumental compositions and their synthesized parts were
+created for this project with tools/cantina_music.py. The scores and audio
+are distributed under the project license. See current_dev/assets/music/credits.txt
+for the track list. The crowd, laughter and room details in current_dev/audio/crowd
+were generated locally with MOSS-SoundEffect v2.0 and mixed for the cantina.
+
 Music by Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
 https://creativecommons.org/licenses/by/4.0/
@@ -39,7 +55,7 @@ Monster Alien Growl Tense — canopy parasite
 Small Glass Pane Shatter — cockpit glass punctures and damage fractures
 
 Generated game sound effects
-The cockpit, flight, reward and combat cues in audio/generated_sfx were
+The cockpit, flight, reward, combat and cantina cues in audio/generated_sfx were
 rendered with MOSS-SoundEffect v2.0 by the OpenMOSS team. The inference code
 and model weights are available under Apache 2.0. The game ships Ogg recordings.
 https://github.com/OpenMOSS/MOSS-TTS/tree/main/moss_soundeffect_v2
@@ -53,6 +69,10 @@ Vale's canopy breach line combines his Chatterbox-Turbo shouts with a scream
 generated locally using MOSS-SoundEffect v2.0.
 The twelve boss voices use the same synthetic source cast, with individual
 pitch, pace, resonance, and transmission effects rendered with FFmpeg.
+The four Last Orbit regulars and seven walking patrons also use Chatterbox-Turbo
+with synthetic character references, including the two generated conditioning
+clips in tools/cantina_cast. The game plays the finished Ogg recordings and
+uses their amplitude envelopes for facial animation and helmet lights.
 https://github.com/resemble-ai/chatterbox
 https://huggingface.co/ResembleAI/chatterbox-turbo
 

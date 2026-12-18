@@ -3,6 +3,7 @@ extends RangeTarget
 
 var radius: float = 2.5
 var mineral: bool = false
+var deposit_id := -1
 var glacial := false
 var indestructible: bool = false
 var volatile: bool = false

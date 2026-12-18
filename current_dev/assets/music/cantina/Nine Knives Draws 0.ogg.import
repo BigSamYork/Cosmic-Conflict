@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cmo6oo6ge6fm1"
+path="res://.godot/imported/Nine Knives Draws 0.ogg-aa874f281ca4152663429753a0ad94c8.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Nine Knives Draws 0.ogg"
+dest_files=["res://.godot/imported/Nine Knives Draws 0.ogg-aa874f281ca4152663429753a0ad94c8.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

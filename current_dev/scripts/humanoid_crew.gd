@@ -651,16 +651,7 @@ func _build_props_and_robot() -> void:
 		add_child(boot)
 		legs.append({"side": side_s, "thigh": thigh, "piston": leg_piston, "shin": shin, "boot": boot})
 
-	for side_s: float in [-1.0, 1.0]:
-		var uarm := FleetArt.model("humanoid_upper_arm", "ground")
-		var arm_piston := FleetArt.model("humanoid_piston_rod", "ground")
-		var farm := FleetArt.model("humanoid_forearm", "ground")
-		var hand := FleetArt.model("humanoid_suction_hand", "ground")
-		add_child(uarm)
-		add_child(arm_piston)
-		add_child(farm)
-		add_child(hand)
-		arms.append({"side": side_s, "uarm": uarm, "piston": arm_piston, "farm": farm, "hand": hand})
+	arms = build_arms(self)
 
 	wrench_prop = FleetArt.model("humanoid_tool_wrench", "ground")
 	wrench_prop.name = "BeltWrench"
@@ -740,8 +731,26 @@ func _solve_leg(idx: int, hip_pt: Vector3, foot_pt: Vector3, foot_nrm: Vector3, 
 		var b_pis := _basis_neg_y_along(-seg, fwd_dir)
 		piston_node.transform = Transform3D(Basis(b_pis.x, b_pis.y * p_len, b_pis.z), p_start)
 
+# The galley uses the same telescoping manipulators as the hangar. All
+# coordinates are in the local frame of the node that owns the arms.
+static func build_arms(host: Node3D) -> Array[Dictionary]:
+	var pair: Array[Dictionary] = []
+	for side_s: float in [-1.0, 1.0]:
+		var uarm := FleetArt.model("humanoid_upper_arm", "ground")
+		var arm_piston := FleetArt.model("humanoid_piston_rod", "ground")
+		var farm := FleetArt.model("humanoid_forearm", "ground")
+		var hand := FleetArt.model("humanoid_suction_hand", "ground")
+		host.add_child(uarm)
+		host.add_child(arm_piston)
+		host.add_child(farm)
+		host.add_child(hand)
+		pair.append({"side": side_s, "uarm": uarm, "piston": arm_piston, "farm": farm, "hand": hand})
+	return pair
+
 func _solve_arm(idx: int, shoulder_pt: Vector3, hand_pt: Vector3, hand_dir: Vector3, pole_hint: Vector3, ext: float) -> void:
-	var entry := arms[idx]
+	pose_arm(arms[idx], shoulder_pt, hand_pt, hand_dir, pole_hint, ext, robot_inside_station)
+
+static func pose_arm(entry: Dictionary, shoulder_pt: Vector3, hand_pt: Vector3, hand_dir: Vector3, pole_hint: Vector3, ext: float, inside := false) -> void:
 	var h_dir := hand_dir.normalized()
 	var wrist_raw := hand_pt - h_dir * 0.088
 	var raw_dist := (wrist_raw - shoulder_pt).length()
@@ -772,7 +781,7 @@ func _solve_arm(idx: int, shoulder_pt: Vector3, hand_pt: Vector3, hand_dir: Vect
 	entry["elbow_pt"] = elbow_pt
 	entry["wrist_pt"] = wrist_pt
 
-	piston_node.visible = robot_inside_station == false and eff_ext > 0.015
+	piston_node.visible = not inside and eff_ext > 0.015
 	if piston_node.visible:
 		var seg := elbow_pt - shoulder_pt
 		var p_start := shoulder_pt + seg.normalized() * 0.24

@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://cxvv4ycd6uent"
+path="res://.godot/imported/Soft Landing 2.ogg-35198e55d6107e918e87028fa5d6cb4c.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Soft Landing 2.ogg"
+dest_files=["res://.godot/imported/Soft Landing 2.ogg-35198e55d6107e918e87028fa5d6cb4c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

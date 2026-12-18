@@ -2,6 +2,7 @@ extends SceneTree
 ## Non-flight console regression checks. Run with a renderer to also check
 ## the silhouette, transparent gutter and visible coverage of each preview.
 
+const CantinaAudio := preload("res://scripts/cantina_audio.gd")
 var hud: FlightHUD
 var failures := 0
 var capture_dir := ""
@@ -66,6 +67,10 @@ func _run() -> void:
 	_check(first.position.x > 850 and first.size.y < 140, "Startup navigation must leave the central hangar unobstructed")
 	hud.show_menu("title", {})
 	_check(first.is_equal_approx(await _settle("repeated title")), "Reopening an identical screen changed its backing")
+	hud.show_menu("title_settings", {})
+	await _settle("sound settings")
+	var crowd := hud.menu.find_child("crowd_volume", true, false) as HSlider
+	_check(crowd != null and crowd.value == CantinaAudio.Crowd.DEFAULT_VOLUME, "Crowd slider matches the room mix")
 	var state := CampaignState.new()
 	state.phase = "market"
 	hud.show_sector_map(state)
@@ -104,7 +109,7 @@ func _run() -> void:
 			await _settle("%s market level %d" % [id, level])
 			await _preview(id, level)
 	hud.flight.configure_campaign(state)
-	hud.show_menu("pause", {"voice_volume": 100, "music_volume": 0, "graphics_quality": 2})
+	hud.show_menu("pause", {"voice_volume": 100, "music_volume": 0, "crowd_volume": 100, "graphics_quality": 2})
 	await _settle("campaign pause")
 	state.ship = ""
 	state.credits = 0

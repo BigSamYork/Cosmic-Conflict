@@ -1,6 +1,6 @@
 # Cosmic Conflict
 
-Cosmic Conflict is a single-player, first-person 3D space combat game built with Godot 4. Launch from **Astra Station**, fly continuous planetary strike and evacuation runs across six worlds, battle twelve voiced bosses with destructible subsystems, and fight your way back through orbital blockades and asteroid/hive fields to dock at **Astra Market**.
+Cosmic Conflict is a single-player 3D space trading and combat game built with Godot 4. You arrive at **Astra Station** with no money, no ship and one job offer at the sink. Earn the crew’s trust, buy your first scout and trade your way across a persistent star chart to reach the six evacuations of *Two Knocks Home* and their twelve voiced bosses.
 
 **[Download the latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest)** · **[Player Guide](Docs/FLIGHT_LAB.md)** · **[Visual Realism Review](Docs/ART_REVIEW.md)** · **[Illustrated Manual (DOCX)](Docs/Cosmic_Conflict_Player_Manual_v2.0.1.docx)** · **[The Second Manifest](Docs/HORROR_PASS.md)** · **[Development Outline](Docs/Cosmic_Conflict_Development_Outline.md)**
 
@@ -13,7 +13,17 @@ Cosmic Conflict is a single-player, first-person 3D space combat game built with
 - **macOS (Universal — Apple Silicon & Intel):** Download `CosmicConflict-<version>-macOS-universal.zip` from the [latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest), extract `Cosmic Conflict.app`, and launch it (the bundle is ad-hoc signed; use Finder **Open** on first launch if Gatekeeper prompts).
 - **Android (ARM64 & x86_64):** Touch thumbstick + multi-touch canopy aiming are built in; see [Android build & install notes](Docs/FLIGHT_LAB.md#android).
 
-After the intro, Astra Hangar opens in **Overview**. Use the upper-right bar to choose **Training** for the non-lethal 75-second proving range, **New Operation** to pick a sector, or **Continue** to resume a save. When you dock, watch repairs from the hangar and open **Astra Market** when ready.
+The instructions below cover the **Stage Two source build**. The release downloads and illustrated manual describe the published game.
+
+After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** for the first shift at Astra, or **Continue** to resume a save. Existing pilots keep their ships and registration. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for the jobs, your first trade and a rescue route.
+
+## Stage Two
+
+- Rotate the 3D chart, inspect a system’s **Intel** and buy fuel for each jump. There are 4,096 fixed systems, with local economies, binary stars, orbital ports and planetary destinations. Trade for the upgrades needed to cross the gaps between regions.
+- Buy a deflector, autopilot, tractor beam and larger hulls. Collect wreckage and ore in flight and sell them at port. Clear every hostile in a dogfight, and watch where you fire around escorts.
+- Wash dishes, bus tables, clean the concourse and work the freight crane to qualify for a crew sale. Come back for paid shifts whenever you’re short of cash.
+- Meet four rigged contacts in the cantina. Hear the band trade solos over the crowd, carry a shipment, work a mining claim or land at a survey site and finish the job on foot.
+- Sign freight, passenger, bounty or assassination contracts on the bulletin board. Serve the Astra Union or Vanguard Command on naval runs to earn rank and permits. Decisions follow you into rival territory.
 
 ## Campaign, ships, and combat highlights
 
@@ -22,19 +32,24 @@ After the intro, Astra Hangar opens in **Overview**. Use the upper-right bar to 
 - **Astra Hangar and flight display (`v2.0.0`):** Use **Hide target text** in Settings for a quieter view without giving up aiming brackets or radar. In the hangar, six underslung hoists set freight on marked deck positions, release, reattach and carry it across the bay. Watch the repaired escort lift off with smoke seeping from its three welded hatches and the full hull seam. Its starboard engine cuts out and relights as the pilot corrects the skid. A corrugated steel parts container supplies the next repair shift.
 - **658-Item Fleet, Environment & Effects Visual Realism Rework (`v1.0.25`):** Reworked all `202` 3D `.glb` assemblies, `47` surface/material maps, and `116` shaders & includes across five visual review rounds ([`Docs/ART_REVIEW.md`](Docs/ART_REVIEW.md)): load-bearing wing roots, engine saddles, canopy glazing, and flush seated landing gear across the fleet; directional terrain, structure, and foliage shadows across all six surface routes; articulated **Glacier Mauler** coat, paws, and muzzle seating; rebuilt weapon trails, impact lighting, damage states, creature effects, and legible high-contrast MFD warning indicators; aligned Astra Hangar cranes, cables, lifts, and repair androids; and 6-decimal fractional hull-damage debrief persistence across retirement and repeat tours.
 - **Six Atmospheric Worlds & *Two Knocks Home*:** Evacuate **Ignis Prime** (volcanic canyons), **Cryo-Vex** (glaciers & Glacier Mauler), **Vespera-9** (neon megacity & laser gates), **Xylo-Mire** (corrosive swamp, canopy parasites & living hive fleet), **Thalassa Reach** (storm ocean & lightning leaders), and **Kharon Dunes** (collapsing monoliths & siege walkers). First-tour rescues and boss transmissions uncover the story of Astra's *Second Manifest*.
-- **Twelve Escalating Voiced Bosses:** Every sector features a distinct ground pursuit boss and orbital blockade capital ship with recorded radio arrivals, timed captions, injury reactions, destructible radar dishes/power feeds/launchers, and **Retaliating** / **Enraged** phases.
+- **Twelve Escalating Voiced Bosses:** Each rescue features a distinct ground pursuit boss and orbital blockade capital ship with recorded radio arrivals, timed captions, injury reactions, destructible radar dishes/power feeds/launchers, and **Retaliating** / **Enraged** phases.
 - **Five Flyable Hulls & Exterior-Matched Cockpits:** Fly the **Rook Scout**, **Vector Hawk**, **Aegis Titan** (Newtonian X-wing quad-nacelle heavy gunship with matching multi-pane octagonal interior canopy), **Nova Bastion**, and emergency **Rescue Skiff**. Cockpits match their exterior canopies (circular/elliptical arches, faceted octagonal Starfury-style mullions on Titan, or frameless clear bubbles on Hawk & Skiff), keeping all six live MFD/combiner instruments crisp while primary upgrades (**Twin Pulse**, **Quad Plasma**, **Tachyon Beam**) sit in shrouded emitter cowlings.
 - **Photorealistic Opening & Happy-Ending Completion Sequences:** Begin with the photorealistic *Two Knocks Home* intro sequence (`USV Aegis-4` rotating-ring colony transport, twin-railgun blockade dreadnought & Cherenkov jump corridor, wet-apron electromagnetic launch catapult bay with `UESS Vanguard`, and high-altitude stratospheric ascent), and celebrate finishing all six levels with the photorealistic **Dawn Over Astra** completion sequence (also replayable anytime from the Tour Complete screen or `` ` `` Debug Menu).
 - **Three Graphics Detail Levels, Wide 1/3 Enemy Shields & Varied Asteroid Fields:** Switch live (`G`, `[`, `]` or Title/Pause selector) between **Low**, **Medium**, and **High** (`4x` MSAA, high-poly terrain/oceans/asteroids, projected surface shadows, Aztec hull plating & 3D bump-mapped combat scars on battle-worn hulls while keeping intro/station hulls clean, `280 m` ocean SSR, volumetric glowing ship departure exhausts, and dripping iridescent floor oil pools). Dogfight waves spawn strictly off-screen with wide-standoff **1/3 front curved shields** across heavy gunships and escorts (gossamer-transparent on **High**), and asteroid belts feature 8 distinct rock morphologies across a 6× size spectrum.
-- **Single-Screen Astra Market, Persistent Upper-Right Station Nav, Super-Articulated Hangar Android & Live Hull Repair:** Navigate seamlessly across **Astra Market**, **Stats**, **Hangar**, **Sector Map**, **Save / Load**, **Settings**, **Hall of Fame**, and **Title** from a persistent upper-right station bar. Watch the telescoping hangar android climb scaffolds, stretch chrome limbs for overhead parts, suction-climb onto damaged ships, draw a wrench and plasma welder from its tool belt, and fly down on a glowing Mach-diamond jetpack—while berth repair robots immediately roll out upon landing to weld battle scars off your ship and restore live `Hull %` to `100%`.
+- **Hangar and services** — Watch berth crews at work, switch between owned hulls and pay for patches or full repairs. Parking a damaged ship preserves the damage.
 
 ## Controls
 
 | Desktop control | Action |
 | --- | --- |
 | Mouse / WASD | Aim and steer / move independently of the reticle |
+| E / Q | Increase / decrease throttle |
+| P | Engage or disengage a fitted autopilot |
+| Numpad 0 | Switch between cockpit and chase view |
+| J | Inspect the hold and jettison cargo in flight |
+| Tab / L | Cycle a surface waypoint / land, disembark or interact |
 | Hold F | Hold current flight line while traversing guns freely |
-| Left mouse / V | Fire primary weapon / toggle automatic thermal burst governor |
+| Left mouse or Ctrl / V | Fire primary weapon / toggle automatic thermal burst governor |
 | Space | Fire selected secondary weapon (Concussion, Swarm, or EMP) |
 | Shift / B | Emergency side-dash / barrel roll (timed **B** shakes off Xylo canopy parasites) |
 | C / X | Deploy chaff/flare countermeasure / trigger shield surge (+34 heat) |
@@ -44,7 +59,7 @@ After the intro, Astra Hangar opens in **Overview**. Use the upper-right bar to 
 | Right mouse or Esc | Pause, switch secondary weapon, adjust Graphics (`Low`/`Medium`/`High`) & audio settings, or Save / Load |
 | F11 / `` ` `` | Toggle fullscreen / open developer testing panel |
 
-See the [Player Guide](Docs/FLIGHT_LAB.md#controls) for full tactical details, sector rescue objectives, and custom computer-voice authoring.
+Remap the keyboard in **Settings**. See the [Player Guide](Docs/FLIGHT_LAB.md#controls) for tactical details, rescue objectives and computer-voice authoring.
 
 ## Documentation index
 
@@ -57,6 +72,8 @@ See the [Player Guide](Docs/FLIGHT_LAB.md#controls) for full tactical details, s
 - **[Licenses & Credits (`Docs/LICENSES.txt`)](Docs/LICENSES.txt)** — Music, sound effects, voice synthesis, artwork, and engine attributions.
 
 ## Run and build from source
+
+See the [Stage Two development notes](Docs/STAGE_TWO.md) for the save format, universe generation, character rigs and automated trading and rescue tour.
 
 1. Bootstrap the pinned Godot **4.7.2-stable** engine and export templates (or open `current_dev/project.godot` in Godot 4.7.2):
    ```powershell

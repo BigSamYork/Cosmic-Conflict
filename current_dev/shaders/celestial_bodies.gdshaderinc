@@ -19,9 +19,9 @@ float ring_opacity(float r, float pixel, float inner, float outer) {
 	return clamp(tape * density * (1.0 - first_gap) * (1.0 - second_gap), 0.0, 0.94);
 }
 
-vec4 solar_disc(vec3 ray, vec3 sun, float pixel) {
-	float radius = 0.015 - 0.0025 * icy_mix - 0.0016 * city_mix - 0.0014 * swamp_mix
-		- 0.00375 * ocean_mix + 0.002 * desert_mix;
+vec4 solar_disc(vec3 ray, vec3 sun, float pixel, float disc_scale) {
+	float radius = (0.015 - 0.0025 * icy_mix - 0.0016 * city_mix - 0.0014 * swamp_mix
+		- 0.00375 * ocean_mix + 0.002 * desert_mix) * disc_scale;
 	float angle = length(ray - sun);
 	float glow = radius * radius / (angle * angle + radius * radius);
 	vec3 color = vec3(0.33, 0.248, 0.152) * glow;
@@ -35,7 +35,7 @@ vec4 solar_disc(vec3 ray, vec3 sun, float pixel) {
 		vec3 photosphere = vec3(1.99, 1.58, 1.31) - vec3(0.93, 0.96, 1.01) * (1.0 - limb);
 		color = mix(color, photosphere, face);
 		transmission = 1.0 - face;
-		if (desert_mix > 0.0) {
+		if (desert_mix > 0.0 && disc_scale == 1.0) {
 			vec2 tilt = mat2(vec2(0.94, -0.342), vec2(0.342, 0.94)) * p;
 			float r = length(vec2(tilt.x, tilt.y / 0.36));
 			float dust = ring_opacity(r, width * 1.7, 1.27, 1.96);

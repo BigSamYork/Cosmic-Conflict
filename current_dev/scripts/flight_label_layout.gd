@@ -14,7 +14,7 @@ var tags: Array[Rect2] = []
 var leaders := PackedVector2Array()
 var projections := PackedVector2Array()
 
-func start(safe: Rect2, viewport: Vector2, touch: bool) -> void:
+func start(safe: Rect2, viewport: Vector2, touch: bool, chase := false) -> void:
 	origin = safe.position
 	scale = maxf(0.01, minf(1.0, minf(safe.size.x / 1920.0, safe.size.y / 1080.0)))
 	area = Rect2(Vector2.ZERO, safe.size / scale)
@@ -32,11 +32,17 @@ func start(safe: Rect2, viewport: Vector2, touch: bool) -> void:
 	blocked.append(combiner)
 	var sill := minf(area.size.y - 28, project(frame * Vector2(688, 557)).y)
 	glass = Rect2(26, 134, area.size.x - 52, sill - 134)
+	if chase:
+		blocked.clear()
+		combiner = Rect2(area.get_center().x - 274, 0, 548, 153)
+		blocked.append(combiner)
+		glass = Rect2(26, 134, area.size.x - 52, area.size.y - 374)
+		blocked.append(Rect2(area.get_center() + Vector2(-244, 68), Vector2(488, 380)))
 	if touch:
 		# Room for the lower thumb arcs and the upper pause key.
-		blocked.append(Rect2(0, area.end.y - 335, 487, 335))
-		blocked.append(Rect2(area.end - Vector2(439, 335), Vector2(439, 335)))
-		blocked.append(Rect2(area.end.x - 497, 8, 153, 147))
+		blocked.append(Rect2(0, area.end.y - 485, 487, 485))
+		blocked.append(Rect2(area.end - Vector2(439, 485), Vector2(439, 485)))
+		blocked.append(Rect2(area.end.x - 650, 8, 306, 147))
 
 func project(point: Vector2) -> Vector2:
 	return (point - origin) / scale

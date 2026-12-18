@@ -61,7 +61,8 @@ func load_game() -> Error:
 func save_game(candidate: CampaignState) -> Error:
 	migration_backup_path = ""
 	var validation := CampaignState.new()
-	message = validation.restore(candidate.to_dict())
+	var checkpoint := candidate.to_dict()
+	message = validation.restore(checkpoint)
 	if not message.is_empty():
 		return ERR_INVALID_DATA
 	if migrated and FileAccess.file_exists(path):
@@ -76,7 +77,7 @@ func save_game(candidate: CampaignState) -> Error:
 	if file == null:
 		message = "Cannot write checkpoint: " + error_string(FileAccess.get_open_error())
 		return FileAccess.get_open_error()
-	file.store_string(JSON.stringify(candidate.to_dict(), "\t"))
+	file.store_string(JSON.stringify(checkpoint, "\t"))
 	file.flush()
 	var error: Error = file.get_error()
 	file.close()

@@ -5,23 +5,38 @@ signal commanded(action: StringName)
 
 const BUTTONS := {
 	&"primary": "FIRE", &"secondary": "ORD", &"countermeasures": "FLARE",
-	&"barrel_roll": "ROLL", &"evade": "DASH", &"pause": "PAUSE"
+	&"barrel_roll": "ROLL", &"evade": "DASH", &"pause": "PAUSE",
+	&"throttle_down": "SLOW", &"throttle_up": "FAST", &"autopilot": "AUTO", &"camera_view": "VIEW",
+	&"precision_hold": "LINE", &"systems": "SYS"
+}
+const SYSTEMS := {
+	&"power_balanced": "Balanced", &"shield_surge": "Surge",
+	&"power_weapons": "Weapons", &"heat_governor": "Auto burst",
+	&"power_shields": "Shields", &"radar_range": "Radar range",
+	&"power_engines": "Engines", &"boss_intel": "Boss recon"
 }
 const INK := Color("#d4e3e7")
 const AMBER := Color("#ffcd80")
 const RUBBER := Color("#08131cd9")
 const BEVEL := 0.063
+const ChaseCamera := preload("res://scripts/chase_camera.gd")
 # CockpitInstruments._left_mfd reserves rows 85 to 111 around this rule.
 const SHIELD_DIVIDER := 98.0 / 224.0
 const SIZES := {
 	&"secondary": Vector2(0.62, 0.35), &"countermeasures": Vector2(0.76, 0.35),
 	&"barrel_roll": Vector2(0.50, 0.27), &"evade": Vector2(0.70, 0.35),
-	&"pause": Vector2(0.91, 0.36)
+	&"pause": Vector2(0.91, 0.36),
+	&"throttle_down": Vector2(0.84, 0.36), &"throttle_up": Vector2(0.84, 0.36),
+	&"autopilot": Vector2(0.84, 0.36), &"camera_view": Vector2(0.84, 0.36),
+	&"precision_hold": Vector2(0.84, 0.36), &"systems": Vector2(0.84, 0.36)
 }
 var fingers: Dictionary[int, StringName] = {}
 var aim_finger := -1
 var stick_finger := -1
 var stick := Vector2.ZERO
+var systems_open := false
+var _flight: FlightState
+var _boss_active := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -31,6 +46,7 @@ func _ready() -> void:
 
 func _visibility_changed() -> void:
 	fingers.clear()
+	systems_open = false
 	aim_finger = -1
 	stick_finger = -1
 	stick = Vector2.ZERO
@@ -57,9 +73,15 @@ func center(action: StringName, area: Rect2) -> Vector2:
 		&"stick": return left + Vector2(1.55, -1.52) * u
 		&"barrel_roll": return left + Vector2(3.42, -0.88) * u
 		&"evade": return left + Vector2(3.42, -2.17) * u
+		&"throttle_down": return left + Vector2(0.75, -3.23) * u
+		&"throttle_up": return left + Vector2(2.02, -3.23) * u
+		&"autopilot": return left + Vector2(3.29, -3.43) * u
+		&"camera_view": return Vector2(area.end.x - 4.78 * u, area.position.y + 0.68 * u)
 		&"primary": return area.end - Vector2(1.17, 1.52) * u
 		&"secondary": return area.end - Vector2(2.76, 0.88) * u
 		&"countermeasures": return area.end - Vector2(2.76, 2.17) * u
+		&"precision_hold": return area.end - Vector2(2.76, 3.43) * u
+		&"systems": return area.end - Vector2(1.17, 3.23) * u
 		_: return Vector2(area.end.x - 3.5 * u, area.position.y + 0.68 * u)
 
 func radius(action: StringName) -> float:
@@ -82,7 +104,10 @@ func _offset_limit(reach: float, half: Vector2, bevel: float) -> float:
 # inside the original hit circle. On tighter sills it follows the bevel.
 func face_placement(action: StringName, area: Rect2) -> Transform2D:
 	var at := center(action, area)
-	if action == &"pause":
+	# The angled faces tuck around the cockpit glass. Chase instruments sit
+	# elsewhere, so their thumb keys can use the full horizontal face.
+	var chase := is_inside_tree() and get_viewport().get_camera_3d() is ChaseCamera
+	if chase or action in [&"pause", &"throttle_up", &"throttle_down", &"autopilot", &"camera_view", &"precision_hold", &"systems"]:
 		return Transform2D(0.0, at)
 	var u := unit(area)
 	var port := action in [&"barrel_roll", &"evade"]
@@ -206,10 +231,62 @@ func _draw() -> void:
 	_track(&"stick", center(&"stick", area), u, false)
 	_track(&"primary", center(&"primary", area), u, active.has(&"primary"))
 	for action: StringName in SIZES:
-		_key(action, area, u, active.has(action))
+		_key(action, area, u, active.has(action) or (action == &"systems" and systems_open))
+	if systems_open:
+		_draw_systems(area, u)
+
+func set_avionics(flight: FlightState, boss_active: bool) -> void:
+	if systems_open and (flight != _flight or boss_active != _boss_active):
+		queue_redraw()
+	_flight = flight
+	_boss_active = boss_active
+
+func _enabled(action: StringName) -> bool:
+	if action == &"boss_intel":
+		return _boss_active
+	if action in [&"heat_governor", &"radar_range"]:
+		return true
+	if not _flight or _flight.training:
+		return false
+	return _flight.max_shields > 0 or action not in [&"power_shields", &"shield_surge"]
+
+func panel_rect(area: Rect2) -> Rect2:
+	var u := unit(area)
+	return Rect2(area.end - Vector2(4.68, 7.63) * u, Vector2(4.50, 3.55) * u)
+
+func system_rect(action: StringName, area: Rect2) -> Rect2:
+	var index := SYSTEMS.keys().find(action)
+	var u := unit(area)
+	var offset := Vector2(0.12 + (index % 2) * 2.17, 0.47 + floorf(index * 0.5) * 0.75)
+	return Rect2(panel_rect(area).position + offset * u, Vector2(2.09, 0.68) * u)
+
+func _draw_systems(area: Rect2, u: float) -> void:
+	var panel := panel_rect(area)
+	draw_rect(panel, Color("#07151e"))
+	draw_rect(panel, Color("#769bab"), false, 0.018 * u)
+	for i in 2:
+		var at := panel.position + Vector2(1.16 + i * 2.17, 0.24) * u
+		_legend("REACTOR" if i == 0 else "AVIONICS", at, maxi(10, roundi(0.18 * u)), AMBER)
+	for action: StringName in SYSTEMS:
+		var rect := system_rect(action, area)
+		var enabled := _enabled(action)
+		var selected := enabled and _flight != null and (
+			action == "power_" + _flight.power_mode or (action == &"heat_governor" and _flight.heat_governor))
+		var fill := Color("#152a37") if enabled else Color("#0b1921")
+		var ink := INK if enabled else Color("#748896")
+		draw_rect(rect, Color("#275062") if selected else fill)
+		draw_rect(rect, AMBER if selected else Color("#45606d"), false, 0.014 * u)
+		_legend(SYSTEMS[action], rect.get_center(), maxi(10, roundi(0.218 * u)), AMBER if selected else ink)
 
 func firing() -> bool:
 	return fingers.values().has(&"primary")
+
+func holding_line() -> bool:
+	return fingers.values().has(&"precision_hold")
+
+func throttle_axis() -> int:
+	var held := fingers.values()
+	return int(held.has(&"throttle_up")) - int(held.has(&"throttle_down"))
 
 func handle(event: InputEvent) -> bool:
 	if not visible:
@@ -217,13 +294,26 @@ func handle(event: InputEvent) -> bool:
 	var area := safe_rect()
 	if event is InputEventScreenTouch:
 		if event.pressed and not event.canceled:
+			if systems_open and panel_rect(area).has_point(event.position):
+				for action: StringName in SYSTEMS:
+					if system_rect(action, area).has_point(event.position) and _enabled(action):
+						systems_open = false
+						queue_redraw()
+						commanded.emit(action)
+						break
+				return true
 			for action: StringName in BUTTONS:
 				if event.position.distance_to(center(action, area)) <= radius(action) * unit(area):
 					fingers[event.index] = action
+					systems_open = action == &"systems" and not systems_open
 					queue_redraw()
-					if action != &"primary":
+					if action not in [&"primary", &"precision_hold", &"systems"]:
 						commanded.emit(action)
 					return true
+			if systems_open:
+				systems_open = false
+				queue_redraw()
+				return true
 			if event.position.distance_to(center(&"stick", area)) <= radius(&"stick") * unit(area):
 				if stick_finger == -1:
 					stick_finger = event.index

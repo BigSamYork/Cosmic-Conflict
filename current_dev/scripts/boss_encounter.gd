@@ -34,6 +34,10 @@ var pursuing: bool = false
 var canyon_start: float = 0.0
 var course: Transform3D
 var pursuit_range := PURSUIT_START
+var _throttle_distance := 0.0
+var _pilot_speed := FlightState.SPEED
+var pursuit_travel: float:
+	get: return FlightState.SPEED * age + _throttle_distance
 var death_time: float = -1.0
 var thermal_emitter: ThermalEmitter
 var sweep_cooldown: float = 4.0
@@ -431,7 +435,7 @@ func _open_breach(part: BossPart) -> void:
 	port.global_basis = Basis.looking_at(normal, Vector3.RIGHT if absf(normal.y) > 0.99 else Vector3.UP)
 	breach_ports[part] = port
 
-func advance(delta: float, pilot: Vector3, velocity: Vector3, pilot_radius: float = 0.6) -> void:
+func advance(delta: float, pilot: Vector3, velocity: Vector3, pilot_radius: float = 0.6, pilot_speed := FlightState.SPEED) -> void:
 	var weapon_time: float = maxf(0.0, delta - stun_remaining)
 	stun_remaining = maxf(0.0, stun_remaining - delta)
 	age += delta
@@ -440,6 +444,10 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3, pilot_radius: floa
 	aggression = move_toward(aggression, float(rage_stage), delta * 1.2)
 	advance_visuals(delta)
 	if pursuing:
+		# Keep the pursuit and weapon origins on the pilot's actual course.
+		# Rage, cooldowns and the closing curve still run in real seconds.
+		_pilot_speed = pilot_speed
+		_throttle_distance += (pilot_speed - FlightState.SPEED) * delta
 		_update_pursuit()
 	elif orbital:
 		position = anchor + Vector3(sin(age * 0.3) * 4.0, sin(age * 0.5) * 1.5, 0)
@@ -571,8 +579,8 @@ func _weapon_frame() -> Transform3D:
 	if not pursuing:
 		return Transform3D(global_basis, anchor)
 	if orbital:
-		return course.translated_local(Vector3.FORWARD * FlightState.SPEED * age)
-	return ground_course * FlightState.rail_frame(canyon_start + FlightState.SPEED * age)
+		return course.translated_local(Vector3.FORWARD * pursuit_travel)
+	return ground_course * FlightState.rail_frame(canyon_start + pursuit_travel)
 
 func _special_emitter(move: int) -> BossPart:
 	if sector == "ignis" and orbital and move == 0:
@@ -804,6 +812,8 @@ func configure_pursuit(entry: Transform3D, canyon_distance: float = 0.0, ground_
 	canyon_start = canyon_distance
 	ground_course = ground_origin
 	age = 0.0
+	_throttle_distance = 0.0
+	_pilot_speed = FlightState.SPEED
 	for part in parts:
 		part.unlocked = false
 	_update_pursuit()
@@ -835,7 +845,7 @@ func _lateral_drift(seconds: float) -> float:
 func _update_pursuit() -> void:
 	var minimum := _pursuit_minimum()
 	pursuit_range = minimum + (PURSUIT_START - minimum) * exp(-age / PURSUIT_TIME_CONSTANT)
-	var distance: float = FlightState.SPEED * age + pursuit_range
+	var distance: float = pursuit_travel + pursuit_range
 	var drift := _lateral_drift(age)
 	if orbital:
 		global_transform = course * Transform3D(Basis(Vector3.UP, sin(age * TAU / 28.0) * 0.10), Vector3(drift, sin(age * TAU / 30.0) * 1.5, -distance))
@@ -866,7 +876,7 @@ func _update_pursuit() -> void:
 	if tempest_wake != null:
 		# The closing range changes the boat's speed through the water. Bend
 		# the distant wake back through the course it crossed three seconds ago.
-		var speed := maxf(0.0, FlightState.SPEED - (pursuit_range - minimum) / PURSUIT_TIME_CONSTANT)
+		var speed := maxf(0.0, _pilot_speed - (pursuit_range - minimum) / PURSUIT_TIME_CONSTANT)
 		var previous := FlightState.rail_point(canyon_start + distance - speed * 3.0)
 		previous.x += _lateral_drift(age - 3.0)
 		var bend := (previous - pose.origin).dot(pose.basis.x.slide(Vector3.UP))

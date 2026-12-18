@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://b11a8cpfmecor"
+path="res://.godot/imported/Sixth Ring Waltz 2.ogg-486854bfe0cbd5c8ee300dc08bfd835c.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Sixth Ring Waltz 2.ogg"
+dest_files=["res://.godot/imported/Sixth Ring Waltz 2.ogg-486854bfe0cbd5c8ee300dc08bfd835c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

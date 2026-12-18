@@ -256,6 +256,18 @@ func check_status() -> void:
 	await frame("belt")
 	var score: Rect2 = hud.flight_labels.panels[&"score"]
 	check(clear_layout() and hud.flight_labels.tags.size() == 1, "Assisted score, all three hoop states and an enabled range fit")
+	var controls := FlightHUD.TouchControls.new()
+	root.add_child(controls)
+	hud.touch_controls = controls
+	controls.show()
+	controls.set_avionics(hud.flight, true)
+	controls.systems_open = true
+	await frame("touch-avionics")
+	var panel := controls.panel_rect(controls.safe_rect())
+	check(hud.flight_labels.panels.has(&"score") and not panel.intersects(hud.flight_labels.panels[&"score"]),
+		"The mobile score moves clear of the open avionics panel")
+	hud.touch_controls = null
+	controls.free()
 	hud.show_target_ranges = false
 	belt.hoop_results.append(false)
 	await frame()
