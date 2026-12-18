@@ -112,6 +112,12 @@ customs cordon. Ordinary patrol contracts still face raiders. The
 reinforcement clock starts when the pilot gets control. Every weapon
 still uses the normal firing geometry and defensive systems.
 
+Siege systems field four waves of three ships. The opening wing takes
+just over three seconds of playable flight to fire, including on a skip
+or reload. Shields, rolls, flares and EMP work as in other dogfights.
+Older saves may have a pending magnetar discharge. Loading a save
+discards that hit and preserves the pilot’s hull and credited kills.
+
 The 30 flight and customs radio calls use the existing synthetic cast. The voice verifier
 runs without a speech model. For a new recording use
 `python tools/build_approach_voice.py render --model-dir <local-model>`.
@@ -266,7 +272,7 @@ score. Damage, ammunition, heat and repair costs remain active.
 
 In the fixed-rate reference run, the first drive purchase came at jump 81,
 the second at 240 and the last at 576. The pilot reached the second tour
-with 599 jumps and paid 580 CR in repairs. Compare the `TOUR_PURCHASE`
+with 599 jumps and paid 895 CR in repairs. Compare the `TOUR_PURCHASE`
 and `TOUR_TOTALS` lines after changing prices or cargo limits. Real
 playtime will depend on exploration, side jobs, combat losses and trading
 decisions.

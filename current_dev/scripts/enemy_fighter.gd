@@ -278,7 +278,7 @@ func _intercept(delta: float, pilot: Vector3, anchored: bool, boosting: bool) ->
 	var flank := side * (11.0 if heavy else 28.0)
 	var run := 75.0 + 24.0 * cos(pass_angle)
 	var lane := Vector3(flank + sin(pass_angle * 1.4) * 19, sin(pass_angle * 1.8) * 9.0, -run)
-	if pursuit != null and pursuit.force == PursuitWing.Force.NAVY:
+	if pursuit != null and pursuit.is_fleet():
 		# Split high and low while the gunship covers the centre line.
 		if encounter_id % 3 != 2:
 			lane.y += 18.0 * side

@@ -132,7 +132,7 @@ func begin(director: FlightDirector, arena: MissionWorld, speed: float) -> void:
 			speaker = "LOCAL COMMS"
 			if arena.pursuit != null:
 				contact = arena.pursuit.title
-				var military := arena.pursuit.force == PursuitWing.Force.NAVY
+				var military := arena.pursuit.is_fleet()
 				radio = "blockade" if military else "warrant"
 				speaker = "WING COMMAND" if military else "PATROL LEADER"
 			radio_at = 0.70

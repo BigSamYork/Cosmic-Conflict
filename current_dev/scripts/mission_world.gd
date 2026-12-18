@@ -392,9 +392,11 @@ func spawn_wave(pilot: Transform3D) -> void:
 		fighter.global_position = fighter.spawn_position
 		fighter.cooldown = 2.5 + i
 		if pursuit != null:
-			# Stagger salvos across the flight, leaving time to roll or flare.
-			fighter.laser_cooldown = 1.65 + i * 0.85
-			fighter.cooldown *= pursuit.missile_reload
+			# Stagger the salvos. Only the initial wing, including a partial
+			# wing on resume, needs time to acquire the pilot at handoff.
+			var delay := pursuit.opening_delay if elapsed == 0.0 else 0.0
+			fighter.laser_cooldown = delay + 1.65 + i * 0.85
+			fighter.cooldown = delay + fighter.cooldown * pursuit.missile_reload
 		fighter.laser_requested.connect(laser_requested.emit)
 		fighter.missile_requested.connect(func(at: Vector3, direction: Vector3) -> void: missile_requested.emit(at, direction))
 		if fighter.web_layer:

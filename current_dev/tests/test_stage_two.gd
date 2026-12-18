@@ -295,12 +295,24 @@ func siege() -> void:
 	order("jump", HOME - 2)
 	await arrive()
 	await skip_passage("ambush")
-	check(game.mode == game.Mode.FLIGHT and game.campaign.voyage.shock, "Hidden siege encounter")
-	game.flight.elapsed = 1.
-	game._physics_process(1.0 / 60)
+	var flight: FlightState = game.flight
+	check(game.mode == game.Mode.FLIGHT and game.campaign.voyage.threat == "Siege" and game.mission_world.remaining_enemies() == 12,
+		"The hidden siege still intercepts a damaged scout")
+	for tick in 90:
+		game._physics_process(1.0 / 30)
+	check(flight.hull == 73 and flight.impacts == 0 and game.mode == game.Mode.FLIGHT,
+		"Skipping the approach gives the pilot control with the original hull intact")
+	# Leave the Rook idle under fire to test actual combat and ejection.
+	for tick in 900:
+		game._physics_process(1.0 / 30)
+		if game.mode != game.Mode.FLIGHT:
+			break
+		if tick % 6 == 0:
+			await physics_frame
+	check(flight.hull == 0 and flight.impacts > 1 and flight.missiles_launched > 0, "Siege weapons can destroy an undefended Rook")
 	await frames()
 	var state := saved()
-	check(state.ship.is_empty() and state.voyage.system_id == CAPH and state.voyage.encounters.has(str(HOME - 2)), "Unscreened ship is lost and recovery respects the blockade")
+	check(state.ship.is_empty() and state.voyage.system_id == CAPH and state.voyage.encounters.has(str(HOME - 2)), "Ejection returns to the departure port")
 	game._end_ship_loss()
 	game._clear_stage()
 	game._show_market()
