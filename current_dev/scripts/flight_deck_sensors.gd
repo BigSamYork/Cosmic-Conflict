@@ -30,6 +30,15 @@ var previous_targets: Dictionary[int, Vector3] = {}
 func cycle_range() -> void:
 	range_index = (range_index + 1) % RANGES.size()
 
+func scan_approach(pilot: Camera3D, targets: Array[RangeTarget]) -> void:
+	# Time is frozen on approach. Report actual contacts without sampling
+	# their fly-by velocities for the gun lead or warning of collisions.
+	returns.clear()
+	for target in targets:
+		if not target.destroyed and target.visible and target.guided_lockable:
+			_add_return(pilot.to_local(target.global_position), target_kind(target))
+	_sort_returns()
+
 func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], missiles: Array[EnemyMissile], pickups: Array[MineralPickup], supplies: Array, tracked: EnemyFighter, cursor: Vector2, view: Camera3D = null) -> void:
 	if view == null:
 		view = pilot
@@ -111,6 +120,9 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 	for supply: SupplyPickup in supplies:
 		if supply.active and supply.is_visible_in_tree():
 			_add_return(pilot.to_local(supply.global_position), &"salvage")
+	_sort_returns()
+
+func _sort_returns() -> void:
 	returns.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.priority < b.priority)
 	if returns.size() > MAX_RETURNS:
 		returns.resize(MAX_RETURNS)

@@ -54,8 +54,13 @@ func _ready() -> void:
 	if ATMOSPHERES.has(sector):
 		_build_entry_effects()
 	planet.hide()
-	streak_material = ShaderMaterial.new()
-	streak_material.shader = preload("res://shaders/transit_stars.gdshader")
+	streaks = create_streaks()
+	streak_material = streaks.material_override
+	add_child(streaks)
+
+static func create_streaks() -> MultiMeshInstance3D:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/transit_stars.gdshader")
 	var instances := MultiMesh.new()
 	instances.transform_format = MultiMesh.TRANSFORM_3D
 	instances.use_colors = true
@@ -69,12 +74,12 @@ func _ready() -> void:
 		instances.set_instance_transform(i, Transform3D.IDENTITY)
 		instances.set_instance_color(i, Color.WHITE)
 		instances.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rng.randf()))
-	streaks = MultiMeshInstance3D.new()
-	streaks.multimesh = instances
-	streaks.material_override = streak_material
-	streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(streaks)
-	streaks.hide()
+	var field := MultiMeshInstance3D.new()
+	field.multimesh = instances
+	field.material_override = material
+	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	field.hide()
+	return field
 
 static func air_shell(destination: String) -> MeshInstance3D:
 	var profile: Array = ATMOSPHERES[destination]

@@ -5,6 +5,9 @@ const Atlas := preload("res://scripts/star_atlas.gd")
 const PlanetExpedition := preload("res://scripts/planet_expedition.gd")
 const CargoManifest := preload("res://scripts/cargo_manifest.gd")
 const JumpTransit := preload("res://scripts/jump_transit.gd")
+const EncounterTransit := preload("res://scripts/encounter_transit.gd")
+var passage: EncounterTransit
+var passage_veil := ColorRect.new()
 var expedition: PlanetExpedition
 var surface_started := 0.0
 var hold_origin: Mode
@@ -20,9 +23,12 @@ var touch_controls: AndroidFlightControls
 var mode: Mode = Mode.TITLE:
 	set(value):
 		mode = value
+		passage_veil.visible = mode in [Mode.TRANSITION, Mode.MARKET]
 		if touch_controls != null:
 			touch_controls.visible = mode == Mode.FLIGHT
-			Input.emulate_mouse_from_touch = mode != Mode.FLIGHT
+			# Handle passage taps directly. A held Skip finger must not
+			# turn into a mouse trigger when flight controls take over.
+			Input.emulate_mouse_from_touch = mode != Mode.FLIGHT and not (mode == Mode.TRANSITION and passage != null)
 			if mode == Mode.FLIGHT:
 				cursor = get_viewport().get_visible_rect().size * 0.5
 		_sync_flight_view()
@@ -140,6 +146,7 @@ var transit_time_at_leg_start: float = 0.0
 var sequence_log: Array[String] = []
 var resume_mode: Mode = Mode.FLIGHT
 var docked: bool = false
+const DOCK_POSE := Transform3D(Basis.IDENTITY, Vector3(28, 15, -80))
 var capture_marks: Dictionary = {}
 var largest_phase_jump: float = 0.0
 var largest_phase_turn: float = 0.0
@@ -197,6 +204,8 @@ var normal_save_path: String = "user://campaign.json"
 var is_campaign: bool = false
 var choosing_new_operation: bool = false
 var boss: BossEncounter
+const VICTORY_ACK_DELAY := 2.55
+var victory_reply := ""
 var station: Node3D
 var god_mode: bool = false
 var zero_heat: bool = false
@@ -292,6 +301,13 @@ func _ready() -> void:
 	hud = FlightHUD.new()
 	hud.cockpit_livery = cockpit_livery
 	layer.add_child(hud)
+	var veil_layer := CanvasLayer.new()
+	veil_layer.layer = 6
+	add_child(veil_layer)
+	veil_layer.add_child(passage_veil)
+	passage_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	passage_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	passage_veil.color = Color("#04091000")
 	if OS.has_feature("android"):
 		touch_controls = AndroidFlightControls.new()
 		layer.add_child(touch_controls)
@@ -818,6 +834,9 @@ func _set_pointer(captured: bool, warp: bool = false) -> void:
 		Input.warp_mouse(cursor)
 
 func _input(event: InputEvent) -> void:
+	if passage_veil.mouse_filter == Control.MOUSE_FILTER_STOP:
+		get_viewport().set_input_as_handled()
+		return
 	if automated_session or not automation.is_empty() or (touch_controls != null and touch_controls.handle(event)):
 		get_viewport().set_input_as_handled()
 
@@ -845,6 +864,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if hud.mode == "pilot_keys":
 		return
+	if mode == Mode.TRANSITION and passage != null:
+		var tap: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
+		if event is InputEventScreenTouch:
+			tap = event.pressed and not event.canceled
+		var accept := event.is_action_pressed("ui_accept") and PilotBindings.allow_ui_fallback(event)
+		if tap and hud.transit_pause.has_point(event.position):
+			pause_flight()
+			get_viewport().set_input_as_handled()
+			return
+		if event.is_action_pressed("secondary") or accept or (tap and hud.transit_skip.has_point(event.position)):
+			passage.skip_requested = true
+			get_viewport().set_input_as_handled()
+			return
 	if is_campaign and mode == Mode.DEBUG and event is InputEventKey and event.pressed and not event.echo and (event.unicode == 43 or event.keycode in [KEY_PLUS, KEY_KP_ADD] or (event.keycode == KEY_EQUAL and event.shift_pressed)):
 		_grant_test_credits()
 		return
@@ -1243,11 +1275,16 @@ func _sync_flight_view() -> void:
 	# The original pilot pose still drives flight, collisions and weapons.
 	# Launch, docking, ejection and the hangar retain their authored cameras.
 	var flying := mode == Mode.FLIGHT or (mode == Mode.PAUSE and resume_mode == Mode.FLIGHT)
+	if passage != null and (mode == Mode.TRANSITION or (mode == Mode.PAUSE and resume_mode == Mode.TRANSITION)):
+		flying = true
 	if mode in [Mode.DEBUG, Mode.NAMED_GAMES, Mode.HOLD]:
 		flying = hud.chase_active
 	var use_chase := flying and bool(settings.chase_camera) and not hangar_observation and ship_loss == null and not cockpit_skin.is_empty()
 	if use_chase:
-		chase_camera.follow(camera, display_ship, flight)
+		var clock_offset := 0.0
+		if passage != null:
+			clock_offset = passage.clock if passage.kind == EncounterTransit.RETURN else passage.clock - passage.duration
+		chase_camera.follow(camera, display_ship, flight, clock_offset)
 		if not chase_camera.current:
 			chase_camera.make_current()
 		$CockpitArtworkLayer.hide()
@@ -2193,8 +2230,10 @@ func _advance_rock_fragments(delta: float, previous_pilot: Vector3, pilot: Vecto
 			rock_fragments.remove_at(i)
 
 func _start_boss_destruction() -> void:
+	if boss.death_time >= 0:
+		return
 	interference.cancel()
-	computer_voice.end_boss_radio()
+	computer_voice.boss_destroyed()
 	boss.begin_destruction()
 	_clear_thermal_sweeps()
 	var effect := DestructionEffect.new()
@@ -3139,6 +3178,8 @@ func _apply_settings() -> void:
 	StationHangar.reduced_effects = combat_lights.reduced
 	if station is StationHangar:
 		station.apply_graphics_quality(quality)
+	if mission_world != null and mission_world.local_port != null:
+		mission_world.local_port.apply_graphics_quality(quality)
 	if mission_world != null and mission_world.backdrop != null:
 		mission_world.backdrop.apply_quality(quality)
 	if approaching_belt != null and approaching_belt.backdrop != null:
@@ -3166,6 +3207,7 @@ func _apply_settings() -> void:
 			music.set_level(int(settings["music_volume"]), bool(settings["mute"]) or automated_session or not automation.is_empty())
 
 func _clear_stage(preserve_boss_radio := false) -> void:
+	_end_passage()
 	if hangar_observation:
 		hangar_observation = false
 		hangar_zoom_fov = 75.0
@@ -3178,6 +3220,7 @@ func _clear_stage(preserve_boss_radio := false) -> void:
 	rescue_convoy = null # Parented to world; world owns its lifetime.
 	hud.friendly_aim = false
 	hud.story_seconds = 0
+	victory_reply = ""
 	if not preserve_boss_radio:
 		computer_voice.end_boss_radio()
 	computer_voice.cancel_group("vespera_boarding")
@@ -3641,7 +3684,7 @@ func _continue_campaign() -> void:
 	if migrated:
 		hud.show_message("OLDER SAVE LOADED / EXISTING PROGRESS PRESERVED")
 
-func _resume_checkpoint() -> void:
+func _resume_checkpoint(fresh := false) -> void:
 	is_campaign = true
 	god_mode = false
 	if campaign.voyage.run in campaign.voyage.SHIFTS:
@@ -3663,7 +3706,7 @@ func _resume_checkpoint() -> void:
 		if campaign.voyage.work.registered:
 			_voice_event("recovery" if campaign.last_result == "ejected" else "docking")
 	else:
-		_load_phase()
+		_load_phase(fresh and EncounterTransit.applies(campaign))
 
 func _port_order(action: String, arg: Variant, count: int) -> void:
 	if mode != Mode.MARKET or not is_campaign:
@@ -3742,7 +3785,7 @@ func _commit_port(next: CampaignState, action: String) -> void:
 		sound.play_cue("hyperspace")
 		return
 	if action in ["surface", "mining", "intercept", "customs"]:
-		_resume_checkpoint()
+		_resume_checkpoint(true)
 		return
 	if retrying or not is_instance_valid(hud.port_console) or not hud.port_console.is_inside_tree():
 		hud.station_tab = "sector"
@@ -3779,8 +3822,10 @@ func _close_overlay() -> void:
 		modal = null
 
 func _arrive() -> void:
-	_close_overlay()
-	_resume_checkpoint()
+	# Keep the last jump frame behind the fade until the cockpit is ready.
+	if not EncounterTransit.applies(campaign):
+		_close_overlay()
+	_resume_checkpoint(true)
 
 var _shift_kind := ""
 const SHIFTS := {
@@ -3949,6 +3994,8 @@ func _finish_surface_save(next: CampaignState, destination: String) -> void:
 			hud.port_console.open("system")
 
 func _open_hold() -> void:
+	if passage != null:
+		return
 	if not is_campaign or not campaign.voyage.enabled or mode not in [Mode.FLIGHT, Mode.PAUSE, Mode.EXPEDITION]:
 		return
 	hold_origin = mode
@@ -4147,20 +4194,43 @@ func _checkpoint_escort_hit() -> void:
 	if store.save_game(saved) != OK:
 		hud.show_message("CHECKPOINT UNAVAILABLE / " + store.message)
 
-func _load_phase() -> void:
+func _load_phase(fresh_encounter := false) -> void:
 	mode = Mode.TRANSITION
 	is_campaign = true
 	sequence = ""
 	docked = false
 	_set_pointer(false)
-	var destination := SectorCatalog.name_for(campaign.sector) if campaign.voyage.run.is_empty() else Atlas.name_for(campaign.voyage.system_id)
-	hud.show_notice("ENTERING " + campaign.phase.replace("_", " ").to_upper(), destination.to_upper() + " / CHECKPOINT SAVED", [])
-	await get_tree().process_frame
+	if fresh_encounter:
+		var departing := campaign
+		await _shade_passage(true)
+		_close_overlay()
+		if mode != Mode.TRANSITION or campaign != departing or not is_campaign:
+			passage_veil.color.a = 0
+			return
+	else:
+		var destination := SectorCatalog.name_for(campaign.sector) if campaign.voyage.run.is_empty() else Atlas.name_for(campaign.voyage.system_id)
+		hud.show_notice("ENTERING " + campaign.phase.replace("_", " ").to_upper(), destination.to_upper() + " / CHECKPOINT SAVED", [])
+		await get_tree().process_frame
+	var dock: StationHangar
+	if EncounterTransit.applies(campaign):
+		# Retain one port with the arena. Constructing its cranes, traffic
+		# and service deck on the final hit would stall the explosion.
+		if station is StationHangar:
+			dock = station
+			dock.reparent(self)
+		else:
+			dock = StationHangar.new()
+			add_child(dock)
+		dock.set_docked_view(false)
+		dock.visible = fresh_encounter and campaign.voyage.run == "mining"
 	_clear_stage()
 	director = FlightDirector.new()
-	_enter_phase(false)
+	if fresh_encounter:
+		passage = EncounterTransit.new(EncounterTransit.LAUNCH if campaign.voyage.run == "mining" else EncounterTransit.CONTACT, campaign, settings.reduced_effects)
+		passage.prepare_entry(director, dock)
+	_enter_phase(false, dock)
 
-func _enter_phase(continuous: bool) -> void:
+func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 	checkpoint_elapsed = 0
 	hud.fork_notice = ""
 	hud.release_fire_hint = false
@@ -4283,6 +4353,9 @@ func _enter_phase(continuous: bool) -> void:
 			scene.build(campaign.phase, director.origin, campaign.sector)
 		world = scene
 		mission_world = scene
+		if local_port != null:
+			local_port.reparent(scene)
+			scene.local_port = local_port
 		scene.encounter_notice.connect(hud.show_message)
 		scene.sound_requested.connect(sound.play_cue)
 		scene.laser_requested.connect(_fire_enemy_laser)
@@ -4364,23 +4437,30 @@ func _enter_phase(continuous: bool) -> void:
 		hud.phase_title = "ESCORT LOST / SURVIVE TO RETRY"
 	elif is_instance_valid(rescue_convoy) and not rescue_convoy.destroyed and campaign.voyage.enabled:
 		hud.show_message("PROTECT THE ESCORT / AMBER SIGHT MEANS HOLD FIRE")
-	if automation.is_empty() and DisplayServer.get_name() != "headless" and not get_window().has_focus():
+	if passage != null:
+		_begin_passage()
+	if not automated_session and automation.is_empty() and DisplayServer.get_name() != "headless" and not get_window().has_focus():
 		pause_flight()
 	if not automation.is_empty() and not screenshot_directory.is_empty():
 		await get_tree().process_frame
 		await _capture("phase-" + campaign.phase + ".png")
 
 func _finish_phase() -> void:
-	if not is_campaign:
+	if not is_campaign or passage != null or campaign.phase == "market":
 		return
 	var previous_phase: String = campaign.phase
 	print("PHASE_FINISHED ", previous_phase, " active_seconds=", flight.elapsed)
 	var next: CampaignState = _snapshot()
 	if next.voyage.run in ["mining", "skirmish"]:
+		var departure := EncounterTransit.new(EncounterTransit.RETURN, next, settings.reduced_effects) if EncounterTransit.applies(next) else null
 		next.voyage.finish_run(next)
 		if not _save_campaign(next, _finish_phase):
 			return
 		_disarm_primary()
+		if departure != null:
+			passage = departure
+			_begin_passage()
+			return
 		_clear_stage()
 		hud.station_tab = "sector"
 		_show_market()
@@ -4402,13 +4482,171 @@ func _finish_phase() -> void:
 		"orbit": _begin_sequence("blockade_exit")
 		"orbit_boss":
 			_begin_sequence("orbital_victory")
-			if campaign.sector == "vespera" and not campaign.vespera_boarding.is_empty(): _boarding_cue("last_car")
+			if campaign.sector == "vespera" and not campaign.vespera_boarding.is_empty(): victory_reply = "last_car"
 			elif escorted and campaign.first_rescue():
 				var endings := {"cryo":"cryo_manifest", "ignis":"ignis_cooled", "thalassa":"thalassa_out"}
-				if endings.has(campaign.sector): _boarding_cue(endings[campaign.sector])
+				victory_reply = endings.get(campaign.sector, "")
 		"asteroids":
 			_begin_sequence("belt_exit")
 			if escorted and campaign.sector == "xylo" and campaign.first_rescue(): _boarding_cue("xylo_passed")
+
+func _shade_passage(cover: bool) -> void:
+	# The previous screen stays visible during the fade. Its station tabs
+	# and save-retry actions must stop accepting input immediately.
+	passage_veil.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tween := passage_veil.create_tween()
+	tween.tween_property(passage_veil, "color:a", 1.0 if cover else 0.0, 0.24).set_trans(Tween.TRANS_SINE)
+	await tween.finished
+	passage_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _begin_passage() -> void:
+	passage.begin(director, mission_world, flight.speed)
+	sequence = passage.kind
+	sequence_log.append(sequence)
+	sequence_time = 0.0
+	mode = Mode.TRANSITION
+	fire_armed = false
+	_set_pointer(true)
+	hud.show_menu("flight", settings)
+	hud.passage = passage
+	hud.in_transit = true
+	hud.release_fire_hint = false
+	hud.contacts.clear()
+	hud.incoming.clear()
+	hud.radar_contacts.clear()
+	hud.hostile_bearing = Vector2.ZERO
+	hud.tractor_active = false
+	hud.web_warning = false
+	hud.guide_radius = 0
+	hud.phase_title = passage.system + " / " + {EncounterTransit.LAUNCH: "DEPARTURE",
+		EncounterTransit.CONTACT: "APPROACH", EncounterTransit.RETURN: "RETURN TO PORT"}[sequence]
+	if sequence == EncounterTransit.RETURN:
+		for web in mission_world.webs:
+			web.disarm()
+		for pickup in mineral_pickups:
+			pickup.lifetime = minf(pickup.lifetime, pickup.age + 1.5)
+	else:
+		flight.speed = 0.0 if passage.mining else 126.0
+	_update_camera()
+	_passage_instruments(-1.0)
+
+func _passage_instruments(previous: float) -> void:
+	sequence_time = passage.clock
+	var remaining := passage.duration - sequence_time
+	hud.boss_fraction = sequence_time / passage.duration
+	hud.transit_seconds = ceili(remaining)
+	hud.objective = passage.objective()
+	passage.update_stars(_flight_view().global_transform, maxf(0, sequence_time - maxf(previous, 0)), flight.speed)
+	if passage.kind != EncounterTransit.RETURN and sequence_time >= (2.1 if passage.mining else 0.52):
+		hud.sensors.scan_approach(camera, targets)
+		hud.radar_contacts = hud.sensors.returns
+	passage_veil.color.a = 1.0 - smoothstep(0, 0.42, remaining if sequence == EncounterTransit.RETURN else sequence_time)
+	for at: float in passage.cues:
+		if previous < at and sequence_time >= at:
+			var cue: Variant = passage.cues[at]
+			if cue is AudioStream:
+				sound.play_sound(cue)
+			else:
+				sound.play_cue(cue)
+	if previous < passage.radio_at and sequence_time >= passage.radio_at:
+		passage.caption = computer_voice.approach_call(passage.radio)
+
+func _advance_passage(delta: float) -> void:
+	if passage.skip_requested:
+		_finish_passage()
+		return
+	var previous := director.frame.origin
+	var before := passage.clock
+	passage.fly(director, delta)
+	var step := passage.clock - before
+	flight.speed = director.frame.origin.distance_to(previous) / maxf(0.000001, step)
+	if passage.terminal != null:
+		passage.terminal.advance(step)
+	mission_world.coast(step, director.frame)
+	if sequence == EncounterTransit.CONTACT:
+		passage.sweep(director.frame, passage.clock / passage.duration, flight.speed)
+	elif sequence == EncounterTransit.RETURN:
+		# The checkpoint is already in port. Let the final explosion and
+		# ordnance play out without resolving more hits, drops or penalties.
+		var recenter := flight.advance_evasion(step)
+		flight.offset *= exp(-recenter * 2.2)
+		flight.offset_velocity *= exp(-step * 6.0)
+		flight.damage_flash = maxf(0.0, flight.damage_flash - step)
+		flight.hit_flash = maxf(0.0, flight.hit_flash - step)
+		flight.advance_primary(step, false)
+		_advance_rotors(step, false)
+		_advance_rock_fragments(step, previous, director.frame.origin)
+		for pickup in mineral_pickups:
+			pickup.advance(step, previous, director.frame.origin, false, false)
+		_advance_debris(step)
+		_advance_missiles(step, previous, director.frame.origin, false)
+		_advance_torpedoes(step, false)
+		_advance_plasma(step)
+		_advance_explosions(step)
+		_update_beams(step)
+		_set_sky_planet_visibility(1.0 - smoothstep(EncounterTransit.BRAKE, passage.duration, passage.clock))
+	_update_camera()
+	_passage_instruments(before)
+	if passage.clock >= passage.duration - 0.000001:
+		_finish_passage()
+
+func _finish_passage() -> void:
+	var leg := passage
+	_end_passage()
+	if leg.skip_requested:
+		sound.stop_all()
+	if leg.kind == EncounterTransit.RETURN:
+		# Hand the same moving hangar to the port. Do not call story docking,
+		# which grants different repairs and settles the rescue campaign.
+		var arrival := Node3D.new()
+		add_child(arrival)
+		leg.terminal.reparent(arrival)
+		_clear_stage()
+		world = arrival
+		station = leg.terminal
+		# Rebase under the fade. Repeated sorties should start at the
+		# same berth, regardless of the pilot's last heading in combat.
+		station.transform = DOCK_POSE
+		director.frame = DOCK_POSE * Transform3D(Basis(Vector3.UP, PI), EncounterTransit.BERTH)
+		flight.offset = Vector2.ZERO
+		flight.speed = 0
+		hud.station_tab = "sector"
+		_show_market()
+		sound.play_cue("docking_latch")
+		if not leg.skip_requested:
+			passage_veil.color.a = 1.0
+			_shade_passage(false)
+		return
+	director.frame = director.transition_end
+	flight.speed = leg.entry_speed
+	if leg.mining:
+		leg.terminal.hide()
+		leg.terminal.set_docked_view(false)
+	else:
+		if leg.streaks != null:
+			leg.streaks.queue_free()
+		leg.sweep(director.frame, 1.0, flight.speed)
+	hud.phase_title = "%s / %s" % [leg.system, "MINING BELT" if leg.mining else campaign.voyage.threat.to_upper()]
+	_update_space_objective()
+	fire_armed = false
+	mode = Mode.FLIGHT
+	resume_mode = Mode.FLIGHT
+	cursor = get_viewport().get_visible_rect().size * 0.5
+	hud.cursor = cursor
+	_set_pointer(true, true)
+	_update_camera()
+	_update_contacts()
+
+func _end_passage() -> void:
+	if passage == null:
+		return
+	computer_voice.cancel_group("approach")
+	passage = null
+	hud.passage = null
+	sequence = ""
+	hud.in_transit = false
+	hud.boss_fraction = -1.0
+	passage_veil.color.a = 0
 
 func _begin_sequence(kind: String) -> void:
 	hud.fork_notice = ""
@@ -4433,7 +4671,12 @@ func _begin_sequence(kind: String) -> void:
 	hud.phase_title = kind.replace("_", " ").to_upper()
 	hud.objective = "FLIGHT COMPUTER / AUTOMATIC TRANSIT"
 	sequence_log.append(kind)
-	sound.play_cue(kind)
+	if kind == "ground_victory":
+		# The confirmation whistle shares the voice band. Let the
+		# commander finish before the cockpit acknowledges the kill.
+		victory_reply = kind
+	else:
+		sound.play_cue(kind)
 	print("FLIGHT_SEQUENCE ", kind)
 	var end: Transform3D = director.frame
 	match kind:
@@ -4513,6 +4756,9 @@ func _begin_sequence(kind: String) -> void:
 			hud.objective = "AUTODOCK ENGAGED / TURNING INTO THE DEPARTURE BERTH"
 
 func _advance_sequence(delta: float) -> void:
+	if passage != null:
+		_advance_passage(delta)
+		return
 	var duration: float = TRANSIT_LEGS[sequence]
 	var carry: float = maxf(0.0, sequence_time + delta - duration)
 	# Land exactly on the endpoint even when fixed ticks sum just short of it.
@@ -4594,6 +4840,15 @@ func _advance_sequence(delta: float) -> void:
 	if boss != null:
 		boss.ocean_age = ocean_age
 		boss.advance(delta, director.frame.origin, (director.frame.origin - previous) / delta)
+		# The wreck and radio both need time to fall silent before the
+		# rescued crew replies. Both clocks stop during a pause.
+		if (not victory_reply.is_empty() and boss.death_time >= VICTORY_ACK_DELAY
+				and not computer_voice.death_cry_active() and not computer_voice.critical_warning_active()):
+			if victory_reply == "ground_victory":
+				sound.play_cue(victory_reply)
+			else:
+				_boarding_cue(victory_reply)
+			victory_reply = ""
 	_advance_missiles(delta, previous, director.frame.origin, false)
 	_advance_debris(delta)
 	_advance_explosions(delta)
@@ -4882,7 +5137,7 @@ func _create_docked_station() -> void:
 	world = Node3D.new()
 	add_child(world)
 	station = MissionWorld.station()
-	station.position = Vector3(28, 15, -80)
+	station.transform = DOCK_POSE
 	world.add_child(station)
 	director.frame = station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -12))
 	camera.global_transform = director.frame
@@ -5831,7 +6086,7 @@ func _run_mission_automation() -> void:
 		if is_campaign and campaign.phase.ends_with("_boss") and flight.elapsed > 20.0 and not capture_marks.has("close-" + campaign.phase):
 			capture_marks["close-" + campaign.phase] = true
 			_capture("close-" + campaign.phase + ".png")
-	if mode == Mode.TRANSITION and not sequence.is_empty() and sequence_time > minf(1.1, TRANSIT_LEGS[sequence] * 0.5) and not capture_marks.has(sequence):
+	if mode == Mode.TRANSITION and TRANSIT_LEGS.has(sequence) and sequence_time > minf(1.1, TRANSIT_LEGS[sequence] * 0.5) and not capture_marks.has(sequence):
 		capture_marks[sequence] = true
 		_capture("transit-" + sequence + ".png")
 	if launch_approach != null:

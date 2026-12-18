@@ -37,7 +37,7 @@ func _fit_hull(ship: Node3D) -> void:
 	ship.add_child(_engines)
 	_boom = 1.0
 
-func follow(pilot: Camera3D, ship: Node3D, flight: FlightState) -> void:
+func follow(pilot: Camera3D, ship: Node3D, flight: FlightState, clock_offset := 0.0) -> void:
 	if not is_instance_valid(_hull) or _hull != ship:
 		_fit_hull(ship)
 	cull_mask = pilot.cull_mask
@@ -66,7 +66,8 @@ func follow(pilot: Camera3D, ship: Node3D, flight: FlightState) -> void:
 	var shell := attitude.scaled(Vector3.ONE * _scale)
 	ship.global_transform = Transform3D(shell, center - shell * _center)
 	ship.visible = _boom > 0.67
-	StationHangar.set_exhaust(_engines, flight.throttle_percent * 0.0075, flight.elapsed)
+	var thrust := clampf(0.75 * flight.speed / flight.cruise_speed, 0, 1.2)
+	StationHangar.set_exhaust(_engines, thrust, flight.elapsed + clock_offset)
 
 func sight_direction(pilot: Camera3D, origin: Vector3, cursor: Vector2, reach: float) -> Vector3:
 	# First identify what the player sees at the reticle. Fire from the

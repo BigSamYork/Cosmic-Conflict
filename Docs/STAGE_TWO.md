@@ -63,6 +63,34 @@ and strike missions require a return to the issuing system. Combat score
 does not add money to the wallet. A legal warrant, completed job or sale
 of recovered goods can pay the pilot.
 
+## Local flights
+
+[EncounterTransit](../current_dev/scripts/encounter_transit.gd) flies the
+current ship out of the bay for a mining run or brings the first hostile
+wing across the bow after a jump or a customs pursuit. The transition
+keeps the same camera, flight director and arena at handoff. It advances
+visuals and radar contacts while leaving encounter time, attack clocks,
+ammunition and contract deadlines untouched. A deliberate interception
+and the six original rescue routes retain their own rules.
+
+The encounter is saved before departure. Continue loads directly into
+flight. A successful run settles in the automatic slot before the ship
+turns toward the station. Skipping with the secondary fire key or the
+touch control reaches the same endpoint. The return has no gameplay
+effects, so an interruption resumes in port with the same cargo,
+credits and hull damage.
+
+The nine radio calls use the existing synthetic cast. The voice verifier
+runs without a speech model. For a new recording use
+`python tools/build_approach_voice.py render --model-dir <local-model>`.
+The stereo flyby and engine burn can be rebuilt with NumPy, SciPy and
+FFmpeg using `python tools/build_approach_sfx.py`.
+
+```sh
+godot --headless --path current_dev --script res://tests/test_encounter_transit.gd
+python tools/build_approach_voice.py verify
+```
+
 ## Checkpoints
 
 Schema 14 added the voyage. Schema 15 adds `voyage.work` with the crew

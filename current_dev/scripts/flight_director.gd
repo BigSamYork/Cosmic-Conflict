@@ -30,6 +30,7 @@ var ground_route: GroundRoute
 var rotating: bool = false
 var rotation_start: Quaternion
 var follow_transition_path: bool = true
+var transition_up := Vector3.UP
 var contact_turn := Vector2.ZERO
 
 func begin_phase(phase: String, entry: Transform3D, canyon_distance: float = 0.0) -> void:
@@ -128,9 +129,10 @@ static func transition_path(start: Transform3D, end: Transform3D, duration: floa
 		points.append(transit.frame.origin)
 	return points
 
-func begin_transition(end: Transform3D, duration: float, start_speed: float, end_speed: float, follow_path: bool = true) -> void:
+func begin_transition(end: Transform3D, duration: float, start_speed: float, end_speed: float, follow_path: bool = true, path_up := Vector3.UP) -> void:
 	rotating = false
 	follow_transition_path = follow_path
+	transition_up = path_up
 	rotation_start = frame.basis.get_rotation_quaternion()
 	transition_time = 0.0
 	transition_duration = duration
@@ -166,7 +168,7 @@ func advance_transition(delta: float) -> bool:
 	if not follow_transition_path:
 		frame.basis = Basis(rotation_start.slerp(transition_end.basis.get_rotation_quaternion(), smoothstep(0, 1, t)))
 	elif d.distance_squared_to(e) > 0.000001:
-		frame.basis = Basis.looking_at((e - d).normalized(), Vector3.UP)
+		frame.basis = Basis.looking_at((e - d).normalized(), transition_up)
 	if transition_time >= transition_duration:
 		frame = transition_end
 		return true

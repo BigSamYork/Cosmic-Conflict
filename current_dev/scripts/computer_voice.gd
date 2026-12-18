@@ -69,6 +69,8 @@ var paused: bool = false
 var pending_recon := ""
 var arrival_reply: Dictionary = {}
 var boarding_lines: Dictionary = {}
+var approach_lines: Dictionary = {}
+var approach_takes := {}
 var story_speakers := {"lark": "Lark", "attendant": "Station attendant"}
 var playback_available: bool = false
 var boss_sector := ""
@@ -78,9 +80,11 @@ var boss_reactions: Array[int] = []
 var boss_injury_seen := 0
 var next_reaction := 0.0
 var boss_cue: Dictionary = {}
+var silent_cry_seconds := 0.0
 var caption_index := -1
 
 func _init() -> void:
+	approach_lines = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/approach.json"))
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/boarding.json"))
 	for line: Dictionary in manifest.cues: boarding_lines[line.id] = line
 	var rescue_book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/rescues.json"))
@@ -166,9 +170,15 @@ func _process(delta: float) -> void:
 			say(briefing)
 		if not boss_cue.is_empty():
 			var target_db := BOSS_DUCK_DB if policy.speaking else 0.0
+			if policy.speaking and boss_cue.event == "death":
+				target_db = -6.0 # Keep the short cry audible under a critical warning.
 			boss_duck_db = move_toward(boss_duck_db, target_db, delta * (260.0 if policy.speaking else 36.0))
 			boss_player.volume_db = player.volume_db + boss_duck_db
 			_update_boss_caption()
+		elif silent_cry_seconds > 0:
+			silent_cry_seconds = maxf(0, silent_cry_seconds - delta)
+			if silent_cry_seconds == 0:
+				boss_caption_changed.emit("", "")
 		elif not policy.speaking and pending_recon.is_empty() and not boss_sector.is_empty() and enabled():
 			if boss_intro_pending:
 				boss_intro_pending = false
@@ -202,6 +212,31 @@ func boss_hurt(level: int) -> void:
 		boss_reactions.pop_back()
 	boss_reactions.append(level)
 
+func boss_destroyed() -> void:
+	if boss_sector.is_empty():
+		return
+	# Cut off the taunt, stale injury queue and tactical briefing at the
+	# instant the core fails. Preserve any urgent warning about our ship.
+	if critical_warning_active():
+		end_boss_radio(true)
+	else:
+		stop_speech(false, true)
+	if enabled():
+		_play_boss_line("death")
+	else:
+		var cue := BossDialogue.cue(boss_sector, boss_orbital, "death")
+		if not cue.is_empty():
+			silent_cry_seconds = cue.seconds
+			boss_caption_changed.emit(cue.speaker, cue.text)
+	# Close the channel to further damage events without cutting the tail.
+	boss_sector = ""
+
+func death_cry_active() -> bool:
+	return silent_cry_seconds > 0 or boss_cue.get("event") == "death"
+
+func critical_warning_active() -> bool:
+	return policy.speaking and policy.priority >= 80
+
 func _play_boss_line(event: String) -> void:
 	var cue: Dictionary = BossDialogue.cue(boss_sector, boss_orbital, event)
 	if cue.is_empty():
@@ -215,6 +250,8 @@ func _play_boss_line(event: String) -> void:
 	boss_player.volume_db = player.volume_db
 	boss_player.stream = stream
 	boss_player.play()
+	if paused:
+		boss_player.stream_paused = true
 	if event == "arrival":
 		transmission_started.emit(cue.id, stream.get_length())
 	last_line = cue.id
@@ -245,6 +282,9 @@ func _boss_finished() -> void:
 	_update_mix_activity()
 
 func end_boss_radio(keep_identity := false) -> void:
+	if silent_cry_seconds > 0:
+		silent_cry_seconds = 0
+		boss_caption_changed.emit("", "")
 	var briefing := "recon_" + boss_sector + ("_orbit" if boss_orbital else "_ground")
 	if pending_recon == briefing:
 		pending_recon = ""
@@ -266,12 +306,15 @@ func end_boss_radio(keep_identity := false) -> void:
 
 func set_level(percent: int, suppress: bool) -> void:
 	assert(percent >= 0 and percent <= 100)
+	var was_enabled := enabled()
 	volume_percent = percent
 	suppressed = suppress
 	if player != null:
 		player.volume_db = linear_to_db(maxf(0.001, percent / 100.0)) - 6.0
 		boss_player.volume_db = player.volume_db + boss_duck_db
-	if not enabled():
+	# Reapplying unrelated settings while muted must not erase a paused
+	# caption or an encounter's silent radio state.
+	if was_enabled and not enabled():
 		stop_speech(false, true)
 
 func enabled() -> bool:
@@ -294,7 +337,7 @@ func say(event: String) -> bool:
 	var rule: Vector2i = RULES[event]
 	var silence: float = 4.0 if event.begins_with("route_") else 6.0
 	if not boss_cue.is_empty():
-		if rule.x < 55:
+		if rule.x < (80 if death_cry_active() else 55):
 			return false
 		silence = 0.0
 	if not policy.can_start(event, rule.x, silence):
@@ -352,9 +395,29 @@ func say_arrival(quarter: int, headlight: bool) -> bool:
 			arrival_reply = cue
 	return _play_arrival_line(pilot)
 
+func approach_call(event: String) -> String:
+	# The subtitle remains available even with speech muted. Avoid repeating
+	# a controller on consecutive departures from the same field.
+	var take := rng.randi_range(0, 2)
+	if approach_takes.get(event) == take:
+		take = (take + rng.randi_range(1, 2)) % 3
+	approach_takes[event] = take
+	var id := "%s_%d" % [event, take]
+	var text: String = approach_lines[id].text
+	if enabled() and not paused:
+		stop_speech()
+		player.stream = load("res://audio/approach/%s.ogg" % id)
+		player.bus = bus_name
+		player.play()
+		policy.started("approach", 45, 0)
+		last_line = id
+		_update_mix_activity()
+		line_started.emit(id, text, "approach")
+	return text
+
 func say_boarding(id: String) -> void:
 	if not enabled() or paused: return
-	if policy.speaking and policy.priority >= 80: return # The caption remains available during a critical warning.
+	if critical_warning_active(): return # The caption remains available during a critical warning.
 	var recording := "res://assets/%s/%s.wav" % [boarding_lines[id].get("folder", "boarding"), id]
 	if not ResourceLoader.exists(recording):
 		push_warning("No boarding recording for " + id)

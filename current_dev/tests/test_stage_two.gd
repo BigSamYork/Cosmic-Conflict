@@ -49,6 +49,20 @@ func arrive() -> void:
 		game.modal.get_child(0)._process(3.0)
 	await frames()
 
+func skip_passage(leg: String) -> void:
+	# Physics is advanced manually in this suite. Let the real port fade
+	# finish first, then skip through the player's mapped command.
+	for tick in 45:
+		if game.passage != null:
+			break
+		await physics_frame
+	check(game.sequence == leg and game.mode == game.Mode.TRANSITION, "Expected " + leg)
+	var skip := InputEventAction.new()
+	skip.action = "secondary"
+	skip.pressed = true
+	game._unhandled_input(skip)
+	game._physics_process(1.0 / 60)
+
 func run() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture-dir="):
@@ -204,7 +218,7 @@ func surface() -> void:
 
 func mining() -> void:
 	order("mining")
-	await frames()
+	await skip_passage("belt_launch")
 	check(game.mode == game.Mode.FLIGHT and game.campaign.voyage.run == "mining", "Launch asteroid mining")
 	game.flight.distance = 183.0
 	game.flight.hull = 68.0
@@ -229,6 +243,7 @@ func mining() -> void:
 	await frames()
 	check(game.campaign.voyage.hold_used() == 0 and game.flight.hull == 68 and game.flight.distance == 183, "Resume the correct belt with damage and cargo")
 	game._finish_phase()
+	await skip_passage("port_return")
 	await frames()
 	check(game.mode == game.Mode.MARKET and saved().hull == 68.0, "No free repairs")
 	order("buy", "patch")
@@ -259,6 +274,7 @@ func siege() -> void:
 	await arrive()
 	order("jump", HOME - 2)
 	await arrive()
+	await skip_passage("ambush")
 	check(game.mode == game.Mode.FLIGHT and game.campaign.voyage.shock, "Hidden siege encounter")
 	game.flight.elapsed = 1.
 	game._physics_process(1.0 / 60)

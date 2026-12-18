@@ -1,0 +1,38 @@
+{
+  "ambush_0": {
+    "text": "Unknown contacts closing fast!",
+    "audio": "9e16f6f81219b215cb196b1ab98b9863b5bf013fe5ddd600d959ffee16546283"
+  },
+  "ambush_1": {
+    "text": "New contacts, coming right at us.",
+    "audio": "ba705a34fa3f677f8532da8dbc49b454f0cdc8b34ef4995be01270c7f39d2eb7"
+  },
+  "ambush_2": {
+    "text": "That wing's closing on us.",
+    "audio": "8edbc050f6f185945c35493b59b68bb5e4bab6f92bb37ece66ffa21c2153ba52"
+  },
+  "mining_0": {
+    "text": "You're clear for the belt.",
+    "audio": "9941fc8853d120147bc251519a97b34513a77b6a5fd54df6549e1516b5b10ad6"
+  },
+  "mining_1": {
+    "text": "Outbound clearance granted.",
+    "audio": "4a546d45763dd027079f1e9014640b7c17f1c79a3f6cb499d58272a534c88edb"
+  },
+  "mining_2": {
+    "text": "Outbound to the belt, you're clear.",
+    "audio": "5179997455f1a73c2b007910e65dd70380ce08319c81433fea003b7d1088c10d"
+  },
+  "berth_0": {
+    "text": "Dock control. Cleared to approach.",
+    "audio": "730f8f33654523fc8b300cf40ef3a07d49f1000e5821eb711eb127e8c30bf307"
+  },
+  "berth_1": {
+    "text": "You're clear to come in.",
+    "audio": "5983af1b935f4e5d032ad44e09919516050a19b68fabe1c56b9555588c6fbbd2"
+  },
+  "berth_2": {
+    "text": "Berth assigned. Approach approved.",
+    "audio": "c45ad04f73b4ba6124eea1a02a0647c3ec0caa7abf5a04134306d674327317e9"
+  }
+}

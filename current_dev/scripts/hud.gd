@@ -76,6 +76,10 @@ var gate_warning: bool = false
 var lightning_warning := false
 var acid_warning: bool = false
 var in_transit: bool = false
+const EncounterTransit := preload("res://scripts/encounter_transit.gd")
+var passage: EncounterTransit
+var transit_skip: Rect2
+var transit_pause: Rect2
 var chase_active := false
 var transit_seconds: int = 0
 var menu: PanelContainer
@@ -490,13 +494,16 @@ func _pause_readout(stack: VBoxContainer) -> void:
 			_add_label(status, "%s    /    Flares %d of %d     ·     Recharge %.1f s" % [flare, campaign.flares, CampaignState.FLARE_CAPACITY, flight.countermeasure_cooldown], 16, CYAN)
 		var checkpoint := _add_label(status, "Checkpoint    /    " + phase_title, 17, AMBER)
 		checkpoint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_add_label(status, "Exiting restarts this phase at its saved boundary.", 16, MUTED)
+		var resume_at := "Exiting restarts this phase at its saved boundary."
+		if passage != null:
+			resume_at = "Already saved. Continue returns you to port." if passage.kind == EncounterTransit.RETURN else "Continue starts the encounter with your controls active."
+		_add_label(status, resume_at, 16, MUTED)
 	var actions := _row(stack)
 	_primary(_add_button(actions, "RESUME FLIGHT", func() -> void: resume_requested.emit()))
 	_add_button(actions, "LOAD GAME" if flight.training else "SAVE / LOAD GAME", func() -> void: named_games_requested.emit())
 	if flight.training:
 		_add_button(actions, "RESTART TRAINING", func() -> void: launch_requested.emit())
-	elif campaign.voyage.enabled:
+	elif campaign.voyage.enabled and passage == null:
 		_add_button(actions, "CARGO / JETTISON", func() -> void: cargo_requested.emit())
 
 func _training_debrief(stack: VBoxContainer) -> void:
@@ -2157,7 +2164,8 @@ func _draw() -> void:
 		return
 	if mode in ["title", "pilot_keys", "sector", "market"]:
 		return
-	_draw_masthead()
+	if passage == null or mode != "flight":
+		_draw_masthead()
 	if mode != "flight":
 		return
 	if not chase_active:
@@ -2177,6 +2185,10 @@ func _draw_projection(safe: Rect2, touch: bool) -> void:
 	draw_set_transform(safe.position, 0.0, Vector2.ONE * flight_labels.scale)
 	if chase_active:
 		_draw_chase_instruments(touch)
+	if passage != null:
+		_draw_passage(safe, touch)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		return
 	var center := flight_labels.project(size * 0.5)
 	var sight := flight_labels.project(cursor)
 	flight_labels.reserve(sight, 33)
@@ -2209,6 +2221,34 @@ func _draw_projection(safe: Rect2, touch: bool) -> void:
 	_draw_contact_labels()
 	_draw_reticle(center, sight)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _draw_passage(safe: Rect2, touch: bool) -> void:
+	# Leave the centre of the canopy clear while the wing crosses the bow.
+	var area := flight_labels.area
+	var scale_factor := flight_labels.scale
+	var accent := FLIGHT_AMBER if passage.kind == EncounterTransit.CONTACT and passage.clock >= 0.65 else CYAN
+	var remaining := passage.duration - passage.clock
+	var label := "SKIP" if touch else "[%s]  SKIP" % PilotBindings.caption("secondary")
+	var wide := maxf(_flight_width(label, 19) + 50, 154.0)
+	var box := Rect2(area.end.x - 42 - wide, 36, wide, 78 if touch else 49)
+	_flight_backing(box, CYAN, false)
+	draw_string(font, box.position + Vector2(0, box.size.y * 0.5 + 7), label, HORIZONTAL_ALIGNMENT_CENTER, wide, 19, FLIGHT_PALE)
+	transit_skip = Rect2(safe.position + box.position * scale_factor, box.size * scale_factor)
+	transit_pause = Rect2()
+	if touch:
+		box.position.x = 42
+		_flight_backing(box, CYAN, false)
+		draw_string(font, box.position + Vector2(0, box.size.y * 0.5 + 7), "PAUSE", HORIZONTAL_ALIGNMENT_CENTER, wide, 19, FLIGHT_PALE)
+		transit_pause = Rect2(safe.position + box.position * scale_factor, box.size * scale_factor)
+	var speaking := not passage.caption.is_empty() and passage.clock < passage.radio_at + 2.55
+	if speaking:
+		_draw_transmission(passage.speaker, passage.caption, false)
+	if passage.kind != EncounterTransit.RETURN and remaining <= 1.0:
+		var center := area.get_center()
+		for i in 4:
+			var angle := i * PI * 0.5
+			var radius := 30.0 + (0.0 if passage.reduced else remaining * 33.0)
+			draw_arc(center, radius, angle - 0.19, angle + 0.19, 10, Color(accent, 0.86), 2.0, true)
 
 func _draw_chase_instruments(touch: bool) -> void:
 	# Reuse the live cockpit atlas, laid flat along the edges of the chase
