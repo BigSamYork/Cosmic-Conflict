@@ -184,9 +184,9 @@ replacing an existing save.
 
 For a topic-based, player-only guide, see the
 [illustrated Word user manual](Cosmic_Conflict_Player_Manual_v2.0.0.docx).
-See “Read the cockpit at a glance” for the countdown and “Choose the safe or
-hazard route” for the steering diagram. The original v0.18.0 edition remains
-available separately for players on that release.
+See “Read the cockpit” (page 7) for the clocks and “Choose Safe or Hazard”
+(page 12) for both fork previews. Each sector has a rescue page and an
+annotated boss guide (pages 16–27). The printable flight card is on page 40.
 
 ## Release 1.0
 
@@ -228,8 +228,8 @@ station music continues. Asteroid artwork now takes less time to generate.
   look for the blue ice ring around the moon. The moon's cratered surface
   blocks the stars even when dimly lit.
 - **Ship recognition:** the five player hulls and hostile fleet have new
-  silhouettes. Figure 26 in the player manual compares player and enemy
-  profiles without relying on cockpit color.
+  silhouettes. Compare enemy profiles in “Fight in orbit” (page 14) and the
+  five flyable hulls in “Choose a ship” (page 32) of the player manual.
 - **Faster travel:** each timed handoff loses five seconds in total, not five
   seconds per animation. Departure to ground now takes 22s; ground boss to
   orbit 7s; orbital intercept 1s; orbital boss to belt 15s; belt to market

@@ -49,7 +49,7 @@ See the [Player Guide](Docs/FLIGHT_LAB.md#controls) for full tactical details, s
 
 - **[Player Guide (`Docs/FLIGHT_LAB.md`)](Docs/FLIGHT_LAB.md)** — Complete controls, six-world rescue table, hazard & dogfight tactics, market economy, voice authoring, and build/benchmark commands.
 - **[Artwork & Visual Realism Review (`Docs/ART_REVIEW.md`)](Docs/ART_REVIEW.md)** — 658 completed fleet, surface, atmosphere, hangar, cockpit, and combat-effect improvements across five review rounds and 216 comparison sheets ([runtime asset index](Docs/art-review/sources.md) · [authoring & rebuild guide](Docs/art-review/authoring.md)).
-- **[Illustrated Player Manual (2.0.0)](Docs/Cosmic_Conflict_Player_Manual_v2.0.0.docx)** — Player controls, preset selection, replay instructions and illustrated hangar tour.
+- **[Illustrated Player Manual (2.0.0)](Docs/Cosmic_Conflict_Player_Manual_v2.0.0.docx)** — First flight, Windows and Android controls, an annotated cockpit, six rescue routes, target guides for all twelve bosses, Astra Market, saves and a printable flight card.
 - **[The Second Manifest (`Docs/HORROR_PASS.md`)](Docs/HORROR_PASS.md)** — Atmospheric world lighting, boss radio recast, and cockpit intrusion reference.
 - **[Game Design & Development Outline (`Docs/Cosmic_Conflict_Development_Outline.md`)](Docs/Cosmic_Conflict_Development_Outline.md)** — Current architectural specification and verified release baselines.
 - **[Investigation & Development Roadmap (`Docs/INVESTIGATION_AND_ROADMAP.md`)](Docs/INVESTIGATION_AND_ROADMAP.md)** — Engineering history, benchmarks, and validation records.
