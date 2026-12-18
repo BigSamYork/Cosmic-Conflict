@@ -181,10 +181,12 @@ func open(section: String, shift_kind := "") -> void:
 		_introduce_post = not v.work.registered and v.shift_count == 0
 	elif page == "chart":
 		selection = v.recommend()
-		if selection < 0 or selection == v.system_id:
-			selection = Atlas.HOME - 1 if v.system_id == Atlas.HOME and v.jumps == 0 else v.system_id
+		if selection < 0:
+			selection = v.route_goal()
+		elif selection == Atlas.HOME and v.jumps == 0 and v.mission_system() < 0:
+			selection = Atlas.HOME - 1
 	elif page == "system":
-		selection = v.orbit
+		selection = v.mission_orbit() if v.mission_orbit() >= 0 else v.orbit
 	elif page == "cantina" and not v.contract.is_empty():
 		contact = Jobs.KINDS.find(v.contract.kind)
 	elif page == "bbs" or page == "navy":
@@ -311,6 +313,10 @@ func _chart_view(base: Control) -> void:
 	_button(top, "+", func() -> void: map.zoom(.80), 50, 42)
 	_button(top, "Center", func() -> void: map.reset_camera(), 112, 42)
 	_button(top, "Here", _choose_on_map.bind(v.system_id if page == "chart" else v.orbit, true), 90, 42)
+	var objective := v.mission_system() if page == "chart" else v.mission_orbit()
+	if objective >= 0:
+		var focus := _button(top, "Mission", _choose_on_map.bind(objective, true), 110, 42)
+		focus.add_theme_color_override("font_color", Chart.MISSION)
 	if page == "chart" and (v.waypoint >= 0 or v.recommend() != v.system_id):
 		_button(top, "Next hop", _next_hop, 134, 42, "CommandKey")
 	map = Chart.new()
@@ -391,7 +397,18 @@ func _details() -> void:
 		_pair(panel, "Exports", Voyage.GOODS[Voyage.producer(id)][0], GREEN)
 		_pair(panel, "Imports", Voyage.GOODS[Voyage.consumer(id)][0], GOLD)
 		_pair(panel, "Fuel", "%d CR / unit" % Voyage.fuel_price(id))
-	if v.waypoint >= 0:
+	if map.mission >= 0:
+		var target := Atlas.name_for(map.mission)
+		var instruction := "Report back" if v.board.returning else "Mission"
+		if map.mission == v.system_id:
+			if v.mission_orbit() >= 0:
+				target = Atlas.planet(v.system_id, v.mission_orbit()).name
+			elif v.contract.get("kind") == "mining":
+				target = "Asteroid belt"
+			elif not v.board.active.is_empty():
+				target = "Naval office" if v.board.active.fleet >= 0 else "Bulletin board"
+		_pair(panel, instruction, target, Chart.MISSION)
+	if v.waypoint >= 0 and v.waypoint != map.mission:
 		_pair(panel, "Waypoint", Atlas.name_for(v.waypoint), CYAN)
 	_grow(panel)
 	if not current and d > v.jump_range():
@@ -454,7 +471,9 @@ func _intel(id: int) -> void:
 func _planet() -> void:
 	var spec := Atlas.planet(v.system_id, selection)
 	var is_here := v.orbit == selection
-	_label(panel, "ORBIT   %02d   /   %02d" % [selection+1, Atlas.planet_count(v.system_id)], 16, CYAN)
+	var assigned := selection == v.mission_orbit()
+	var orbit := "ORBIT   %02d   /   %02d" % [selection+1, Atlas.planet_count(v.system_id)]
+	_label(panel, orbit + ("     ·     MISSION" if assigned else ""), 16, Chart.MISSION if assigned else CYAN)
 	_label(panel, spec.name, 30, INK)
 	_body(panel, spec.port, GOLD, 19)
 	_rule(panel)
@@ -469,7 +488,11 @@ func _planet() -> void:
 		_label(panel, "LANDING SITES", 16, CYAN)
 		var survey := int(v.surveys.get(str(v.system_id * 10 + selection), 0))
 		for site in 3:
-			_pair(panel, Voyage.Sites.site_name(spec, site), "Surveyed" if survey & (1 << site) else "Open")
+			var site_name := Voyage.Sites.site_name(spec, site)
+			if assigned and site == v.mission_site():
+				_pair(panel, site_name, "Mission site", Chart.MISSION)
+			else:
+				_pair(panel, site_name, "Surveyed" if survey & (1 << site) else "Open")
 	else:
 		_body(panel, "Orbital berth only. No accessible landing pads.")
 	_grow(panel)
@@ -894,21 +917,93 @@ func _posting(kind: String) -> void:
 	job_kind = kind
 	_render()
 
+func _service_history(list: VBoxContainer) -> void:
+	var board := v.board
+	_label(list, "SERVICE HISTORY", 16, SOFT)
+	for fleet in 2:
+		var marks := board.service[fleet]
+		var serving := board.navy == fleet
+		_rule(list)
+		_pair(list, Atlas.FACTIONS[fleet], "Active" if serving else "Archived" if marks else "None", GREEN if serving else SOFT)
+		if marks:
+			var rank: String = Board.RANKS[board.rank(fleet)]
+			_label(list, "%s    /    %d %s" % [rank, marks, "mark" if marks == 1 else "marks"], 18, INK if serving else SOFT)
+
+func _resign(actions: HBoxContainer, fleet: int) -> void:
+	# A page refresh detaches its buttons before they are freed. Never act
+	# on a second tap or a confirmation from a previous commission.
+	if not actions.is_visible_in_tree() or page != "navy" or fleet != v.board.navy or v.board.active.get("kind") in Board.NAVAL:
+		return
+	actions.hide()
+	command.emit("resign", "", 0)
+
+func _resignation(slot: VBoxContainer, fleet: int, asking := false) -> void:
+	if not slot.is_inside_tree() or fleet != v.board.navy:
+		return
+	var returning := slot.get_child_count() > 0
+	_clear(slot)
+	var busy: bool = v.board.active.get("kind") in Board.NAVAL
+	if asking and not busy:
+		_body(slot, "Resign from %s?" % Atlas.FACTIONS[fleet], GOLD, 21)
+		_body(slot, "You become independent. Your rank and marks stay on file. Military authority and permits lapse until you rejoin this navy.", INK, 18)
+		var row := _row(slot)
+		var cancel := _button(row, "Cancel", _resignation.bind(slot, fleet), 150, 52)
+		var confirm := _button(row, "Confirm resignation", _resign.bind(row, fleet), 0, 52)
+		confirm.add_theme_color_override("font_color", ROSE)
+		cancel.grab_focus()
+		return
+	if busy:
+		_body(slot, "Finish or abandon your current naval order before resigning.", GOLD, 18)
+	else:
+		_body(slot, "To change navies, resign here and then enlist at a port of the other navy.", SOFT, 18)
+	var resign := _button(slot, "Resign commission", _resignation.bind(slot, fleet, true), 0, 52)
+	resign.disabled = busy
+	if returning and not busy:
+		resign.grab_focus()
+
+func _naval_office(side: VBoxContainer) -> void:
+	var board := v.board
+	var local := Atlas.faction(v.system_id)
+	_pair(side, "Port authority", Atlas.FACTIONS[local], Atlas.FLAGS[local])
+	_rule(side)
+	_label(side, "CURRENT COMMISSION", 16, SOFT)
+	if board.navy >= 0:
+		_label(side, Atlas.FACTIONS[board.navy], 26, Atlas.FLAGS[board.navy])
+		_pair(side, "Rank", Board.RANKS[board.rank(board.navy)], INK)
+		_resignation(_stack(side), board.navy)
+	else:
+		_label(side, "Independent", 26)
+		if board.service[0] or board.service[1]:
+			_body(side, "Rejoin a navy to restore your archived rank, authority and permits with that service.", SOFT, 18)
+		if local in [0, 1]:
+			var busy := not board.active.is_empty() or not v.contract.is_empty()
+			if busy:
+				_body(side, "Finish or abandon your contract before enlisting.", GOLD, 18)
+			var verb := "Reenlist with " if board.service[local] else "Enlist with "
+			_button(side, verb + Atlas.FACTIONS[local], _order("enlist", local), 0, 52, "CommandKey").disabled = busy
+		else:
+			_body(side, "Enlist at an Astra Union or Vanguard Command port.", GOLD, 18)
+	_rule(side)
+	_label(side, "Service permits", 21, CYAN)
+	_body(side, "Each completed order earns one mark. Lieutenants can use strategic ordnance and enter staging areas. Commanders can enter their capital.", SOFT, 18)
+	for id in [Atlas.SOL, Atlas.ACHENAR]:
+		var permitted := board.has_permit(id)
+		_pair(side, Atlas.name_for(id), "Authorized" if permitted else "Restricted", GREEN if permitted else SOFT)
+	_body(side, "Senior officers may draw fire in rival territory.", GOLD, 17)
+
 func _bulletins(base: Control) -> void:
 	var navy := page == "navy"
 	var board := v.board
-	var fleet := Atlas.faction(v.system_id)
+	var active := not board.active.is_empty()
+	var selected: String = board.active.kind if active else job_kind if v.contract.is_empty() else ""
 	var list := _well(base, 330, 9)
 	_label(list, "Naval office" if navy else "Local notices", 25)
 	for kind: String in Board.NAVAL if navy else Board.CIVIL:
-		_button(list, Board.JOBS[kind], _posting.bind(kind), 0, 51, "SelectedKey" if kind == job_kind else "")
+		var posting_key := _button(list, Board.JOBS[kind], _posting.bind(kind), 0, 51, "SelectedKey" if kind == selected else "")
+		posting_key.disabled = kind != selected and (active or not v.contract.is_empty())
 	_grow(list)
-	_label(list, "SERVICE HISTORY", 16, SOFT)
-	for n in 2:
-		_label(list, Atlas.FACTIONS[n], 19, Atlas.FLAGS[n])
-		_label(list, "%s    /    %d marks" % [Board.RANKS[board.rank(n)], board.service[n]], 17, INK)
+	_service_history(list)
 	var file := _well(base, 0, 13, 22)
-	var active := not board.active.is_empty()
 	var job := board.active if active else Board.terms(v.system_id, board.completed + board.failed, job_kind)
 	if not v.contract.is_empty():
 		_label(file, "Cantina contract in progress", 26, GOLD)
@@ -948,19 +1043,9 @@ func _bulletins(base: Control) -> void:
 				_body(file, requires, GOLD)
 			_grow(file)
 			_button(file, "Sign contract", _order("sign", job.kind), 0, 54, "CommandKey").disabled = not requires.is_empty()
-	var side := _well(base, 496, 11)
+	var side := _well(base, 496, 9 if navy else 11)
 	if navy:
-		_label(side, "Posting office", 24)
-		_body(side, Atlas.FACTIONS[fleet] + "   /   " + Atlas.name_for(v.system_id), Atlas.FLAGS[fleet])
-		_pair(side, "Serving", Atlas.FACTIONS[board.navy] if board.navy >= 0 else "Independent")
-		if fleet in [0, 1] and fleet != board.navy:
-			_button(side, "Enlist with " + Atlas.FACTIONS[fleet], _order("enlist", fleet), 0, 50, "CommandKey")
-		_rule(side)
-		_label(side, "Service permits", 21, CYAN)
-		_body(side, "One service mark per completed order. Lieutenant unlocks strategic ordnance and fleet staging areas. Commander grants access to your capital.")
-		for id in [Atlas.SOL, Atlas.ACHENAR]:
-			_pair(side, Atlas.name_for(id), "Authorized" if board.has_permit(id) else "Restricted", GREEN if board.has_permit(id) else SOFT)
-		_body(side, "Senior officers may draw fire in rival territory.", GOLD, 17)
+		_naval_office(side)
 	else:
 		_label(side, "Local traffic", 24)
 		_body(side, "The port relay has a live transponder list. Intercept a trader or investigate a fugitive.")

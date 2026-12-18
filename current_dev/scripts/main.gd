@@ -754,6 +754,8 @@ func start_flight() -> void:
 	_set_ground_environment(true)
 
 func show_title() -> void:
+	if mode == Mode.JUMP:
+		_close_overlay()
 	computer_voice.stop_speech(true)
 	computer_voice.pause_speech(false)
 	if mode != Mode.TITLE or station == null:
@@ -1215,6 +1217,11 @@ func _phase_complete() -> bool:
 		return boss.defeated()
 	return flight.complete() and not surface_events.pilot_caught
 
+func _space_threat() -> String:
+	if mission_world != null and mission_world.pursuit != null:
+		return mission_world.pursuit.title
+	return campaign.voyage.threat.to_upper() if campaign.voyage.run == "skirmish" else "HOSTILES"
+
 func _update_space_objective() -> void:
 	if mission_world.mining:
 		var loadout := "%d/%d" % [campaign.voyage.hold_used(), campaign.voyage.capacity(campaign.ship)]
@@ -1224,8 +1231,7 @@ func _update_space_objective() -> void:
 		if not mission_world.encounter.is_empty():
 			hud.objective = _intercept_objective(count)
 			return
-		var threat := campaign.voyage.threat.to_upper() if campaign.voyage.run == "skirmish" else "HOSTILES"
-		var objective := "%s / %d LEFT" % [threat, count]
+		var objective := "%s / %d LEFT" % [_space_threat(), count]
 		if flight.elapsed < 6:
 			hud.objective = objective + " / " + MissionWorld.DOGFIGHT_BRIEFS[campaign.sector]
 		else:
@@ -2640,7 +2646,7 @@ func _fire_enemy_laser(fighter: EnemyFighter) -> void:
 	var closest := Geometry3D.get_closest_point_to_segment(camera.global_position, origin, end)
 	if camera.global_position.distance_to(closest) <= flight.collision_radius and flight.roll_remaining <= 0 and flight.evade_remaining <= 0:
 		end = closest
-		_apply_pilot_damage("INTERCEPTOR LASER", 6)
+		_apply_pilot_damage("INTERCEPTOR LASER", fighter.pursuit.laser_damage if fighter.pursuit != null else 6.0)
 	elif campaign.voyage.encounter == "defense" and obstruction.get("collider") is RescueConvoy and not rescue_convoy.destroyed:
 		rescue_convoy.apply_damage(8)
 		campaign.voyage.defense_damage = rescue_convoy.damage
@@ -2682,6 +2688,8 @@ func _launch_missile(origin: Vector3, direction: Vector3, source_boss: BossEncou
 	var missile := EnemyMissile.new()
 	if source_boss != null:
 		missile.boss_fire_control = weakref(source_boss)
+	elif mission_world != null and mission_world.pursuit != null:
+		missile.damage = mission_world.pursuit.missile_damage
 	missile.frost = is_campaign and campaign.sector == "cryo" and flight.missiles_launched % 3 == 1
 	missile.biological = is_campaign and campaign.sector == "xylo"
 	missile.position = origin
@@ -2695,12 +2703,13 @@ func _launch_missile(origin: Vector3, direction: Vector3, source_boss: BossEncou
 	_spawn_burst(origin, direction)
 
 func _missile_impact(missile: EnemyMissile = null) -> void:
+	var damage := missile.damage if missile != null else EnemyMissile.DAMAGE
 	if flight.deflect_projectile():
 		if is_instance_valid(missile):
 			_spawn_burst(missile.global_position, -missile.direction)
 		sound.play_cue("missile_deflect")
 		hud.show_message("INCOMING MISSILE DEFLECTED")
-	elif _apply_pilot_damage("MISSILE IMPACT", 18.0 if flight.training else EnemyMissile.DAMAGE):
+	elif _apply_pilot_damage("MISSILE IMPACT", 18.0 if flight.training else damage):
 		flight.missile_hits += 1
 		if is_instance_valid(missile) and missile.frost:
 			_apply_frost()
@@ -2977,6 +2986,8 @@ func _process(delta: float) -> void:
 			scene = AmbientMusic.SHIP_LOSS
 		elif audio_mode == Mode.SHIFT:
 			scene = AmbientMusic.CANTINA if _shift_kind in ["tables", "dishes"] and Atlas.has_pub(campaign.voyage.system_id) else "station"
+		elif audio_mode == Mode.JUMP and campaign.voyage.run == "jail":
+			scene = "station"
 		elif audio_mode == Mode.MARKET:
 			scene = "station"
 			if is_instance_valid(hud.port_console) and hud.port_console.is_visible_in_tree() and hud.port_console.in_cantina():
@@ -3696,6 +3707,9 @@ func _resume_checkpoint(fresh := false) -> void:
 	if campaign.voyage.run == "customs":
 		_inspection()
 		return
+	if campaign.voyage.run == "jail":
+		_serve_sentence()
+		return
 	if campaign.phase == "market":
 		if not campaign.voyage.work.registered:
 			hud.station_tab = "sector"
@@ -3754,6 +3768,7 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 		"fuel": error = v.refuel(next, arg)
 		"accept": error = v.accept(next, arg)
 		"enlist": error = v.board.enlist(v, arg)
+		"resign": error = v.board.resign(v)
 		"sign": error = v.board.sign(next, arg)
 		"observe": error = v.board.inspect_departures(v)
 		"intercept": error = v.intercept(next, arg)
@@ -3817,6 +3832,7 @@ func _overlay(content: Control) -> void:
 
 func _close_overlay() -> void:
 	if modal != null:
+		modal.process_mode = Node.PROCESS_MODE_DISABLED
 		modal.hide()
 		modal.queue_free()
 		modal = null
@@ -3909,12 +3925,48 @@ func _evade_scan() -> void:
 	_overlay(challenge)
 	challenge.ship = campaign.ship
 	challenge.reduced_effects = settings.reduced_effects
-	challenge.finished.connect(func(escaped: bool) -> void:
-		_close_overlay()
-		_clearance("evaded" if escaped else "run"))
+	challenge.finished.connect(_scan_result, CONNECT_ONE_SHOT)
 	challenge.setup(Atlas.roll(campaign.voyage.system_id, 404 + campaign.voyage.jumps, 1000000))
 
+func _scan_result(escaped: bool) -> void:
+	if escaped:
+		_close_overlay()
+	_clearance("evaded" if escaped else "caught")
+	if mode == Mode.SAVE_ERROR:
+		_close_overlay()
+
+func _serve_sentence() -> void:
+	mode = Mode.JUMP
+	_set_pointer(false)
+	var v := campaign.voyage
+	# Clear the inspection choices even on a resumed booking. The arrest
+	# and the contract clock were saved together when the beam hit.
+	hud.show_notice("CUSTOMS DETENTION", v.message, [])
+	if modal != null:
+		var scan := modal.get_child(0)
+		await scan.show_lock()
+		if not is_instance_valid(scan) or campaign.voyage != v:
+			return
+		_close_overlay()
+	var cell := preload("res://scripts/customs_jail.gd").new()
+	_overlay(cell)
+	cell.booked.connect(func() -> void:
+		cell.caption = computer_voice.approach_call("arrest"), CONNECT_ONE_SHOT)
+	cell.released.connect(_release_from_custody, CONNECT_ONE_SHOT)
+	cell.setup(v.here().port, v.message, settings.reduced_effects)
+
+func _release_from_custody() -> void:
+	_close_overlay()
+	computer_voice.cancel_group("approach")
+	_clearance("release")
+	if mode in [Mode.MARKET, Mode.TRANSITION]:
+		passage_veil.color.a = 1.0
+		if mode == Mode.MARKET:
+			_shade_passage(false)
+
 func _clearance(decision: String) -> void:
+	if mode != Mode.JUMP or (modal != null and decision != "caught"):
+		return
 	var next := campaign.copy()
 	var error := next.voyage.customs(next, decision)
 	if not error.is_empty():
@@ -4222,11 +4274,11 @@ func _load_phase(fresh_encounter := false) -> void:
 			dock = StationHangar.new()
 			add_child(dock)
 		dock.set_docked_view(false)
-		dock.visible = fresh_encounter and campaign.voyage.run == "mining"
+		dock.hide()
 	_clear_stage()
 	director = FlightDirector.new()
 	if fresh_encounter:
-		passage = EncounterTransit.new(EncounterTransit.LAUNCH if campaign.voyage.run == "mining" else EncounterTransit.CONTACT, campaign, settings.reduced_effects)
+		passage = EncounterTransit.new(EncounterTransit.entry_leg(campaign), campaign, settings.reduced_effects)
 		passage.prepare_entry(director, dock)
 	_enter_phase(false, dock)
 
@@ -4342,6 +4394,9 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 				scene.callsign = campaign.voyage.callsign
 				scene.scanner = campaign.voyage.scanner
 				scene.wave_limit = campaign.voyage.waves()
+				scene.pursuit = campaign.voyage.pursuit_force()
+				if scene.pursuit != null:
+					scene.health_scale *= scene.pursuit.armor_scale
 				if campaign.voyage.threat == "Siege":
 					scene.health_scale *= 1.7
 			elif campaign.voyage.run == "mining":
@@ -4370,7 +4425,7 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 	var titles: Dictionary = {"ground": "GROUND ASSAULT / " + SectorCatalog.name_for(campaign.sector).to_upper(), "ground_boss": SectorCatalog.GROUND_BOSSES[campaign.sector].to_upper() + " / PURSUIT", "orbit": "ORBITAL DOGFIGHT / CLEAR ALL HOSTILES", "orbit_boss": SectorCatalog.ORBITAL_BOSSES[campaign.sector].to_upper() + " / PURSUIT", "asteroids": "ASTEROID ESCAPE / COLLISION ALERTS"}
 	hud.phase_title = titles[campaign.phase]
 	if not campaign.voyage.run.is_empty():
-		hud.phase_title = "%s / %s" % [Atlas.name_for(campaign.voyage.system_id).to_upper(), "MINING BELT" if campaign.voyage.run == "mining" else campaign.voyage.threat.to_upper()]
+		hud.phase_title = "%s / %s" % [Atlas.name_for(campaign.voyage.system_id).to_upper(), "MINING BELT" if campaign.voyage.run == "mining" else _space_threat()]
 	if campaign.phase == "asteroids" and campaign.sector == "xylo":
 		hud.phase_title = "HIVE FLEET / EGG-SHIP SURVIVAL"
 	hud.objective = "GOLD: MINE / CYAN: COLLECT / VIOLET: VOLATILE / RUST: EVADE" if campaign.phase == "asteroids" else "WEB NODES: SHOOT OR DODGE / RED RADAR: HOSTILES" if campaign.phase == "orbit" else "RADARS JAM TURRETS / AIM HIGH TO SHEAR A TOWER"
@@ -4435,7 +4490,7 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 				_boarding_cue("xylo_landmark")
 	if campaign.escort_lost():
 		hud.phase_title = "ESCORT LOST / SURVIVE TO RETRY"
-	elif is_instance_valid(rescue_convoy) and not rescue_convoy.destroyed and campaign.voyage.enabled:
+	elif passage == null and is_instance_valid(rescue_convoy) and not rescue_convoy.destroyed and campaign.voyage.enabled:
 		hud.show_message("PROTECT THE ESCORT / AMBER SIGHT MEANS HOLD FIRE")
 	if passage != null:
 		_begin_passage()
@@ -4519,6 +4574,7 @@ func _begin_passage() -> void:
 	hud.web_warning = false
 	hud.guide_radius = 0
 	hud.phase_title = passage.system + " / " + {EncounterTransit.LAUNCH: "DEPARTURE",
+		EncounterTransit.NAVAL: "STATION ESCORT" if passage.tender != null else "COMBAT PATROL",
 		EncounterTransit.CONTACT: "APPROACH", EncounterTransit.RETURN: "RETURN TO PORT"}[sequence]
 	if sequence == EncounterTransit.RETURN:
 		for web in mission_world.webs:
@@ -4526,7 +4582,7 @@ func _begin_passage() -> void:
 		for pickup in mineral_pickups:
 			pickup.lifetime = minf(pickup.lifetime, pickup.age + 1.5)
 	else:
-		flight.speed = 0.0 if passage.mining else 126.0
+		flight.speed = 126.0 if sequence == EncounterTransit.CONTACT else 0.0
 	_update_camera()
 	_passage_instruments(-1.0)
 
@@ -4536,8 +4592,9 @@ func _passage_instruments(previous: float) -> void:
 	hud.boss_fraction = sequence_time / passage.duration
 	hud.transit_seconds = ceili(remaining)
 	hud.objective = passage.objective()
+	passage.fly_formation(director.frame, flight.speed)
 	passage.update_stars(_flight_view().global_transform, maxf(0, sequence_time - maxf(previous, 0)), flight.speed)
-	if passage.kind != EncounterTransit.RETURN and sequence_time >= (2.1 if passage.mining else 0.52):
+	if passage.kind != EncounterTransit.RETURN and sequence_time >= (0.52 if passage.kind == EncounterTransit.CONTACT else 2.1):
 		hud.sensors.scan_approach(camera, targets)
 		hud.radar_contacts = hud.sensors.returns
 	passage_veil.color.a = 1.0 - smoothstep(0, 0.42, remaining if sequence == EncounterTransit.RETURN else sequence_time)
@@ -4563,9 +4620,7 @@ func _advance_passage(delta: float) -> void:
 	if passage.terminal != null:
 		passage.terminal.advance(step)
 	mission_world.coast(step, director.frame)
-	if sequence == EncounterTransit.CONTACT:
-		passage.sweep(director.frame, passage.clock / passage.duration, flight.speed)
-	elif sequence == EncounterTransit.RETURN:
+	if sequence == EncounterTransit.RETURN:
 		# The checkpoint is already in port. Let the final explosion and
 		# ordnance play out without resolving more hits, drops or penalties.
 		var recenter := flight.advance_evasion(step)
@@ -4619,14 +4674,12 @@ func _finish_passage() -> void:
 		return
 	director.frame = director.transition_end
 	flight.speed = leg.entry_speed
-	if leg.mining:
+	if leg.terminal != null:
 		leg.terminal.hide()
 		leg.terminal.set_docked_view(false)
-	else:
-		if leg.streaks != null:
-			leg.streaks.queue_free()
-		leg.sweep(director.frame, 1.0, flight.speed)
-	hud.phase_title = "%s / %s" % [leg.system, "MINING BELT" if leg.mining else campaign.voyage.threat.to_upper()]
+	if leg.streaks != null:
+		leg.streaks.queue_free()
+	hud.phase_title = "%s / %s" % [leg.system, "MINING BELT" if leg.mining else _space_threat()]
 	_update_space_objective()
 	fire_armed = false
 	mode = Mode.FLIGHT
@@ -4635,6 +4688,10 @@ func _finish_passage() -> void:
 	hud.cursor = cursor
 	_set_pointer(true, true)
 	_update_camera()
+	leg.clock = leg.duration
+	leg.fly_formation(director.frame, flight.speed)
+	if leg.tender != null:
+		hud.show_message("PROTECT THE ESCORT / AMBER SIGHT MEANS HOLD FIRE")
 	_update_contacts()
 
 func _end_passage() -> void:

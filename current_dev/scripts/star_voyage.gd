@@ -24,6 +24,7 @@ const STOCK := ["grain", "water", "alloy", "meds", "chips", "silk", "relics"]
 const RESTRICTED := ["relics", "narcotics", "slaves", "gas", "waste", "firearms"]
 const MERCHANT_LOOT := ["grain", "alloy", "meds", "capsule"]
 const FREIGHTER_EMP_RANGE := 70
+const JAIL_SECONDS := 120
 var enabled := false
 var scanner := false
 var scoops := false
@@ -42,6 +43,7 @@ var fuel := 20
 var drive := 0
 var jumps := 0
 var cargo: Dictionary = {}
+var confiscated: Dictionary = {}
 var wanted := 0
 var warrants: Dictionary = {}
 var encounters: Dictionary = {}
@@ -135,21 +137,41 @@ func reveal(id: int) -> void:
 	if not known(id):
 		hints.append(id)
 
+func mission_system() -> int:
+	# The board directs an untraced hit and a returning officer to the
+	# issuing port. Its raw posting target would reveal a hidden contact.
+	return board.target() if not board.active.is_empty() else contract.get("target", -1)
+
+func mission_hop() -> int:
+	return route_to(mission_system())
+
+func _local_surface_job() -> Dictionary:
+	if mission_system() != system_id or board.returning:
+		return {}
+	var job := board.active if not board.active.is_empty() else contract
+	# System-wide postings also carry a default planet number of zero.
+	return job if job.get("site", -1) >= 0 else {}
+
+func mission_orbit() -> int:
+	return _local_surface_job().get("planet", -1)
+
+func mission_site() -> int:
+	return _local_surface_job().get("site", -1)
+
+func surface_target() -> int:
+	var job := _local_surface_job()
+	return job.site if job.get("planet", -1) == orbit else -1
+
 func route_goal() -> int:
-	var target := waypoint
-	if target < 0 and not board.active.is_empty():
-		target = board.target()
-	if target < 0 and not contract.is_empty():
-		target = contract.target
-	return target
+	return waypoint if waypoint >= 0 else mission_system()
 
 func recommend() -> int:
 	var target := route_goal()
-	if target < 0 or target == system_id:
-		return system_id
-	return route_to(target)
+	return system_id if target < 0 else route_to(target)
 
 func route_to(target: int) -> int:
+	if target < 0 or target == system_id:
+		return target
 	# Plot from the pilot's log. Never consult unrevealed system hazards.
 	# A pilot can still explicitly select a previous loss for another try.
 	return Atlas.next_hop(system_id, target, jump_range(), _can_route.bind(target))
@@ -211,17 +233,26 @@ func _resolve_intercept(pilot) -> void:
 func danger(id: int) -> String:
 	if Atlas.siege(id):
 		return "Siege"
-	if wanted_here(id) or (Atlas.law(id) == "Police state" and contract.get("kind") == "smuggling"):
-		return "Patrol"
-	if Atlas.law(id) == "Pirates":
-		return "Pirates"
-	if board.friction(id) or (Atlas.law(id) == "Faction patrol" and reputation(id) <= -3):
+	var law := Atlas.law(id)
+	# A warrant can't displace a hostile navy in its own territory.
+	if law != "Pirates" and (board.friction(id) or (law == "Faction patrol" and reputation(id) <= -3)):
 		return "Blockade"
+	if wanted_here(id) or (law == "Police state" and contract.get("kind") == "smuggling"):
+		return "Patrol"
+	if law == "Pirates":
+		return "Pirates"
 	if contract.get("target") == id and contract.kind == "smuggling":
 		return "Interceptors"
 	if board.active.get("hunted", false) and board.remaining() > 0 and board.target() == id:
 		return "Interceptors"
 	return ""
+
+func pursuit_force() -> PursuitWing:
+	if threat == "Blockade":
+		return PursuitWing.new(PursuitWing.Force.NAVY)
+	if threat == "Patrol" and wanted_here(system_id):
+		return PursuitWing.new(PursuitWing.Force.TACTICAL if wanted >= 3 else PursuitWing.Force.POLICE)
+	return null
 
 func waves() -> int:
 	if encounter in ["trader", "fugitive", "assassin"]:
@@ -230,7 +261,10 @@ func waves() -> int:
 		return 2
 	if threat == "Siege":
 		return 4
-	return 2 if threat in ["Interceptors", "Blockade"] or (threat == "Patrol" and wanted >= 3) else 1
+	var pursuit := pursuit_force()
+	if pursuit != null:
+		return pursuit.waves
+	return 2 if threat == "Interceptors" or (threat == "Patrol" and wanted >= 3) else 1
 
 func permit_error(id: int) -> String:
 	if id < 0 or id >= Atlas.COUNT or board.has_permit(id):
@@ -302,7 +336,7 @@ func jump(pilot, id: int) -> String:
 func _arrival(pilot, force_patrol := false) -> void:
 	var id := system_id
 	threat = danger(id)
-	if force_patrol and threat != "Siege":
+	if force_patrol and threat not in ["Siege", "Blockade"]:
 		threat = "Patrol"
 	shock = threat == "Siege"
 	if not threat.is_empty():
@@ -348,6 +382,8 @@ func reset_encounter() -> void:
 	canisters.clear()
 
 func finish_run(pilot, site := -1) -> void:
+	if run in ["customs", "jail"]:
+		return # Only a customs decision can clear an outstanding inspection.
 	var previous := run
 	run = ""
 	reset_encounter()
@@ -377,6 +413,7 @@ func finish_run(pilot, site := -1) -> void:
 
 func leave_encounter() -> void:
 	reset_encounter()
+	confiscated.clear()
 	run = ""
 	threat = ""
 	shock = false
@@ -465,19 +502,42 @@ func bribe_cost() -> int:
 			units += int(cargo[good])
 	return 28 + units * (12 if Atlas.law(system_id) == "Police state" else 6)
 
+func _custody_receipt() -> String:
+	var items := PackedStringArray()
+	for good in RESTRICTED:
+		if confiscated.has(good):
+			items.append("%d t of %s" % [confiscated[good], GOODS[good][0]])
+	var manifest := ", ".join(items)
+	if items.size() > 1:
+		manifest = ", ".join(items.slice(0, items.size() - 1)) + " and " + items[-1]
+	return "Customs seized %s. %d s added to station time." % [manifest, JAIL_SECONDS]
+
 func customs(pilot, decision: String) -> String:
-	if run != "customs" or decision not in ["surrender", "bribe", "run", "evaded"]:
+	if pilot.phase != "market":
 		return "No pending inspection."
-	if decision == "bribe":
+	if run == "jail" and decision == "release":
+		confiscated.clear()
+	elif run != "customs" or decision not in ["surrender", "bribe", "run", "evaded", "caught"] or not needs_clearance():
+		return "No pending inspection."
+	elif decision == "bribe":
 		var cost := bribe_cost()
 		if cost > pilot.credits:
 			return "You cannot cover the bribe."
 		pilot.credits -= cost
 		pilot.spent += cost
-	elif decision == "surrender":
+	elif decision in ["surrender", "caught"]:
 		for good in cargo.keys():
 			if banned(system_id, good):
+				if decision == "caught":
+					confiscated[good] = cargo[good]
 				cargo.erase(good)
+		if decision == "caught":
+			# The jail checkpoint includes the entire sentence. Reloading it
+			# never charges time again or settles a posting before docking.
+			run = "jail"
+			board.elapsed += JAIL_SECONDS
+			message = _custody_receipt()
+			return ""
 	run = ""
 	_arrival(pilot, decision == "run")
 	return ""
@@ -632,13 +692,6 @@ func jettison(good: String, quantity: int) -> String:
 		return "Cargo unavailable."
 	return ""
 
-func surface_target() -> int:
-	if board.at_site(system_id, orbit):
-		return board.active.site
-	if contract.get("kind") == "surface" and contract.target == system_id and contract.planet == orbit:
-		return contract.site
-	return -1
-
 func settle(pilot, site := -1) -> void:
 	if contract.is_empty() or system_id != contract.target or pilot.phase != "market" or not run.is_empty():
 		return
@@ -696,6 +749,8 @@ func to_dict() -> Dictionary:
 		data[key] = get(key)
 	for key in RECORDS + LISTS:
 		data[key] = get(key).duplicate(true)
+	if not confiscated.is_empty():
+		data.confiscated = confiscated.duplicate()
 	if not flight_systems.is_empty():
 		data.flight_systems = flight_systems.duplicate()
 	if not canisters.is_empty():
@@ -824,7 +879,7 @@ func restore(data: Variant, pilot) -> String:
 	var work_error := work.restore(data.get("work"), pilot, self)
 	if not work_error.is_empty():
 		return work_error
-	if data.get("run") not in ["", "skirmish", "mining", "surface", "customs"] + SHIFTS or data.get("threat") not in ["", "Pirates", "Patrol", "Blockade", "Interceptors", "Siege", "Freighter", "Fugitive", "Escort wing", "Raiders"] or not data.get("shock") is bool:
+	if data.get("run") not in ["", "skirmish", "mining", "surface", "customs", "jail"] + SHIFTS or data.get("threat") not in ["", "Pirates", "Patrol", "Blockade", "Interceptors", "Siege", "Freighter", "Fugitive", "Escort wing", "Raiders"] or not data.get("shock") is bool:
 		return "Unknown encounter."
 	run = data.run
 	threat = data.threat
@@ -840,6 +895,20 @@ func restore(data: Variant, pilot) -> String:
 		shift = checkpoint.duplicate(true)
 	if run == "customs" and (pilot.phase != "market" or not needs_clearance()):
 		return "Invalid port inspection."
+	if run == "jail":
+		if pilot.phase != "market" or orbit != 0 or needs_clearance() or board.elapsed < JAIL_SECONDS:
+			return "Invalid customs custody."
+		if not data.get("confiscated") is Dictionary or data.confiscated.is_empty():
+			return "Missing customs receipt."
+		var space := capacity(pilot.ship) - hold_used()
+		for good in data.confiscated:
+			if good not in RESTRICTED or not banned(system_id, good) or not _whole(data.confiscated[good], space, 1):
+				return "Invalid confiscated cargo."
+			confiscated[good] = int(data.confiscated[good])
+			space -= confiscated[good]
+		message = _custody_receipt()
+	elif data.has("confiscated"):
+		return "Unexpected customs receipt."
 	if data.get("encounter") not in ["", "fugitive", "trader", "assassin", "patrol", "defense"] or not data.get("callsign") is String or data.callsign.length() > 64:
 		return "Invalid intercepted ship."
 	encounter = data.encounter

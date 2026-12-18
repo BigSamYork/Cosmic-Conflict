@@ -59,6 +59,13 @@ step. Confirm each jump separately. Bring the target into range and have
 enough fuel on board. The tank holds 42 units. All stations sell fuel.
 The local **Planets** display lets you move between ports in the same system.
 
+With an active contract, look for the **green diamond**. **Mission** centers
+the destination. If you need several jumps, follow the green arrow to the
+next one. A manual detour stays gold. Tap the green edge marker to bring
+an offscreen objective back into view. For surface work, open **Planets**
+in the target system to find the marked world and its **Mission site**.
+Recon and strike orders point home once you have the mission data.
+
 Once a list has ten entries, use **Find system** to filter the chart or
 the exchange by name or four-digit number. The chart also accepts the
 names of known rescue worlds. Press Enter for the first match. If you lose
@@ -103,7 +110,12 @@ arrival, watch the radar as the ships cross your bow. You take control
 when the gunsight appears. The approach leaves you the full belt to mine
 and enemies hold fire until you can respond. Clear every hostile to dock.
 
-After either run your ship turns toward port and enters the hangar.
+**Station escort** and **Combat patrol** also launch from the bay.
+Watch for the supply ship coming in from the right on an escort. Keep
+it alive through both waves. If it goes down, you still need to get
+past the surviving raiders, and the Navy won't pay for the lost ship.
+
+After each run your ship turns toward port and enters the hangar.
 Press **Space** (or your remapped secondary fire key) to skip these
 sequences. On touchscreens use **Skip**. The contract clock stands still
 during the approach and return. Quit on the way out and **Continue**
@@ -182,16 +194,26 @@ You can read the offers while docked without using up the clock.
   goods and pods. Under **Exchange → Salvage**, transfer survivors to
   a clinic, demand ransom or sell them to slavers where available.
   Ransom and trafficking add to your warrant.
-- **Smuggling** depends on local law. On approach, surrender restricted
-  cargo, pay the inspector, fly the evasion course or break through the
-  cordon. Review local warrants under **Intel** and settle outstanding
-  fines at **Ship services**.
-- **Naval service** with the Astra Union or Vanguard Command offers
-  dispatches, patrols, escorts, reconnaissance and strikes. Promotion can
-  bring trouble in rival territory. Lieutenant opens military staging
-  areas and strike orders. Commander grants access to the corresponding
-  capital, Sol or Achenar. Free Captains, the Hive and neutral systems
-  have their own local conditions.
+- **Smuggling** depends on local law. Surrender restricted goods, pay the
+  inspector, evade the scan or fight your way through the cordon. To
+  evade, steer the green transponder dot through all six openings.
+  One beam hit sends you to jail. Customs confiscates locally banned
+  goods and two minutes pass on the contract clock. The cell unlocks
+  automatically. Your ship, cash and legal cargo stay yours. Review
+  warrants under **Intel** and settle fines at **Ship services**.
+- **Naval service** offers dispatches, patrols, escorts, reconnaissance
+  and strikes. Enlist at an Astra Union or Vanguard Command port. A
+  lieutenant can enter that navy’s staging areas and take strike orders.
+  A commander can visit its capital, Sol or Achenar.
+- **Changing navies** requires a resignation. Finish or abandon any
+  naval order, then choose **Naval office → Resign commission** at any
+  station and confirm. Your service record stays on file. That navy’s
+  permits and strike authority lapse until you reenlist. You can keep a
+  civilian contract while independent. Clear it before signing up again.
+- **Warrant patrols** call in gunships, and serious charges bring tactical
+  police. Senior officers may encounter a rival fleet. Watch the radar
+  above and below the nose. Flares, rolls and EMP can buy time to get
+  behind a gunship’s shield.
 
 ### Planetary work
 

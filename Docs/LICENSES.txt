@@ -70,8 +70,9 @@ generated locally using MOSS-SoundEffect v2.0.
 The twelve boss voices use the same synthetic source cast, with individual
 pitch, pace, resonance, and transmission effects rendered with FFmpeg.
 Their final transmissions layer synthetic shouts with vocal effects
-generated locally using MOSS-SoundEffect v2.0. Mining, ambush and docking
-calls use the game's synthetic cast. The flight engine burn and formation
+generated locally using MOSS-SoundEffect v2.0. Mining, ambush, docking,
+naval, warrant patrol and customs calls use the game's synthetic cast.
+The engine burn and formation
 flyby are original stereo effects synthesized for this game.
 The four Last Orbit regulars and seven walking patrons also use Chatterbox-Turbo
 with synthetic character references, including the two generated conditioning

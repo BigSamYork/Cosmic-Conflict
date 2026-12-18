@@ -8,6 +8,7 @@ var failures := 0
 func _initialize() -> void:
 	chart()
 	detours()
+	mission_route()
 	freight()
 	escape_pods()
 	contracts()
@@ -103,6 +104,29 @@ func detours() -> void:
 	check(via >= 0 and via != 1488 and Atlas.distance(via, 1489) <= v.jump_range(), "A second attempt uses the pilot's own knowledge")
 	check(v.route_to(1488) == 1488, "A pilot can explicitly return to a previous loss")
 
+func mission_route() -> void:
+	var pilot := fresh()
+	var v := pilot.voyage
+	var detour := HOME + 1
+	var goal := HOME - 1
+	check(v.mission_system() == -1 and v.mission_hop() == -1 and v.recommend() == HOME, "No job on the initial chart")
+	v.waypoint = detour
+	check(Atlas.RESCUES.has(detour) and v.recommend() == detour and v.mission_system() == -1, "A plotted rescue beacon is not a contract")
+	check(v.accept(pilot, "delivery") == "" and v.mission_system() == goal, "Accepted Caph delivery is the mission")
+	v.waypoint = detour
+	pilot = round_trip(pilot)
+	v = pilot.voyage
+	check(v.route_goal() == detour and v.recommend() == detour and v.mission_hop() == goal, "Manual course and job marker survive independently")
+	check(v.jump(pilot, detour) == "" and v.here().story == "ignis", "Visit a rescue system while carrying freight")
+	check(v.mission_system() == goal and v.mission_hop() == HOME and v.recommend() == HOME, "After the detour, mark the reachable step toward the delivery")
+	var blocked := pilot.copy().voyage
+	blocked.system_id = Atlas.SOL
+	check(blocked.mission_system() == goal and blocked.mission_hop() == -1, "No false jump suggestion across an impassable rift")
+	check(v.jump(pilot, HOME) == "" and v.mission_hop() == goal, "Recompute the next hop after each jump")
+	v.waypoint = detour
+	v.abandon()
+	check(v.mission_hop() == -1 and v.mission_system() == -1 and v.recommend() == detour, "Cancellation leaves an unrelated course intact")
+
 func freight() -> void:
 	var state := fresh()
 	var v := state.voyage
@@ -165,6 +189,9 @@ func contracts() -> void:
 		var expected := state.credits + pay
 		var saved := round_trip(state)
 		check(saved.voyage.contract == v.contract, "Preserve terms for " + kind)
+		check(saved.voyage.mission_system() == target and saved.voyage.mission_hop() == v.recommend(), "Restore job bearings for " + kind)
+		if kind != "surface":
+			check(v.mission_orbit() == -1 and v.mission_site() == -1, "System-wide " + kind + " has no planet marker")
 		if kind == "delivery":
 			check(saved.voyage.jettison("freight", 1) == "" and saved.voyage.contract.is_empty() and not saved.voyage.cargo.has("freight"), "Dumping freight forfeits the job")
 		for i in 12:
@@ -187,6 +214,10 @@ func contracts() -> void:
 			round_trip(state)
 			v.finish_run(state)
 		if kind == "surface":
+			var different := (int(v.contract.planet) + 1) % Atlas.planet_count(target)
+			check(v.visit(state, different) == "" and different != v.contract.planet, "Stop at a neighboring planet")
+			check(v.mission_hop() == target and v.mission_orbit() == v.contract.planet and v.mission_site() == v.contract.site and v.surface_target() == -1,
+				"Local chart marks the assigned world and site before arrival without enabling the site on a different planet")
 			v.visit(state, v.contract.planet)
 			check(v.begin_run(state, "surface") == "" and v.surface_target() >= 0, "Enter a surface")
 			round_trip(state)
@@ -194,6 +225,7 @@ func contracts() -> void:
 		v.settle(state)
 		check(state.credits == expected and v.jobs_done == 1 and v.contract.is_empty() and v.hold_used() == 0, "Settle exactly once for " + kind)
 		check(v.hints.has(HOME - Atlas.WIDTH * 2 - 1), "Contract reveals a distress beacon")
+		check(v.mission_system() == -1 and v.mission_orbit() == -1 and v.mission_site() == -1 and v.mission_hop() == -1, "No marker after settlement or new distress hint")
 		round_trip(state)
 
 func shipyard() -> void:

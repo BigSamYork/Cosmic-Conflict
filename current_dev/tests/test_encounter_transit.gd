@@ -4,6 +4,8 @@ const Atlas := preload("res://scripts/star_atlas.gd")
 const Pilot := preload("res://tests/pilot_fixture.gd")
 const Transit := preload("res://scripts/encounter_transit.gd")
 const Keys := preload("res://scripts/pilot_bindings.gd")
+const Scan := preload("res://scripts/customs_run.gd")
+const Jail := preload("res://scripts/customs_jail.gd")
 const RAID := Atlas.HOME + Atlas.WIDTH
 var game
 var failures := 0
@@ -36,6 +38,13 @@ func run() -> void:
 	voice_bank()
 	await belt()
 	await ambush()
+	await naval("defense")
+	await naval("defense", true)
+	await naval("patrol")
+	await interception(false)
+	await interception(true)
+	await detention(false)
+	await detention(true)
 	await inspection()
 	await preload("res://tests/native_render.gd").close_game(game)
 	for file in [path, CampaignStore.new(path).named_slot("Inbound").path]:
@@ -46,7 +55,7 @@ func run() -> void:
 
 func voice_bank() -> void:
 	var voice: ComputerVoice = game.computer_voice
-	for event in ["ambush", "mining", "berth"]:
+	for event in ["ambush", "mining", "berth", "escort", "escorted", "lost", "patrol", "arrest", "warrant", "blockade"]:
 		var last := ""
 		for i in 3:
 			var id := "%s_%d" % [event, i]
@@ -245,6 +254,145 @@ func key(code: Key) -> void:
 	press.pressed = true
 	game._unhandled_input(press)
 
+func naval(posting: String, loss := false) -> void:
+	game.show_title()
+	game.settings.chase_camera = loss
+	game.settings.reduced_effects = loss
+	Pilot.load_into(game)
+	game._port_order("enlist", 0, 0)
+	game._port_order("sign", posting, 0)
+	game._port_order("jump", game.campaign.voyage.board.target(), 0)
+	game.modal.get_child(0)._process(3)
+	var port: StationHangar = game.station
+	var job: Dictionary = game.campaign.voyage.board.active
+	var wallet: int = game.campaign.credits
+	var berth: Transform3D = game.camera.global_transform
+	game._port_order("intercept", posting, 0)
+	if not await wait_for_leg(Transit.NAVAL):
+		return
+	var arena: MissionWorld = game.mission_world
+	var leg: Transit = game.passage
+	var escort := posting == "defense"
+	var tender := arena.convoy
+	check(leg.terminal == port and port.visible and game.camera.global_transform.is_equal_approx(berth), "Naval flight launches at the current berth")
+	check(saved().voyage.encounter == posting and leg.wing.size() == 3 and leg.radio == ("escort" if escort else "patrol"), "Launch the posted wing with its own dispatch")
+	check((tender != null) == escort and leg.tender == tender, "Only a defense carries the actual station tender")
+	var closest := INF
+	var elapsed: float = game.campaign.voyage.board.elapsed
+	for tick in 270:
+		game._physics_process(1.0 / 40)
+		if escort:
+			for ship in leg.wing:
+				closest = minf(closest, ship.global_position.distance_to(tender.global_position))
+		if tick == 170 and escort:
+			var local: Vector3 = game.camera.to_local(tender.global_position)
+			check(local.x > 0 and local.z > -50 and local.z < -30 and tender.label.visible, "Tender crosses the bow outside the bay")
+			pause_check()
+	check(not leg.caption.is_empty() and game.hud.radar_contacts.size() == 3 and closest > 10, "Hear the call and pick up the raiders clear of the escort")
+	if loss:
+		key(KEY_SPACE)
+		game._physics_process(1.0 / 60)
+	else:
+		complete_leg(43)
+	check(arena.wave_clock == 0 and arena.remaining_enemies() == 6 and not port.visible and game.campaign.voyage.board.elapsed == elapsed, "Both wings wait for control, including on skip")
+	if escort:
+		check(tender == game.rescue_convoy and tender.callsign == job.contact and tender.age == 0 and tender.guard_cooldown == 1.0, "Same tender, guard charge and pilot after launch")
+		check(tender.global_transform.is_equal_approx(game.director.frame.translated_local(tender.FORMATION)), "Exact combat slot on handoff")
+		game.campaign.voyage.defense_damage = 100 if loss else 24
+		tender.apply_damage(game.campaign.voyage.defense_damage)
+	for wave in 2:
+		check(not game._phase_complete() and arena.targets.size() == 3, "Both military waves must be fought")
+		for fighter in arena.targets:
+			fighter.receive_hit(fighter.armor)
+		game._physics_process(1.0 / 60)
+	var last_pose: Transform3D = tender.global_transform if escort else Transform3D.IDENTITY
+	await process_frame
+	if not await wait_for_leg(Transit.RETURN):
+		return
+	leg = game.passage
+	var arrival := saved()
+	check(arrival.phase == "market" and arrival.voyage.board.active.is_empty() and arrival.voyage.board.failed == int(loss) and arrival.voyage.board.completed == int(not loss), "Naval outcome precedes docking")
+	check(arrival.credits == wallet + (0 if loss else job.pay) and leg.terminal == port and game.mission_world == arena, "Settle exactly once and keep the arena")
+	if escort:
+		check(leg.radio == ("lost" if loss else "escorted") and leg.objective().contains("LOST" if loss else "76%"), "Approach acknowledges the actual escort outcome")
+		check(tender.global_transform.is_equal_approx(last_pose) and tender.visible != loss, "No jump or resurrection on the final kill")
+		game._physics_process(3.9)
+		check((not tender.visible) if loss else game.camera.to_local(tender.global_position).x < -220, "Only a surviving escort peels off toward port")
+	else:
+		check(leg.objective().contains("RAIDERS CLEARED"), "Report the tactical outcome independently of contract expiry")
+	complete_leg(31)
+	check(game.station == port and game.campaign.credits == arrival.credits and game.rescue_convoy == null, "Normal docking after " + posting)
+
+func interception(naval: bool) -> void:
+	game.show_title()
+	Pilot.load_into(game)
+	if naval:
+		game._port_order("enlist", 0, 0)
+		game.campaign.voyage.board.completed = 3
+		game.campaign.voyage.board.service[0] = 4
+	game._port_order("jump", Atlas.HOME - 1, 0)
+	game.modal.get_child(0)._process(3)
+	game.campaign.voyage.record_crime(1)
+	if naval:
+		game.campaign.voyage.add_cargo(game.campaign.ship, "narcotics", 1)
+	game._port_order("jump", Atlas.HOME - Atlas.WIDTH, 0)
+	game.modal.get_child(0)._process(3)
+	if naval:
+		check(game.campaign.voyage.run == "customs", "Reach the cordon with a warrant and a rival commission")
+		game._clearance("run")
+	if not await wait_for_leg(Transit.CONTACT):
+		return
+	var leg: Transit = game.passage
+	check(leg.radio == ("blockade" if naval else "warrant"), "The incoming force identifies itself on approach")
+	complete_leg(30)
+	check(not leg.caption.is_empty() and leg.contact in game.hud.phase_title and leg.contact in game.hud.objective, "Security calls match the HUD at handoff")
+	check(saved().voyage.waves() == (4 if naval else 2) and game.flight.impacts == 0 and game.missiles.is_empty(), "No free shots or cordon downgrade")
+
+func detention(reload: bool) -> void:
+	game.show_title()
+	Pilot.load_into(game)
+	game._port_order("jump", Atlas.HOME - 1, 0)
+	game.modal.get_child(0)._process(3)
+	game.campaign.voyage.add_cargo(game.campaign.ship, "narcotics", 2)
+	game.campaign.voyage.add_cargo(game.campaign.ship, "grain", 1)
+	game._port_order("jump", Atlas.HOME, 0)
+	game.modal.get_child(0)._process(3)
+	var arrival := saved()
+	var release := arrival.voyage.board.elapsed + arrival.voyage.JAIL_SECONDS
+	game._evade_scan()
+	var scan := game.modal.get_child(0) as Scan
+	scan.advance(2.0, Vector2.RIGHT)
+	var prisoner := saved()
+	check(scan.results == [false] and prisoner.voyage.run == "jail" and prisoner.voyage.board.elapsed == release,
+		"The first beam hit is already a saved arrest, even before the next frame")
+	check(prisoner.voyage.cargo == {"grain": 1} and prisoner.voyage.confiscated == {"narcotics": 2} and prisoner.credits == arrival.credits,
+		"Customs seizes only restricted cargo")
+	if reload:
+		game.show_title()
+		game._continue_campaign()
+	else:
+		# Exercise the actual scan lock fade as well as the reload path.
+		for n in 120:
+			if game.modal.get_child(0) is Jail:
+				break
+			await physics_frame
+	var cell := game.modal.get_child(0) as Jail
+	check(cell != null and game.mode == game.Mode.JUMP and game.passage == null, "Enter custody on contact or Continue without a forced fight or another scan")
+	if cell == null:
+		return
+	cell.set_process(false)
+	cell.advance(0.6 - cell.elapsed)
+	check(not cell.caption.is_empty(), "Arrest is captioned even with muted speech")
+	game._clearance("bribe")
+	game._evade_scan()
+	cell.advance(cell.DURATION - 0.1 - cell.elapsed)
+	check(cell == game.modal.get_child(0) and saved().voyage.run == "jail", "No access to the old inspection controls")
+	cell.advance(0.2)
+	cell.advance(1.0)
+	var freed := saved()
+	check(game.mode == game.Mode.MARKET and game.modal == null and game.passage == null and freed.voyage.ready(freed), "Released at the intended port")
+	check(freed.voyage.board.elapsed == release and freed.voyage.fuel == arrival.voyage.fuel and freed.voyage.cargo == {"grain": 1}, "Resuming never doubles the sentence or the jump cost")
+
 func inspection() -> void:
 	game.settings.reduced_effects = true
 	game.settings.pilot_keys = {"secondary": KEY_H}
@@ -259,7 +407,8 @@ func inspection() -> void:
 	game._clearance("run")
 	if not await wait_for_leg(Transit.CONTACT):
 		return
-	check(game.passage.streaks == null and game.campaign.voyage.threat == "Patrol", "Reduced motion patrol encounter after breaking the cordon")
+	check(game.passage.streaks == null and game.campaign.voyage.threat == "Patrol" and game.mission_world.pursuit == null,
+		"Breaking a cordon without a warrant keeps the standard patrol")
 	var stock: int = game.flight.ammo
 	Keys.install(game.settings.pilot_keys)
 	key(KEY_SPACE)

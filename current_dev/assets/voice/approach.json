@@ -34,5 +34,89 @@
   "berth_2": {
     "text": "Berth assigned. Approach approved.",
     "audio": "c45ad04f73b4ba6124eea1a02a0647c3ec0caa7abf5a04134306d674327317e9"
+  },
+  "escort_0": {
+    "text": "Tender on your wing. Cover us.",
+    "audio": "cc9d754696162025b6310e68f5e0dac25a596fe13413145025073c95d9fcf011"
+  },
+  "escort_1": {
+    "text": "We're in formation. Watch our six.",
+    "audio": "98717961e9792a34e8947a07a54ab0fc4d46ac99562021b6bc63cf788d53cb81"
+  },
+  "escort_2": {
+    "text": "We're with you. Keep us covered.",
+    "audio": "6b02adf841bd8b88c79c6bb08d75ecef1783bdcb6c888c93459ffc8c303347fe"
+  },
+  "escorted_0": {
+    "text": "Thanks, escort. Breaking for port.",
+    "audio": "acce0b263bebc9adc6d6f146957c69daf68a79020706add708a76a02b3a03c51"
+  },
+  "escorted_1": {
+    "text": "Turning for home. Thanks, pilot.",
+    "audio": "3aedba6659bfaf2d3ae5311b7523a47195f4d00d6842cf4564cb4ae6c6f750d2"
+  },
+  "escorted_2": {
+    "text": "Heading in. Thanks for the cover.",
+    "audio": "a7e7beeadc4c83126b37da880845232db1f01071ad6e22b8fe0ca8243c0edc92"
+  },
+  "lost_0": {
+    "text": "Tender lost. You're clear to return.",
+    "audio": "e8aa5e2ab6e6ef2201e8892aeaac27b9522ea214ea7a36c931b4062edbe99303"
+  },
+  "lost_1": {
+    "text": "We lost the tender. Come home.",
+    "audio": "a915b6840b8dc2da8066997bb56a0edc27204a9dae20d54c0fcb6c001db8fcaa"
+  },
+  "lost_2": {
+    "text": "Tender destroyed. Return to port.",
+    "audio": "d9809a9da0f185b332fb43ac90c46ec0f317ca066f4cddd4cd37d91243aa7b48"
+  },
+  "patrol_0": {
+    "text": "Patrol, clear the approach of raiders.",
+    "audio": "19f3fcf06a7bc9951f77ab4e1bb92678fc04471f0e5cf920b405f03e600b5fdc"
+  },
+  "patrol_1": {
+    "text": "Get those raiders off the station.",
+    "audio": "872f28fffec286cd3cf0913f34ef3d30bbf4f6228be96ec318762cd8a3c6953e"
+  },
+  "patrol_2": {
+    "text": "Raiders inbound. Clear the approach.",
+    "audio": "219c5c3dd116e2753a8f95144866cbba98f8959b0f9a1d01e71ffe6c11d19167"
+  },
+  "arrest_0": {
+    "text": "Pilot, you're under arrest.",
+    "audio": "afe9ae460ca516d2d80883cd6c00435f43c7ad904c6d85cef2e7cb4f978d6b90"
+  },
+  "arrest_1": {
+    "text": "Customs violation. Take them in.",
+    "audio": "682c82fb8a9e489e36bbb1c766941dd254c3d8dff557711be9a6b69b3ffb777b"
+  },
+  "arrest_2": {
+    "text": "Got you. You're coming with us.",
+    "audio": "4308910b485b5d5b0fd5f101beb63bdb9646f4ff47c67d26e0433cc0f5f42939"
+  },
+  "warrant_0": {
+    "text": "Warrant confirmed. Take them down!",
+    "audio": "ca95c2e42a32732ea96bcd7efd9b10482b2b23af5b4819ac747a38dcfd3172d6"
+  },
+  "warrant_1": {
+    "text": "Patrol, that's our fugitive!",
+    "audio": "bdb3f3b123906b4ee02cc1b1c09900eb27c417a2633fd6cf9937f0f99d3db711"
+  },
+  "warrant_2": {
+    "text": "All units, box that ship in!",
+    "audio": "d31a9e277123ebc4f5534033ae9d64dbac7ed7d1a289a34d55b54ace00bd0379"
+  },
+  "blockade_0": {
+    "text": "All flights, close the net!",
+    "audio": "83b3723571909864a0a44fa2a34e4d04cb9c5045b3bf3a7261f9f301f6a488fa"
+  },
+  "blockade_1": {
+    "text": "Guns free! Cut off their escape!",
+    "audio": "b4e457a6fdbc48f50f9d13da34aa512a4e77b62aa529b988adef308aec1c3090"
+  },
+  "blockade_2": {
+    "text": "Fleet command. Engage the intruder.",
+    "audio": "e2d59da0af82ceef78c27727756b6aadcda81dca31ce0753a0bc0232464fa35f"
   }
 }
