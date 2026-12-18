@@ -109,14 +109,14 @@ func _scenery(top: float, z: float) -> void:
 	wall.position = Vector3(0., camera.position.y - top * .5 / Actor.PX, z)
 	stage.add_child(wall)
 
-func converse(index: int, gesture := "greet", duration := 3.8, line := "") -> void:
+func converse(index: int, gesture := "greet", duration := 3.8, line := "", articulation := PackedByteArray()) -> void:
 	if not opened or index < 0 or index >= actors.size():
 		return
 	if current >= 0 and current != index:
 		actors[current].listen()
 	current = index
 	speaking = duration
-	actors[index].react(gesture, duration, line)
+	actors[index].react(gesture, duration, line, articulation)
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or not opened:

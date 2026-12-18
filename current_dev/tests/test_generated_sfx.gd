@@ -16,7 +16,7 @@ func run() -> void:
 		if arg.begins_with("--sfx-catalog-dir="):
 			catalog_dir = arg.trim_prefix("--sfx-catalog-dir=")
 	var count := 0
-	for filename in ["sfx_core.json", "sfx_gameplay.json"]:
+	for filename in ["sfx_core.json", "sfx_gameplay.json", "sfx_cantina.json"]:
 		var catalog = JSON.parse_string(FileAccess.get_file_as_string(catalog_dir.path_join(filename)))
 		check(catalog is Dictionary and not catalog.is_empty(), "Missing catalog " + filename)
 		if catalog is Dictionary:

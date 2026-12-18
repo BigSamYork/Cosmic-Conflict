@@ -122,7 +122,8 @@ func _run() -> void:
 				_finger(0, hit, false)
 				await settle("prop-%d" % i)
 				check(ui.contact == i and bar.actors[i].action == "inspect", "Tap a prop to ask its owner")
-				check(ui.conversation.text.contains(Console.Jobs.PROPS[i]), "Each item has its own response")
+				check(ui.conversation.text.contains(Console.Audio.caption("inspect", i)) and ui.sound.last_line == "inspect_%d" % i,
+					"Each item gets a matching caption and a spoken response from its owner")
 		if page == "system":
 			await _gestures()
 			for id in Atlas.planet_count(Atlas.HOME):
@@ -134,6 +135,17 @@ func _run() -> void:
 	check(ui.bar.actors[3].action == "explain", "The existing client remembers the job")
 	ui._talk(2)
 	check(ui.bar.current == 2 and ui.bar.actors[2].action == "reject", "A different patron notices the signed contract")
+	ui.open("cantina")
+	check(ui.contact == 3 and ui.bar.current == 3 and ui.sound.last_line == "reminder_3"
+		and ui.conversation.text.contains(Console.Audio.caption("reminder",3)),
+		"Reopening a contract selects its owner, caption and voice together")
+	var start := ui.bar.actors[3].event_time
+	ui._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	await process_frame
+	check(ui.sound.paused and ui.bar.actors[3].event_time == start,"Pausing a conversation holds the speaker's face")
+	ui._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await process_frame
+	check(not ui.sound.paused and ui.bar.actors[3].event_time > start,"Voice and face resume together")
 	hud.show_market(pilot)
 	await settle("outfitter")
 	await _explored_galaxy()

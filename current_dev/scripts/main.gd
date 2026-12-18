@@ -210,6 +210,9 @@ var hud: FlightHUD
 var sound: SynthAudio
 var music: AmbientMusic
 var computer_voice: ComputerVoice
+const CantinaAudio := preload("res://scripts/cantina_audio.gd")
+signal cantina_levels_changed(percent: int, suppress: bool)
+var _cantina_speaking := false
 var voice_stealth_seen: bool = false
 var voice_nyx_cloaked: bool = false
 var display_ship: Node3D
@@ -299,7 +302,7 @@ func _ready() -> void:
 			command.pressed = true
 			_unhandled_input(command))
 	hud.flight = flight
-	hud.credits_text = "Cosmic Conflict v%s\nCockpit artwork supplied by the project owner.\nVoices of Lark and Captain Tomas Vale rendered with Chatterbox-Turbo by Resemble AI.\nGenerated sound effects rendered with MOSS-SoundEffect v2.0 by OpenMOSS.\n\n" % ProjectSettings.get_setting("application/config/version") + FileAccess.get_file_as_string("res://assets/music/credits.txt") + "\n\n" + Engine.get_license_text() + "\n\n" + JSON.stringify(Engine.get_copyright_info(), "\t") + "\n\n" + JSON.stringify(Engine.get_license_info(), "\t")
+	hud.credits_text = "Cosmic Conflict v%s\nCockpit artwork supplied by the project owner.\nCrew, boss and cantina voices rendered with Chatterbox-Turbo by Resemble AI.\nGenerated sound effects rendered with MOSS-SoundEffect v2.0 by OpenMOSS.\n\n" % ProjectSettings.get_setting("application/config/version") + FileAccess.get_file_as_string("res://assets/music/credits.txt") + "\n\n" + Engine.get_license_text() + "\n\n" + JSON.stringify(Engine.get_copyright_info(), "\t") + "\n\n" + JSON.stringify(Engine.get_license_info(), "\t")
 	hud.launch_requested.connect(start_flight)
 	hud.resume_requested.connect(resume_flight)
 	hud.title_requested.connect(show_title)
@@ -329,8 +332,7 @@ func _ready() -> void:
 	music.fault.connect(hud.show_message)
 	add_child(music)
 	computer_voice = ComputerVoice.new()
-	computer_voice.speaking_changed.connect(sound.set_ducked)
-	computer_voice.speaking_changed.connect(music.set_ducked)
+	computer_voice.speaking_changed.connect(_mix_dialogue)
 	computer_voice.transmission_started.connect(func(id: String, seconds: float) -> void:
 		if not settings["reduced_effects"]:
 			interference.intercept(id, seconds, not settings["mute"]))
@@ -2927,7 +2929,7 @@ func _process(delta: float) -> void:
 		var scene: String = "title"
 		if ship_loss != null:
 			scene = AmbientMusic.SHIP_LOSS
-		elif audio_mode == Mode.MARKET:
+		elif audio_mode in [Mode.MARKET, Mode.SHIFT]:
 			scene = "station"
 		elif is_campaign and campaign != null and audio_mode not in [Mode.TITLE, Mode.CAMPAIGN_COMPLETE]:
 			scene = campaign.sector
@@ -3138,8 +3140,10 @@ func _apply_settings() -> void:
 		if boss != null and boss.death_time < 0 and boss.cloak != null:
 			boss.cloak.refresh()
 	AudioServer.set_bus_mute(0, bool(settings["mute"]) or not automation.is_empty())
+	var suppress_voice := bool(settings["mute"]) or automated_session or not automation.is_empty()
 	if computer_voice != null:
-		computer_voice.set_level(int(settings["voice_volume"]), bool(settings["mute"]) or automated_session or not automation.is_empty())
+		computer_voice.set_level(int(settings["voice_volume"]), suppress_voice)
+	cantina_levels_changed.emit(int(settings["voice_volume"]), suppress_voice)
 	if music != null:
 		if automation_music and not automation.is_empty():
 			music.set_level(AmbientMusic.DEFAULT_VOLUME, false)
@@ -3546,6 +3550,25 @@ func _open_sector_map(new_operation: bool) -> void:
 		return
 	choosing_new_operation = new_operation
 	hud.show_sector_map(null if new_operation else campaign)
+	_bind_cantina(hud.port_console.sound)
+
+func _bind_cantina(audio: CantinaAudio) -> void:
+	audio.set_level(int(settings["voice_volume"]), bool(settings["mute"]) or automated_session or not automation.is_empty())
+	cantina_levels_changed.connect(audio.set_level)
+	audio.speaking_changed.connect(_on_cantina_speech)
+
+func _on_cantina_speech(active: bool) -> void:
+	_cantina_speaking = active
+	# A pilot addressing a local takes priority over the docking message.
+	if active and is_instance_valid(computer_voice) and computer_voice.mix_speaking:
+		computer_voice.stop_speech(false, true)
+	_mix_dialogue(is_instance_valid(computer_voice) and computer_voice.mix_speaking)
+
+func _mix_dialogue(radio: bool) -> void:
+	if is_instance_valid(sound):
+		sound.set_ducked(radio or _cantina_speaking)
+	if is_instance_valid(music):
+		music.set_ducked(radio or _cantina_speaking)
 
 func _choose_sector(destination: String) -> void:
 	if not SectorCatalog.AVAILABLE.has(destination):
@@ -3737,6 +3760,7 @@ func _begin_shift(kind: String) -> void:
 	var shift: Control = preload("res://scripts/cantina_shift.gd").new() if kind == "tables" else preload("res://scripts/dish_station.gd").new()
 	hud.hide()
 	_overlay(shift)
+	_bind_cantina(shift.sound)
 	shift.finished.connect(_shift_paid)
 	shift.checkpoint.connect(_shift_checkpoint.bind(kind))
 	var v := campaign.voyage

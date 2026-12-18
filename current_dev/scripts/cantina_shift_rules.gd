@@ -20,6 +20,19 @@ const CARRY := 2.90
 const REACH := 1.87
 const TABLE_CLEARANCE := 1.10
 const GUEST_CLEARANCE := 0.69
+const RECOVERY := 1.75
+const BUMP_PAUSE := 1.0
+const SPILL_PAUSE := 1.7
+const GUEST_COUNT := 7
+# The four original cross-aisles leave room for two circuits between the
+# booths. Two patrons share the larger one, starting half a lap apart.
+const FRONT_PAIR := [4, 5]
+const REAR_WALKER := 6
+const FRONT_RADIUS := 1.09
+const REAR_RADIUS := 0.69
+const CIRCUIT_WIDTH := 4.02
+const FRONT_GAP := CIRCUIT_WIDTH - 2.0 * FRONT_RADIUS + PI * FRONT_RADIUS
+const MIN_GAP := 1.50
 
 var position := Vector2(0.0, 3.14)
 var yaw := 0.0
@@ -35,6 +48,10 @@ var served := 0
 var completed := 0
 var strikes := 0
 var recovery := 0.0
+var contact_index: int = -1
+var contact_load: int = 0
+var contact_count: int = 0
+var _contact_latched := false
 var message := ""
 var message_time := 0.0
 var impatient := false
@@ -56,13 +73,16 @@ func _init(seed_value: int, state := {}) -> void:
 		var swap := order[i]
 		order[i] = order[other]
 		order[other] = swap
-	for i in LANES.size():
-		var at := rng.randf_range(0.0, 24.0)
-		_phase.append(at)
+	for i in GUEST_COUNT:
+		_phase.append(rng.randf_range(0.0, 24.0))
 		_speed.append(rng.randf_range(1.22, 1.74))
-		guests.append(Vector2(0, LANES[i]))
+		if i == FRONT_PAIR[1]:
+			_phase[i] = _phase[FRONT_PAIR[0]] + FRONT_GAP
+			_speed[i] = _speed[FRONT_PAIR[0]]
+		guests.append(Vector2.ZERO)
 		headings.append(0)
 		distances.append(0)
+	for i in GUEST_COUNT:
 		_walk_guest(i, 0.0)
 	if valid_state(state) and int(state.seed) == seed_value:
 		_restore(state)
@@ -73,26 +93,41 @@ func _init(seed_value: int, state := {}) -> void:
 func snapshot() -> Dictionary:
 	return {"seed": _seed_value, "x": position.x, "z": position.y, "yaw": yaw, "pitch": pitch,
 		"travel": travel, "elapsed": elapsed, "task": task, "completed": completed, "strikes": strikes,
-		"recovery": recovery, "ordered_at": _ordered_at, "impatient": impatient, "distances": Array(distances)}
+		"recovery": recovery, "ordered_at": _ordered_at, "impatient": impatient, "distances": Array(distances),
+		"contact_index": contact_index, "contact_load": contact_load, "contact_count": contact_count,
+		"contact_latched": _contact_latched}
 
 static func _number(value: Variant, low: float, high: float, whole := false) -> bool:
 	return (value is int or value is float) and is_finite(value) and value >= low and value <= high and (not whole or floorf(value) == value)
 
 static func valid_state(state: Dictionary) -> bool:
-	if state.size() != 14 or not _number(state.get("seed"), 0, 2147483647, true):
+	var legacy := state.size() == 14
+	if (not legacy and state.size() != 18) or not _number(state.get("seed"), 0, 2147483647, true):
 		return false
 	if not _number(state.get("x"), WALKABLE.position.x - 0.001, WALKABLE.end.x + 0.001) \
 			or not _number(state.get("z"), WALKABLE.position.y - 0.001, WALKABLE.end.y + 0.001) \
 			or not _number(state.get("yaw"), -PI - 0.001, PI + 0.001) or not _number(state.get("pitch"), -1.08, 0.86) \
 			or not _number(state.get("travel"), 0, SEC * RUN + 1) or not _number(state.get("elapsed"), 0, SEC) \
-			or not _number(state.get("ordered_at"), 0, state.elapsed) or not _number(state.get("recovery"), 0, 1.75) \
+			or not _number(state.get("ordered_at"), 0, state.elapsed) or not _number(state.get("recovery"), 0, RECOVERY) \
 			or not _number(state.get("strikes"), 0, STRIKES, true) or not _number(state.get("completed"), 0, ORDERS.size(), true) \
 			or not _number(state.get("task"), Task.FOOD, Task.WASH, true) or not state.get("impatient") is bool:
 		return false
-	if not state.get("distances") is Array or state.distances.size() != LANES.size():
+	if not state.get("distances") is Array or state.distances.size() != (LANES.size() if legacy else GUEST_COUNT):
 		return false
 	for distance in state.distances:
 		if not _number(distance, 0, 1000000):
+			return false
+	if not legacy:
+		if not _number(state.get("contact_index"), -1, GUEST_COUNT - 1, true) \
+				or not _number(state.get("contact_count"), 0, ceili(SEC / RECOVERY), true) \
+				or not _number(state.get("contact_load"), 0, EMPTIES, true) or not state.get("contact_latched") is bool:
+			return false
+		if (state.contact_count == 0) != (state.contact_index == -1) \
+				or (state.contact_count == 0 and (state.contact_load != 0 or state.contact_latched)) \
+				or (state.contact_load != 0 and state.strikes == 0):
+			return false
+		var drift := absf(state.distances[FRONT_PAIR[0]] - state.distances[FRONT_PAIR[1]])
+		if drift > FRONT_GAP - MIN_GAP + 0.001:
 			return false
 	if state.completed == ORDERS.size():
 		return state.task == Task.FOOD and state.strikes < STRIKES
@@ -118,9 +153,22 @@ func _restore(state: Dictionary) -> void:
 		Task.DRINK: loadout = dish() & SOUP
 		Task.SERVE: loadout = dish()
 		Task.WASH: loadout = EMPTIES
-	for i in guests.size():
+	for i in state.distances.size():
 		distances[i] = state.distances[i]
 		_walk_guest(i, 0.0)
+	if state.distances.size() == LANES.size():
+		# Keep the original four on their saved routes. If a new arrival
+		# would spawn on the pilot, move their group a few metres ahead.
+		for i in range(LANES.size(), GUEST_COUNT):
+			if position.distance_to(guests[i]) < 1.0:
+				for other in (FRONT_PAIR if i in FRONT_PAIR else [REAR_WALKER]):
+					distances[other] = FRONT_GAP * 0.5
+					_walk_guest(other, 0.0)
+	else:
+		contact_index = int(state.contact_index)
+		contact_load = int(state.contact_load)
+		contact_count = int(state.contact_count)
+		_contact_latched = state.contact_latched
 	awaiting_input = not done()
 
 func pay() -> int:
@@ -225,6 +273,12 @@ func look(turn: Vector2) -> void:
 	yaw = wrapf(yaw + turn.x, -PI, PI)
 	pitch = clampf(pitch - turn.y, -1.08, 0.86)
 
+func contact_remaining(i: int) -> float:
+	if i < 0 or i != contact_index:
+		return 0.0
+	var pause := SPILL_PAUSE if contact_load else BUMP_PAUSE
+	return maxf(0.0, pause - (RECOVERY - recovery))
+
 func advance(delta: float, axis: Vector2) -> void:
 	if done():
 		return
@@ -242,9 +296,9 @@ func advance(delta: float, axis: Vector2) -> void:
 		var dt := minf(left, 1.0 / 60.0)
 		left -= dt
 		message_time = maxf(0.0, message_time - dt)
-		recovery = maxf(0.0, recovery - dt)
 		for i in guests.size():
-			_walk_guest(i, dt)
+			_walk_guest(i, maxf(0.0, dt - contact_remaining(i)))
+		recovery = maxf(0.0, recovery - dt)
 		if not started:
 			continue
 		elapsed = minf(SEC, elapsed + dt)
@@ -254,36 +308,78 @@ func advance(delta: float, axis: Vector2) -> void:
 		position += direction * (CARRY if loadout else RUN) * dt
 		_keep_clear()
 		travel += previous.distance_to(position)
-		for guest in guests:
+		# A single sustained contact remains one incident even if the
+		# pilot keeps pushing into the same patron after the grace period.
+		if _contact_latched:
+			# Ignore the initial shove itself, but register a real departure
+			# even when the pilot returns before recovery has worn off.
+			var release := 1.10 if recovery > 0.0 else GUEST_CLEARANCE + 0.12
+			if position.distance_to(guests[contact_index]) > release:
+				_contact_latched = false
+		for i in guests.size():
+			var guest := guests[i]
 			if position.distance_to(guest) < GUEST_CLEARANCE:
-				if recovery <= 0:
-					_bump(guest)
+				if recovery <= 0 and (i != contact_index or not _contact_latched):
+					_bump(i)
 				# Recovery protects a fresh order from a second strike. It
 				# must not let the eye walk through a helmet or backpack.
 				if position.distance_to(guest) < 0.52:
-					position = guest + guest.direction_to(position) * 0.52
+					var away := guest.direction_to(position)
+					position = guest + (Vector2.DOWN if away.is_zero_approx() else away) * 0.52
 					_keep_clear()
 		if not impatient and task <= Task.SERVE and elapsed - _ordered_at > 12.0 and message_time == 0.0:
 			impatient = true
-			_notice("Table %02d    “Still waiting, pilot!”" % (booth() + 1))
+			_notice("Table %02d is waiting" % (booth() + 1))
 
 func _walk_guest(i: int, dt: float) -> void:
 	var advance_by := dt * _speed[i]
+	if i in FRONT_PAIR:
+		# If a companion stops to react, ease back and leave them room
+		# to gesture. Recover the usual spacing as both get moving again.
+		var other: int = FRONT_PAIR[1] if i == FRONT_PAIR[0] else FRONT_PAIR[0]
+		var gap := FRONT_GAP + distances[other] - distances[i]
+		advance_by = minf(advance_by * clampf(gap / FRONT_GAP, 0.0, 1.18), maxf(0.0, gap - MIN_GAP))
 	distances[i] += advance_by
+	if i >= LANES.size():
+		_circuit(i, _phase[i] + distances[i])
+		return
 	var path := fposmod(_phase[i] + distances[i], 24.0)
-	guests[i].x = 6.0 - absf(path - 12.0)
+	guests[i] = Vector2(6.0 - absf(path - 12.0), LANES[i])
 	# Turn over the last quarter metre instead of flipping a model abruptly.
 	var turn := clampf((absf(path - 12.0) - 11.72) / 0.28, 0.0, 1.0)
 	turn -= clampf((0.28 - absf(path - 12.0)) / 0.28, 0.0, 1.0)
 	headings[i] = (PI * 0.5 if path > 12 else -PI * 0.5) * (1.0 - absf(turn))
 
-func _bump(guest: Vector2) -> void:
-	recovery = 1.75
+# Straight sections joined by semicircles give constant foot speed and
+# continuous turns. The rear circuit runs in the opposite direction.
+func _circuit(i: int, distance: float) -> void:
+	var rear := i == REAR_WALKER
+	var radius := REAR_RADIUS if rear else FRONT_RADIUS
+	var straight := CIRCUIT_WIDTH - radius * 2.0
+	var half_lap := straight + PI * radius
+	var path := fposmod(distance, 2.0 * half_lap)
+	var side := 1.0 if path < half_lap else -1.0
+	var along := fposmod(path, half_lap)
+	var angle := maxf(0.0, along - straight) / radius
+	var z_side := -side if rear else side
+	var x := (minf(along, straight) - straight * 0.5 + radius * sin(angle)) * side
+	var z := (4.70 if rear else -1.70) - radius * cos(angle) * z_side
+	guests[i] = Vector2(x, z)
+	headings[i] = atan2(-cos(angle) * side, -sin(angle) * z_side)
+
+func _bump(i: int) -> void:
+	contact_index = i
+	contact_load = loadout
+	contact_count += 1
+	_contact_latched = true
+	recovery = RECOVERY
+	var guest := guests[i]
 	var away := guest.direction_to(position)
-	position += (away if not away.is_zero_approx() else Vector2.DOWN) * 0.37
+	var separation := maxf(0.85, position.distance_to(guest) + 0.37)
+	position = guest + (Vector2.DOWN if away.is_zero_approx() else away) * separation
 	_keep_clear()
 	if loadout == 0:
-		_notice("“Eyes up, pilot!”")
+		_notice("Mind the other guests")
 		return
 	strikes += 1
 	if loadout == EMPTIES:

@@ -14,8 +14,6 @@ const Cantina := preload("res://scripts/cantina_jobs.gd")
 const ThemeKit := preload("res://scripts/flight_console_theme.gd")
 const BAR := preload("res://assets/frontier/cantina.png")
 const PORTRAITS := [Rect2(94,111,260,211),Rect2(603,110,256,211),Rect2(1102,161,260,211),Rect2(1620,133,258,211)]
-const REQUESTS := ["I asked for a plate, pilot. Today.", "Still waiting on that clean plate.",
-	"That grease won't scrub itself.", "I'd like my lunch before the next jump."]
 const GOLD := Color("#ffcb7c")
 const ICE := Color("#82e5df")
 const PALE := Color("#eaf3f5")
@@ -43,6 +41,10 @@ var _cursor := Vector2.INF
 var _sent := false
 var _leave_after := 2.4
 var _feedback := ""
+var _feedback_role := 0
+var _requested := false
+var _warned := false
+var _impatient := false
 var _notice := 0.0
 var _age := 0.0
 var _saved_at := 0.0
@@ -65,8 +67,10 @@ func setup(_kind: String, seed_value: int, state := {}) -> void:
 	scene.add_child(room)
 	room.build(job)
 	add_child(sound)
-	if _waiting:
-		sound.pause(true)
+	sound.open_sink(job, _waiting)
+	_requested = _waiting and job.stage != Wash.PICK
+	_warned = _waiting and job.wear > 0.58
+	_impatient = _waiting and job.stage == Wash.SCRUB and job.stage_time > 14.0
 	_saved_at = job.elapsed
 	if state.is_empty():
 		_checkpoint()
@@ -113,8 +117,30 @@ func _finish() -> void:
 	finished.emit(job.pay())
 
 func _notice_guest(line: String, duration := 1.7) -> void:
+	_feedback_role = job.patron
 	_feedback = line
 	_notice = duration
+
+func _remark(event: String, role: int) -> void:
+	var duration := sound.say(event,role)
+	_notice_guest(Sound.caption(event,role), maxf(1.6,duration + 0.18))
+	_feedback_role = role
+	if event == "clean":
+		_feedback += "   +2 CR"
+
+func _waiting_guest() -> void:
+	if _notice > 0 or sound.speaking:
+		return
+	if not _requested and _age > 0.45 and job.stage in [Wash.PICK,Wash.LIFT,Wash.SCRUB]:
+		_requested = true
+		_remark("request",job.patron)
+	elif job.stage == Wash.SCRUB:
+		if job.wear > 0.58 and not _warned:
+			_warned = true
+			_remark("glaze",job.patron)
+		elif job.stage_time > 14.0 and not _impatient:
+			_impatient = true
+			_remark("slow",job.patron)
 
 func _process(delta: float) -> void:
 	if _sent or job == null:
@@ -142,25 +168,28 @@ func advance(delta: float, axis := Vector2.ZERO) -> void:
 	var old_stage := job.stage
 	var old_strikes := job.strikes
 	var old_count := job.completed
+	var old_patron := job.patron
 	if old_stage == Wash.DONE:
 		_leave_after -= delta
-		if _leave_after <= 0:
+		if _leave_after <= 0 and _notice <= 0:
 			_finish()
 			return
 	job.advance(delta,axis,_key)
 	if job.stage != old_stage:
 		_down = false
 		_key = false
-		if job.stage == Wash.SCRUB:
-			_notice = 0
 	if job.strikes > old_strikes:
-		_notice_guest("Watch the glaze! That's a scratch.",2.1)
-		SynthAudio.play_ui(get_tree(),"ui_denied")
+		sound.effect("scratch",-9.0)
+		_remark("scratch",old_patron)
 	elif job.completed > old_count:
-		_notice_guest("That's one clean plate.  +2 CR")
-		SynthAudio.play_ui(get_tree(),"market_purchase")
+		_remark("clean",old_patron)
+		_requested = false
+		_warned = false
+		_impatient = false
 	elif job.stage == Wash.RINSE and old_stage != Wash.RINSE:
-		_notice_guest("Rinse that off. Then stack it.",1.6)
+		_remark("rinse",job.patron)
+	else:
+		_waiting_guest()
 	room.advance(delta)
 	sound.advance(delta, job)
 	if job.stage != old_stage or job.strikes != old_strikes or job.completed != old_count or job.elapsed - _saved_at >= 5.0:
@@ -254,7 +283,7 @@ func _pointer(screen: Vector2, pressed: bool) -> void:
 		var at := room.project(screen / size * Vector2(scene.size),rack)
 		if at.length() < 0.20 or _tag(clean).has_point(_cursor):
 			_take_or_stack()
-		else:
+		elif not sound.speaking:
 			_notice_guest("Clean plates on the right." if clean else "Take the top plate on the left.")
 	elif job.stage == Wash.SCRUB:
 		var at := _plate_point(screen)
@@ -320,7 +349,8 @@ func _draw() -> void:
 	_label("%d CR" % job.pay(),Vector2(1762,75),29,GOLD,92,false,true)
 	for i in Wash.ORDERS:
 		draw_rect(Rect2(1647 + i * 71,105,61,9),ICE if job.completed > i else LINE)
-	_guest()
+	if job.stage != Wash.DONE or _notice > 0:
+		_guest()
 	if job.stage == Wash.SCRUB and (_keyboard or (_touch and _down)):
 		_contact()
 	if job.stage in [Wash.PICK,Wash.STACK]:
@@ -357,16 +387,18 @@ func _draw() -> void:
 
 func _guest() -> void:
 	_card(Rect2(570,36,780,102))
-	draw_texture_rect_region(BAR,Rect2(573,39,115,94),PORTRAITS[job.patron])
-	var guest: String = Cantina.NAMES[job.patron]
+	var role := _feedback_role if _notice > 0 else job.patron
+	draw_texture_rect_region(BAR,Rect2(573,39,115,94),PORTRAITS[role])
+	var guest: String = Cantina.NAMES[role]
 	_label(guest.to_upper(),Vector2(709,66),19,GOLD,599,false,true)
-	var line: String = REQUESTS[job.patron]
-	if job.stage_time > 14.0 and job.stage == Wash.SCRUB:
-		line = "Is that food welded on? Get a move on!"
+	var event := "request"
+	if job.stage == Wash.SCRUB and job.stage_time > 14.0:
+		event = "slow"
 	if job.wear > 0.58:
-		line = "Easy on the glaze! Lift between stains."
-	if _notice > 0:
-		line = _feedback
+		event = "glaze"
+	if job.stage in [Wash.RINSE,Wash.STACK,Wash.LOWER]:
+		event = "rinse"
+	var line := _feedback if _notice > 0 else Sound.caption(event,role)
 	_label("“%s”" % line,Vector2(708,105),26,HOT if job.wear > 0.58 or job.recovery > 0 else PALE,616)
 
 func _guide() -> void:

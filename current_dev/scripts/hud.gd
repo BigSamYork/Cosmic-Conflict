@@ -1545,7 +1545,7 @@ func _add_settings(stack: VBoxContainer) -> void:
 	options.selected = int(settings.get("response", 1))
 	options.item_selected.connect(func(index: int) -> void: setting_changed.emit("response", index))
 	selectors.add_child(options)
-	for entry in [["voice_volume", "Crew and boss voices", 70], ["music_volume", "Ambient music", AmbientMusic.DEFAULT_VOLUME]]:
+	for entry in [["voice_volume", "Crew, patrons and bosses", 70], ["music_volume", "Ambient music", AmbientMusic.DEFAULT_VOLUME]]:
 		var volume_row := _row(area, 15)
 		var label := _add_label(volume_row, entry[1], 17, MUTED)
 		label.custom_minimum_size.x = 202

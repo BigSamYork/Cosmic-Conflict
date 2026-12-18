@@ -85,13 +85,25 @@ joints. The shader combines a painted front elevation, a side view and
 registered eyelid, mouth and clothing swatches. These characters are
 authored for seated conversations and aisle views.
 
-The dialogue controller times jaw motion to text and punctuation. It
-plays no recorded dialogue. The counter projects each prop joint into the
+The dialogue controller plays the recorded line for the active speaker
+and uses its 25 Hz amplitude envelope to move the jaw. Muting voices keeps
+the timing and captions. The counter projects each prop joint into the
 player's view, so a tap on a raised flask still reaches the right object.
 Inspection, explanation, acceptance, refusal, late service and table
 interactions drive the poses. Nine Knives drums his fingers independently
 on a stationary case. The front counter uses the hangar androids’ arm
 solver to slide and collect orders.
+
+Seven more patrons walk the dining room. Each has a route, stride, voice
+and reactions for an empty-handed bump, a second bump, a spill of stew,
+ale or both, and a broken dish. The speaker turns to the player. Alien
+mouths and helmet lights follow the voice, which moves with its owner.
+The sound of each impact follows the flight of the food and crockery.
+
+Table shift checkpoints keep the walking distances and the most recent
+collision. A saved reaction resumes without replaying the sound or taking
+another strike. Existing four-walker saves retain those four routes.
+The room places the new walkers away from the player on first load.
 
 To change a costume or rig, edit the contours and weights in
 [model-cantina.gd](../tools/model-cantina.gd) and the shared landmarks
@@ -104,11 +116,17 @@ godot --headless --path current_dev --editor --import --quit
 godot --headless --path current_dev --script ../tools/model-cantina.gd
 godot --headless --path current_dev --script res://tests/test_cantina_cast.gd
 godot --headless --path current_dev --script res://tests/test_cantina_shift.gd
+godot --headless --path current_dev --script res://tests/test_cantina_audio.gd
+python tools/build_cantina_voice.py verify
+python tools/generate_sfx.py verify
 ```
 
 Check the character from the front, at both sides of the booth and
 during a hand gesture. The cast test also saves stills if launched with
-a graphical renderer and `-- --capture-dir=<existing-directory>`.
+a graphical renderer and `-- --capture-dir=<existing-directory>`. Run
+the audio test without `--headless` to sample spatial speech on a separate
+bus with master output muted. See [the audio guide](FLIGHT_LAB.md#editing-game-sound-effects)
+for the rendering tools.
 
 ## Verifying a build
 

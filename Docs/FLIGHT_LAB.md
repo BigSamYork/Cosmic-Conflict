@@ -85,7 +85,9 @@ case, blue crystal or tablet to ask about it, or use **Ask for details**
 before taking the job. Mara Quill needs clinic supplies delivered.
 Nine Knives deals in forged transponders. Old Fen pays for fresh ore from
 a particular belt. Dr. Sable sends you to a specific landing site.
-A successful job pays credits and can reveal coordinates.
+A successful job pays credits and can reveal coordinates. The four regulars
+speak their replies. Adjust **Crew, patrons and bosses** to change voice
+volume. Captions and facial animation still work with voices turned off.
 
 Every kitchen offers work, even at ports without a public bar. Each shift
 lasts up to 75 seconds. Earn 1 CR per delivery and another for each intact
@@ -94,7 +96,11 @@ return, or 2 CR per clean plate stacked.
 - **Bus tables**. Move with WASD and look around with the mouse. The map
   at the lower right shows pickups and deliveries. Face the counter or
   the right table and click or press Space to serve. Clear the table and
-  bring used dishes back. Keep an eye on impatient customers.
+  bring used dishes back. Seven patrons cross the floor. Red dots on the
+  map show their positions and headings. Bump a patron empty-handed and
+  they’ll tell you off. Bump the same one again and they’ll remember you.
+  Spill a tray or break a dish and you’ll have to collect a replacement.
+  Three spills or breakages end the shift.
 - **Wash dishes**. Pick up a plate from the dirty stack, drag the sponge
   across individual stains and lift between strokes. Three scratches end
   the shift. After rinsing, put the plate on the clean rack to get paid.
@@ -1262,7 +1268,7 @@ and public/commercial rights, title and signing decisions remain open.
 ### Editing game sound effects
 
 Add a cue ID, an English description of the sound, and its duration in seconds
-to `current_dev/data/sfx_core.json` or `sfx_gameplay.json`. Call
+to `current_dev/data/sfx_core.json`, `sfx_gameplay.json` or `sfx_cantina.json`. Call
 `sound.play_cue("your_id")` at the event that should produce the sound. The
 renderer writes 48 kHz mono Ogg Vorbis clips under `current_dev/audio/generated_sfx/`.
 Godot plays these files offline.
@@ -1450,6 +1456,22 @@ $env:COSMIC_TTS_PYTHON = (Resolve-Path .tools\chatterbox\Scripts\python.exe).Pat
 .\tools\generate-opening.ps1
 .\tools\build.ps1
 ```
+
+The cantina has its own script in `current_dev/assets/voice/cantina.json`.
+Each event lists speakers in the order used by `cantina_jobs.gd` or
+`cantina_floor_audio.gd`. With FFmpeg and the same Turbo environment, record
+one or more lines by event and zero-based speaker index. Omit `--only` to
+rebuild the whole cast.
+
+```powershell
+& $env:COSMIC_TTS_PYTHON tools/build_cantina_voice.py render --only stew_1 clean_3
+python tools/build_cantina_voice.py verify
+```
+
+Commit the updated Ogg files under `current_dev/audio/cantina` and the
+`generated-cantina.json` index together. The index ties each caption to
+its audio and stores mouth and helmet movement at 25 samples per second.
+Verification uses only the Python standard library.
 
 The generator replaces only the named generated clips and validates their audio
 format. The build checks each recording's text fingerprint, independently of

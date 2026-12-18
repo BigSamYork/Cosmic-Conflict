@@ -6,6 +6,8 @@ signal finished(credits: int)
 signal checkpoint(state: Dictionary)
 
 const Job := preload("res://scripts/cantina_shift_rules.gd")
+const Audio := preload("res://scripts/cantina_floor_audio.gd")
+const Jobs := preload("res://scripts/cantina_jobs.gd")
 const Room := preload("res://scripts/cantina_room.gd")
 const Keys := preload("res://scripts/pilot_bindings.gd")
 const Touch := preload("res://scripts/android_flight_controls.gd")
@@ -27,6 +29,12 @@ const PLAN := 18.4
 
 var job: Job
 var room: Room
+var sound := Audio.new()
+var _speaker := ""
+var _quote := ""
+var _quote_time := 0.0
+var _quote_tint := ICE
+var _talking_table := -1
 var reduce := false
 var world := SubViewport.new()
 var _font := ThemeDB.fallback_font
@@ -72,6 +80,9 @@ func setup(_kind: String, seed_value: int, reduced_effects := false, state := {}
 	room.reduce = reduce
 	world.add_child(room)
 	room.setup(job)
+	sound.room = room
+	add_child(sound)
+	sound.open_floor(job)
 	queue_redraw()
 	_checkpoint()
 
@@ -98,15 +109,17 @@ func _process(delta: float) -> void:
 	if job == null or _sent or _suspended:
 		return
 	_clock += delta
+	if not job.awaiting_input:
+		_quote_time = maxf(0.0, _quote_time - delta)
 	if job.done():
 		_release_mouse()
 		_leave_after -= delta
-		if _leave_after <= 0:
+		if _leave_after <= 0 and _quote_time <= 0:
 			_clock_out()
 			return
 	else:
-		var hits := job.strikes
-		var recovering := job.recovery > 0.0
+		var contacts := job.contact_count
+		var previous := job.contact_index
 		var waiting := job.impatient
 		var axis := Input.get_vector("strafe_left", "strafe_right", "strafe_up", "strafe_down")
 		var arrows := Vector2(Input.get_action_strength("ui_right") * _arrows.y - Input.get_action_strength("ui_left") * _arrows.x,
@@ -117,31 +130,61 @@ func _process(delta: float) -> void:
 			arrows = Vector2.ZERO
 		job.look(Vector2(arrows.x * delta * 2.4, 0))
 		job.advance(delta, axis + _stick + Vector2(0, arrows.y))
-		if job.strikes > hits:
-			room.react(job.booth(), "reject")
-			SynthAudio.play_ui(get_tree(), "ui_denied")
-		elif not waiting and job.impatient:
-			room.react(job.booth(), "late")
-		elif not recovering and job.recovery > 0:
-			SynthAudio.play_ui(get_tree(), "bulkhead_knock")
-		if job.done() or job.strikes > hits or job.elapsed >= _next_checkpoint - 0.00001:
+		sound.pause(job.awaiting_input)
+		if not job.awaiting_input:
+			sound.walk(job)
+		if job.contact_count != contacts:
+			_collision(previous)
+		elif not waiting and job.impatient and not job.done():
+			_table_reply("late", job.booth(), "late")
+		if job.done() or job.contact_count != contacts or job.elapsed >= _next_checkpoint - 0.00001:
 			_next_checkpoint = job.elapsed + 5.0
 			_checkpoint()
 	room.refresh(job, delta)
 	queue_redraw()
+
+func _collision(previous: int) -> void:
+	var index := job.contact_index
+	room.contact(index, job.contact_load)
+	if _talking_table >= 0:
+		room.patrons[_talking_table].listen()
+		_talking_table = -1
+	var event := sound.collision(job, index == previous)
+	room.speak(index, Audio.mouth(event, index, sound.reaction_delay))
+	_speaker = Audio.GUESTS[index]
+	_quote = Audio.caption(event, index)
+	_quote_time = maxf(1.65, sound.duration + 0.26)
+	_quote_tint = HOT if job.contact_load else GOLD
+
+func _table_reply(event: String, table: int, gesture: String) -> void:
+	# Never interrupt the guest whose clothes are still dripping.
+	if _quote_time > 0 and _talking_table < 0:
+		room.react(table, gesture)
+		return
+	if _talking_table >= 0 and _talking_table != table:
+		room.patrons[_talking_table].listen()
+	room.speak(-1, PackedByteArray())
+	_talking_table = table
+	var length := sound.at_table(event, table)
+	_speaker = Jobs.NAMES[table]
+	_quote = Audio.caption(event, table)
+	_quote_time = maxf(1.65, length + 0.26)
+	_quote_tint = GOLD if event == "late" else ICE
+	room.patrons[table].react(gesture, length, _quote, Audio.mouth(event, table))
 
 func _act() -> void:
 	var action := job.task
 	var table := job.clear_booth() if action == Job.Task.CLEAR else job.booth()
 	if not job.interact():
 		return
+	sound.pause(false)
+	sound.effect(Audio.SERVICE[action], -8.0, 1.0 + 0.024 * (table - 1.5))
 	if action == Job.Task.SERVE:
-		room.react(table, "serve")
+		_table_reply("serve", table, "serve")
 	elif action == Job.Task.CLEAR:
-		room.react(table, "accept")
+		_table_reply("clear", table, "accept")
 	elif action == Job.Task.WASH and not job.done():
 		room.react(job.booth(), "greet")
-	SynthAudio.play_ui(get_tree(), "market_purchase" if action in [Job.Task.SERVE, Job.Task.WASH] else "ui_click")
 	room.refresh(job, 0.0)
 	_checkpoint()
 
@@ -153,12 +196,15 @@ func _release_mouse() -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
 		_suspended = true
+		sound.pause(true)
 		if job and job.started and not job.done():
 			job.awaiting_input = true
 			job.moving = false
 			queue_redraw()
 	elif _suspended and what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
 		_suspended = false
+		if job:
+			sound.pause(job.awaiting_input)
 		# A key held across an app switch is not a request to resume.
 		_wait_for_release = not Input.get_vector("strafe_left", "strafe_right", "strafe_up", "strafe_down").is_zero_approx() \
 			or not Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down").is_zero_approx()
@@ -175,6 +221,7 @@ func _clock_out() -> void:
 		return
 	_release_mouse()
 	_sent = true
+	sound.stop()
 	finished.emit(job.pay())
 
 func _input(event: InputEvent) -> void:
@@ -261,6 +308,11 @@ func _draw() -> void:
 			_instructions()
 	else:
 		_result()
+	if _quote_time > 0 and not job.awaiting_input:
+		_box(Rect2(615, 28, 630, 85), BED, _quote_tint)
+		draw_rect(Rect2(615, 28, 5, 85), _quote_tint)
+		_line(641, 57, _speaker.to_upper(), 17, _quote_tint, true)
+		_line(641, 94, "“%s”" % _quote, 26, PALE, true, 581)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 func _ticket() -> void:
@@ -326,6 +378,8 @@ func _map() -> void:
 	for i in job.guests.size():
 		var at := _point(job.guests[i])
 		draw_circle(at, 5.2, HOT)
+		if job.contact_remaining(i) > 0:
+			_ring(at, 10, HOT if job.contact_load else GOLD, 2.5)
 		if job.loadout and job.guests[i].distance_to(job.position) < 1.65:
 			_ring(at, PLAN * Job.GUEST_CLEARANCE, HOT, 2)
 		draw_line(at, at - Vector2(sin(job.headings[i]), cos(job.headings[i])) * 11, HOT, 2)
@@ -336,12 +390,23 @@ func _map() -> void:
 	draw_circle(player, 8, DARK)
 	draw_colored_polygon(PackedVector2Array([player + dir * 14, player + dir.rotated(2.38) * 11, player + dir.rotated(-2.38) * 11]), Color.WHITE)
 
+# A distant marker should never cover the face of a guest in the aisle.
+func _blocked(goal: Vector2) -> bool:
+	var dir := job.position.direction_to(goal)
+	var reach := job.position.distance_to(goal)
+	for guest in job.guests:
+		var delta := guest - job.position
+		var depth := delta.dot(dir)
+		if depth > 0.0 and depth < minf(reach, 2.6) and absf(delta.cross(dir)) < 0.23 + depth * 0.14:
+			return true
+	return false
+
 func _sight() -> void:
 	var center := Vector2(960, 540)
 	var goal := job.target()
 	var at := Vector3(goal.x, 1.90 if absf(goal.x) > 4 else 1.22, goal.y)
 	var camera := room.camera
-	var shown := job.can_use()
+	var shown := job.can_use() or _blocked(goal)
 	var tint := ICE if job.target() == job.dropoff() else GOLD
 	if not shown and not camera.is_position_behind(at):
 		var point := _canvas.affine_inverse() * (camera.unproject_position(at) * size / Vector2(world.size))
@@ -365,7 +430,7 @@ func _sight() -> void:
 		var label := button + "     " + job.objective()
 		_box(Rect2(678, 208, 564, 62), DARK, tint)
 		_center(Vector2(960, 249), label, 23, tint, true, 536)
-	else:
+	elif job.recovery <= 0.0:
 		draw_circle(center, 3, PALE)
 		_ring(center, 9, Color("#102232c0"), 2.5)
 		_ring(center, 9, Color("#f3ffffc4"), 1.3)

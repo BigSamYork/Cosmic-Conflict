@@ -120,8 +120,12 @@ func run() -> void:
 	quit(1 if failures else 0)
 
 func port_jobs() -> void:
+	game.settings.voice_volume = 31
+	game._apply_settings()
 	press(game.hud.port_console, "Cantina")
 	await frames(6, "contacts")
+	check(game.hud.port_console.sound.voice_level == 31 and game.hud.port_console.sound.suppressed,
+		"Port dialogue respects live voice level and automated session mute")
 	var cash: int = game.campaign.credits
 	var clock: float = game.campaign.voyage.board.elapsed
 	for kind in ["tables", "dishes"]:
@@ -129,6 +133,7 @@ func port_jobs() -> void:
 		await frames()
 		check(game.mode == game.Mode.SHIFT, "Launch " + kind)
 		var shift: Control = game.modal.get_child(0)
+		check(shift.sound.voice_level == 31 and shift.sound.suppressed,"Voice settings carry into " + kind)
 		shift.set_process(false)
 		if kind == "tables":
 			shift.job.advance(1.3, Vector2.UP)

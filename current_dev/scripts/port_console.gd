@@ -10,6 +10,7 @@ const Chart := preload("res://scripts/star_chart.gd")
 const Index := preload("res://scripts/system_index.gd")
 const Console := preload("res://scripts/flight_console_theme.gd")
 const Bar := preload("res://scripts/cantina_stage.gd")
+const Audio := preload("res://scripts/cantina_audio.gd")
 const INK := Color("#ebf5fa")
 const SOFT := Color("#abc1cd")
 const CYAN := Color("#8fe4f4")
@@ -36,6 +37,8 @@ var cargo_page := 0
 var compare := -1
 var contact := 0
 var bar: Bar
+var sound := Audio.new()
+var _reply_text := ""
 var conversation: Label
 var patrons: HBoxContainer
 var job_panel: VBoxContainer
@@ -50,6 +53,8 @@ var error_text := ""
 
 func setup(state: CampaignState, section := "chart") -> void:
 	name = "PortConsole"
+	add_child(sound)
+	visibility_changed.connect(_update_audio)
 	pilot = state
 	v = state.voyage
 	add_theme_constant_override("separation", 12)
@@ -58,6 +63,8 @@ func setup(state: CampaignState, section := "chart") -> void:
 
 func _clear(parent: Control) -> void:
 	for child in parent.get_children():
+		if child == sound:
+			continue
 		parent.remove_child(child)
 		child.queue_free()
 
@@ -151,6 +158,8 @@ func open(section: String) -> void:
 	elif page == "bbs" or page == "navy":
 		job_kind = "dispatch" if page == "navy" else "bulk"
 	_render()
+	if page == "cantina" and bar.opened and bar.current != contact:
+		_greeting()
 
 func refresh(state: CampaignState, error := "") -> void:
 	var had_contract := not v.contract.is_empty()
@@ -162,13 +171,31 @@ func refresh(state: CampaignState, error := "") -> void:
 	_render()
 	if page == "cantina" and bar.opened:
 		if not error.is_empty():
-			_reply("reject", "Take a look at your manifest. We can't do business like that.")
+			_reply("reject", "refused")
 		elif not v.contract.is_empty() and not had_contract:
-			_reply("accept", Jobs.AGREED[contact])
+			_reply("accept", "agreed")
 		elif v.contract.is_empty() and had_contract:
-			_reply("reject", Jobs.DECLINED[contact])
+			_reply("reject", "declined")
+
+func _update_audio() -> void:
+	if page == "cantina" and is_visible_in_tree():
+		sound.start(-20.0)
+	else:
+		sound.stop()
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_pause_dialogue(true)
+	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		_pause_dialogue(false)
+
+func _pause_dialogue(active: bool) -> void:
+	sound.pause(active)
+	if is_instance_valid(bar):
+		bar.process_mode = PROCESS_MODE_DISABLED if active else PROCESS_MODE_INHERIT
 
 func _render() -> void:
+	_update_audio()
 	# Preserve the active skeletons when an order updates the ledger.
 	if page == "cantina" and is_instance_valid(bar):
 		bar.get_parent().remove_child(bar)
@@ -603,21 +630,23 @@ func _talk(i: int, inspect_prop := false) -> void:
 	_clear(job_panel)
 	_cantina_job(job_panel, true)
 	if inspect_prop and v.contract.is_empty() and v.board.active.is_empty() and not Jobs.offer(v.system_id, v.jobs_done, Jobs.KINDS[i]).is_empty():
-		_reply("inspect", Jobs.PROPS[i])
+		_reply("inspect", "inspect")
 	else:
 		_greeting()
 
 func _greeting() -> void:
 	if v.contract.get("kind") == Jobs.KINDS[contact]:
-		_reply("explain", Jobs.REMINDERS[contact])
+		_reply("explain", "reminder")
 	elif not v.contract.is_empty() or not v.board.active.is_empty():
-		_reply("reject", Jobs.BUSY[contact])
+		_reply("reject", "busy")
 	else:
-		_reply("greet", Jobs.GREETINGS[contact])
+		_reply("greet", "greet")
 
-func _reply(gesture: String, line: String) -> void:
-	conversation.text = "“%s”" % line
-	bar.converse(contact, gesture, clampf(float(line.length()) * .042, 1.8, 5.2), line)
+func _reply(gesture: String, event: String) -> void:
+	_reply_text = Audio.caption(event, contact)
+	conversation.text = "“%s”" % _reply_text
+	var length := sound.say(event, contact)
+	bar.converse(contact, gesture, length, _reply_text, Audio.mouth(event, contact))
 
 func _cantina(base: Control) -> void:
 	var pub := Atlas.has_pub(v.system_id)
@@ -636,7 +665,7 @@ func _cantina(base: Control) -> void:
 		patrons = _row(clients, 8)
 		for i in 4:
 			_button(patrons, Jobs.NAMES[i], _talk.bind(i), 0, 46, "SelectedKey" if contact == i else "")
-		conversation = _body(clients, "“%s”" % Jobs.GREETINGS[contact], INK, 20)
+		conversation = _body(clients, "“%s”" % _reply_text, INK, 20)
 		conversation.custom_minimum_size.y = 75
 		if entering:
 			_greeting()
@@ -665,8 +694,8 @@ func _cantina_job(side: VBoxContainer, pub: bool) -> void:
 			_pair(side, "On completion", "%d CR" % job.pay, GOLD)
 			_body(side, "Includes coordinates for another system.", CYAN, 17)
 			var questions := _row(side)
-			_button(questions, "Ask for details", _reply.bind("explain", Jobs.TIPS[contact]))
-			_button(questions, "Pass", _reply.bind("reject", Jobs.DECLINED[contact]), 127)
+			_button(questions, "Ask for details", _reply.bind("explain", "details"))
+			_button(questions, "Pass", _reply.bind("reject", "declined"), 127)
 			_button(side, "Take the job", _order("accept", job.kind), 0, 49, "CommandKey")
 		else:
 			_body(side, "No leads in this region.")

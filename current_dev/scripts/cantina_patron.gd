@@ -66,13 +66,17 @@ func follow_guest(offset: Vector3) -> void:
 	_guest = Vector2(clampf(bearing * .74, -42., 42.), clampf(elevation * .63, -6., 13.)) * near
 	face_toward(bearing * near / 55.)
 
-func react(gesture: String, duration := 1.95, line := "") -> void:
+func react(gesture: String, duration := 1.95, line := "", articulation := PackedByteArray()) -> void:
 	event_time = 0.
 	speech_seconds = duration
 	action = gesture
 	_cadence.clear()
-	# Text is silent. Weight pauses, lip closures and open vowels to give
-	# each line its own rhythm, including a held rest at sentence breaks.
+	# Recorded speech drives the jaw even with voice playback muted. Keep
+	# the letter-based fallback for text-only reactions and previews.
+	if not articulation.is_empty():
+		for fraction in articulation:
+			_cadence.append(fraction / 255.0)
+		return
 	for letter in line.to_lower():
 		if letter in ".!?":
 			_cadence.append_array(PackedFloat32Array([.0, .0, .0, .0]))

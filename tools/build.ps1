@@ -110,7 +110,7 @@ try {
         'test_graphics_shields_store.gd', 'test_v1022_upgrades.gd', 'test_star_voyage.gd', 'test_bulletin_board.gd',
         'test_port_console.gd', 'test_system_sky.gd', 'test_pilot_controls.gd', 'test_planet_expedition.gd',
         'test_galaxy_combat.gd', 'test_customs_run.gd', 'test_cantina_cast.gd', 'test_cantina_shift.gd',
-        'test_dish_station.gd', 'test_stage_two.gd'
+        'test_cantina_audio.gd', 'test_dish_station.gd', 'test_stage_two.gd'
     )
     foreach ($test in $tests) {
         Invoke-Godot @('--headless', '--path', $project, '--script', "res://tests/$test", '--quit-after', '600') -RequireTestCompletion

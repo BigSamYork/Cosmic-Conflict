@@ -2,6 +2,7 @@ extends SceneTree
 
 const Shift := preload("res://scripts/cantina_shift.gd")
 const Job := preload("res://scripts/cantina_shift_rules.gd")
+const SERVICE_SEED := 5162
 var failures := 0
 
 func _initialize() -> void:
@@ -15,6 +16,8 @@ func check(ok: bool, detail: String) -> void:
 func run() -> void:
 	preload("res://scripts/pilot_bindings.gd").install()
 	check_tables()
+	check_traffic()
+	check_contacts()
 	check_restore()
 	check_checkpoints()
 	await check_shift()
@@ -35,7 +38,7 @@ func check_tables() -> void:
 	job.advance(90.0, Vector2.ZERO)
 	check(job.done() and job.pay() == 0, "Waiting out a shift earns nothing")
 
-	var route := Job.new(12)
+	var route := Job.new(SERVICE_SEED)
 	for i in Job.ORDERS.size():
 		var booth := route.booth()
 		check(walk_to_goal(route), "Reach the first pickup")
@@ -47,7 +50,7 @@ func check_tables() -> void:
 		check(route.target() != Job.TABLES[booth] and route.dropoff() == Job.HATCH, "Bus another table to the dish return")
 		check(walk_to_goal(route) and route.loadout == Job.EMPTIES, "Carry the dirty dishes")
 		check(walk_to_goal(route) and route.pay() == (i + 1) * 2, "Only intact dishes earn the second credit")
-	check(route.done() and route.strikes == 0 and route.pay() == 6 and route.elapsed < Job.SEC, "A safe full shift is possible")
+	check(route.done() and route.contact_count == 0 and route.strikes == 0 and route.pay() == 6 and route.elapsed < Job.SEC, "A safe full shift is possible")
 	check(not route.interact() and route.pay() == 6, "A settled order cannot pay twice")
 
 	var spill := Job.new(23)
@@ -86,14 +89,91 @@ func stand_at_goal(job: Job) -> void:
 	job.position = approach(target)
 	job.yaw = Vector2.UP.angle_to(target - job.position)
 
+func check_traffic() -> void:
+	var job := Job.new(32)
+	var spawn := job.position
+	var stops := [approach(Job.GALLEY), approach(Job.BAR), approach(Job.HATCH)]
+	for table in Job.TABLES:
+		stops.append(approach(table))
+	check(job.guests.size() == 7, "Seven moving patrons share the floor with the diners")
+	var aisle := INF
+	var room := INF
+	var clear := true
+	# Circulate for a full shift before first input. No matter how long
+	# the pilot reads the instructions they must have a clear first step.
+	for frame in 1500:
+		job.advance(0.05, Vector2.ZERO)
+		for i in job.guests.size():
+			var at := job.guests[i]
+			clear = clear and Job.WALKABLE.has_point(at) and at.distance_to(spawn) > Job.GUEST_CLEARANCE
+			for table: Vector2 in Job.TABLES:
+				clear = clear and at.distance_to(table) > Job.TABLE_CLEARANCE and (absf(at.x) < 4.92 or absf(at.y - table.y) > 1.56)
+			for stop in stops:
+				aisle = minf(aisle, at.distance_to(stop))
+			for j in i:
+				room = minf(room, at.distance_to(job.guests[j]))
+	check(clear and room > 1.0 and aisle > 0.95, "Walkers clear one another, booths, walls, spawn and all seven service positions")
+
+func check_contacts() -> void:
+	# Work through real orders to put each possible load on the tray.
+	var loads := {0: 0, 1: Job.SOUP, 5: Job.ALE, 10: Job.SOUP | Job.ALE, 3: Job.EMPTIES}
+	for actions in loads:
+		var job := Job.new(23)
+		for action in actions:
+			stand_at_goal(job)
+			check(job.interact(), "Collect a tray before testing contact")
+		var index: int = 4 + actions % 3
+		var pay := job.pay()
+		job.position = job.guests[index] + Vector2.DOWN * 0.15
+		job.advance(0.05, Vector2.UP)
+		check(job.contact_index == index and job.contact_load == loads[actions] and job.contact_count == 1,
+			"The contact identifies the offended walker and contents before the spill")
+		check(job.pay() == pay and job.loadout == 0 and job.strikes == int(actions > 0),
+			"A bump costs a strike only when carrying something and never changes tips")
+		if loads[actions] == Job.EMPTIES:
+			check(job.task == Job.Task.CLEAR, "Broken plates must be collected again")
+		var pause := Job.SPILL_PAUSE if actions else Job.BUMP_PAUSE
+		var left := job.contact_remaining(index)
+		check(left <= pause and left >= pause - 0.05 and job.contact_remaining(0) == 0, "Only the offended walker stops")
+		var restored := Job.new(23, JSON.parse_string(JSON.stringify(job.snapshot())))
+		restored.advance(20, Vector2.ZERO)
+		check(restored.guests == job.guests and restored.headings == job.headings and restored.distances == job.distances \
+				and restored.contact_count == 1 and restored.contact_load == job.contact_load and is_equal_approx(restored.contact_remaining(index), left),
+			"Reloading preserves the gesture, stride and exact contact location while awaiting input")
+		restored.look(Vector2(0.1, 0))
+		restored.advance(left - 0.01, Vector2.ZERO)
+		check(restored.guests[index] == job.guests[index] and restored.distances[index] == job.distances[index] \
+				and restored.guests[0] != job.guests[0], "The offended walker gestures in place while others pass")
+		restored.advance(0.04, Vector2.ZERO)
+		check(restored.contact_remaining(index) == 0 and restored.guests[index] != job.guests[index], "Walking resumes after the gesture")
+
+	var pushing := Job.new(23)
+	pushing.position = pushing.guests[4] + Vector2.DOWN * 0.15
+	for frame in 240:
+		pushing.advance(1.0 / 60.0, pushing.position.direction_to(pushing.guests[4]))
+		if frame == 135:
+			pushing = Job.new(23, pushing.snapshot())
+	check(pushing.contact_count == 1 and pushing.recovery == 0, "Pushing continuously into one patron across a reload remains one incident")
+	stand_at_goal(pushing)
+	pushing.advance(0.1, Vector2.ZERO)
+	pushing.interact()
+	pushing.position = pushing.guests[4]
+	pushing.advance(0.05, Vector2.ZERO)
+	check(pushing.contact_count == 2 and pushing.strikes == 1, "Making space then hitting the same patron again counts a new spill")
+	stand_at_goal(pushing)
+	pushing.interact()
+	pushing.position = pushing.guests[6]
+	pushing.advance(0.05, Vector2.ZERO)
+	check(pushing.contact_count == 2 and pushing.loadout == Job.SOUP, "The recovery interval protects a fresh order against a second patron")
+
 func check_restore() -> void:
 	# Cross a JSON boundary after every step, including the combined order.
-	var route := Job.new(12)
+	var route := Job.new(SERVICE_SEED)
 	for i in 13:
 		check(walk_to_goal(route), "Resumed route reaches step %d" % (i + 1))
 		var state: Dictionary = JSON.parse_string(JSON.stringify(route.snapshot()))
 		check(Job.valid_state(state), "Shift save survives JSON at step %d" % (i + 1))
-		var resumed := Job.new(12, state)
+		var resumed := Job.new(SERVICE_SEED, state)
 		resumed.advance(80, Vector2.ZERO)
 		check(resumed.awaiting_input or resumed.done(), "A restored shift waits for input")
 		check(resumed.order == route.order and resumed.guests == route.guests and resumed.headings == route.headings,
@@ -104,8 +184,9 @@ func check_restore() -> void:
 			"Tray contents and earnings are derived from work already completed")
 		route = resumed
 	check(route.done() and route.pay() == 6, "A shift restarted at each service step pays normally")
-	var invalid := {"task": 20, "completed": 0.5, "strikes": 7, "distances": [1, 2, 3, -1],
-		"yaw": NAN, "elapsed": 76, "seed": "12", "pitch": -4, "x": 99, "recovery": 10, "impatient": 1}
+	var invalid := {"task": 20, "completed": 0.5, "strikes": 7, "distances": [1, 2, 3, 4, 5, 6, -1],
+		"yaw": NAN, "elapsed": 76, "seed": "12", "pitch": -4, "x": 99, "recovery": 10, "impatient": 1,
+		"contact_index": 7, "contact_count": 0.5, "contact_load": 5, "contact_latched": 1}
 	for field in invalid:
 		var data := route.snapshot()
 		data[field] = invalid[field]
@@ -115,6 +196,26 @@ func check_restore() -> void:
 	check(not Job.valid_state(corrupt), "A completed round cannot be served twice")
 	var other := Job.new(13, route.snapshot())
 	check(other.pay() == 0 and not other.awaiting_input, "A stale shift seed cannot carry its tips to a new room")
+	var old := Job.new(23)
+	old.advance(1.2, Vector2.UP)
+	for action in 5:
+		stand_at_goal(old)
+		old.interact()
+	var legacy := old.snapshot()
+	legacy.distances.resize(4)
+	check(not Job.valid_state(legacy), "Truncated traffic in a new save cannot masquerade as a four-patron save")
+	for field in ["contact_index", "contact_load", "contact_count", "contact_latched"]:
+		legacy.erase(field)
+	var new_guest := Job.new(23).guests[4]
+	legacy.x = new_guest.x
+	legacy.z = new_guest.y
+	var upgraded := Job.new(23, legacy)
+	check(Job.valid_state(legacy) and upgraded.pay() == 2 and upgraded.loadout == Job.ALE and upgraded.elapsed == old.elapsed,
+		"A four-patron save keeps its earned tips, order and clock")
+	check(upgraded.guests.slice(0, 4) == old.guests.slice(0, 4) and upgraded.position.distance_to(upgraded.guests[4]) > Job.GUEST_CLEARANCE,
+		"The original walkers resume in place and new arrivals give a returning pilot space")
+	check(Job.valid_state(upgraded.snapshot()) and Job.new(23, upgraded.snapshot()).guests == upgraded.guests,
+		"A migrated room round-trips with seven walkers")
 
 func check_checkpoints() -> void:
 	var scene := Shift.new()
@@ -245,7 +346,7 @@ func check_touch_route() -> void:
 	# Exercise the full view without setting any world coordinates directly.
 	var scene := Shift.new()
 	root.add_child(scene)
-	scene.setup("tables", 12)
+	scene.setup("tables", SERVICE_SEED)
 	scene.set_process(false)
 	var job := scene.job
 	var payments: Array[int] = []
@@ -274,7 +375,7 @@ func check_touch_route() -> void:
 		if action == 9:
 			check(job.loadout == (Job.SOUP | Job.ALE), "The combined order shows both pickups on the tray")
 	scene._process(3.0)
-	check(payments == [6] and job.elapsed < Job.SEC, "Touch can serve and clear three rounds before close")
+	check(payments == [6] and job.contact_count == 0 and job.elapsed < Job.SEC, "Touch can serve and clear three rounds before close")
 	scene.free()
 
 func check_wallet() -> void:
@@ -293,6 +394,7 @@ func check_wallet() -> void:
 	check(game.mode == game.Mode.SHIFT and game.modal != null, "A docked pilot can start a shift")
 	var scene: Shift = game.modal.get_child(0)
 	scene.set_process(false)
+	await process_frame
 	for i in 4:
 		stand_at_goal(scene.job)
 		var key := InputEventKey.new()

@@ -48,7 +48,7 @@ Monster Alien Growl Tense — canopy parasite
 Small Glass Pane Shatter — cockpit glass punctures and damage fractures
 
 Generated game sound effects
-The cockpit, flight, reward and combat cues in audio/generated_sfx were
+The cockpit, flight, reward, combat and cantina cues in audio/generated_sfx were
 rendered with MOSS-SoundEffect v2.0 by the OpenMOSS team. The inference code
 and model weights are available under Apache 2.0. The game ships Ogg recordings.
 https://github.com/OpenMOSS/MOSS-TTS/tree/main/moss_soundeffect_v2
@@ -62,6 +62,10 @@ Vale's canopy breach line combines his Chatterbox-Turbo shouts with a scream
 generated locally using MOSS-SoundEffect v2.0.
 The twelve boss voices use the same synthetic source cast, with individual
 pitch, pace, resonance, and transmission effects rendered with FFmpeg.
+The four Last Orbit regulars and seven walking patrons also use Chatterbox-Turbo
+with synthetic character references, including the two generated conditioning
+clips in tools/cantina_cast. The game plays the finished Ogg recordings and
+uses their amplitude envelopes for facial animation and helmet lights.
 https://github.com/resemble-ai/chatterbox
 https://huggingface.co/ResembleAI/chatterbox-turbo
 

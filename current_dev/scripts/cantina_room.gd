@@ -7,6 +7,7 @@ const Patron := preload("res://scripts/cantina_patron.gd")
 const Attendant := preload("res://scripts/cantina_attendant.gd")
 const Walker := preload("res://scripts/cantina_walker.gd")
 const Service := preload("res://scripts/cantina_service.gd")
+const Spill := preload("res://scripts/cantina_spill.gd")
 const Glove := preload("res://scripts/dish_hand.gd")
 const Model := preload("res://scripts/dish_model.gd")
 const FontKit := preload("res://scripts/flight_console_theme.gd")
@@ -29,6 +30,14 @@ var patrons: Array[Patron] = []
 var attendants: Array[Attendant] = []
 var reduce := false
 var _walkers: Array[Walker] = []
+var _guest := -1
+var _dropped := 0
+var _incident := 0.0
+var _speaker := -1
+var _articulation := PackedByteArray()
+var _voice_frame := 0.0
+var _spill := Spill.new()
+var _empty_tray: MeshInstance3D
 var _surface := ShaderMaterial.new()
 var _sign_font := FontKit.typeface(0.78)
 var _trays: Dictionary = {}
@@ -70,6 +79,8 @@ func setup(job: Job) -> void:
 		add_child(walker)
 		walker.setup(i, _surface)
 		_walkers.append(walker)
+	if job.contact_remaining(job.contact_index) > 0.0:
+		contact(job.contact_index, job.contact_load)
 	react(job.booth(), "greet")
 	refresh(job, 0.0)
 
@@ -393,6 +404,13 @@ func _service() -> void:
 	camera.add_child(_carry)
 	_carry.scale = Vector3.ONE * 0.62
 	_carry.hide()
+	add_child(_spill)
+	_spill.setup(_surface)
+	var empty := Service.new()
+	empty._tray()
+	_empty_tray = empty.instance(_surface)
+	_carry.add_child(_empty_tray)
+	_empty_tray.hide()
 	var paint := Model.finish()
 	for side in [-1, 1]:
 		var hand := Glove.new()
@@ -428,6 +446,60 @@ func _service() -> void:
 func react(index: int, gesture: String) -> void:
 	patrons[index].react(gesture)
 
+func speak(index: int, articulation: PackedByteArray) -> void:
+	if _speaker >= 0:
+		_walkers[_speaker].articulate(0.0, reduce)
+	_speaker = -1
+	_voice_frame = 0.0
+	_articulation = articulation
+	if index >= 0 and index < _walkers.size() and not articulation.is_empty():
+		_speaker = index
+		_voice(0.0)
+
+func _voice(delta: float) -> void:
+	# The recorded envelope is sampled every 40 ms. A guest can finish
+	# talking while returning to their route, independently of the pose.
+	_voice_frame += delta * 25.0
+	var i := floori(_voice_frame)
+	if i >= _articulation.size():
+		speak(-1, PackedByteArray())
+		return
+	var next := _articulation[i + 1] if i + 1 < _articulation.size() else 0
+	var level := lerpf(_articulation[i], next, _voice_frame - i) / 255.0
+	_walkers[_speaker].articulate(level, reduce)
+
+func contact(index: int, loadout: int) -> void:
+	if index < 0 or index >= _walkers.size():
+		return
+	speak(-1, PackedByteArray())
+	_spill.clear()
+	_guest = index
+	_dropped = loadout
+	_incident = 0.0
+	if loadout and _held:
+		_trays[_held].hide()
+		_held = 0
+
+func _accident(job: Job, delta: float) -> void:
+	var duration := Job.SPILL_PAUSE if _dropped else Job.BUMP_PAUSE
+	if _guest >= 0:
+		var remaining := job.contact_remaining(_guest)
+		if remaining > 0 and not job.done():
+			_incident = duration - remaining
+		elif not job.awaiting_input:
+			_incident += delta
+		if _incident >= duration:
+			_spill.clear()
+			_guest = -1
+	for i in _walkers.size():
+		var progress := _incident / duration if i == _guest else -1.0
+		_walkers[i].stride(job.guests[i], job.headings[i], job.distances[i], job.position, progress, _dropped != 0, reduce)
+	if _guest >= 0 and _dropped:
+		if not _spill.visible:
+			var tray := Transform3D(Basis(Vector3.RIGHT, 0.06).scaled(Vector3.ONE * 0.62), Vector3(0, -0.281, -0.595) * 0.62)
+			_spill.begin(_walkers[_guest], _dropped, camera, camera.global_transform * tray, reduce)
+		_spill.sample(_incident)
+
 func refresh(job: Job, delta: float) -> void:
 	_time += delta
 	_bob = move_toward(_bob, 1.0 if job.moving and not reduce else 0.0, delta * 4)
@@ -435,14 +507,16 @@ func refresh(job: Job, delta: float) -> void:
 	var step := _bob * sin(job.travel * 8.2)
 	camera.position = Vector3(job.position.x, 1.62 + 0.019 * step, job.position.y)
 	camera.rotation = Vector3(job.pitch, -job.yaw, sway * 0.005)
-	for i in _walkers.size():
-		_walkers[i].stride(job.guests[i], job.headings[i], job.distances[i], job.position)
+	_accident(job, delta)
+	if _speaker >= 0 and not job.awaiting_input:
+		_voice(delta)
 	if job.served != _served:
 		_served = job.served
 		_slide = 0.0 if reduce else 1.0
 	_slide = move_toward(_slide, 0.0, delta * 2.7)
 	for i in patrons.size():
 		var at: Vector2 = Job.TABLES[i]
+		patrons[i].set_process(not job.awaiting_input)
 		patrons[i].engage(1.0 - smoothstep(1.8, 4.5, job.position.distance_to(at)))
 		var guest := patrons[i].transform.affine_inverse() * camera.position
 		patrons[i].follow_guest(guest - Vector3.UP * 1.27)
@@ -465,6 +539,22 @@ func refresh(job: Job, delta: float) -> void:
 	_rack[2].position.z = Job.HATCH.y if reduce else Job.HATCH.y - 0.41 * (1.0 - smoothstep(0.0, 1.5, _hatch_wait))
 	for i in attendants.size():
 		attendants[i].serve(camera.position, job.target(), _rack[i], delta, reduce)
+	_tray_pose(job, delta, step, sway)
+	_traffic()
+
+func _tray_pose(job: Job, delta: float, step: float, sway: float) -> void:
+	_empty_tray.visible = _guest >= 0 and _dropped != 0 and _incident < 0.39 and not job.loadout
+	if _empty_tray.visible:
+		var jolt := sin(PI * minf(1.0, _incident / 0.29)) * (0.16 if reduce else 1.0)
+		var side := 1.0 if _dropped == Job.ALE else -1.0
+		var fall := smoothstep(0.065, 0.39, _incident)
+		_carry.visible = true
+		_carry.position = Vector3(side * 0.048 * jolt, -0.281 + 0.05 * jolt - 0.49 * fall, -0.595) * 0.62
+		_carry.rotation = Vector3(0.06 - jolt * 0.44, -side * jolt * 0.16, side * jolt * 0.39)
+		return
+	if not _held and not job.loadout:
+		_carry.hide()
+		return
 	var lowering := _held and not job.loadout and _raise < 0.27 and not reduce
 	if lowering:
 		_raise = move_toward(_raise, 0.27, delta * 1.55)
@@ -480,6 +570,8 @@ func refresh(job: Job, delta: float) -> void:
 		_trays[_held].show()
 		_carry.position = Vector3(sway * 0.016, -0.281 - _raise + step * 0.006, -0.595) * 0.62
 		_carry.rotation = Vector3(0.06, 0.0, sway * 0.019)
+
+func _traffic() -> void:
 	for i in _ships.size():
 		var side := 1.0 if i % 2 == 0 else -1.0
 		var x := fposmod(_time * side * 1.7 + 38.0 + 13 * (i % 2), 90) - 45.0
