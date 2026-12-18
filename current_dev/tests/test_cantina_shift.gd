@@ -41,6 +41,8 @@ func check_tables() -> void:
 	var route := Job.new(SERVICE_SEED)
 	for i in Job.ORDERS.size():
 		var booth := route.booth()
+		if route.dish() == (Job.SOUP | Job.ALE):
+			check(route.dropoff() == Job.BAR, "Map routes combined orders to the bar before the table")
 		check(walk_to_goal(route), "Reach the first pickup")
 		if route.dish() == (Job.SOUP | Job.ALE):
 			check(route.loadout == Job.SOUP and route.target() == Job.BAR, "Combined orders require a second stop")
@@ -328,7 +330,8 @@ func check_shift() -> void:
 	var extended: Vector3 = cook.arms[1].wrist_pt
 	check(extended.z < rest.z - 0.45 and extended.y > 1.1 and cook.head.rotation.x > -0.1,
 		"The cook looks up and reaches over the worktop with the order")
-	tap(scene, Shift.USE, true)
+	tap(scene, Shift.ACTION_PROMPT.get_center(), true)
+	tap(scene, Shift.ACTION_PROMPT.get_center(), false)
 	check(rest.is_equal_approx(cook.arms[1].wrist_pt), "Taking the order releases the gripper")
 	check(scene.job.loadout == Job.SOUP and scene.room._trays[Job.SOUP].visible, "A first-person tray appears on collection")
 	for i in 3:
@@ -386,7 +389,7 @@ func check_wallet() -> void:
 	root.add_child(game)
 	game.set_process(false)
 	game.set_physics_process(false)
-	game._start_voyage()
+	preload("res://tests/pilot_fixture.gd").load_into(game)
 	game.hud.port_console.open("cantina")
 	var initial: int = game.campaign.credits
 	var elapsed: float = game.campaign.voyage.board.elapsed

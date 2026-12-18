@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://wdjqarpdiw6r"
+path="res://.godot/imported/Freight Elevator 0.ogg-9f8ae19f77a5e18afb0883b0ba3ced90.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Freight Elevator 0.ogg"
+dest_files=["res://.godot/imported/Freight Elevator 0.ogg-9f8ae19f77a5e18afb0883b0ba3ced90.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

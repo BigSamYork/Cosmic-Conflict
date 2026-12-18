@@ -17,6 +17,7 @@ const EXIT := Rect2(1618, 36, 258, 58)
 const MAP := Rect2(1534, 643, 342, 395)
 const START_STICK := Vector2(184, 875)
 const USE := Vector2(1397, 908)
+const ACTION_PROMPT := Rect2(678, 208, 564, 62)
 const GOLD := Color("#ffcb7c")
 const ICE := Color("#82e5df")
 const PALE := Color("#eaf3f5")
@@ -245,7 +246,7 @@ func _input(event: InputEvent) -> void:
 				_turn_id = -1
 		elif EXIT.has_point(at):
 			_clock_out()
-		elif at.distance_to(USE) <= 97.0:
+		elif at.distance_to(USE) <= 97.0 or (ACTION_PROMPT.has_point(at) and job.can_use()):
 			_act()
 		elif at.distance_to(START_STICK) <= 170.0 and _move_id == -1:
 			_move_id = event.index
@@ -349,7 +350,7 @@ func _map() -> void:
 	if bussing:
 		source = "TABLE %02d" % (job.clear_booth() + 1)
 	_line(1554, 679, source if not job.done() else "PICK UP", 17, GOLD, true)
-	var destination := "RETURN" if bussing else "TABLE %02d" % (job.booth() + 1)
+	var destination := "RETURN" if bussing else "BAR" if job.dropoff() == Job.BAR else "TABLE %02d" % (job.booth() + 1)
 	_line(1744, 679, destination if not job.done() else "DELIVER", 17, ICE, true)
 	draw_line(Vector2(1648, 672), Vector2(1720, 672), LINE, 2)
 	draw_polyline(PackedVector2Array([Vector2(1712, 666), Vector2(1720, 672), Vector2(1712, 678)]), ICE, 2)
@@ -428,7 +429,7 @@ func _sight() -> void:
 	if job.can_use():
 		var button := "TAP" if _mobile else "LMB  /  " + Keys.caption("secondary")
 		var label := button + "     " + job.objective()
-		_box(Rect2(678, 208, 564, 62), DARK, tint)
+		_box(ACTION_PROMPT, DARK, tint)
 		_center(Vector2(960, 249), label, 23, tint, true, 536)
 	elif job.recovery <= 0.0:
 		draw_circle(center, 3, PALE)

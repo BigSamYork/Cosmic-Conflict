@@ -22,8 +22,7 @@ func check(ok: bool, description: String) -> void:
 		push_error(description)
 
 func fresh() -> CampaignState:
-	var state := CampaignState.new()
-	state.start_voyage()
+	var state := preload("res://tests/pilot_fixture.gd").docked()
 	return state
 
 func round_trip(source: CampaignState) -> CampaignState:
@@ -230,7 +229,7 @@ func saves() -> void:
 	var state := fresh()
 	var path := "user://star-voyage-%d.json" % OS.get_process_id()
 	var store := CampaignStore.new(path)
-	check(store.save_game(state) == OK and store.load_game() == OK, "Schema 14 writes and loads")
+	check(store.save_game(state) == OK and store.load_game() == OK, "Schema 15 writes and loads")
 	var old := CampaignState.new().to_dict()
 	old.schema = 13
 	for field in ["legacy_deflector", "autopilot", "voyage"]:
@@ -239,6 +238,7 @@ func saves() -> void:
 	file.store_string(JSON.stringify(old))
 	file.close()
 	check(store.load_game() == OK and store.migrated and store.state.voyage.enabled and store.state.shields == 100.0, "Preserve the old flight and equipment")
+	check(store.state.drive_requirement().is_empty(), "A working legacy deflector qualifies for the first drive")
 	check(store.save_game(store.state) == OK and FileAccess.file_exists(store.migration_backup_path), "Backup before conversion")
 	DirAccess.remove_absolute(store.migration_backup_path)
 	DirAccess.remove_absolute(path)

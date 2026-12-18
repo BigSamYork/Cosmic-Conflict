@@ -359,7 +359,7 @@ func _campaign() -> void:
 	root.add_child(main)
 	main.set_process(false)
 	main.set_physics_process(false)
-	main._start_voyage()
+	preload("res://tests/pilot_fixture.gd").load_into(main)
 	var job := preload("res://scripts/cantina_jobs.gd").offer(Atlas.HOME,0,"surface")
 	var key := str(job.target * 10 + job.planet)
 	var other: int = (job.site + 1) % 3

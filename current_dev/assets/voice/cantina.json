@@ -1,4 +1,34 @@
 {
+  "unknown": [
+    "New here? The cook's short on help. Grab a sponge and start with the dishes.",
+    "No ship, no references. Lucky for you, the sink doesn't ask questions.",
+    "Easy on that glaze. Lift the sponge between stains or you'll scratch the plates.",
+    "Leave the clean ones on the right. I'll put in a word if you keep it up."
+  ],
+  "server": [
+    "You're on the floor tonight. Stew from the kitchen, ale from the bar.",
+    "You can handle a tray now? Good. Keep the hot end away from my coat.",
+    "Those dots on your map are people. People who've been drinking. Give them room.",
+    "Serve the order, then clear the empties. Take them to the hatch between the counters."
+  ],
+  "porter": [
+    "You've got a job on the concourse. Watch for traffic while you clean those floors.",
+    "You got a station badge. Now you can go clean up after people with money.",
+    "Let the motor cool between passes. Burn it out and you'll be here all night.",
+    "Those cargo carts can't stop on a wet floor. Give them the right of way."
+  ],
+  "rigger": [
+    "I've got a berth for you on the hangar crew. Get those loads aboard in one piece.",
+    "A crane operator, eh? Don't ask what's in the crates. Just match the markings.",
+    "Line up the hook and let it settle before you lift. Same again when you set her down.",
+    "Heard about the scout for sale? The deck chief has to sign off on you first."
+  ],
+  "dealer": [
+    "Your papers came through. That old scout is yours if you've got the credits.",
+    "A whole ship for sixty credits. Better check the air seals.",
+    "She's a little light on equipment. Save some money for your first cargo.",
+    "You came in here looking for work. Next time you come in, I'll have to call you Captain."
+  ],
   "greet": [
     "Sit. The freezer on my tender blew a seal. Get these doses to the clinic before someone notices the temperature log.",
     "No names on the boxes. No questions at customs. The last courier took a patrol round through the canopy.",

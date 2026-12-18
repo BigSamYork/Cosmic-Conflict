@@ -1,7 +1,7 @@
 class_name CampaignState
 extends RefCounted
 
-const SCHEMA: int = 14
+const SCHEMA: int = 15
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Voyage := preload("res://scripts/star_voyage.gd")
 const DRIVE_COST := [6800, 62000, 415000]
@@ -98,16 +98,19 @@ var sortie_start_hits: int = 0
 var accuracy_bonus_credits: int = 0
 var debrief: Dictionary = EMPTY_DEBRIEF.duplicate()
 
-## Player operations begin docked. Isolated training and mission simulations
-## still create a bare CampaignState to select their own equipment and phase.
+## New arrivals have no hull. Registration distinguishes them from ejected
+## pilots, who keep the right to a free recovery craft.
 func start_voyage() -> void:
 	voyage.enabled = true
+	voyage.work.start()
 	phase = "market"
 	settled_sortie_id = sortie_id
-	credits = 112
+	ship = ""
+	hull = 0.0
 	shields = 0.0
+	voyage.fuel = 0
 	voyage.visits[str(Atlas.HOME)] = 1
-	voyage.message = "Astra grows grain. Caph buys it. Load the hold at the exchange before jumping."
+	voyage.message = "Start at the sink. A good shift earns a reference for the next job."
 
 func shield_capacity() -> float:
 	if voyage.enabled and not legacy_deflector:
@@ -342,6 +345,8 @@ func select_sky(second: int) -> void:
 
 func price(item: String) -> int:
 	if voyage.enabled:
+		if item == "rook" and not voyage.work.registered:
+			return Voyage.Work.CREW_PRICE
 		if item in HULL_PRICES:
 			return HULL_PRICES[item]
 		match item:
@@ -383,7 +388,7 @@ func price(item: String) -> int:
 func drive_requirement() -> String:
 	if voyage.drive >= 3:
 		return "Hyperdrive is fully upgraded."
-	if shield_level == 0:
+	if shield_capacity() <= 0:
 		return "Fit a deflector before installing the first hyperdrive upgrade."
 	if voyage.drive >= 1 and mini(primary_level, mini(hull_armor_level, heat_sink_level)) < voyage.drive:
 		return "Requires tier %d weapons, hull plating and cooling." % voyage.drive
@@ -396,6 +401,11 @@ func purchase(item: String) -> String:
 		return "Purchases are only available at Astra Market."
 	if not tour_result.is_empty():
 		return "Continue to the next tour before changing the completed loadout."
+	if not voyage.work.registered:
+		if voyage.work.reputation < Voyage.Work.SIGNATURE:
+			return "Earn the deck chief's signature on the hangar crew first."
+		if item != "rook":
+			return "The crew sale covers one Rook Scout."
 	var cost: int = price(item)
 	if cost < 0:
 		return "Unknown market item."
@@ -455,6 +465,10 @@ func purchase(item: String) -> String:
 		purchase_counts[item] = int(purchase_counts.get(item, 0)) + 1
 	if SHIPS.has(item):
 		_equip_hull(item)
+		if not voyage.work.registered:
+			voyage.work.registered = true
+			voyage.fuel = Voyage.Work.TANK_FILL
+			voyage.message = "Rook registered. Load grain at the exchange and sell it at Caph. Need cash? The station still hires crew."
 	elif item == "drive":
 		voyage.drive += 1
 	elif item == "autopilot":
@@ -865,6 +879,10 @@ func restore(source: Dictionary) -> String:
 			return "Invalid equipment record."
 		autopilot = data.autopilot
 		legacy_deflector = data.legacy_deflector
+		if source_schema == 14 and data.get("voyage") is Dictionary and not data.voyage.is_empty():
+			# Every existing voyage began with a ship, including pilots
+			# currently in a pod or halfway through a kitchen shift.
+			data.voyage.work = voyage.work.to_dict()
 		var error := voyage.restore(data.get("voyage"), self)
 		if not error.is_empty():
 			return error

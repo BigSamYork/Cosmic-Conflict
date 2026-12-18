@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bno3528bna1ik"
+path="res://.godot/imported/Three Moons Late 2.ogg-2034733ecfb61feabb92df062dda255a.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Three Moons Late 2.ogg"
+dest_files=["res://.godot/imported/Three Moons Late 2.ogg-2034733ecfb61feabb92df062dda255a.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

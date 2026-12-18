@@ -4,17 +4,19 @@ extends Node
 signal speaking_changed(active: bool)
 
 const VOICES := "res://audio/cantina/"
+const Crowd := preload("res://scripts/cantina_crowd.gd")
 static var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/cantina.json"))
 static var _takes: Dictionary = {}
 
 var voice_level := 70
+var crowd_level := Crowd.DEFAULT_VOLUME
 var suppressed := false
 var paused := false
 var speaking := false
 var last_line := ""
 var duration := 0.0
 var ambience: AudioStreamPlayer
-var _room_db := -19.0
+var _crowd: Crowd
 var _voice_db := 0.0
 var _voice_delay := 0.0
 var _effects: Array[AudioStreamPlayer] = []
@@ -46,6 +48,8 @@ func _ready() -> void:
 	speaker = _make_speaker()
 	speaker.finished.connect(_silence)
 	ambience = _player()
+	_crowd = Crowd.new([ambience, _player(), _player(), _player(), _player()])
+	_crowd.set_volume(crowd_level)
 
 func _player() -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
@@ -66,15 +70,9 @@ static func loop_stream(cue: String) -> AudioStreamOggVorbis:
 	return stream
 
 func start(room_db: float) -> void:
-	if not is_instance_valid(ambience) or ambience.playing:
+	if not _crowd or _crowd.room:
 		return
-	_room_db = room_db
-	ambience.stream = loop_stream("room")
-	ambience.volume_db = room_db
-	# Carry on with the surrounding conversation across doors and shifts.
-	var offset := fposmod(Time.get_ticks_msec() * 0.001, ambience.stream.get_length())
-	ambience.play(offset)
-	ambience.stream_paused = paused
+	_crowd.start(room_db, paused)
 	set_process(true)
 
 func _process(delta: float) -> void:
@@ -83,8 +81,8 @@ func _process(delta: float) -> void:
 			_voice_delay = maxf(0.0, _voice_delay - delta)
 			if _voice_delay == 0.0:
 				speaker.play()
-		var target := _room_db - (6.0 if speaking else 0.0)
-		ambience.volume_db = move_toward(ambience.volume_db, target, delta * (50.0 if speaking else 10.0))
+		if _crowd:
+			_crowd.advance(delta, speaking)
 
 func effect(cue: String, db: float, pitch := 1.0) -> void:
 	if not ambience or paused:
@@ -106,8 +104,11 @@ func effect(cue: String, db: float, pitch := 1.0) -> void:
 	player.pitch_scale = pitch
 	player.play()
 
-func set_level(percent: int, suppress: bool) -> void:
+func set_level(percent: int, suppress: bool, room_percent := Crowd.DEFAULT_VOLUME) -> void:
 	voice_level = clampi(percent, 0, 100)
+	crowd_level = clampi(room_percent, 0, 100)
+	if _crowd:
+		_crowd.set_volume(crowd_level)
 	suppressed = suppress
 	if not speaker:
 		return
@@ -150,6 +151,8 @@ func pause(active: bool) -> void:
 		player.stream_paused = active
 
 func stop() -> void:
+	if _crowd:
+		_crowd.stop()
 	if is_instance_valid(speaker):
 		speaker.stop()
 	for player in _effects:
@@ -158,4 +161,6 @@ func stop() -> void:
 	set_process(false)
 
 func _exit_tree() -> void:
+	if _crowd:
+		_crowd.stop()
 	_silence()

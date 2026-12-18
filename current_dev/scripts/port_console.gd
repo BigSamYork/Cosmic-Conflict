@@ -11,6 +11,8 @@ const Index := preload("res://scripts/system_index.gd")
 const Console := preload("res://scripts/flight_console_theme.gd")
 const Bar := preload("res://scripts/cantina_stage.gd")
 const Audio := preload("res://scripts/cantina_audio.gd")
+const Work := preload("res://scripts/station_work.gd")
+const Preview := preload("res://scripts/market_preview.gd")
 const INK := Color("#ebf5fa")
 const SOFT := Color("#abc1cd")
 const CYAN := Color("#8fe4f4")
@@ -50,6 +52,28 @@ var map: Chart
 var status: Label
 var face := Console.typeface(.48)
 var error_text := ""
+var posting := 0
+var _introduce_post := false
+var _viewing_rook := false
+var _ship_frames: Dictionary[String, Rect2] = {}
+var jukebox: Button
+
+func in_cantina() -> bool:
+	return page in ["work", "cantina"] and Atlas.has_pub(v.system_id)
+
+func now_playing(song: String) -> void:
+	if is_instance_valid(jukebox):
+		jukebox.visible = not song.is_empty()
+		if jukebox.visible:
+			var label := song + "    ·    Skip ›"
+			if label != jukebox.text:
+				jukebox.text = label
+				jukebox.tooltip_text = "Playing %s. Click to change the music." % song
+
+func _jukebox(row: Control) -> void:
+	jukebox = _button(row, "", _order("next_tune"), 365, 45)
+	jukebox.name = "Jukebox"
+	jukebox.hide()
 
 func setup(state: CampaignState, section := "chart") -> void:
 	name = "PortConsole"
@@ -143,11 +167,19 @@ func _pair(base: Control, title: String, value: String, accent := INK) -> void:
 	_label(row, title, 18, SOFT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(row, value, 18, accent)
 
-func open(section: String) -> void:
-	page = section
+func open(section: String, shift_kind := "") -> void:
+	if page == "work" and section == "cantina":
+		_reply_text = ""
+	page = section if v.work.registered else "work"
 	detail = "route"
 	error_text = ""
-	if page == "chart":
+	if page == "work":
+		sound.stop()
+		posting = maxi(0, Work.JOBS.find(shift_kind)) if v.work.registered else v.work.grade()
+		_viewing_rook = false
+		_reply_text = ""
+		_introduce_post = not v.work.registered and v.shift_count == 0
+	elif page == "chart":
 		selection = v.recommend()
 		if selection < 0 or selection == v.system_id:
 			selection = Atlas.HOME - 1 if v.system_id == Atlas.HOME and v.jumps == 0 else v.system_id
@@ -163,9 +195,15 @@ func open(section: String) -> void:
 
 func refresh(state: CampaignState, error := "") -> void:
 	var had_contract := not v.contract.is_empty()
+	var promoted := state.voyage.work.grade() > v.work.grade()
 	pilot = state
 	v = pilot.voyage
 	error_text = error
+	if not v.work.registered:
+		page = "work"
+		if promoted:
+			posting = v.work.grade()
+			_introduce_post = true
 	if page == "system":
 		selection = v.orbit
 	_render()
@@ -178,7 +216,7 @@ func refresh(state: CampaignState, error := "") -> void:
 			_reply("reject", "declined")
 
 func _update_audio() -> void:
-	if page == "cantina" and is_visible_in_tree():
+	if in_cantina() and is_visible_in_tree():
 		sound.start(-20.0)
 	else:
 		sound.stop()
@@ -197,12 +235,15 @@ func _pause_dialogue(active: bool) -> void:
 func _render() -> void:
 	_update_audio()
 	# Preserve the active skeletons when an order updates the ledger.
-	if page == "cantina" and is_instance_valid(bar):
+	if page in ["work", "cantina"] and is_instance_valid(bar) and not (page == "work" and _viewing_rook):
 		bar.get_parent().remove_child(bar)
 	else:
 		bar = null
 	_clear(self)
 	map = null
+	if page == "work":
+		_work_board()
+		return
 	var header := _row(self, 20)
 	var marker := _label(header, v.here().port.to_upper(), 24, INK)
 	marker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -627,6 +668,9 @@ func _talk(i: int, inspect_prop := false) -> void:
 	contact = i
 	for n in 4:
 		patrons.get_child(n).theme_type_variation = "SelectedKey" if n == i else ""
+	if page == "work":
+		_reply("explain" if inspect_prop else "greet", Work.BRIEFINGS[v.work.grade()] if not v.work.registered else "server")
+		return
 	_clear(job_panel)
 	_cantina_job(job_panel, true)
 	if inspect_prop and v.contract.is_empty() and v.board.active.is_empty() and not Jobs.offer(v.system_id, v.jobs_done, Jobs.KINDS[i]).is_empty():
@@ -653,6 +697,8 @@ func _cantina(base: Control) -> void:
 	var clients := _well(base, 0, 9, 14)
 	var title := _row(clients)
 	_label(title, "The Last Orbit" if pub else "Service entrance", 27, INK).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if pub:
+		_jukebox(title)
 	_label(title, "CANTINA    /    PORT %04d" % v.system_id if pub else "KITCHEN ONLY", 16, GOLD)
 	var entering := not is_instance_valid(bar)
 	if entering:
@@ -667,7 +713,7 @@ func _cantina(base: Control) -> void:
 			_button(patrons, Jobs.NAMES[i], _talk.bind(i), 0, 46, "SelectedKey" if contact == i else "")
 		conversation = _body(clients, "“%s”" % _reply_text, INK, 20)
 		conversation.custom_minimum_size.y = 75
-		if entering:
+		if entering or _reply_text.is_empty():
 			_greeting()
 	else:
 		_body(clients, "The public bar is closed at this station. The kitchen still needs a hand.", INK)
@@ -701,10 +747,148 @@ func _cantina_job(side: VBoxContainer, pub: bool) -> void:
 			_body(side, "No leads in this region.")
 	_grow(side)
 	_rule(side)
-	_label(side, "Kitchen shifts", 23)
-	_body(side, "No gear required. The regulars have short tempers. Earn up to 6 CR a shift.", SOFT, 17)
-	_button(side, "Bus tables", _order("shift", "tables"))
-	_button(side, "Wash dishes", _order("shift", "dishes"))
+	_label(side, "Station work", 23)
+	var kitchen := _row(side)
+	_button(kitchen, "Bus tables", _order("shift", "tables"))
+	_button(kitchen, "Wash dishes", _order("shift", "dishes"))
+	_button(side, "All shifts    /    Concourse and hangar", open.bind("work"))
+
+const BRIEF := [
+	"Pick up a dirty plate on the left. Scrub the food, lift between stains, then stack it on the right.",
+	"Follow the map to collect orders. Serve the guests and take the empties to the return hatch.",
+	"Sweep three bays. Hold the scrubber on the stains, release to cool down and watch the freight lanes.",
+	"Steer the crane over each marked crate. Let the hook settle, lift and lower it on the matching berth.",
+	"The deck chief sells one surplus scout to each new pilot. Your registration includes a tank with 20 units of fuel."
+]
+const PAY := ["2 CR per plate", "1 CR to serve, 1 CR to clear", "3 CR per bay", "6 CR per load"]
+const PROMOTION := ["Stack at least two plates", "Clear at least two tables", "Clean at least two bays", "Secure at least two loads"]
+
+func _choose_work(i: int, inspect := false) -> void:
+	posting = i
+	_viewing_rook = inspect
+	if inspect:
+		sound.stop()
+	_render()
+
+func _work_board() -> void:
+	var career := v.work
+	var head := _row(self, 16)
+	_label(head, "ASTRA STATION" if not career.registered else v.here().port.to_upper(), 19, CYAN)
+	_label(head, " / ", 22, LINE)
+	_label(head, "Station work", 32).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(head, career.title(), 23)
+	_label(head, "%d REP" % career.reputation, 23, CYAN)
+	_label(head, "%d CR" % pilot.credits, 25, GOLD)
+	if career.registered:
+		_button(head, "Back to cantina", open.bind("cantina"), 196, 50)
+	var row := _row(self, 18)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var left := _well(row, 0, 14, 20)
+	if _viewing_rook:
+		_rook_sale(left)
+	else:
+		_work_counter(left)
+	var side := _well(row, 610, 12, 22)
+	var goal := career.next_goal()
+	var top := _row(side)
+	var lead := "Shift board" if career.registered else "Your next job" if goal > career.reputation else "Flight clearance"
+	_label(top, lead, 28).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if goal > career.reputation:
+		_label(top, "%d / %d REP" % [career.reputation, goal], 21, GOLD)
+		var meter := _row(side, 6)
+		for dot in Work.STEP:
+			var seg := ColorRect.new()
+			seg.color = GOLD if dot < career.reputation % Work.STEP else LINE
+			seg.custom_minimum_size.y = 7
+			seg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			meter.add_child(seg)
+		var advice := "%s. Earn 1 REP each, minus one per mistake." % PROMOTION[career.grade()]
+		_body(side, advice, SOFT, 20)
+	elif not career.registered:
+		_body(side, "The deck chief signed your papers. Buy the scout or work another shift to save for cargo.", GREEN, 20)
+	var jobs := _stack(side, 7)
+	for i in Work.JOBS.size() + int(not career.registered):
+		var available := i <= career.grade()
+		var b := _button(jobs, "", _choose_work.bind(i), 0, 63, "SelectedKey" if posting == i else "")
+		b.name = "Duty%d" % i
+		b.disabled = not available
+		var line := _row(b, 15)
+		line.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 18)
+		line.offset_top = 0
+		line.offset_bottom = 0
+		_label(line, "%02d" % (i + 1), 18, GOLD if i == posting else CYAN if available else SOFT)
+		_label(line, Work.LABELS[i], 23, INK if available else SOFT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var badge := "%d REP" % (Work.STEP * i)
+		if available:
+			badge = "%d CR" % Work.CREW_PRICE if i == Work.JOBS.size() else "Up to %d CR" % (3 * Work.RATES[i])
+		_label(line, badge, 19, GOLD if available else SOFT)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for child in line.get_children():
+			child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grow(side)
+	_rule(side)
+	var sale := posting == Work.JOBS.size()
+	_pair(side, Work.POSTS[posting].to_upper(), "One per pilot" if sale else PAY[posting], GOLD)
+	_body(side, BRIEF[posting], INK, 21).custom_minimum_size.y = 91
+	if not sale:
+		_button(side, "Start shift    /    " + Work.LABELS[posting], _order("shift", Work.JOBS[posting]), 0, 68, "CommandKey")
+	elif not _viewing_rook:
+		_button(side, "Inspect Rook Scout", _choose_work.bind(posting, true), 0, 68, "CommandKey")
+	else:
+		_button(side, "Buy Rook Scout    /    %d CR" % Work.CREW_PRICE, _order("buy", "rook"), 0, 68, "CommandKey").disabled = pilot.credits < Work.CREW_PRICE
+	var bottom := _row(self, 18)
+	bottom.custom_minimum_size.y = 56
+	_label(bottom, "SHIFT LOG" if error_text.is_empty() else "REFUSED", 17, CYAN)
+	status = _body(bottom, v.message if error_text.is_empty() else error_text, INK if error_text.is_empty() else ROSE, 21)
+	_label(bottom, Board.clock(v.board.elapsed), 18, SOFT)
+
+func introduce_post() -> void:
+	_talk([0, 1, 3, 2, 0][v.work.grade()])
+
+func _work_counter(left: VBoxContainer) -> void:
+	var pub := Atlas.has_pub(v.system_id)
+	var title := _row(left)
+	_label(title, "The Last Orbit" if pub else "Service entrance", 29).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if pub:
+		_jukebox(title)
+	_label(title, "CANTINA" if pub else "KITCHEN", 18, GOLD)
+	var entering := not is_instance_valid(bar)
+	if entering:
+		bar = Bar.new()
+	left.add_child(bar)
+	if entering:
+		bar.setup(pub, reduced_effects)
+		bar.chosen.connect(_talk)
+	if not pub:
+		_body(left, "The bar is closed. Report for your shift at the service door.", INK, 21)
+		return
+	patrons = _row(left, 10)
+	for i in 4:
+		_button(patrons, Jobs.NAMES[i], _talk.bind(i), 0, 55, "SelectedKey" if contact == i else "")
+	conversation = _body(left, "", INK, 23)
+	conversation.custom_minimum_size.y = 89
+	if _introduce_post:
+		_introduce_post = false
+		introduce_post()
+	elif not entering and not _reply_text.is_empty():
+		conversation.text = "“%s”" % _reply_text
+	else:
+		_reply_text = ""
+		conversation.text = "Talk to the regulars about working on the station."
+
+func _rook_sale(left: VBoxContainer) -> void:
+	_label(left, "Rook Scout", 32)
+	_body(left, "SURPLUS   /   HANGAR 01", GOLD)
+	var ship := Preview.new()
+	ship.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left.add_child(ship)
+	ship.exhibit("rook", 0, _ship_frames)
+	_pair(left, "Hold", "4 t")
+	_pair(left, "Hull", "100 / 100")
+	_pair(left, "Flight systems", "Manual throttle    ·    No shields")
+	var balance := pilot.credits - Work.CREW_PRICE
+	_pair(left, "After purchase" if balance >= 0 else "Still needed", "%d CR" % absi(balance), GREEN if balance >= 0 else ROSE)
+	_button(left, "Return to the counter", _choose_work.bind(posting), 0, 52)
 
 func _posting(kind: String) -> void:
 	job_kind = kind

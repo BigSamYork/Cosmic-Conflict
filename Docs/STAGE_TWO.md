@@ -28,6 +28,21 @@ pilot’s recorded losses. Encounter generation stays independent of routing.
 
 ## Money and progression
 
+[StationWork](../current_dev/scripts/station_work.gd) starts a new
+operation on foot at Astra. The player has no ship, cargo space, fuel
+or credits. Each of the four posts needs six reputation points. The
+current post gives one point per completed task after the second task,
+less one per strike, capped at the next promotion. Previous jobs still
+pay. The four per-task rates are 2, 2, 3 and 6 CR. A tray pays half on
+delivery and half on return. Only the return counts toward promotion.
+
+Eight perfect shifts leave 78 CR. At 24 points, the crew sells one Rook
+for 60 CR with 20 units of fuel. The player must inspect and purchase it.
+The remaining 18 CR covers a tonne of grain. This one-time sale leaves
+normal hull prices unchanged. A registered pilot can still work at the
+service entrance of a closed pub. Station references are independent of
+naval standing, warrants and system intel.
+
 [StarVoyage](../current_dev/scripts/star_voyage.gd) owns the hold, fuel,
 licenses, port history and market orders. A positive quantity buys and a
 negative quantity sells. The exchange quotes a whole order one tonne at
@@ -50,7 +65,10 @@ of recovered goods can pay the pilot.
 
 ## Checkpoints
 
-Schema 14 adds the voyage to the existing campaign file. The default
+Schema 14 added the voyage. Schema 15 adds `voyage.work` with the crew
+reference total and pilot registration. Earlier pilots are registered
+at 24 points, including pilots between ships after ejection. A new player
+without a ship cannot claim a recovery skiff. The default
 directory is still `user://` under the project’s historical custom name,
 `Cosmos Conflict`. On Windows that is `%APPDATA%\Cosmos Conflict`.
 The main slot is `campaign.json`. Continuing an older campaign validates
@@ -67,9 +85,10 @@ Rook starts without one. An older build cannot read the upgraded slot.
   its crew and escape pod, including across a reload. Mining keeps belt progress.
   Scripted sequences and boss encounters restart at phase boundaries.
   Friendly fire carries consequences across a phase restart.
-- Planetary excursions keep their objectives and position. Table and dish
-  shifts resume with the timer held until input. Tips and elapsed time are
-  applied together when the shift ends.
+- Planetary excursions keep their objectives and position. All four shifts
+  resume with the timer held until input. Shift checkpoints include partial
+  stains, restored traffic, crane swing and any load on the hook. Wages,
+  station reputation and elapsed contract time settle together on clock-out.
 - Ejection on approach returns the pilot to the departure port. The
   active ship, cargo and its fittings are lost. The drive license survives
   so a replacement ship can cross a previously traversed rift.
@@ -105,6 +124,33 @@ collision. A saved reaction resumes without replaying the sound or taking
 another strike. Existing four-walker saves retain those four routes.
 The room places the new walkers away from the player on first load.
 
+### Music and room sound
+
+[The house band](../current_dev/scripts/cantina_music.gd) plays twelve
+original 80-bar scores, about 33 minutes of music at written tempo.
+Godot synchronizes a rhythm track and two solo parts for each tune. The
+players trade four-bar solos, with a rhythm break near the middle. A
+rotating ten-bit pattern changes the assignments across sets. The tempo
+and key can shift a semitone together. The band finishes the whole list
+before repeating and avoids the last five tunes across a set boundary.
+The jukebox skips to the next number. Opening the galley or dining room
+keeps the music in progress. The game releases the stems after fading
+back to the station and remembers the position for the next visit.
+
+[The crowd](../current_dev/scripts/cantina_crowd.gd) overlaps three
+parts of nine murmur recordings. It draws laughter and incidental sounds
+from separate pools of eight clips each. A speaking character gets priority
+over the music and crowd. The music and crowd have their own random number
+generators, independent of the galaxy, market and shift seeds.
+
+Run `python tools/cantina_music.py 1` with NumPy, SciPy and FFmpeg to
+rebuild the three parts of the first tune. Omit the number to rebuild
+all twelve. The crowd recipe and take selections live in
+[`tools/cantina_crowd.json`](../tools/cantina_crowd.json). No model,
+network connection or Python installation is needed during play.
+
+### Rebuilding the cast and checking the mix
+
 To change a costume or rig, edit the contours and weights in
 [model-cantina.gd](../tools/model-cantina.gd) and the shared landmarks
 in [cantina_landmarks.gd](../current_dev/scripts/cantina_landmarks.gd).
@@ -117,15 +163,23 @@ godot --headless --path current_dev --script ../tools/model-cantina.gd
 godot --headless --path current_dev --script res://tests/test_cantina_cast.gd
 godot --headless --path current_dev --script res://tests/test_cantina_shift.gd
 godot --headless --path current_dev --script res://tests/test_cantina_audio.gd
+godot --headless --path current_dev --script res://tests/test_cantina_crowd.gd
+godot --headless --path current_dev --script res://tests/test_cantina_music.gd
+godot --headless --path current_dev --script res://tests/test_station_work.gd
+godot --headless --path current_dev --script res://tests/test_dish_station.gd
+godot --headless --path current_dev --script res://tests/test_hallway_shift.gd
+godot --headless --path current_dev --script res://tests/test_deckhand_shift.gd
 python tools/build_cantina_voice.py verify
+python tools/build_cantina_crowd.py verify
 python tools/generate_sfx.py verify
 ```
 
 Check the character from the front, at both sides of the booth and
 during a hand gesture. The cast test also saves stills if launched with
 a graphical renderer and `-- --capture-dir=<existing-directory>`. Run
-the audio test without `--headless` to sample spatial speech on a separate
-bus with master output muted. See [the audio guide](FLIGHT_LAB.md#editing-game-sound-effects)
+the audio and music tests without `--headless` to sample spatial speech,
+track handoffs, the jukebox and dialogue ducking on native buses with
+master output muted. See [the audio guide](FLIGHT_LAB.md#editing-game-sound-effects)
 for the rendering tools.
 
 ## Verifying a build
@@ -140,16 +194,17 @@ godot --headless --path current_dev --fixed-fps 60 --quit-after 120000 --script 
 ```
 
 Require `VOYAGE_TOUR_FAILURES=0`. The test uses private save and
-Hall of Fame files. It starts a new operation, sells four tonnes of grain
-at Caph, pays for upgrades from trade and completes all six rescues.
+Hall of Fame files. It completes eight shifts, buys the Rook, sells a
+tonne of grain at Caph, pays for upgrades from trade and completes all
+six rescues.
 Repeated hauls call the same trade, jump and refuel methods as the UI
 while skipping transit animation. The route assumes advance knowledge
 of two profitable circuits. The automated gunner records an assisted
 score. Damage, ammunition, heat and repair costs remain active.
 
-In the fixed-rate reference run, the first drive purchase came at jump 77,
-the second at 236 and the last at 572. The pilot reached the second tour
-with 595 jumps and paid 580 CR in repairs. Compare the `TOUR_PURCHASE`
+In the fixed-rate reference run, the first drive purchase came at jump 81,
+the second at 240 and the last at 576. The pilot reached the second tour
+with 599 jumps and paid 580 CR in repairs. Compare the `TOUR_PURCHASE`
 and `TOUR_TOTALS` lines after changing prices or cargo limits. Real
 playtime will depend on exploration, side jobs, combat losses and trading
 decisions.

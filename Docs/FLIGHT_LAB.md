@@ -14,12 +14,32 @@ press **V** on desktop to let the governor manage cooling.
 
 ## Your first flight
 
-**New Operation** puts you at Astra with a Rook Scout, 112 CR, 20 units of
-hyperspace fuel and a four-tonne hold. Your first ship has a gun and a
-short-range drive. Buy a deflector and autopilot separately.
+**New Operation** starts at the counter in Astra Station. Nobody knows you
+yet. You have 0 CR, no ship and an offer to wash dishes. Choose **Start
+shift**. You can revisit any job you have unlocked for more pay. Only the
+newest job builds the next reference.
 
-1. Open **Exchange**. Buy up to four tonnes of grain. If you want to take
-   Mara’s first job at the same time, leave two tonnes free for her shipment.
+| Station reputation | New opportunity | Pay |
+| --- | --- | --- |
+| 0 | Wash dishes | 2 CR per plate on the clean rack |
+| 6 | Bus tables | 1 CR to serve and 1 CR for a safe return |
+| 12 | Clean hallways | 3 CR per clean bay |
+| 18 | Work the hangar | 6 CR per secured load |
+| 24 | Inspect and buy a Rook Scout | Costs 60 CR once |
+
+Finish at least two of the three tasks on a shift to earn reputation.
+Each completed task earns one point and each strike cancels one point
+from that shift. You keep your previous references. Two perfect shifts
+per job earn 78 CR and flight clearance. See [station work](#station-work)
+for controls. **Continue** keeps a returning pilot’s registration.
+
+Choose **Inspect Rook Scout** and then **Buy Rook Scout**. Your first ship
+comes with a gun, a short-range drive, 20 units of fuel and a four-tonne
+hold. Buy a deflector and autopilot separately.
+
+1. Open **Exchange**. With 18 CR left from eight perfect shifts, buy
+   one tonne of grain. Leave two tonnes of cargo space free if you take
+   Mara’s first shipment as well.
 2. Open **Star chart** and select Caph. **Jump** costs four units of fuel.
    Use the **Intel** tab to review what you’ve learned. A blank file means
    you haven’t received a report yet.
@@ -89,27 +109,51 @@ A successful job pays credits and can reveal coordinates. The four regulars
 speak their replies. Adjust **Crew, patrons and bosses** to change voice
 volume. Captions and facial animation still work with voices turned off.
 
-Every kitchen offers work, even at ports without a public bar. Each shift
-lasts up to 75 seconds. Earn 1 CR per delivery and another for each intact
-return, or 2 CR per clean plate stacked.
+The house band plays twelve originals in a changing order. Listen for
+the players swapping solos and the table that erupts in laughter. Tap
+the song title to skip ahead. The music continues into the kitchen and
+dining room. Use **Cantina crowd** to turn down the conversation and
+laughter while keeping the band, job sounds and spoken dialogue.
 
-- **Bus tables**. Move with WASD and look around with the mouse. The map
-  at the lower right shows pickups and deliveries. Face the counter or
-  the right table and click or press Space to serve. Clear the table and
-  bring used dishes back. Seven patrons cross the floor. Red dots on the
-  map show their positions and headings. Bump a patron empty-handed and
-  they’ll tell you off. Bump the same one again and they’ll remember you.
-  Spill a tray or break a dish and you’ll have to collect a replacement.
-  Three spills or breakages end the shift.
+### Station work
+
+Before your first flight the station work board opens automatically.
+As a pilot, select **Cantina** and **All shifts**. Even stations without
+a public bar have a service entrance. The galley and dining room give
+you up to 75 seconds each. The clock waits for input on a resumed shift.
+
 - **Wash dishes**. Pick up a plate from the dirty stack, drag the sponge
   across individual stains and lift between strokes. Three scratches end
   the shift. After rinsing, put the plate on the clean rack to get paid.
   Keyboard players can move with WASD or arrows and use Space to work.
 
+- **Bus tables**. Move with WASD and look around with the mouse. The map
+  at the lower right shows pickups and deliveries. Face the counter or
+  the right table and click or press Space to serve. On a touchscreen,
+  walk with the left stick, drag to turn and tap the action prompt or
+  the round button to interact. Mixed orders need a stop at the bar
+  after the galley. Clear the next numbered table on the map and
+  bring used dishes back. Seven patrons cross the floor. Red dots on the
+  map show their positions and headings. Bump a patron empty-handed and
+  they’ll tell you off. Bump the same one again and they’ll remember you.
+  Spill a tray or break a dish and you’ll have to collect a replacement.
+  Three spills or breakages end the shift.
+- **Clean hallways**. In 90 seconds, clear three marked bays. Move with
+  WASD and steer with the mouse. Keep the brushes over the dirt. Hold the
+  left mouse button or Ctrl to scrub, or tap Space to toggle. Release to
+  cool the motor. On a touchscreen, walk with the stick, drag to steer
+  and tap **Scrub** or **Stop**. Look both ways before crossing the
+  freight lanes.
+- **Work the hangar**. You have 85 seconds to berth three containers.
+  Move the trolley with WASD or arrows, ease off the controls and wait
+  for the swinging hook to settle. Click or press Space to lift. Move to
+  the matching berth, settle again and lower the load. On a touchscreen,
+  use the stick and the lift or lower button.
+
 ### Contracts and local law
 
 You can carry one contract at a time across the cantina, **Bulletin board**
-and **Naval office**. Board deadlines count flight, transit and kitchen time.
+and **Naval office**. Board deadlines count flight, transit and time on shift.
 You can read the offers while docked without using up the clock.
 
 - **Hauling and charters** need the listed tonnes or fitted cabins. A
@@ -328,8 +372,9 @@ Choose **New Operation** to start at Astra, or **Continue**
 to resume a checkpoint. Starting a new operation asks before
 replacing an existing save.
 
-For a topic-based, player-only guide, see the
-[illustrated Word user manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx).
+The [illustrated Word user manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx)
+describes the published 2.0.1 release. For the Stage Two career, controls
+and chart, start with [Your first flight](#your-first-flight) above.
 See “Read the cockpit” (page 7) for the clocks and “Choose Safe or Hazard”
 (page 12) for both fork previews. Each sector has a rescue page and an
 annotated boss guide (pages 16–27). The printable flight card is on page 40.
@@ -1163,8 +1208,9 @@ docking and rescue phases. Space encounters keep periodic checkpoints
 of defeated ships or broken rocks, cargo and ship condition. Surface
 checkpoints include landing state, fieldwork and any naval orders.
 A restarted rescue phase retains recorded escort damage and penalties.
-Kitchen shifts keep unfinished orders, sponges, stains and elapsed time.
-Continue a saved shift and clock out to bank the pay.
+Station shifts keep unfinished orders, stains, traffic, crane motion,
+cargo on the hook and elapsed time. Continue a saved shift and clock
+out to bank the pay and any new reputation.
 Training never changes campaign progress.
 Power selection and cooling upgrades are included in phase-boundary saves.
 An unfinished launch resumes from the station. Reaching the canyon writes the
@@ -1185,7 +1231,7 @@ contents as `campaign.json.v1-<timestamp>-<counter>.bak` or
 `campaign.json.v9-<timestamp>-<counter>.bak` or
 `campaign.json.v10-<timestamp>-<counter>.bak` or
 `campaign.json.v11-<timestamp>-<counter>.bak` through
-`campaign.json.v13-<timestamp>-<counter>.bak`, matching the old schema.
+`campaign.json.v14-<timestamp>-<counter>.bak`, matching the old schema.
 Reloading a phase restores its score, streak, credits, and encounters together;
 it does not duplicate rewards.
 The docking approach has its own checkpoint. Resuming it repeats alignment and
@@ -1531,6 +1577,9 @@ catalog renders again after changing the playable ships. See the
 [file index](art-review/sources.md) to find the review for a specific asset.
 
 #### Android
+
+Android plays the bundled voice catalogue directly. The desktop voice
+editor and its editable copy of the catalogue stay on desktop.
 
 The left thumbstick aims and steers. Touch the canopy with a second finger to aim
 independently while steering. Hold **FIRE** for the primary guns, or tap **ORD**,

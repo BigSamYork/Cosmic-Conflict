@@ -20,8 +20,7 @@ func run() -> void:
 	quit(failures)
 
 func check_throttle() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	for stage: String in ["ground", "asteroids"]:
 		pilot.phase = stage
 		for direction in [-1, 1]:
@@ -55,8 +54,7 @@ func check_throttle() -> void:
 	check(not manual.autopilot_active, "Unfitted autopilot cannot be engaged")
 
 func check_pursuit() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	pilot.reward(pilot.price("autopilot"))
 	check(pilot.purchase("autopilot").is_empty(), "Pilot can buy a flight computer")
 	pilot.phase = "orbit"
@@ -119,6 +117,10 @@ func check_controls() -> void:
 	game.set_process(false)
 	var hud: FlightHUD = game.hud
 	hud.show_menu("title_settings", game.settings)
+	var crowd := hud.menu.find_child("crowd_volume", true, false) as HSlider
+	check(crowd != null and crowd.value == 75, "Independent crowd control in audio settings")
+	if crowd:
+		crowd.value = 25
 	hud.menu.find_child("RemapKeyboard", true, false).pressed.emit()
 	await process_frame
 	await process_frame
@@ -143,7 +145,9 @@ func check_controls() -> void:
 	check(hud.mode == "title_settings" and FileAccess.file_exists(path), "Applying controls writes preferences and returns to settings")
 	Bindings.install()
 	game.settings.pilot_keys = {}
+	game.settings.crowd_volume = 0
 	game._load_settings()
+	check(game.settings.crowd_volume == 25 and game.settings.voice_volume == 70 and game.settings.music_volume == AmbientMusic.DEFAULT_VOLUME, "Crowd volume survives a restart independently of voice and music")
 	check(Bindings.caption("cargo_hold") == "H" and Bindings.caption("throttle_up") == "Q", "Key captions survive a fresh settings load")
 	check(InputMap.action_get_events("primary").size() == 2 and InputMap.action_get_events("pause").size() == 2,
 		"Reapplying bindings preserves mouse buttons once")
@@ -160,8 +164,7 @@ func check_controls() -> void:
 	check(game.settings.graphics_quality == (quality + 1) % 3, "New graphics key dispatches the old command")
 	await check_chase(game)
 	game.is_campaign = true
-	game.campaign = CampaignState.new()
-	game.campaign.start_voyage()
+	game.campaign = preload("res://tests/pilot_fixture.gd").docked()
 	game.campaign.phase = "ground"
 	hud.campaign = game.campaign
 	game.flight.configure_campaign(game.campaign)

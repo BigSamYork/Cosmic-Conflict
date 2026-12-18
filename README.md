@@ -1,6 +1,6 @@
 # Cosmic Conflict
 
-Cosmic Conflict is a single-player 3D space trading and combat game built with Godot 4. Fly from **Astra Station** with a four-tonne hold and a short-range drive. Trade, take contracts and explore a persistent star chart to reach the six evacuations of *Two Knocks Home* and their twelve voiced bosses.
+Cosmic Conflict is a single-player 3D space trading and combat game built with Godot 4. You arrive at **Astra Station** with no money, no ship and one job offer at the sink. Earn the crew’s trust, buy your first scout and trade your way across a persistent star chart to reach the six evacuations of *Two Knocks Home* and their twelve voiced bosses.
 
 **[Download the latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest)** · **[Player Guide](Docs/FLIGHT_LAB.md)** · **[Visual Realism Review](Docs/ART_REVIEW.md)** · **[Illustrated Manual (DOCX)](Docs/Cosmic_Conflict_Player_Manual_v2.0.1.docx)** · **[The Second Manifest](Docs/HORROR_PASS.md)** · **[Development Outline](Docs/Cosmic_Conflict_Development_Outline.md)**
 
@@ -15,13 +15,14 @@ Cosmic Conflict is a single-player 3D space trading and combat game built with G
 
 The instructions below cover the **Stage Two source build**. The release downloads and illustrated manual describe the published game.
 
-After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** to open the star chart at Astra, or **Continue** to resume a save. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for a trade route and your first rescue.
+After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** for the first shift at Astra, or **Continue** to resume a save. Existing pilots keep their ships and registration. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for the jobs, your first trade and a rescue route.
 
 ## Stage Two
 
 - Rotate the 3D chart, inspect a system’s **Intel** and buy fuel for each jump. There are 4,096 fixed systems, with local economies, binary stars, orbital ports and planetary destinations. Trade for the upgrades needed to cross the gaps between regions.
 - Buy a deflector, autopilot, tractor beam and larger hulls. Collect wreckage and ore in flight and sell them at port. Clear every hostile in a dogfight, and watch where you fire around escorts.
-- Meet four rigged contacts in the cantina. Carry a shipment, work a mining claim or land at a survey site and finish the job on foot. Work first-person shifts waiting tables or washing dishes for emergency cash.
+- Wash dishes, bus tables, clean the concourse and work the freight crane to qualify for a crew sale. Come back for paid shifts whenever you’re short of cash.
+- Meet four rigged contacts in the cantina. Hear the band trade solos over the crowd, carry a shipment, work a mining claim or land at a survey site and finish the job on foot.
 - Sign freight, passenger, bounty or assassination contracts on the bulletin board. Serve the Astra Union or Vanguard Command on naval runs to earn rank and permits. Decisions follow you into rival territory.
 
 ## Campaign, ships, and combat highlights

@@ -49,6 +49,7 @@ var _notice := 0.0
 var _age := 0.0
 var _saved_at := 0.0
 var _waiting := false
+var _suspended := false
 
 func setup(_kind: String, seed_value: int, state := {}) -> void:
 	job = Wash.new(seed_value,state)
@@ -57,6 +58,8 @@ func setup(_kind: String, seed_value: int, state := {}) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	scene.own_world_3d = true
 	scene.gui_disable_input = true
+	# Draw the sink on the first frame, before the canvas samples it.
+	scene.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	VectorArt.configure_viewport(scene,VectorArt.graphics_quality)
 	if VectorArt.graphics_quality > 0:
 		scene.scaling_3d_scale = 1.0
@@ -143,7 +146,7 @@ func _waiting_guest() -> void:
 			_remark("slow",job.patron)
 
 func _process(delta: float) -> void:
-	if _sent or job == null:
+	if _sent or _suspended or job == null:
 		return
 	var axis := Input.get_vector("strafe_left","strafe_right","strafe_up","strafe_down")
 	if axis.is_zero_approx():
@@ -158,7 +161,7 @@ func _process(delta: float) -> void:
 	advance(delta,axis)
 
 func advance(delta: float, axis := Vector2.ZERO) -> void:
-	if _sent or _waiting:
+	if _sent or _waiting or _suspended:
 		return
 	_age += delta
 	if not axis.is_zero_approx():
@@ -197,7 +200,7 @@ func advance(delta: float, axis := Vector2.ZERO) -> void:
 	queue_redraw()
 
 func _input(event: InputEvent) -> void:
-	if _sent or job == null or not is_visible_in_tree():
+	if _sent or _suspended or job == null or not is_visible_in_tree():
 		return
 	if event is InputEventKey or event is InputEventAction or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
@@ -252,15 +255,21 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _notification(what: int) -> void:
-	if job and not _sent and what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+	if not job or _sent:
+		return
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+		_suspended = true
 		_key = false
 		_down = false
 		_finger = -1
 		job.release()
 		_waiting = job.stage != Wash.DONE
-		sound.pause(_waiting)
+		sound.pause(true)
 		_checkpoint()
 		queue_redraw()
+	elif _suspended and what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+		_suspended = false
+		sound.pause(_waiting)
 
 func _plate_point(screen: Vector2) -> Vector2:
 	return room.project(screen / size * Vector2(scene.size),room.plates[job.completed].transform)

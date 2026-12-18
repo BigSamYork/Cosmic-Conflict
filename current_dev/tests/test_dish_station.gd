@@ -53,6 +53,12 @@ func run() -> void:
 	_station(saves.back())
 	await process_frame
 	await _frame("restored-result")
+	game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	game.advance(4)
+	_action(true)
+	check(game.sound.paused and pay.is_empty(), "Suspend audio and clock-out during a backgrounded result")
+	game._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	check(not game.sound.paused, "Return to a completed shift without requiring another plate")
 	game.advance(3)
 	if game.sound.tap:
 		check(not game.sound.tap.playing and not game.sound.sponge.playing,"Galley audio stops on shift exit")

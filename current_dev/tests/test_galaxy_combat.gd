@@ -85,8 +85,7 @@ func verify_resume() -> void:
 	arena.free()
 
 func verify_score_hoops() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	pilot.phase = "asteroids"
 	var wallet := pilot.credits
 	var flight := FlightState.new()
@@ -108,8 +107,7 @@ func enter(pilot: CampaignState) -> void:
 	await physics_frame
 
 func verify_escort() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	pilot.voyage.jump(pilot, Atlas.HOME + 1)
 	pilot.depart("ignis")
 	pilot.phase = "orbit_boss"
@@ -176,8 +174,7 @@ func verify_escort() -> void:
 		check(pilot.depart("ignis").is_empty() and pilot.voyage.escort_damage == 0 and pilot.voyage.wanted > 0,
 			"Retry assigns a fresh convoy while preserving the warrant")
 
-	pilot = CampaignState.new()
-	pilot.start_voyage()
+	pilot = preload("res://tests/pilot_fixture.gd").docked()
 	var site: int = Atlas.RESCUES.find_key("xylo")
 	pilot.voyage.system_id = site
 	pilot.voyage.visited.append(site)
@@ -197,8 +194,7 @@ func verify_escort() -> void:
 		"Reloading the belt restarts the route with the damaged clinic boat")
 
 func verify_tow() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	var site: int = Atlas.RESCUES.find_key("thalassa")
 	pilot.voyage.system_id = site
 	pilot.voyage.visited.append(site)
@@ -230,8 +226,7 @@ func verify_tow() -> void:
 	check(clear, "Thalassa's tug and trailer clear the cruiser's port battery after joining formation")
 
 func verify_mining() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	var wallet := pilot.credits
 	check(pilot.voyage.accept(pilot, "mining").is_empty() and pilot.voyage.begin_run(pilot, "mining").is_empty(), "The starting port offers a mining job")
 	await enter(pilot)
@@ -298,8 +293,7 @@ func verify_mining() -> void:
 		"Docking once exchanges fresh ore for the agreed payment")
 
 func verify_wreckage() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	pilot.voyage.jump(pilot, Atlas.HOME + Atlas.WIDTH)
 	await enter(pilot)
 	var wallet := pilot.credits
@@ -318,8 +312,7 @@ func verify_wreckage() -> void:
 		"Wreckage and spare parts enter the same hold without creating credits or a shield")
 
 func verify_skirmish() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	check(pilot.voyage.jump(pilot, Atlas.HOME + Atlas.WIDTH).is_empty() and pilot.voyage.threat == "Pirates", "Pirates intercept the approach before docking")
 	var wallet := pilot.credits
 	await enter(pilot)
@@ -350,8 +343,7 @@ func verify_skirmish() -> void:
 		"Victory docks at the chosen system without completing a story sector")
 
 func verify_live_systems() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	pilot.reward(5000)
 	pilot.purchase("shield")
 	pilot.purchase("secondary")
@@ -419,8 +411,7 @@ func point_guns(flight: FlightState, camera: Camera3D) -> void:
 		Input.action_press("primary")
 
 func verify_piracy() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	var v := pilot.voyage
 	v.intercept(pilot, "trader")
 	await enter(pilot)
@@ -510,8 +501,7 @@ func verify_piracy() -> void:
 
 func verify_merchant_emp() -> void:
 	for scoops in [false, true]:
-		var pilot := CampaignState.new()
-		pilot.start_voyage()
+		var pilot := preload("res://tests/pilot_fixture.gd").docked()
 		pilot.reward(7000)
 		pilot.purchase("emp")
 		pilot.purchase("ammo")
@@ -573,8 +563,7 @@ func verify_merchant_emp() -> void:
 			docked.voyage.message.begins_with("Piracy") and not docked.voyage.merchant_disabled, "Nonlethal piracy incurs a lesser local warrant")
 
 func verify_targets() -> void:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	pilot.reward(pilot.price("emp"))
 	pilot.purchase("emp")
 	var v := pilot.voyage
@@ -612,8 +601,7 @@ func verify_targets() -> void:
 	check(game.hud.objective.contains("TARGET DOWN") and not game._phase_complete(), "Assassinating the mark leaves the remaining escorts to fight")
 
 func defense_posting() -> CampaignState:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	var v := pilot.voyage
 	check(v.board.enlist(v, 0).is_empty() and v.board.sign(pilot, "defense").is_empty() and v.jump(pilot, v.board.target()).is_empty() and v.intercept(pilot, "defense").is_empty(),
 		"Astra's first naval escort posting can be reached and started in a stock Rook")

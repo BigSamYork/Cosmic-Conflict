@@ -22,6 +22,7 @@ signal port_requested(action: String, arg: Variant, count: int)
 signal hangar_view_toggled(active: bool)
 signal hangar_camera_selected(preset: int)
 signal station_tab_requested(tab: String)
+signal station_audio_created(audio: Node)
 
 const WHITE := Color("#e5f2f2")
 const Console := preload("res://scripts/flight_console_theme.gd")
@@ -578,6 +579,8 @@ func _card_panel(bg: Color, border: Color, left_accent: int = 3, pad_h: int = 10
 func _station_status_text(state: CampaignState) -> String:
 	if state == null:
 		return "0 CR"
+	if not state.voyage.work.registered:
+		return "%d CR · %d REP" % [state.credits, state.voyage.work.reputation]
 	if state.ship.is_empty() or state.hull_capacity() <= 0.0:
 		return "%d CR · POD" % state.credits
 	var pct := roundi(clampf(100.0 * state.hull / state.hull_capacity(), 0.0, 100.0))
@@ -624,6 +627,12 @@ func _trigger_station_tab(tab: String, state: CampaignState) -> void:
 			title_requested.emit()
 
 func _station_tabs(nav: HBoxContainer, state: CampaignState) -> void:
+	if not state.voyage.work.registered:
+		_station_key(nav, "STATION WORK", station_tab == "sector", func() -> void: _trigger_station_tab("sector", state))
+		_station_key(nav, "SAVE / LOAD", station_tab == "saves", func() -> void: _trigger_station_tab("saves", state))
+		_station_key(nav, "SETTINGS", station_tab == "settings", func() -> void: _trigger_station_tab("settings", state))
+		_station_key(nav, "TITLE", false, func() -> void: _trigger_station_tab("title", state))
+		return
 	_station_key(nav, "OUTFITTER" if state.voyage.enabled else "ASTRA MARKET", station_tab == "market", func() -> void: _trigger_station_tab("market", state))
 	_station_key(nav, "STATS", station_tab == "stats", func() -> void: _trigger_station_tab("stats", state))
 	_station_key(nav, "HANGAR", station_tab == "hangar", func() -> void: _trigger_station_tab("hangar", state))
@@ -822,6 +831,9 @@ func _market_loadout(parent: HBoxContainer, state: CampaignState) -> void:
 	footer.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 
 func show_market(state: CampaignState, error: String = "") -> void:
+	if not state.voyage.work.registered:
+		show_sector_map(state, "work")
+		return
 	campaign = state
 	station_tab = "market"
 	mode = "market"
@@ -1168,7 +1180,7 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	label.custom_minimum_size.x = 118
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var names := ["OVERVIEW", "CRANE LOAD CAM", "FLIGHT TRAFFIC", "MY SHIP"]
+	var names := ["OVERVIEW", "CRANE LOAD CAM", "FLIGHT TRAFFIC", "SHOWCASE" if state == null else "MY SHIP"]
 	for i in names.size():
 		var preset := i
 		var legend := "[%s] %s" % [PilotBindings.caption("hangar_%d" % (i + 1)), names[i]]
@@ -1226,11 +1238,13 @@ func show_sector_map(state: CampaignState = null, page := "chart") -> void:
 	var session := state
 	if session == null or not session.voyage.enabled:
 		session = CampaignState.new()
-		session.start_voyage()
+		session.voyage.enabled = true
+		session.phase = "market"
 	port_console = PortConsole.new()
 	port_console.reduced_effects = settings.get("reduced_effects", false)
 	port_console.custom_minimum_size = Vector2(0, 924)
 	stack.add_child(port_console)
+	station_audio_created.emit(port_console.sound)
 	port_console.command.connect(func(action: String, arg: Variant, count: int) -> void:
 		port_requested.emit(action, arg, count))
 	port_console.setup(session, page)
@@ -1545,12 +1559,15 @@ func _add_settings(stack: VBoxContainer) -> void:
 	options.selected = int(settings.get("response", 1))
 	options.item_selected.connect(func(index: int) -> void: setting_changed.emit("response", index))
 	selectors.add_child(options)
-	for entry in [["voice_volume", "Crew, patrons and bosses", 70], ["music_volume", "Ambient music", AmbientMusic.DEFAULT_VOLUME]]:
+	for entry in [["voice_volume", "Crew, patrons and bosses", 70],
+			["music_volume", "Ambient music", AmbientMusic.DEFAULT_VOLUME],
+			["crowd_volume", "Cantina crowd", preload("res://scripts/cantina_crowd.gd").DEFAULT_VOLUME]]:
 		var volume_row := _row(area, 15)
 		var label := _add_label(volume_row, entry[1], 17, MUTED)
 		label.custom_minimum_size.x = 202
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var volume := HSlider.new()
+		volume.name = entry[0]
 		volume.min_value = 0
 		volume.max_value = 100
 		volume.step = 5

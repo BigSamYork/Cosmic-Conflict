@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://pfktm3c611qj"
+path="res://.godot/imported/Red Line Express 0.ogg-e653784324d9a43d41e43635e64bc7ce.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Red Line Express 0.ogg"
+dest_files=["res://.godot/imported/Red Line Express 0.ogg-e653784324d9a43d41e43635e64bc7ce.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

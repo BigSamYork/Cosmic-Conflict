@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://doeaeewmgrkkg"
+path="res://.godot/imported/Signal on Seven 2.ogg-e5fa769de9dac3ec8ca728203afb766c.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Signal on Seven 2.ogg"
+dest_files=["res://.godot/imported/Signal on Seven 2.ogg-e5fa769de9dac3ec8ca728203afb766c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

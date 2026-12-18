@@ -2,11 +2,12 @@ extends SceneTree
 ## Full tour from the repository root. Require VOYAGE_TOUR_FAILURES=0.
 ## godot --headless --path current_dev --fixed-fps 60 --quit-after 120000 --script res://tests/test_voyage_tour.gd
 ## Uses private checkpoints and normal damage, heat, weapons and docking.
-## The pilot funds every purchase through trade. Repeated hauls call the same
+## Station wages pay for the first ship. Trade pays for the rest. Hauls call the same
 ## transaction methods directly to skip animations. Gunnery is automated.
 
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Voyage := preload("res://scripts/star_voyage.gd")
+const Staff := preload("res://tests/work_route.gd")
 const HOME := Atlas.HOME
 const SIEGE := HOME - 2
 const CANCRI := 1550
@@ -78,21 +79,30 @@ func verify_checkpoint() -> void:
 			"Checkpoint disagrees with ship at %s" % Atlas.name_for(pilot().voyage.system_id))
 
 func tour() -> void:
+	if not await earn_ship():
+		return
 	var start := pilot()
 	if not check(start != null and start.voyage.enabled and start.voyage.system_id == HOME, "New pilot at Astra"):
 		return
-	check(start.ship == "rook" and start.credits == 112 and start.voyage.fuel == 20, "Opening ship and resources")
+	check(start.ship == "rook" and start.credits == 18 and start.voyage.fuel == 20, "Paid for a Rook through station wages")
 	check(not start.autopilot and start.shield_capacity() == 0 and start.voyage.drive == 0, "Bare starter equipment")
 	verify_checkpoint()
 	game.hud.port_console.open("exchange")
-	order("trade", "grain", 4)
-	check(pilot().voyage.hold_used() == Voyage.capacity("rook"), "Load the small hold")
+	var tonnes := Voyage.capacity("rook")
+	while tonnes > 0 and start.voyage.quote(HOME, "grain", tonnes) > start.credits:
+		tonnes -= 1
+	if not check(tonnes > 0, "Crew sale leaves enough for the first load of grain"):
+		return
+	order("trade", "grain", tonnes)
+	check(pilot().voyage.hold_used() == tonnes, "Load the small hold")
 	await jump(HOME - 1)
 	if errors: return
 	game.hud.port_console.open("exchange")
-	order("trade", "grain", -4)
-	check(pilot().credits > start.credits and pilot().voyage.hold_used() == 0, "Grain sales at Caph cover the top-up at Astra")
-	print("TOUR_TRADE net=", pilot().credits - start.credits, " CR after fueling")
+	order("trade", "grain", -tonnes)
+	check(pilot().credits > start.credits and pilot().voyage.hold_used() == 0, "Sell one tonne at Caph")
+	if not build_capital():
+		return
+	print("TOUR_TRADE net=", pilot().credits - start.credits, " CR including fuel")
 	equip()
 	var trade_income := pilot().earned
 	verify_checkpoint()
@@ -108,6 +118,24 @@ func tour() -> void:
 	check(pilot().earned == trade_income, "No cash income from six rescues or their encounters")
 	await debrief()
 
+func earn_ship() -> bool:
+	if not check(pilot().ship.is_empty() and not pilot().voyage.work.registered and pilot().credits == 0, "Start unknown"):
+		return false
+	for kind: String in Voyage.SHIFTS:
+		for n in 2:
+			if not check(Staff.complete_shift(game, kind), "Work a full " + kind + " shift"):
+				return false
+			await process_frame
+			verify_checkpoint()
+		print("TOUR_CREW ", kind, " rep=", pilot().voyage.work.reputation, " CR=", pilot().credits)
+	if not press("Inspect Rook Scout"):
+		return false
+	await process_frame
+	if not press("Buy Rook Scout    /    60 CR"):
+		return false
+	await process_frame
+	return true
+
 func haul(destination: int, good := "") -> bool:
 	var p := pilot()
 	var v := p.voyage
@@ -119,7 +147,28 @@ func haul(destination: int, good := "") -> bool:
 	if not check(v.jump(p, destination).is_empty() and v.ready(p), "Trade run to " + Atlas.name_for(destination)): return false
 	if not good.is_empty() and not check(v.trade(p, good, -amount).is_empty(), "Sell " + good): return false
 	if not check(v.refuel(p, Voyage.TANK - v.fuel).is_empty(), "Restore fuel after each haul"): return false
-	return check(p.credits == 112 + p.earned - p.spent and v.hold_used() == 0, "Balance the trading ledger")
+	return check(p.credits == p.earned - p.spent and v.hold_used() == 0, "Balance the trading ledger")
+
+# The first Caph sale doesn't quite cover a tonne of alloy. Travel home
+# empty once, then fill both legs as the balance and the tank permit.
+func build_capital() -> bool:
+	var p := pilot()
+	var v := p.voyage
+	for leg in 10:
+		var home := v.system_id == HOME
+		var good := "grain" if home else "alloy"
+		if home and v.fuel < 8:
+			var units := Voyage.TANK - v.fuel if p.credits > 150 else 8
+			if not check(v.refuel(p, units).is_empty(), "Pay for both legs at Astra"): return false
+		var amount := v.capacity(p.ship)
+		while amount > 0 and v.quote(v.system_id, good, amount) > p.credits:
+			amount -= 1
+		if amount and not check(v.trade(p, good, amount).is_empty(), "Load local exports"): return false
+		if not check(v.jump(p, HOME - 1 if home else HOME).is_empty() and v.ready(p), "Return trade leg"): return false
+		if amount and not check(v.trade(p, good, -amount).is_empty(), "Sell local exports"): return false
+		if home and p.credits > 200 and v.fuel >= 4:
+			return check(game.store.save_game(p) == OK, "Save early trading profits")
+	return check(false, "Unable to finance longer routes")
 
 func outfit(items: Array, reserve: int) -> void:
 	# The first circuit fits the starter drive. Reaching the more profitable
@@ -172,7 +221,7 @@ func jump(destination: int) -> void:
 	var v := pilot().voyage
 	var from := v.system_id
 	var cost := Atlas.fuel_for(from, destination)
-	if v.jumps == 0 or v.fuel < cost:
+	if v.fuel < cost:
 		var units := Voyage.TANK - v.fuel
 		var left := pilot().credits - Voyage.fuel_price(from) * units
 		order("fuel", units)

@@ -87,8 +87,7 @@ func _run() -> void:
 	hud = FlightHUD.new()
 	hud.flight = FlightState.new()
 	root.add_child(hud)
-	pilot = CampaignState.new()
-	pilot.start_voyage()
+	pilot = preload("res://tests/pilot_fixture.gd").docked()
 	hud.show_sector_map(pilot)
 	ui = hud.port_console
 	await settle("chart")
@@ -156,8 +155,7 @@ func _run() -> void:
 	quit(1 if faults else 0)
 
 func _explored_galaxy() -> void:
-	pilot = CampaignState.new()
-	pilot.start_voyage()
+	pilot = preload("res://tests/pilot_fixture.gd").docked()
 	var v := pilot.voyage
 	pilot.credits = 88000000
 	check(pilot.purchase("bastion").is_empty(), "Fit the large hold")

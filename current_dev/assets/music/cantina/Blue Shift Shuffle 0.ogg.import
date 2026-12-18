@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dc5r7jaujniyt"
+path="res://.godot/imported/Blue Shift Shuffle 0.ogg-53e055519128e0e671f400d59394435c.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Blue Shift Shuffle 0.ogg"
+dest_files=["res://.godot/imported/Blue Shift Shuffle 0.ogg-53e055519128e0e671f400d59394435c.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

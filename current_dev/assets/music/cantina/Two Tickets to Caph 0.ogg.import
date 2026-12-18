@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://bvkjd6p6edgi2"
+path="res://.godot/imported/Two Tickets to Caph 0.ogg-3857512ee07ec6cc0730275f34c13640.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/music/cantina/Two Tickets to Caph 0.ogg"
+dest_files=["res://.godot/imported/Two Tickets to Caph 0.ogg-3857512ee07ec6cc0730275f34c13640.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

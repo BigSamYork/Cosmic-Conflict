@@ -67,8 +67,10 @@ func run() -> void:
 	await frames()
 	game.hud.mission_requested.emit()
 	await frames(4, "new-operation")
-	check(game.mode == game.Mode.MARKET and game.hud.mode == "sector", "New Operation opens the chart")
-	check(saved().voyage.system_id == HOME and game.campaign.credits == 112, "Initial save at Astra")
+	check(game.mode == game.Mode.MARKET and game.hud.port_console.page == "work", "New Operation opens station work")
+	check(saved().voyage.system_id == HOME and saved().ship.is_empty() and game.campaign.credits == 0, "New arrival at Astra")
+	preload("res://tests/pilot_fixture.gd").load_into(game)
+	await frames(4, "pilot")
 	game.campaign.voyage.add_cargo("rook", "capsule", 1)
 	press(game.hud.port_console, "Exchange")
 	press(game.hud.port_console, "Salvage")
@@ -121,10 +123,11 @@ func run() -> void:
 
 func port_jobs() -> void:
 	game.settings.voice_volume = 31
+	game.settings.crowd_volume = 45
 	game._apply_settings()
 	press(game.hud.port_console, "Cantina")
 	await frames(6, "contacts")
-	check(game.hud.port_console.sound.voice_level == 31 and game.hud.port_console.sound.suppressed,
+	check(game.hud.port_console.sound.voice_level == 31 and game.hud.port_console.sound.crowd_level == 45 and game.hud.port_console.sound.suppressed,
 		"Port dialogue respects live voice level and automated session mute")
 	var cash: int = game.campaign.credits
 	var clock: float = game.campaign.voyage.board.elapsed
@@ -133,7 +136,7 @@ func port_jobs() -> void:
 		await frames()
 		check(game.mode == game.Mode.SHIFT, "Launch " + kind)
 		var shift: Control = game.modal.get_child(0)
-		check(shift.sound.voice_level == 31 and shift.sound.suppressed,"Voice settings carry into " + kind)
+		check(shift.sound.voice_level == 31 and shift.sound.crowd_level == 45 and shift.sound.suppressed,"Sound settings carry into " + kind)
 		shift.set_process(false)
 		if kind == "tables":
 			shift.job.advance(1.3, Vector2.UP)

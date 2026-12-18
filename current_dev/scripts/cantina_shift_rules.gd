@@ -197,6 +197,8 @@ func target() -> Vector2:
 	return HATCH
 
 func dropoff() -> Vector2:
+	if task == Task.FOOD and dish() & ALE:
+		return BAR
 	return HATCH if task in [Task.CLEAR, Task.WASH] else TABLES[booth()]
 
 func objective() -> String:

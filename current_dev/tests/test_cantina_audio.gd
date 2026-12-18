@@ -70,6 +70,10 @@ func floor_mix() -> void:
 	root.add_child(scene)
 	scene.setup("tables",165)
 	scene.set_process(false)
+	if native:
+		# Compile the room shaders before timing the first spoken reaction.
+		await process_frame
+		await process_frame
 	var audio := scene.sound
 	var job := scene.job
 	var bus := AudioServer.bus_count

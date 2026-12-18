@@ -5,9 +5,9 @@ const Atlas := preload("res://scripts/star_atlas.gd")
 const Board := preload("res://scripts/bulletin_board.gd")
 var board := Board.new()
 const Sites := preload("res://scripts/planet_sites.gd")
-const Tables := preload("res://scripts/cantina_shift_rules.gd")
-const Dishes := preload("res://scripts/dish_wash.gd")
-const SHIFTS := ["tables", "dishes"]
+const Work := preload("res://scripts/station_work.gd")
+const SHIFTS := Work.JOBS
+var work := Work.new()
 const LOST_APPROACH := " / Hull lost"
 const TANK := 42
 const CAPACITY := {"": 0, "emergency": 2, "rook": 4, "hawk": 7, "titan": 18, "bastion": 28}
@@ -253,7 +253,11 @@ func jump_error(pilot, id: int) -> String:
 	return ""
 
 func ready(pilot) -> bool:
-	return enabled and pilot.phase == "market" and not pilot.ship.is_empty() and pilot.tour_result.is_empty() and run.is_empty()
+	return enabled and work.registered and pilot.phase == "market" and not pilot.ship.is_empty() and pilot.tour_result.is_empty() and run.is_empty()
+
+func can_work(pilot, kind: String) -> bool:
+	return enabled and pilot.phase == "market" and (not work.registered or not pilot.ship.is_empty()) \
+		and pilot.tour_result.is_empty() and (run.is_empty() or run == kind) and work.unlocked(kind)
 
 var departure := Atlas.HOME * 10
 var visits: Dictionary = {}
@@ -687,7 +691,7 @@ func to_dict() -> Dictionary:
 		return {}
 	var data := {"run": run, "threat": threat, "shock": shock, "belt_distance": belt_distance,
 		"waypoint": waypoint, "message": message, "board": board.to_dict(), "encounter": encounter,
-		"callsign": callsign, "loot": loot.duplicate(), "shift": shift.duplicate(true)}
+		"callsign": callsign, "loot": loot.duplicate(), "shift": shift.duplicate(true), "work": work.to_dict()}
 	for key in LIMITS.keys() + FLAGS:
 		data[key] = get(key)
 	for key in RECORDS + LISTS:
@@ -724,6 +728,8 @@ func restore(data: Variant, pilot) -> String:
 	if not data is Dictionary:
 		return "Missing flight log."
 	if data.is_empty():
+		if pilot.ship.is_empty() and pilot.stats.ejections == 0:
+			return "Missing station work record."
 		return ""
 	enabled = true
 	for key in FLAGS:
@@ -815,20 +821,23 @@ func restore(data: Variant, pilot) -> String:
 	var sealed: int = contract.quantity if contract.get("kind") in ["delivery", "smuggling"] else board.active.get("tons", 0)
 	if cargo.get("freight", 0) != sealed:
 		return "Missing sealed shipment."
-	if data.get("run") not in ["", "skirmish", "mining", "surface", "customs", "tables", "dishes"] or data.get("threat") not in ["", "Pirates", "Patrol", "Blockade", "Interceptors", "Siege", "Freighter", "Fugitive", "Escort wing", "Raiders"] or not data.get("shock") is bool:
+	var work_error := work.restore(data.get("work"), pilot, self)
+	if not work_error.is_empty():
+		return work_error
+	if data.get("run") not in ["", "skirmish", "mining", "surface", "customs"] + SHIFTS or data.get("threat") not in ["", "Pirates", "Patrol", "Blockade", "Interceptors", "Siege", "Freighter", "Fugitive", "Escort wing", "Raiders"] or not data.get("shock") is bool:
 		return "Unknown encounter."
 	run = data.run
 	threat = data.threat
 	shock = data.shock
-	var kitchen: Variant = data.get("shift", {})
-	if not kitchen is Dictionary or (run in SHIFTS) != (not kitchen.is_empty()):
-		return "Unexpected cantina shift."
+	var checkpoint: Variant = data.get("shift", {})
+	if not checkpoint is Dictionary or (run in SHIFTS) != (not checkpoint.is_empty()):
+		return "Unexpected station shift."
 	if run in SHIFTS:
-		if pilot.phase != "market" or kitchen.get("seed") != shift_seed():
-			return "Shift at wrong port."
-		if not (Tables.valid_state(kitchen) if run == "tables" else Dishes.valid_state(kitchen)):
-			return "Invalid kitchen checkpoint."
-		shift = kitchen.duplicate(true)
+		if not can_work(pilot, run) or checkpoint.get("seed") != shift_seed():
+			return "Unavailable station shift."
+		if not Work.RULES[run].valid_state(checkpoint):
+			return "Invalid shift checkpoint."
+		shift = checkpoint.duplicate(true)
 	if run == "customs" and (pilot.phase != "market" or not needs_clearance()):
 		return "Invalid port inspection."
 	if data.get("encounter") not in ["", "fugitive", "trader", "assassin", "patrol", "defense"] or not data.get("callsign") is String or data.callsign.length() > 64:
@@ -847,7 +856,7 @@ func restore(data: Variant, pilot) -> String:
 		return "Invalid encounter threat."
 	if (run == "skirmish" and pilot.phase != "orbit") or (run == "mining" and (pilot.phase != "asteroids" or not Atlas.has_belt(system_id))) or (run == "surface" and (pilot.phase != "market" or not here().landable)):
 		return "Invalid encounter phase."
-	if not run.is_empty() and (pilot.ship.is_empty() or not pilot.tour_result.is_empty()):
+	if not run.is_empty() and run not in SHIFTS and (pilot.ship.is_empty() or not pilot.tour_result.is_empty()):
 		return "An active expedition requires a ship."
 	if not _number(data.get("belt_distance"), 1152.1) or (run != "mining" and data.belt_distance != 0):
 		return "Invalid belt progress."

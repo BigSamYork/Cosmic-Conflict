@@ -22,8 +22,7 @@ func _initialize() -> void:
 	quit(int(errors != 0))
 
 func fit() -> CampaignState:
-	var pilot := CampaignState.new()
-	pilot.start_voyage()
+	var pilot := preload("res://tests/pilot_fixture.gd").docked()
 	pilot.credits = 300000
 	for item in ["bastion", "cabin", "cabin", "camera", "analyzer", "scoops"]:
 		check(pilot.purchase(item).is_empty(), "Fit " + item)
@@ -119,8 +118,7 @@ func expiry() -> void:
 	v.board.elapsed += 301
 	v.board.inspect_departures(v)
 	check(v.board.failed == 3 and v.board.active.is_empty(), "Expired cloud cannot identify destination")
-	p = CampaignState.new()
-	p.start_voyage()
+	p = preload("res://tests/pilot_fixture.gd").docked()
 	check(p.voyage.board.sign(p, "passenger") != "", "Cabin required for passengers")
 	v = p.voyage
 	check(v.board.sign(p, "parcel") == "", "Sign a delivery with a short deadline")

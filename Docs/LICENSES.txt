@@ -20,6 +20,13 @@ canteen, hand and dish meshes, procedural landscapes, new shaders and
 synthesized galley sounds are original game assets. No external character
 models, motion capture or astronomical database are required.
 
+The Last Orbit house band
+Twelve original instrumental compositions and their synthesized parts were
+created for this project with tools/cantina_music.py. The scores and audio
+are distributed under the project license. See current_dev/assets/music/credits.txt
+for the track list. The crowd, laughter and room details in current_dev/audio/crowd
+were generated locally with MOSS-SoundEffect v2.0 and mixed for the cantina.
+
 Music by Kevin MacLeod (incompetech.com)
 Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0).
 https://creativecommons.org/licenses/by/4.0/
