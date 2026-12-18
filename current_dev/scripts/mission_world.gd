@@ -50,6 +50,7 @@ var wing_size: int:
 # nodes, transient fire or the transforms of a whole fleet.
 var defeated: Array[int] = []
 var mining := false
+var local_port: StationHangar
 var mining_seed := 0
 var elapsed: float = 0.0
 var backdrop: BeltBackdrop
@@ -136,7 +137,8 @@ func build(next_phase: String, entry: Transform3D = Transform3D.IDENTITY, destin
 				targets.append(asteroid)
 		backdrop = BeltBackdrop.new()
 		add_child(backdrop)
-		backdrop.build(entry, sector == "cryo", arrival, FrontierArt.OCEAN if sector == "thalassa" else FrontierArt.SAND if sector == "kharon" else Color("#b28dc8") if sector == "vespera" else Color("#8e8296"))
+		var tint := FrontierArt.OCEAN if sector == "thalassa" else FrontierArt.SAND if sector == "kharon" else Color("#b28dc8") if sector == "vespera" else Color("#8e8296")
+		backdrop.build(entry, sector == "cryo", arrival, tint, MINING_DISTANCE if mining else INF)
 
 func _configure_deposit(rock: Asteroid, deposit: int, slot: int, angle: float) -> void:
 	# Per-rock seed keeps a partially mined belt unchanged after a reload.
@@ -495,6 +497,14 @@ func _advance_carrier_drones(delta: float, pilot: Transform3D) -> void:
 		carrier_drones.append(drone)
 		drone_launches += 1
 	sound_requested.emit("drone_launch")
+
+func coast(delta: float, pilot: Transform3D) -> void:
+	# Keep an existing fly-by moving. Do not tick the encounter clock,
+	# schedule another crossing or update the attack AI.
+	if mining:
+		animate_belt(delta, pilot)
+	elif phase == "orbit" and crossing != null:
+		_advance_crossings(delta, pilot)
 
 func animate_belt(delta: float, pilot: Transform3D) -> void:
 	visual_time += delta

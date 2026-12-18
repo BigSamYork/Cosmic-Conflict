@@ -1,0 +1,190 @@
+{
+  "model": "ResembleAI/chatterbox-turbo",
+  "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+  "voice": "Boss cast",
+  "catalog_sha256": "94d51176b370a74734c66afa7895c8fcf257e8401b43a64b1a2346ce0cd1b25f",
+  "rate": 24000,
+  "channels": 1,
+  "clips": [
+    {
+      "id": "ignis_ground_death",
+      "speaker": "ignis_ground",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "a1af9a26204d606b02b97c91168928dd54dcaa439fe9e4b58967549a27d98dbe",
+      "seconds": 1.759,
+      "bytes": 84460,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "ignis_orbit_death",
+      "speaker": "ignis_orbit",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "cda1d9b2f88ee888ed81fa2f04b152c84393f2fb24c106573d3a71bbdcacbf72",
+      "seconds": 1.822,
+      "bytes": 87492,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "cryo_ground_death",
+      "speaker": "cryo_ground",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "18c9d07d3b0be979c47232bef0f37af98dab0f61aa14d133819ba9d36271bc5f",
+      "seconds": 1.563,
+      "bytes": 75092,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "cryo_orbit_death",
+      "speaker": "cryo_orbit",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "2ec0dec4a3bb09b08f040ced2cd22bb3e1aa484d97909e8cb92c70c7fe7ae3f0",
+      "seconds": 1.722,
+      "bytes": 82680,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "vespera_ground_death",
+      "speaker": "vespera_ground",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "a577b2d5e2ef9fde5f08c731e7311e5c2a437ad340c47b175c06569e3df11392",
+      "seconds": 1.419,
+      "bytes": 68140,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "vespera_orbit_death",
+      "speaker": "vespera_orbit",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "8c06e62d76090f2c641c5a3da0141c68fbb97f54561a662e6c1d766a0daa8536",
+      "seconds": 1.94,
+      "bytes": 93160,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "xylo_ground_death",
+      "speaker": "xylo_ground",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "49d141a0bd484fda7e9c577bbf61eb2a5a74a2b7ecc2f02d19b5374f1dd5e9d7",
+      "seconds": 1.781,
+      "bytes": 85554,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "xylo_orbit_death",
+      "speaker": "xylo_orbit",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "7dc7d66402f73411d05774067725d49766cefc2995669064ed14a31a7e0d5ea0",
+      "seconds": 1.705,
+      "bytes": 81904,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "thalassa_ground_death",
+      "speaker": "thalassa_ground",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "174c6d747e47901ec25cf00a8f8e1891e39d1e6d3b8ea8507473a16719ab63b5",
+      "seconds": 1.587,
+      "bytes": 76196,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "thalassa_orbit_death",
+      "speaker": "thalassa_orbit",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "c1384c2e0bc8e815d32be22d12652eb78a96bdf841c354b627d462756ae47399",
+      "seconds": 1.855,
+      "bytes": 89090,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "kharon_ground_death",
+      "speaker": "kharon_ground",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "db86654f4ac670a07a07373ad48926923c2cf379bbb5ad65773dd501a8e75cf5",
+      "seconds": 2.072,
+      "bytes": 99520,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    },
+    {
+      "id": "kharon_orbit_death",
+      "speaker": "kharon_orbit",
+      "event": "death",
+      "text_sha256": "1716adbb07c7ebaa245d012279f66dfe8d8998f821699cae31ee0b8d5158c5e9",
+      "audio_sha256": "a888a518be02caa25ac11bf20a2bf50b85b0ac9e21b4a6375a3d40666e0e8d55",
+      "seconds": 2.031,
+      "bytes": 97550,
+      "captions": [
+        {
+          "start": 0.0,
+          "text": "Nooooo!!!!!"
+        }
+      ]
+    }
+  ]
+}

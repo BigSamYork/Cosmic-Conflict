@@ -9,12 +9,17 @@ var rocks: Array[Dictionary] = []
 var batches: Array[Dictionary] = []
 var animation_time: float = 0.0
 var animation_pilot: Vector3
+var local_exit := Transform3D.IDENTITY
+var extent := INF
 
 func _ready() -> void:
 	set_process(false)
 
-func build(course: Transform3D, giant_periphery: bool = false, arrival: PackedVector3Array = PackedVector3Array(), tint: Color = Color("#8e8296")) -> void:
+func build(course: Transform3D, giant_periphery: bool = false, arrival: PackedVector3Array = PackedVector3Array(), tint: Color = Color("#8e8296"), mining_exit := INF) -> void:
 	transform = course
+	extent = mining_exit + 720.0
+	if is_finite(mining_exit):
+		local_exit = FlightDirector.asteroid_frame(mining_exit).affine_inverse()
 	if giant_periphery:
 		_build_cryo(course, [arrival])
 		return
@@ -23,6 +28,8 @@ func build(course: Transform3D, giant_periphery: bool = false, arrival: PackedVe
 	var peripheral_rng := RandomNumberGenerator.new()
 	peripheral_rng.seed = 72691
 	for section in range(9):
+		if section * 480.0 >= extent:
+			break
 		for batch_slot in range(3):
 			var variant: int = (section * 3 + batch_slot) % AsteroidArt.VARIANTS
 			var transforms: Array[Transform3D] = []
@@ -47,6 +54,8 @@ func build(course: Transform3D, giant_periphery: bool = false, arrival: PackedVe
 				var flatten := 0.61 + 0.13 * cluster if peripheral else 1.0
 				var at := FlightDirector.asteroid_point(travel) + Vector3(cos(angle) * distance, sin(angle) * distance * flatten, 0)
 				var rotation := Basis.from_euler(Vector3(source_rng.randf() * TAU, source_rng.randf() * TAU, source_rng.randf() * TAU)).scaled(Vector3.ONE * radius)
+				if not _clears_local_lane(at, radius):
+					continue
 				transforms.append(Transform3D(rotation, at))
 				var velocity: Vector3 = AsteroidArt.tumble_velocity(8000 + rocks.size()) * 0.6
 				axes.append(velocity.normalized())
@@ -54,8 +63,17 @@ func build(course: Transform3D, giant_periphery: bool = false, arrival: PackedVe
 				rocks.append({"position": course * at, "radius": radius, "peripheral": peripheral})
 			_add_batch(AsteroidArt.create(variant, tint, true), transforms, axes, speeds, course * FlightDirector.asteroid_point(section * 480.0 + 240.0))
 
+func _clears_local_lane(at: Vector3, radius: float) -> bool:
+	if is_inf(extent):
+		return true
+	# Leave a channel across the belt in both directions for the bank
+	# toward port. Keep the rocks ahead and overhead to give the turn depth.
+	var p := local_exit * at
+	var envelope := radius * 1.3
+	return -at.z + envelope <= extent and (p.z > 40 + envelope or p.z < -310 - envelope or absf(p.y) > 42 + envelope)
+
 func _build_cryo(course: Transform3D, transits: Array[PackedVector3Array]) -> void:
-	var field_end: float = FlightDirector.ASTEROID_SPEED * (FlightDirector.ASTEROID_DURATION + FlightDirector.BELT_COAST_DURATION) - 24.0
+	var field_end := minf(extent, FlightDirector.ASTEROID_SPEED * (FlightDirector.ASTEROID_DURATION + FlightDirector.BELT_COAST_DURATION) - 24.0)
 	var transit_bounds: Array[AABB] = []
 	for path in transits:
 		var bounds := AABB()
@@ -83,7 +101,7 @@ func _build_cryo(course: Transform3D, transits: Array[PackedVector3Array]) -> vo
 				var at: Vector3 = FlightDirector.asteroid_point(travel) + Vector3(cos(angle) * distance, sin(angle) * distance, 0)
 				var rotation := Basis.from_euler(Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)).scaled(Vector3.ONE * radius)
 				var velocity: Vector3 = AsteroidArt.tumble_velocity(8000 + rocks.size()) * 0.6
-				if travel + radius * 1.3 > field_end or not clears_exit(at, radius * 1.3) or not _clears_transits(course * at, radius, transits, transit_bounds):
+				if travel + radius * 1.3 > field_end or not _clears_local_lane(at, radius) or not clears_exit(at, radius * 1.3) or not _clears_transits(course * at, radius, transits, transit_bounds):
 					continue
 				transforms.append(Transform3D(rotation, at))
 				axes.append(velocity.normalized())
@@ -111,7 +129,7 @@ func _build_cryo(course: Transform3D, transits: Array[PackedVector3Array]) -> vo
 				var velocity: Vector3 = AsteroidArt.tumble_velocity(27000 + rocks.size())
 				var spin := giant_rng.randf_range(0.026, 0.23) * lerpf(1.0, 0.83, bank)
 				# The whole tumbling envelope must pass behind the ship before it climbs.
-				if travel + radius * 1.3 > field_end or not clears_exit(at, radius * 1.3) or not _clears_transits(course * at, radius, transits, transit_bounds):
+				if travel + radius * 1.3 > field_end or not _clears_local_lane(at, radius) or not clears_exit(at, radius * 1.3) or not _clears_transits(course * at, radius, transits, transit_bounds):
 					continue
 				transforms.append(Transform3D(rotation, at))
 				axes.append(velocity.normalized())

@@ -20,6 +20,7 @@ func run() -> void:
 	verify_policy()
 	verify_catalog()
 	verify_boss_recordings()
+	verify_last_transmission()
 	verify_editable_catalog()
 	verify_frequency()
 	await verify_events()
@@ -96,10 +97,15 @@ func verify_boss_recordings() -> void:
 	var speakers := {}
 	for sector in SectorCatalog.AVAILABLE:
 		for orbital in [false, true]:
-			for event in ["arrival", "hurt_1", "hurt_2", "hurt_3"]:
+			for event in catalog.EVENTS:
 				var cue: Dictionary = catalog.cue(sector, orbital, event)
+				if cue.is_empty():
+					check(false, "Missing %s recording for %s / %s" % [event, sector, orbital])
+					continue
 				var stream: AudioStream = load(cue.audio)
 				check(stream != null and stream.get_length() > (5.0 if event == "arrival" else 0.5), "Packaged voice has playable speech for " + cue.id)
+				if event == "death":
+					check(cue.text == "Nooooo!!!!!" and cue.seconds >= 1.0 and cue.seconds <= 2.35, "Final cry fits the destruction beat for " + cue.id)
 				check(not cue.text.is_empty() and not cue.speaker.is_empty(), "Subtitle and speaker accompany " + cue.id)
 				var words := PackedStringArray()
 				var previous := -1.0
@@ -111,7 +117,51 @@ func verify_boss_recordings() -> void:
 				check(cue.pages[0].start == 0 and " ".join(words) == cue.text and absf(stream.get_length() - cue.seconds) < 0.1, "Recorded caption timing matches " + cue.id)
 				speakers[cue.speaker] = true
 				recordings[cue.audio] = true
-	check(speakers.size() == 12 and recordings.size() == 48, "All twelve bosses have an individual speaker, an arrival speech and three injury lines")
+	check(speakers.size() == 12 and recordings.size() == 60, "All twelve bosses have an individual speaker, an arrival, three injury lines and a death cry")
+
+func verify_last_transmission() -> void:
+	var voice := ComputerVoice.new()
+	root.add_child(voice)
+	voice.set_process(false)
+	voice.playback_available = true
+	voice.set_level(70, false)
+	var log: Array[String] = []
+	voice.line_started.connect(func(id: String, _text: String, _event: String) -> void: log.append(id))
+	var captions: Array[String] = []
+	voice.boss_caption_changed.connect(func(_name: String, caption: String) -> void: captions.append(caption))
+	for sector in SectorCatalog.AVAILABLE:
+		for orbital in [false, true]:
+			voice.start_boss_radio(sector, orbital)
+			voice.boss_hurt(1)
+			voice.boss_hurt(3)
+			log.clear()
+			voice.boss_destroyed()
+			voice.boss_destroyed()
+			voice.boss_hurt(2)
+			var id := "%s_%s_death" % [sector, "orbit" if orbital else "ground"]
+			check(log == [id] and voice.death_cry_active() and voice.mix_speaking and voice.boss_sector.is_empty(), "One final transmission for " + id)
+			check(voice.boss_reactions.is_empty() and not voice.boss_intro_pending and captions.back() == "Nooooo!!!!!", "Death supersedes a pending taunt and queued damage")
+			voice.end_boss_radio()
+			voice._process(8)
+			check(log == [id] and captions.back().is_empty() and not voice.mix_speaking and not voice.boss_player.playing, "No late threats after stage cleanup")
+	voice.start_boss_radio("xylo", false)
+	voice._process(0)
+	check(voice.say("hull_critical"), "Critical hull warning during a transmission")
+	voice.boss_destroyed()
+	voice._process(0.25)
+	check(voice.policy.event == "hull_critical" and voice.death_cry_active() and voice.boss_duck_db == -6.0, "The warning and final word both get through")
+	voice.set_level(0, false)
+	check(not voice.boss_player.playing and captions.back().is_empty(), "Muting mid-cry clears the radio")
+	voice.start_boss_radio("cryo", true)
+	voice.boss_destroyed()
+	voice.pause_speech(true)
+	voice.set_level(0, false) # Reapplying graphics or music settings.
+	voice._process(6)
+	check(captions.back() == "Nooooo!!!!!" and not voice.mix_speaking and not voice.boss_player.playing, "A muted cry keeps a paused, silent caption")
+	voice.pause_speech(false)
+	voice._process(3)
+	check(captions.back().is_empty() and not voice.death_cry_active(), "A silent caption releases the crew reply")
+	voice.free()
 
 func verify_events() -> void:
 	var packed: PackedScene = load("res://main.tscn")
@@ -191,6 +241,40 @@ func verify_events() -> void:
 	game._begin_sequence("blockade_exit")
 	game._enter_phase(true)
 	check(recorder.boss_injury_seen == 1, "The continuous intercept preserves the same encounter radio session")
+	# The last volley can also win through ballast or gun destruction.
+	# Replay each kill path at a live checkpoint with speech muted.
+	recorder.set_process(false)
+	for role in ["thalassa_ground", "kharon_orbit", "ignis_orbit"]:
+		game.campaign = CampaignState.new()
+		game.campaign.sector = role.get_slice("_", 0)
+		game.campaign.phase = role.get_slice("_", 1) + "_boss"
+		await game._load_phase()
+		game.resume_flight()
+		var boss: BossEncounter = game.boss
+		var bank := [boss.core]
+		if role == "thalassa_ground":
+			bank = [boss.parts[0], boss.parts[1]]
+		elif role == "kharon_orbit":
+			bank.assign(boss.turrets)
+		for part: BossPart in bank:
+			part.unlocked = true
+			game._strike({"collider": part, "position": part.aim_point()}, part.armor, false, false)
+			check(recorder.death_cry_active() == boss.defeated(), "Only a fatal hit opens the last transmission for " + role)
+		check(boss.death_time == 0 and game.campaign.stats.bosses == 1, "One boss destruction for " + role)
+		if role in ["ignis_orbit", "thalassa_ground"]:
+			game._finish_phase()
+			game._advance_sequence(2.3)
+			var expected := "ignis_cooled" if role == "ignis_orbit" else "ground_victory"
+			check(game.victory_reply == expected and game.hud.story_seconds == 0, "The crew or chime waits for the wreck and radio")
+			game._advance_sequence(0.3)
+			check(game.victory_reply == expected, "A long transmission holds the reply even after the usual delay")
+			recorder._process(3.0)
+			recorder.policy.started("hull_critical", 95, 0)
+			game._advance_sequence(0.1)
+			check(game.victory_reply == expected and game.hud.story_seconds == 0, "An urgent warning cannot swallow the reply")
+			recorder.policy.finished()
+			game._advance_sequence(0.1)
+			check(game.victory_reply.is_empty() and (game.hud.story_seconds > 0) == (role == "ignis_orbit"), "The right acknowledgement follows the cry")
 	game.automation = "--unit-fixture"
 	recorder.requests.clear()
 	game._voice_event("ejection")

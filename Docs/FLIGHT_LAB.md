@@ -98,6 +98,17 @@ screen. Break rocks and collect cores. Wreckage, ore, traded goods and
 sealed freight all share your hold. Press **J** in flight to make room.
 Dumping a sealed shipment forfeits the contract.
 
+Mining starts with a flight out of the bay. If a wing ambushes you on
+arrival, watch the radar as the ships cross your bow. You take control
+when the gunsight appears. The approach leaves you the full belt to mine
+and enemies hold fire until you can respond. Clear every hostile to dock.
+
+After either run your ship turns toward port and enters the hangar.
+Press **Space** (or your remapped secondary fire key) to skip these
+sequences. On touchscreens use **Skip**. The contract clock stands still
+during the approach and return. Quit on the way out and **Continue**
+starts the encounter. Quit on the way back and you'll resume in port.
+
 ### Cantina
 
 At **The Last Orbit**, select a patron or their name. Tap the flask,
@@ -1472,13 +1483,28 @@ spoken line, so take care with hull and ejection messages.
 
 The game plays bundled Chatterbox-Turbo recordings offline. The opening casts
 Captain Tomas Vale and Lark separately. The spoofed beacon uses Lark's voice.
-Each boss has a recorded arrival speech and three injury reactions. Edit the
+Each boss has a recorded arrival speech, three injury reactions and a
+final cry. A fatal hit cuts off any taunt or tactical briefing still
+playing. The rescue crew and ground victory chime wait for the explosion
+and the cry to subside.
+Muting voices keeps a timed subtitle for the last transmission.
+
+To change arrival and damage dialogue, edit the
 transcripts in `current_dev/assets/voice/bosses.json` and render the cast with
 `.\tools\generate-voice.ps1 -Bosses -Overwrite`. This render uses FFmpeg for
 the individual voices' pitch, pace, and transmission effects. The generator
 records sentence start times after processing. Keep `generated-bosses.json`
 with the WAV files when updating a voice. The game reads those times for the
-intercept captions. Rebuild the stereo glass and lens cues with
+intercept captions. The final cries have their own takes and timing in
+`generated-deaths.json` alongside those recordings. Run
+`python tools/build_boss_deaths.py verify` with standard Python to check
+the cast, caption timing, levels and checksums. For new takes run the
+same script with `effects` in the MOSS environment, then `render` in the
+Turbo environment with FFmpeg, SciPy and praat-parselmouth 0.4.7.
+Keep the regenerated manifest with the new audio. Praat can vary the
+unvoiced portions of a performance between renders.
+
+Rebuild the stereo glass and lens cues with
 `python tools/build_cockpit_cues.py` using NumPy, SciPy and SoundFile.
 See [The second manifest](HORROR_PASS.md) for the visual and audio checklist.
 The Windows Voice Editor also plays the bundled takes for unchanged text.

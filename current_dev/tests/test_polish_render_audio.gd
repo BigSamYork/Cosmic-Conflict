@@ -224,7 +224,13 @@ func verify_boss_radio(game: Node3D) -> void:
 	await finish_recording(radio)
 	check(voice.last_line == "xylo_orbit_hurt_1" and radio.playing and voice.boss_reactions.is_empty(), "Three real hits produce one voiced injury reaction")
 	game._start_boss_destruction()
-	check(not radio.playing and not voice.mix_speaking and voice.boss_sector.is_empty() and game.hud.radio_caption.is_empty(), "Boss defeat clears both radio and subtitles")
+	check(radio.playing and voice.last_line == "xylo_orbit_death" and voice.mix_speaking and game.hud.radio_caption == "Nooooo!!!!!", "The Hive Mother's final cry cuts off her injury line")
+	await create_timer(0.24).timeout
+	var cry_time := radio.get_playback_position()
+	game._start_boss_destruction()
+	check(cry_time > 0 and radio.get_playback_position() >= cry_time and AudioServer.get_bus_peak_volume_left_db(bus, 0) > -65, "The cry comes through on the boss bus without restarting")
+	await finish_recording(radio)
+	check(not radio.playing and not voice.mix_speaking and voice.boss_sector.is_empty() and game.hud.radio_caption.is_empty(), "The radio and subtitles clear when the last cry ends")
 
 func verify_cabin_signal(game: Node3D) -> void:
 	game.campaign.sector = "thalassa"
