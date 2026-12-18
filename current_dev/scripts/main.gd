@@ -990,11 +990,6 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_campaign and campaign.voyage.enabled:
 		campaign.voyage.board.elapsed += delta
-	if is_campaign and campaign.voyage.shock and flight.elapsed > 0.8:
-		campaign.voyage.shock = false
-		var screened := campaign.voyage.drive >= 3 and campaign.heat_sink_level == 2 and campaign.shield_level == 2
-		_apply_pilot_damage("MAGNETAR DISCHARGE", 45.0 if screened else 320.0, true)
-		hud.show_message("MAGNETAR DISCHARGE / HULL BREACH")
 	if is_campaign and flight.hull <= 0.0:
 		mode = Mode.TRANSITION
 		_eject.call_deferred()
@@ -4397,8 +4392,6 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 				scene.pursuit = campaign.voyage.pursuit_force()
 				if scene.pursuit != null:
 					scene.health_scale *= scene.pursuit.armor_scale
-				if campaign.voyage.threat == "Siege":
-					scene.health_scale *= 1.7
 			elif campaign.voyage.run == "mining":
 				scene.mining = true
 				scene.mining_seed = campaign.voyage.system_id

@@ -1,9 +1,9 @@
 class_name PursuitWing
 extends RefCounted
-## Shared orders for a warrant patrol or hostile navy. The saved threat
+## Shared orders for a warrant patrol, hostile navy or siege. The saved threat
 ## and warrant level reproduce the same wing on resuming a dogfight.
 
-enum Force { POLICE, TACTICAL, NAVY }
+enum Force { POLICE, TACTICAL, NAVY, SIEGE }
 
 var force: Force
 var title := "WARRANT PATROL"
@@ -15,6 +15,10 @@ var laser_interval := 2.2
 var laser_damage := 15.0
 var missile_reload := 0.72
 var missile_damage := 22.0
+var opening_delay := 0.0
+
+func is_fleet() -> bool:
+	return force == Force.NAVY or force == Force.SIEGE
 
 func _init(level: Force) -> void:
 	force = level
@@ -39,3 +43,15 @@ func _init(level: Force) -> void:
 			laser_damage = 21
 			missile_reload = 0.56
 			missile_damage = 30
+		Force.SIEGE:
+			title = "SIEGE"
+			waves = 4
+			reinforcement_delay = 4.5
+			armor_scale = 1.85
+			intercept_at = 2.0
+			laser_interval = 1.8
+			laser_damage = 18
+			missile_reload = 0.6
+			missile_damage = 28
+			# The heavy guns take a moment to acquire their first lock.
+			opening_delay = 1.6

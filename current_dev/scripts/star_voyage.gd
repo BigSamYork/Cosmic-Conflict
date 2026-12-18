@@ -51,7 +51,6 @@ var standing: Array[int] = [0, 0, 0, 0]
 var escort_damage := 0
 var run := ""
 var threat := ""
-var shock := false
 var defeated: Array[int] = []
 var belt_distance := 0.0
 var flight_systems: Dictionary = {}
@@ -248,6 +247,8 @@ func danger(id: int) -> String:
 	return ""
 
 func pursuit_force() -> PursuitWing:
+	if threat == "Siege":
+		return PursuitWing.new(PursuitWing.Force.SIEGE)
 	if threat == "Blockade":
 		return PursuitWing.new(PursuitWing.Force.NAVY)
 	if threat == "Patrol" and wanted_here(system_id):
@@ -259,8 +260,6 @@ func waves() -> int:
 		return 1
 	if encounter in ["patrol", "defense"]:
 		return 2
-	if threat == "Siege":
-		return 4
 	var pursuit := pursuit_force()
 	if pursuit != null:
 		return pursuit.waves
@@ -338,7 +337,6 @@ func _arrival(pilot, force_patrol := false) -> void:
 	threat = danger(id)
 	if force_patrol and threat not in ["Siege", "Blockade"]:
 		threat = "Patrol"
-	shock = threat == "Siege"
 	if not threat.is_empty():
 		encounters[str(id)] = threat
 		begin_run(pilot, "skirmish")
@@ -394,7 +392,6 @@ func finish_run(pilot, site := -1) -> void:
 	pilot.last_result = "new"
 	expedition.clear()
 	if previous == "skirmish":
-		shock = false
 		if not encounter.is_empty():
 			threat = ""
 			_resolve_intercept(pilot)
@@ -416,7 +413,6 @@ func leave_encounter() -> void:
 	confiscated.clear()
 	run = ""
 	threat = ""
-	shock = false
 	encounter = ""
 	callsign = ""
 	merchant_disabled = false
@@ -742,7 +738,9 @@ const LISTS := ["standing", "defeated", "visited", "hints"]
 func to_dict() -> Dictionary:
 	if not enabled:
 		return {}
-	var data := {"run": run, "threat": threat, "shock": shock, "belt_distance": belt_distance,
+	# Older builds require the field. Never arm the retired automatic
+	# siege hit, even if this checkpoint originally had one pending.
+	var data := {"run": run, "threat": threat, "shock": false, "belt_distance": belt_distance,
 		"waypoint": waypoint, "message": message, "board": board.to_dict(), "encounter": encounter,
 		"callsign": callsign, "loot": loot.duplicate(), "shift": shift.duplicate(true), "work": work.to_dict()}
 	for key in LIMITS.keys() + FLAGS:
@@ -883,7 +881,6 @@ func restore(data: Variant, pilot) -> String:
 		return "Unknown encounter."
 	run = data.run
 	threat = data.threat
-	shock = data.shock
 	var checkpoint: Variant = data.get("shift", {})
 	if not checkpoint is Dictionary or (run in SHIFTS) != (not checkpoint.is_empty()):
 		return "Unexpected station shift."
@@ -921,7 +918,7 @@ func restore(data: Variant, pilot) -> String:
 		if good not in MERCHANT_LOOT or good in loot:
 			return "Unknown canister."
 		loot.append(good)
-	if (run == "skirmish") != (threat != "") or (shock and threat != "Siege"):
+	if (run == "skirmish") != (threat != "") or (data.shock and threat != "Siege"):
 		return "Invalid encounter threat."
 	if (run == "skirmish" and pilot.phase != "orbit") or (run == "mining" and (pilot.phase != "asteroids" or not Atlas.has_belt(system_id))) or (run == "surface" and (pilot.phase != "market" or not here().landable)):
 		return "Invalid encounter phase."

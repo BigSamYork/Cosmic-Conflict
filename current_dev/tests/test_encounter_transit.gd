@@ -43,6 +43,7 @@ func run() -> void:
 	await naval("patrol")
 	await interception(false)
 	await interception(true)
+	await siege_arrival()
 	await detention(false)
 	await detention(true)
 	await inspection()
@@ -347,6 +348,58 @@ func interception(naval: bool) -> void:
 	complete_leg(30)
 	check(not leg.caption.is_empty() and leg.contact in game.hud.phase_title and leg.contact in game.hud.objective, "Security calls match the HUD at handoff")
 	check(saved().voyage.waves() == (4 if naval else 2) and game.flight.impacts == 0 and game.missiles.is_empty(), "No free shots or cordon downgrade")
+
+func siege_arrival() -> void:
+	game.show_title()
+	Pilot.load_into(game)
+	var pilot: CampaignState = game.campaign
+	pilot.reward(650)
+	check(pilot.purchase("shield").is_empty(), "Basic shields fitted")
+	pilot.hull = 82
+	pilot.hull_damage = 18
+	game._port_order("jump", Atlas.HOME - 1, 0)
+	game.modal.get_child(0)._process(3)
+	game._port_order("jump", Atlas.HOME - 2, 0)
+	game.modal.get_child(0)._process(3)
+	if not await wait_for_leg(Transit.CONTACT):
+		return
+	var leg: Transit = game.passage
+	var arrival := saved()
+	check(leg.contact == "SIEGE" and leg.radio == "blockade" and arrival.hull == 82 and arrival.shields == 100,
+		"Siege approach saves the incoming hull and deflector")
+	complete_leg(60)
+	var f: FlightState = game.flight
+	for tick in 180:
+		game._physics_process(1.0 / 60)
+	check(game.mode == game.Mode.FLIGHT and f.hull == 82 and f.shields == 100 and f.impacts == 0,
+		"A damaged ship gets three playable seconds to react before the opening salvo")
+	for tick in 240:
+		game._physics_process(1.0 / 60)
+		if f.impacts > 0:
+			break
+	check(f.impacts == 1 and f.hull == 82 and f.shields < 100 and f.last_impact in ["INTERCEPTOR LASER", "MISSILE IMPACT"],
+		"The first weapon hit goes through normal shield absorption")
+
+	# Recreate a pre-fix save with the old discharge still armed. Continue
+	# loads straight into combat and must not fire or resave the discharge.
+	game.show_title()
+	var data := arrival.to_dict()
+	data.hull = 1
+	data.shields = 0
+	data.voyage.shock = true
+	data.voyage.defeated = [0, 1, 2, 3]
+	var legacy := CampaignState.new()
+	check(legacy.restore(data).is_empty() and not legacy.to_dict().voyage.shock, "Discard an old pending discharge")
+	game.campaign = legacy
+	game._resume_checkpoint()
+	for frame in 30:
+		if game.mode == game.Mode.FLIGHT:
+			break
+		await process_frame
+	for tick in 90:
+		game._physics_process(1.0 / 30)
+	check(game.mode == game.Mode.FLIGHT and game.passage == null and game.mission_world.remaining_enemies() == 8
+		and game.flight.hull == 1 and game.flight.impacts == 0, "Resume a partial siege with one hull point and all kills intact")
 
 func detention(reload: bool) -> void:
 	game.show_title()
