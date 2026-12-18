@@ -144,8 +144,12 @@ func _test_game_sequences() -> void:
 	game.store = CampaignStore.new(save_path)
 	game.campaign = CampaignState.new()
 	game.campaign.phase = "docking"
+	game.campaign.hull = 60.0
 	game.is_campaign = true
 	await game._load_phase()
+	game.hangar_cam_preset = 3
+	game.hangar_look_offset = Vector2(0.3, 0.1)
+	game.hangar_zoom_fov = 32.0
 	check(game.mode == game.Mode.TRANSITION and not game.docked, "Docking checkpoint starts an approach, not the market")
 	check(game.hud.transit_seconds == 16, "Docking checkpoint counts only approach and docking")
 	for _i in range(120):
@@ -161,10 +165,21 @@ func _test_game_sequences() -> void:
 		if game.mode == game.Mode.MARKET:
 			break
 		game._physics_process(1.0 / 60.0)
-	check(game.mode == game.Mode.MARKET and game.docked and game.station.to_local(game.camera.global_position).z < 0, "Market opens only after the flight computer enters the hangar")
+	check(game.mode == game.Mode.MARKET and game.docked and game.station.to_local(game.director.frame.origin).z < 0,
+		"The ship reaches the berth before the hangar camera takes over")
+	check(game.hangar_observation and game.hud.station_tab == "hangar" and game.hud.hangar_cam_index == 0
+			and game.hangar_look_offset.is_zero_approx() and game.camera.fov == 75.0
+			and not game.get_node("CockpitArtworkLayer").visible and game.hud.menu.find_child("MarketCatalogGrid", true, false) == null,
+		"Docking resets the camera to an unobstructed Overview even after zooming My Ship")
 	station_clock = game.station.age
-	game._process(0.5)
-	check(game.station.age > station_clock, "Station equipment keeps moving while the market is open")
+	check(game.campaign.hull == 60.0 and game.station.player_berth_ship != null, "The damaged ship is visible on its berth")
+	for tick in 55:
+		game._process(0.2)
+	check(game.station.age > station_clock and game.campaign.hull == game.campaign.hull_capacity() and game.hangar_observation,
+		"Repair crews restore the hull without leaving the overview or opening the market")
+	game._on_station_tab_requested("market")
+	check(not game.hangar_observation and game.hud.menu.find_child("MarketCatalogGrid", true, false) != null,
+		"Astra Market remains available from the station bar")
 	check(game.sequence_log.has("station_approach") and game.sequence_log.has("docking"), "Station alignment precedes final docking")
 	game.campaign.phase = "asteroids"
 	await game._load_phase()
@@ -194,13 +209,15 @@ func _test_game_sequences() -> void:
 		if game.mode == game.Mode.MARKET:
 			break
 		game._physics_process(1.0 / 30.0)
-		var current: Transform3D = game.camera.global_transform
+		# The last flight frame belongs to the berthed ship, not the observation camera.
+		var current: Transform3D = game.director.frame if game.docked else game.camera.global_transform
 		maximum_step = maxf(maximum_step, previous_frame.origin.distance_to(current.origin))
 		maximum_turn = maxf(maximum_turn, previous_frame.basis.get_rotation_quaternion().angle_to(current.basis.get_rotation_quaternion()))
 		upward_pitch = maxf(upward_pitch, -current.basis.z.y)
 		previous_frame = current
 	check(game.mode == game.Mode.MARKET and game.sequence_log.has("belt_climb") and upward_pitch > 0.3 and game.camera.global_position.y > exit_position.y + 400, "The ship pulls up out of the belt before automatically docking (rise %.1fm / pitch %.2f)" % [game.camera.global_position.y - exit_position.y, upward_pitch])
-	check(maximum_step < 4.0 and maximum_turn < 0.08, "Belt exit, climb, approach, and docking have no camera jump or snap at 30 FPS (%.2fm / %.3frad)" % [maximum_step, maximum_turn])
+	check(maximum_step < 4.0 and maximum_turn < 0.08, "Belt exit, climb, approach, and docking stay continuous through the berth at 30 FPS (%.2fm / %.3frad)" % [maximum_step, maximum_turn])
+	check(game.hangar_observation and game.hud.hangar_cam_index == 0, "Uninterrupted flight also lands in Hangar Overview")
 	check(game.world == retained_belt and last_rock.global_position.is_equal_approx(rock_position) and game.station.global_transform.is_equal_approx(station_frame), "Asteroids and station remain in one persistent scene throughout docking")
 	game.campaign = CampaignState.new()
 	game.campaign.phase = "orbit_boss"

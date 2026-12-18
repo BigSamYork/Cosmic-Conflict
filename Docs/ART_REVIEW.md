@@ -4,7 +4,7 @@
 
 Use **High** to inspect the three-second hyperspace passage. Near streaks have white-hot heads, blue or amber wakes, and separated embers; keep the center sight clear. Low and Medium retain the cheaper filament pass. The native planet-arrival test compares the drawn canopy with and without the effect, including the central 64-pixel square.
 
-At Astra, compare the port and starboard lamps, moving bridge reflections in the glazing, deck reflections, and weld-point lighting. Inspect the repaired escort's side jets during both acceleration and braking. [The illustrated manual](Cosmic_Conflict_Player_Manual_v2.0.0.docx) includes current in-engine frames. The inventory below documents the earlier 658-item review, not a count of the new build.
+At Astra, compare the port and starboard lamps, moving bridge reflections in the glazing, deck reflections, and weld-point lighting. Inspect the repaired escort's side jets during both acceleration and braking. [The illustrated manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx) includes current in-engine frames. The inventory below documents the earlier 658-item review, not a count of the new build.
 
 **658 of 658 improvements complete.** The goal is a believable view at flight speed and a convincing close-up in the hangar. A finished change is struck through. Each ID opens the five rounds of review and links to the source.
 

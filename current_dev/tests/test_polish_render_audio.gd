@@ -90,7 +90,7 @@ func verify_visuals() -> void:
 	game.set_process(false)
 	game.set_physics_process(false)
 	game.hud.can_resume = true
-	game.hud.show_menu("title", game.settings)
+	game.hud.show_menu("title_settings", game.settings)
 	await capture(game, "music-title-settings")
 	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()), "The added music control leaves every title action inside the native viewport")
 	game.campaign = CampaignState.new()

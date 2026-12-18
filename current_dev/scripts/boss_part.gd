@@ -64,7 +64,8 @@ func _ready() -> void:
 	var dimensions := Vector3(8, 5, 3) if core else Vector3(5, 5, 3)
 	var radius := nacelle_radius if nacelle_radius > 0 else 2.3
 	face_id = _face_model()
-	if nacelle_radius > 0 and face_id != "boss_heart":
+	var pontoon_hatch := face_id == "boss_ballast" and not orbital
+	if nacelle_radius > 0 and face_id != "boss_heart" and not pontoon_hatch:
 		var housing := FleetArt.model("boss_organ_body" if biological else "boss_reactor_body")
 		var mount_width := radius if biological or face_id in ["boss_core", "boss_generator"] else radius * 0.80
 		housing.scale = Vector3(mount_width, mount_width, nacelle_length)
@@ -73,6 +74,9 @@ func _ready() -> void:
 	target_face = FleetArt.model(face_id)
 	target_face.position = face_offset
 	target_face.scale = Vector3.ONE * radius
+	if pontoon_hatch:
+		# The pontoon is the pressure vessel. Only its aft hatch breaks away.
+		target_face.scale = Vector3(2.85, 2.85, 0.98)
 	add_child(target_face)
 	face_mesh = target_face.get_child(0) as MeshInstance3D
 	if face_id == "boss_heart":
@@ -103,6 +107,8 @@ func _ready() -> void:
 		cardiac_lid.disabled = unlocked
 		add_child(cardiac_lid)
 		target_face.visible = unlocked
+	elif pontoon_hatch:
+		shape.size = Vector3(10.0, 8.6, 2.2)
 	elif nacelle_radius > 0:
 		# Include projecting plumbing and face plates at the pilot-facing end.
 		var front := face_offset.z + radius * (0.50 if biological else 0.65)

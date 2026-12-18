@@ -2,6 +2,9 @@
 #include "arrival_curve.gdshaderinc"
 #include "sea_swell.gdshaderinc"
 #include "pursuit_shadow.gdshaderinc"
+#ifndef ARRIVAL_FADE
+#include "tempest_wake.gdshaderinc"
+#endif
 
 uniform sampler2D sea_detail : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D shelf_color : source_color, repeat_enable, filter_linear_mipmap;
@@ -26,6 +29,14 @@ void vertex() {
 		float edge = 1.0 - smoothstep(218.0, 288.0, abs(VERTEX.x));
 		VERTEX += offset * edge;
 		swell *= edge;
+#ifndef ARRIVAL_FADE
+		if (wake_drive.x > 0.0 && pursuit_shape.z > 0.0) {
+			vec2 q = wake_frame(VERTEX.xz);
+			if (q.y > -26.0 && q.y < 116.0 && abs(q.x) < 76.0) {
+				VERTEX.y += wake_lift(q);
+			}
+		}
+#endif
 	}
 	position_on_course = VERTEX;
 	VERTEX = arrival_local_position(VERTEX, MODEL_MATRIX);
@@ -66,6 +77,56 @@ vec3 reflected_clouds(vec3 ray, vec3 sun, float roughness, out float exposure) {
 	return mix(vec3(0.013, 0.029, 0.035), sky, smoothstep(-0.14, 0.036, ray.y));
 }
 
+#ifndef ARRIVAL_FADE
+// Return white water and entrained air separately: the submerged bubbles
+// scatter green light even in the gaps between rafts of surface foam.
+vec2 tempest_wash(vec2 q, vec4 broad, vec4 fine, float footprint, inout vec2 slope) {
+	float z = q.y;
+	float x = abs(q.x);
+	float age = max(0.0, z - 26.0);
+	float fade = (1.0 - smoothstep(38.0, 158.0, z)) * smoothstep(-26.0, -15.0, z);
+	float power = fade * wake_drive.x;
+	float d = x - wake_beam(z) + (broad.a - 0.5) * 2.0;
+	float crest = exp(-0.1*d*d);
+	float shoulder = 1.0 - smoothstep(0.0, 96.0, z);
+	float ridge = d + 8.0 + 1.7 * sin(z * 0.27 + broad.r * 3.0);
+	float wave = (crest + 0.55 * exp(-0.13*ridge*ridge)) * shoulder;
+	// Each submerged outlet sheds an expanding, sinuous jet. The upstream
+	// noise is water-locked; the fine bubbles are carried aft with the flow.
+	float eddy = sin(0.38 * z - wave_time * 6.1 + sign(q.x) * 1.7);
+	float axis = x - 13.6 + (eddy + 3.0 * (broad.a-0.5)) * (0.74 + age * 0.026);
+	float width = 2.5 + age * 0.135;
+	float jet = exp(-axis*axis / (width*width)) * smoothstep(22.0, 28.0, z);
+	float transom = (1.0 - smoothstep(12.0, 19.0 + age*0.08, x)) * smoothstep(22.0, 32.0, z);
+	float crosswave = z * 0.395 + 0.009 * x*x;
+	float current = jet + (0.31 + 0.19 * cos(crosswave)) * transom;
+	float bubbles = broad.b * 0.65 + fine.b * 0.35;
+	vec2 churn = broad.rg - 0.5;
+	if (graphics_tier > 0.5) {
+		vec2 stream = vec2(q.x + 1.2 * eddy, z - wave_time * 39.0);
+		vec4 froth = textureLod(sea_detail, stream / vec2(16.0, 35.0) + churn * 0.071,
+			max(0.0, log2(footprint * 15.0)));
+		churn += (froth.rg - 0.5) * 0.82;
+		bubbles = mix(bubbles, froth.b, 0.43);
+		if (graphics_tier > 1.5) {
+			vec4 lace = textureLod(sea_detail, stream.yx / vec2(11.0, 6.0) + churn.yx * 0.096,
+				max(0.0, log2(footprint * 34.0)));
+			bubbles += (lace.b - 0.28) * 0.38;
+			churn += (lace.rg - 0.5) * 0.48;
+		}
+	}
+	float broken = 0.44 + 0.72 * broad.a + 0.41 * fine.a;
+	float churning = power * (wave + current);
+	vec2 aft = pursuit_shadow.zw;
+	vec2 outward = vec2(aft.y, -aft.x) * sign(q.x);
+	slope += power * (-0.23 * d * crest * shoulder * (outward - aft * 0.354)
+		- 0.14 * transom * sin(crosswave) * aft);
+	slope += churn * min(1.0, churning) * 0.52;
+	float white = smoothstep(0.23, 0.92, churning * broken + 0.94 * bubbles - 0.29);
+	return vec2(white * min(1.0, churning * 2.1) * (0.56 + 0.63 * bubbles), min(1.0, churning * broken));
+}
+#endif
+
 void fragment() {
 	vec3 eye = normalize(mat3(INV_VIEW_MATRIX) * VIEW);
 	vec3 course_eye = eye * mat3(MODEL_MATRIX);
@@ -103,7 +164,21 @@ void fragment() {
 	}
 	vec2 slope = swell.xy / max(0.68, 1.0 - 0.47 * swell.z);
 	slope += ripple * (1.0 - 0.76 * film) * mix(0.45, 1.0, approach);
+	vec2 trail = vec2(0.0);
+#ifndef ARRIVAL_FADE
+	if (wake_drive.x > 0.0 && pursuit_shape.z > 0.0 && position_on_course.y > -8.0) {
+		vec2 q = wake_frame(position_on_course.xz);
+		if (q.y > -26.0 && q.y < 158.0 && abs(q.x) < 78.0) {
+			trail = tempest_wash(q, broad, fine, footprint, slope);
+		}
+	}
+#endif
 	vec3 normal = normalize(MODEL_NORMAL_MATRIX * vec3(-slope.x, 1.0, -slope.y));
+	// The short, steep wake ripples may turn a shading normal behind
+	// the visible wave face. Keep its reflection above the grazing limit.
+	if (trail.y > 0.0) {
+		normal = normalize(normal + eye * max(0.0, 0.025 - dot(eye, normal)));
+	}
 	vec3 ray = reflect(-eye, normal);
 	float facing = clamp(dot(eye, normal), 0.0, 1.0);
 	float grazing = 1.0 - facing;
@@ -119,6 +194,7 @@ void fragment() {
 	float bubbles = smoothstep(0.17, 0.71, froth + 0.13 * (broad.a - 0.5));
 	foam *= (0.079 + 0.82 * mix(0.17, bubbles, relief)) * approach;
 	foam *= 1.0 - smoothstep(94.0, 443.0, range_m);
+	foam = max(foam, min(1.0, trail.x));
 	float roughness = 0.245 + 0.163 * (1.0 - detail) + 0.083 * abs(swell.z);
 	roughness = mix(roughness, 0.115, film) + 0.34 * foam;
 
@@ -132,6 +208,7 @@ void fragment() {
 	float illuminated = 0.62 + 0.38 * max(0.0, dot(sun, normal));
 	vec3 body = mix(vec3(0.003, 0.013, 0.023), vec3(0.008, 0.047, 0.063), transmission * illuminated);
 	body += vec3(0.007, 0.039, 0.043) * breaking * (0.44 + broad.a) * grazing * approach;
+	body += vec3(0.032, 0.172, 0.184) * trail.y * illuminated;
 	if (shelter > 0.0 && range_m < 143.0) {
 		// Refraction displaces the view, not the bed. Shorter vertical
 		// paths reveal shell fragments in the shallows around the piles.
@@ -152,6 +229,7 @@ void fragment() {
 	vec3 water = mix(body, sky, reflectance) + sheen * film * (0.32 + reflectance);
 	water += vec3(1.0, 0.88, 0.70) * sun_glint * (0.22 + 1.64 * fresnel);
 	vec3 whitecap = mix(vec3(0.19, 0.26, 0.29), vec3(0.62, 0.70, 0.71), bubbles * illuminated);
+	whitecap += vec3(0.28, 0.31, 0.32) * trail.y * illuminated;
 	water = mix(water, whitecap, foam);
 	vec3 tint = pow(max(sector_ambient, vec3(0.0)), vec3(1.78));
 	water = max(vec3(0.0), water) * tint;

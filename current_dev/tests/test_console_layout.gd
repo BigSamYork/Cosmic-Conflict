@@ -63,6 +63,7 @@ func _run() -> void:
 	hud.can_resume = true
 	hud.show_menu("title", {})
 	var first := await _settle("title")
+	_check(first.position.x > 850 and first.size.y < 140, "Startup navigation must leave the central hangar unobstructed")
 	hud.show_menu("title", {})
 	_check(first.is_equal_approx(await _settle("repeated title")), "Reopening an identical screen changed its backing")
 	var state := CampaignState.new()

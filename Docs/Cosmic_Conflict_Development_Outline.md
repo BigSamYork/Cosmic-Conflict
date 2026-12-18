@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-12-17
 
-**Current working build:** v2.0.0. See the [player guide](FLIGHT_LAB.md) and [illustrated manual](Cosmic_Conflict_Player_Manual_v2.0.0.docx) for the new graphics, replay and observation controls. Earlier release sections remain historical.
+**Current working build:** v2.0.1. See the [player guide](FLIGHT_LAB.md) and [illustrated manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx) for hangar navigation, target text defaults and the Tempest's twin pontoons. Earlier release sections remain historical.
 
 **Scope:** Original, single-player, offline 3D space combat game (Windows x64 installer & portable ZIP, universal macOS app bundle, and Android touch build).
 

@@ -4,6 +4,8 @@ extends RefCounted
 const DURATION: float = 75.0
 const TRAINING_HEAT_START := DURATION - 20.0
 const SPEED: float = 42.0
+const ASSAULT_DURATION := 90.0
+const GROUND_DISTANCE := SPEED * ASSAULT_DURATION
 const FIRE_INTERVAL: float = 0.125
 const PRIMARY_NAMES: Array[String] = ["Twin Pulse", "Quad Plasma", "Tachyon Beam"]
 const CORRIDOR: Vector2 = Vector2(12.0, 7.2)

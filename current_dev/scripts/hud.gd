@@ -94,7 +94,6 @@ var campaign: CampaignState
 var station_tab: String = "market"
 var hangar_cam_index: int = 0
 var can_resume: bool = false
-var briefing_ship := "rook"
 var phase_title: String = "01 // CANYON APPROACH"
 var objective: String = "DISABLE TURRETS / SHOOT OR EVADE MISSILES"
 var fork_notice := ""
@@ -156,7 +155,7 @@ func _fit_station_nav() -> void:
 func _fit_menu() -> void:
 	if menu.visible:
 		menu.reset_size()
-		if mode == "market" and station_tab == "hangar":
+		if mode == "title" or (mode == "market" and station_tab == "hangar"):
 			var hud_w := size.x if size.x > 0.0 else 1920.0
 			menu.position.x = maxf(856.0, hud_w - menu.size.x - 24.0)
 		queue_redraw()
@@ -345,7 +344,16 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 	menu.visible = mode != "flight"
 	if not menu.visible:
 		return
+	if mode == "title":
+		show_station_hangar(null)
+		return
 	var stack := _menu_stack(814, 148, 84, 24, 11)
+	if mode == "title_settings":
+		_add_label(stack, "Station & flight settings", 32, WHITE)
+		_add_settings(stack)
+		_control_reference(stack)
+		_add_button(stack, "BACK", func() -> void: show_station_hangar(null, hangar_cam_index)).grab_focus()
+		return
 	if mode == "credits":
 		_add_label(stack, "ASTRA RESCUE COMMAND", 16, CYAN)
 		_add_label(stack, "Credits & licenses", 34, WHITE)
@@ -359,19 +367,14 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 		stack.add_child(legal)
 		_add_button(stack, "BACK", func() -> void: title_requested.emit()).grab_focus()
 		return
-	if mode == "title":
-		_briefing(stack)
-	elif mode == "pause":
+	if mode == "pause":
 		_pause_readout(stack)
 	else:
 		_training_debrief(stack)
 	_add_settings(stack)
 	_control_reference(stack)
 	var footer := _row(stack)
-	if mode == "title":
-		_add_button(footer, "CREDITS & LICENSES", func() -> void: show_menu("credits", settings))
-	else:
-		_add_button(footer, "RETURN TO BRIEFING", func() -> void: title_requested.emit())
+	_add_button(footer, "RETURN TO HANGAR", func() -> void: title_requested.emit())
 	var exit := _add_button(footer, "EXIT", func() -> void: quit_requested.emit())
 	exit.size_flags_horizontal = Control.SIZE_SHRINK_END
 	exit.custom_minimum_size.x = 128
@@ -396,23 +399,21 @@ func _primary(button: Button) -> void:
 	button.custom_minimum_size.y = 50
 	button.grab_focus()
 
-func _briefing(stack: VBoxContainer) -> void:
-	var dispatch := VBoxContainer.new()
-	dispatch.add_theme_constant_override("separation", 4)
-	stack.add_child(dispatch)
-	_add_label(dispatch, "CAPTAIN TOMAS VALE    /    FLIGHT COMPUTER LARK", 16, CYAN)
-	_add_label(dispatch, "Two Knocks Home", 44, WHITE)
-	_add_label(dispatch, "Six convoys lift at dawn. Astra lists them all as home.\nBreak the blockades. Bring back the people.", 21, MUTED)
-	var missions := VBoxContainer.new()
-	stack.add_child(missions)
-	var start := _add_button(missions, "NEW OPERATION / CHOOSE SECTOR", func() -> void: mission_requested.emit())
-	_primary(start)
+func _title_tabs(nav: HBoxContainer) -> void:
+	var heading := _add_label(nav, "ASTRA HANGAR", 14, CYAN)
+	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	heading.custom_minimum_size.x = 118
+	var resume: Button
 	if can_resume:
-		_add_button(missions, "CONTINUE SAVED OPERATION / MARKET", func() -> void: continue_requested.emit())
-	_add_button(missions, "LAUNCH TRAINING FLIGHT", func() -> void: launch_requested.emit())
-	var extras := _row(missions)
-	_add_button(extras, "HALL OF FAME", func() -> void: hall_requested.emit())
-	_add_button(extras, "REPLAY OPENING", func() -> void: opening_requested.emit())
+		resume = _station_key(nav, "CONTINUE", false, func() -> void: continue_requested.emit())
+	var start := _station_key(nav, "NEW OPERATION", false, func() -> void: mission_requested.emit())
+	(resume if can_resume else start).grab_focus()
+	_station_key(nav, "TRAINING", false, func() -> void: launch_requested.emit())
+	_station_key(nav, "SETTINGS", false, func() -> void: show_menu("title_settings", settings))
+	_station_key(nav, "HALL OF FAME", false, func() -> void: hall_requested.emit())
+	_station_key(nav, "REPLAY OPENING", false, func() -> void: opening_requested.emit())
+	_station_key(nav, "CREDITS", false, func() -> void: show_menu("credits", settings))
+	_station_key(nav, "EXIT", false, func() -> void: quit_requested.emit())
 
 func _paired_metrics(parent: Control, rows: Array) -> void:
 	var columns := _row(parent, 22)
@@ -1060,9 +1061,9 @@ func show_station_settings(state: CampaignState, current_settings: Dictionary) -
 
 func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	campaign = state
-	station_tab = "hangar"
 	hangar_cam_index = cam_index
-	mode = "market"
+	mode = "title" if state == null else "market"
+	station_tab = "title" if state == null else "hangar"
 	if station_nav != null:
 		station_nav.hide()
 	var hud_w := size.x if size.x > 0.0 else 1920.0
@@ -1070,13 +1071,17 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	var stack := _menu_stack(width, 14, maxf(856.0, hud_w - width - 24.0), 10, 7)
 	stack.name = "HangarUpperRightNav"
 	var nav := _row(stack, 5)
-	var badge := _card_panel(Console.INSET, AMBER if (not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1) else Console.LINE, 2, 10, 4)
-	nav.add_child(badge)
-	station_status_label = _add_label(badge, _station_status_text(state), 14, CYAN if (not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1) else AMBER)
-	station_status_label.add_theme_font_override("font", heading_font)
-	station_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	station_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_station_tabs(nav, state)
+	if state == null:
+		_title_tabs(nav)
+	else:
+		var repairing := not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1
+		var badge := _card_panel(Console.INSET, AMBER if repairing else Console.LINE, 2, 10, 4)
+		nav.add_child(badge)
+		station_status_label = _add_label(badge, _station_status_text(state), 14, CYAN if repairing else AMBER)
+		station_status_label.add_theme_font_override("font", heading_font)
+		station_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		station_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_station_tabs(nav, state)
 
 	var cameras := _row(stack, 6)
 	var label := _add_label(cameras, "DECK CAMERA", 14, CYAN)
@@ -1089,7 +1094,7 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 		_station_key(cameras, names[i], cam_index == i, func() -> void:
 			show_station_hangar(state, preset)
 			hangar_camera_selected.emit(preset))
-	var hint := _add_label(cameras, "· Drag / WASD Pan · Wheel Zoom", 13, MUTED)
+	var hint := _add_label(cameras, "Tap to change view" if OS.has_feature("android") else "· Drag / WASD Pan · Wheel Zoom", 13, MUTED)
 	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 func show_named_games(names: PackedStringArray, can_save: bool, status: String, save: Callable, load_slot: Callable, back: Callable, docked_state: CampaignState = null) -> void:
@@ -1469,7 +1474,9 @@ class MarketIcon extends CataloguePortrait:
 func _add_settings(stack: VBoxContainer) -> void:
 	var area := _inset(stack, 5, 10)
 	var switches := _row(area, 16)
-	for item in [["mute", "Mute audio"], ["shake", "Camera motion"], ["target_ranges", "Brackets & ranges"], ["hide_target_text", "Hide target text"]]:
+	var training := mode in ["pause", "complete"] and flight != null and flight.training
+	var text_key := "hide_training_target_text" if training else "hide_mission_target_text"
+	for item in [["mute", "Mute audio"], ["shake", "Camera motion"], ["target_ranges", "Brackets & ranges"], [text_key, "Hide target text"]]:
 		var check := CheckBox.new()
 		check.text = item[1]
 		check.add_theme_font_size_override("font_size", 17)
@@ -2002,7 +2009,7 @@ func _masthead_backing(left: float, right: float) -> void:
 	draw_line(plate[0], plate[1], Color("#98adb96b"), 1.0)
 	draw_line(plate[3], plate[4], Color("#030b14bb"), 1.0)
 
-func _draw_masthead(hangar: bool) -> void:
+func _draw_masthead() -> void:
 	# Match the safe area used by PAUSE and reserve the centre for the combiner.
 	var area := preload("res://scripts/android_flight_controls.gd").safe_bounds(get_viewport(), size)
 	var factor := minf(1.0, minf(area.size.x / 1920.0, area.size.y / 1080.0))
@@ -2015,47 +2022,20 @@ func _draw_masthead(hangar: bool) -> void:
 	draw_texture_rect(preload("res://icon.svg"), Rect2(44, 40, 58, 58), false)
 	_text(Vector2(114, 66), "COSMIC CONFLICT", 30)
 	_text(Vector2(114, 93), "ASTRA RESCUE COMMAND    /    %s" % ProjectSettings.get_setting("application/config/version"), 14, caption)
-	if not hangar:
-		var id := campaign.sector if campaign != null and not flight.training else "ignis"
-		_masthead_backing(right - 326, right - 44)
-		_text(Vector2(right - 310, 65), SectorCatalog.name_for(id).to_upper(), 23, SectorCatalog.ACCENTS[id])
-		_text(Vector2(right - 310, 92), "RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK", 14, caption)
+	var id := campaign.sector if campaign != null and not flight.training else "ignis"
+	_masthead_backing(right - 326, right - 44)
+	_text(Vector2(right - 310, 65), SectorCatalog.name_for(id).to_upper(), 23, SectorCatalog.ACCENTS[id])
+	_text(Vector2(right - 310, 92), "RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK", 14, caption)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	if not hangar:
-		draw_line(Vector2(44, 125), Vector2(size.x - 44, 125), Color("#33424c"), 1)
-
-func _draw_briefing_plate() -> void:
-	# The title craft is offset from the forward axis. Follow its centre
-	# when the field of view grows on wide windows.
-	var nameplate := "EJECTION POD" if briefing_ship.is_empty() else str(CampaignState.SHIPS[briefing_ship].name).to_upper()
-	var span := 340.0
-	var at := Vector2(size.x * 0.5 + size.y * 0.255 - span * 0.5, size.y * 0.602).round()
-	_flight_backing(Rect2(at, Vector2(span, 77)), Console.LINE, false)
-	draw_string(heading_font, at + Vector2(0, 32), nameplate, HORIZONTAL_ALIGNMENT_CENTER, span, 24, WHITE)
-	draw_string(font, at + Vector2(0, 60), "EVACUATION WINDOW    /    0600", HORIZONTAL_ALIGNMENT_CENTER, span, 16, Console.ICE)
-
-func _draw_observation_caption() -> void:
-	var hint := "Drag, WASD or arrows to pan     /     Wheel to zoom     /     1–4 cameras"
-	if OS.has_feature("android"):
-		hint = "Select a camera above to change the view"
-	var position_at := Vector2(44, size.y - 96)
-	var alert := Time.get_ticks_msec() / 1000.0 < message_until and not message.is_empty()
-	var detail := message if alert else hint
-	var span := maxf(412, _flight_width(detail, 18) + 36)
-	_flight_backing(Rect2(position_at, Vector2(span, 72)), Console.ICE)
-	_text(position_at + Vector2(18, 26), "ASTRA ORBITAL HANGAR    /    LIVE OBSERVATION", 15, Console.ICE)
-	_text(position_at + Vector2(18, 54), detail, 18, AMBER if alert else WHITE)
+	draw_line(Vector2(44, 125), Vector2(size.x - 44, 125), Color("#33424c"), 1)
 
 func _draw() -> void:
 	if flight == null or font == null:
 		return
-	var in_hangar_obs: bool = mode == "market" and station_tab == "hangar"
-	_draw_masthead(in_hangar_obs)
+	if mode == "title" or (mode == "market" and station_tab == "hangar"):
+		return
+	_draw_masthead()
 	if mode != "flight":
-		if in_hangar_obs:
-			_draw_observation_caption()
-		elif mode in ["title", "credits"]:
-			_draw_briefing_plate()
 		return
 	_draw_console()
 	var safe := preload("res://scripts/android_flight_controls.gd").safe_bounds(get_viewport(), size)

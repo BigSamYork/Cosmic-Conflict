@@ -355,7 +355,8 @@ func verify_world() -> void:
 				passed = passed and pilot_travel + (inverse * Vector3(body["position"])).z - body["radius"] * 1.3 >= 23.9
 	check(passed and nearest > 1 and game.mode == game.Mode.MARKET and game.world == preview, "The living fleet passes behind before the pull-up and remains in one scene through docking")
 	check(game.parasites.is_empty() and is_equal_approx(final_hull - game.flight.hull, loss), "A last-second hatch stays on the glass during the coast and releases before docking")
-	check((-game.camera.global_basis.z).dot(game.station.global_basis.z) > 0.999, "Xylo docking finishes aligned with the next station exit")
+	check(game.hangar_observation and (-game.director.frame.basis.z).dot(game.station.global_basis.z) > 0.999,
+		"Xylo docking opens the hangar with the ship aligned for the next departure")
 	DirAccess.remove_absolute(path)
 	game.sound.stop_all()
 	game.queue_free()
