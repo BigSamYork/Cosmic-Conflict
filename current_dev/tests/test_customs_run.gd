@@ -1,11 +1,13 @@
 extends SceneTree
 
 const Run := preload("res://scripts/customs_run.gd")
+const Jail := preload("res://scripts/customs_jail.gd")
 const Keys := preload("res://scripts/pilot_bindings.gd")
 var cover: CanvasLayer
 var failures := 0
 
 func _initialize() -> void:
+	AudioServer.set_bus_mute(0, true)
 	call_deferred("run")
 
 func run() -> void:
@@ -31,10 +33,14 @@ func run() -> void:
 	release.pressed = false
 	Input.parse_input_event(release)
 	Input.flush_buffered_events()
-	trial.advance(20, Vector2.RIGHT)
+	trial.advance(1.6, Vector2.RIGHT)
+	check(outcomes.is_empty() and trial.results.is_empty(), "A nearby beam only counts once it reaches the transponder")
+	trial.advance(0.04, Vector2.RIGHT)
+	check(trial.resolved and trial.results == [false] and outcomes == [false], "First contact emits an arrest in the collision frame")
+	var stopped_at := trial.travel
 	trial.advance(2, Vector2.ZERO)
 	trial.advance(2, Vector2.ZERO)
-	check(trial.detected == Run.LOCK and outcomes == [false] and trial.position_uv.x <= Run.LIMITS.end.x,
+	check(trial.travel == stopped_at and outcomes == [false] and trial.position_uv.x <= Run.LIMITS.end.x,
 		"Parking outside the corridor cannot bypass a patrol or report a second outcome")
 	var first := trial.gap_center(0)
 	trial.free()
@@ -65,6 +71,22 @@ func run() -> void:
 		"Touch drag updates both axes and follows through on release")
 	trial.free()
 
+	for missed in Run.SWEEPS:
+		trial = launch(683 + 250 * missed, "hawk")
+		outcomes.clear()
+		trial.finished.connect(func(ok: bool) -> void: outcomes.append(ok))
+		for tick in 300:
+			if trial.resolved:
+				break
+			var index := trial.results.size()
+			var gap := trial.gap_center(index)
+			var dx := (1.0 - gap if index == missed else gap) - trial.position_uv.x
+			trial.advance(1.0 / 15, Vector2(signf(dx) if absf(dx) > 0.06 else 0.0, 0))
+		check(trial.results.count(true) == missed and trial.results.size() == missed + 1 and outcomes == [false]
+			and is_equal_approx(trial.line_y(missed), trial.position_uv.y) and trial.velocity.is_zero_approx(),
+			"First contact at gate %d stops the course immediately" % (missed + 1))
+		trial.free()
+
 	var cleared := 0
 	var count := 0
 	for id: String in ["emergency", "rook", "hawk", "titan", "bastion"]:
@@ -87,18 +109,81 @@ func run() -> void:
 				var dx := trial.gap_center(trial.results.size()) - trial.position_uv.x
 				var x := signf(dx) if absf(dx) > 0.06 else 0.0
 				trial.advance(1.0 / fps, Vector2(x, 0))
+			var readout := trial.resolved and outcomes.is_empty()
 			trial.advance(2, Vector2.ZERO)
 			trial.advance(2, Vector2.ZERO)
-			if trial.results.size() == Run.SWEEPS and trial.detected == 0 and outcomes == [true]:
+			if readout and trial.results.count(true) == Run.SWEEPS and outcomes == [true]:
 				cleared += 1
 			count += 1
 			trial.free()
 	check(cleared == count, "All six sweeps can be cleared on every hull across 15, 30 and 60 Hz input")
+	await custody()
 	Keys.install()
 	cover.queue_free()
 	await process_frame
+	var ui := root.get_node_or_null("InterfaceSound")
+	if ui != null:
+		ui.queue_free()
+		await process_frame
+	await preload("res://tests/native_render.gd").wait_for_mix(self)
 	print("CUSTOMS_RUN_FAILURES=", failures)
 	quit(failures)
+
+func custody() -> void:
+	var directory := ""
+	for option in OS.get_cmdline_user_args():
+		if option.begins_with("--capture-dir=") and DisplayServer.get_name() != "headless":
+			directory = option.trim_prefix("--capture-dir=")
+	for reduced in [false, true]:
+		var notices: Array[String] = []
+		var jail := Jail.new()
+		cover.add_child(jail)
+		jail.booked.connect(func() -> void:
+			notices.append("booked")
+			jail.caption = "Pilot, you're under arrest.")
+		jail.released.connect(func() -> void: notices.append("released"))
+		var receipt := "Customs seized 3 t of Banned relics. 120 s added to station time."
+		if reduced:
+			receipt = "Customs seized 2 t of Banned relics, 1 t of Narcotics, 2 t of Slaves, 3 t of Nerve gas, 1 t of Radioactive waste and 12 t of Firearms. 120 s added to station time."
+		jail.setup("Astra Anchorage", receipt, reduced)
+		jail.set_process(false)
+		var eye := jail._camera.global_transform
+		jail.advance(0.44)
+		check(notices.is_empty() and jail.seconds_left() == 120, "Two minutes are on the clock before booking")
+		jail.advance(0.87)
+		check(notices == ["booked"] and jail.seconds_left() < 120 and jail._gate.position.x == 0, "Booking once, with the gate sealed")
+		var prefix := "low-" if reduced else ""
+		await capture(directory, prefix + "booking")
+		jail.advance(3.1)
+		await capture(directory, prefix + "cell")
+		jail.advance(1.76)
+		check(jail.seconds_left() == 0 and jail._gate.position.x < 0 and notices == ["booked"], "Door opens only after serving the sentence")
+		await capture(directory, prefix + "unlock")
+		jail.advance(0.83)
+		await capture(directory, prefix + "exit")
+		check(jail._gate.position.x < -2 and notices == ["booked"], "Clear exit before release")
+		if reduced:
+			check(jail._camera.global_transform == eye, "Reduced motion keeps a stationary view")
+		jail.advance(0.5)
+		jail.advance(12)
+		check(notices == ["booked", "released"] and not jail.is_processing(), "Release is automatic and emitted exactly once")
+		jail.free()
+	var rapid := Jail.new()
+	cover.add_child(rapid)
+	var log: Array[String] = []
+	rapid.booked.connect(func() -> void: log.append("booked"))
+	rapid.released.connect(func() -> void: log.append("released"))
+	rapid.setup("Astra Anchorage", "Customs seized 1 t of Firearms.", true)
+	rapid.advance(12)
+	check(log == ["booked", "released"], "A long frame preserves event order")
+	rapid.free()
+
+func capture(directory: String, label: String) -> void:
+	if directory.is_empty():
+		return
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_png(directory.path_join(label + ".png")) == OK, "Captured " + label)
 
 func launch(seed_value: int, ship: String) -> Run:
 	var trial := Run.new()

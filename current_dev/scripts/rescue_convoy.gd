@@ -33,6 +33,7 @@ var destroyed := false
 var age := 0.0
 var guard_cooldown := 1.0
 var defense_lamp: Node3D
+var engines: Node3D
 
 func configure(destination: String) -> void:
 	sector = destination
@@ -43,6 +44,9 @@ func configure(destination: String) -> void:
 	Service.attach(boat, ROLES[sector])
 	add_child(boat)
 	_add_hull(boat)
+	if sector == "station":
+		engines = StationHangar.engine_streams("traffic", 5.5)
+		boat.add_child(engines)
 	defense_lamp = Service.beacon(GUARD_PORT, Vector3(0.84, 0.38, -0.35), 0.31)
 	boat.add_child(defense_lamp)
 	if sector == "xylo":
@@ -131,10 +135,50 @@ func join_formation(finish: Transform3D, remaining: float) -> void:
 	global_transform = finish.translated_local(FORMATION + offset).rotated_local(Vector3.UP, angle)
 	_identifier()
 
+# Follow the pilot's actual progress down the runway. Cross outside the
+# station rim, accelerate down the channel, then ease into the guard slot.
+# The last pose, engine phase and lamp match advance(0) exactly.
+func rendezvous(pilot: Transform3D, distance: float, time: float, reduced: bool) -> void:
+	var accelerate := clampf((distance - 200.0) / 100.0, 0, 1)
+	var merge := clampf((distance - 300.0) / 150.0, 0, 1)
+	var offset := FORMATION
+	var heading := Vector3.FORWARD
+	if distance < 300.0:
+		offset.x = 10.0 + 0.6 * (300.0 - distance)
+		offset.z = distance - 286.0 - 50.0 * accelerate * accelerate
+		heading = Vector3(-0.6, 0, -accelerate)
+	else:
+		var start := Vector3(10, FORMATION.y, -36)
+		var handle := Vector3(FORMATION.x, FORMATION.y, -36)
+		offset = start.bezier_interpolate(handle, FORMATION, FORMATION, merge)
+		heading += start.bezier_derivative(handle, FORMATION, FORMATION, merge) / 150.0
+	var roll := -sin((accelerate + merge) * PI * 0.5) * (0.06 if reduced else 0.29)
+	global_transform = pilot * Transform3D(Basis.looking_at(heading) * Basis(Vector3.FORWARD, roll), offset)
+	StationHangar.set_exhaust(engines, 0.65 + 0.52 * sin(merge * PI), time)
+	Service.pulse(defense_lamp, time, 0.3)
+	if distance < 140:
+		label.hide()
+	else:
+		_identifier()
+
+func break_away(pilot: Transform3D, start: Transform3D, time: float, reduced: bool) -> void:
+	# Keep station through the start of the bank, then split off to port
+	# beyond the outer ring before the pilot enters the docking corridor.
+	var peel := clampf((time - 1.55) / 2.8, 0, 1)
+	var leave := Vector3(-365, 116, -90)
+	var attitude := start.basis.slerp(Basis.looking_at(Vector3.FORWARD * 410.0 + leave), peel)
+	var roll := sin(peel * PI) * (0.08 if reduced else 0.48)
+	global_transform = pilot * Transform3D(attitude * Basis(Vector3.FORWARD, roll), start.origin + leave * peel * peel)
+	StationHangar.set_exhaust(engines, 0.65 + 0.56 * peel, age + time)
+	Service.pulse(defense_lamp, age + time, 0.3)
+	_identifier()
+
 func advance(delta: float, pilot: Transform3D, detour: bool) -> void:
 	if destroyed:
 		return
 	age += delta
+	if engines != null:
+		StationHangar.set_exhaust(engines, 0.65, age)
 	guard_cooldown = maxf(0, guard_cooldown - delta)
 	Service.pulse(defense_lamp, age, 0.3 if guard_cooldown > 0 else 1.1 + 0.55 * sin(age * 6))
 	outside = move_toward(outside, 1 if detour else 0, delta * 0.35)

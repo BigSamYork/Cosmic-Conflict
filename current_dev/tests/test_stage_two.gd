@@ -122,6 +122,7 @@ func run() -> void:
 	game._load_named_game("Trading")
 	await frames()
 	check(game.campaign.ship == "rook" and game.campaign.voyage.jumps == 2 and game.campaign.voyage.hold_used() == 0, "Revert to earlier named game without stale state")
+	await commission()
 	order("jump", HOME + 1)
 	await arrive()
 	press(game.hud.port_console, "Planets")
@@ -134,6 +135,25 @@ func run() -> void:
 			DirAccess.remove_absolute(file)
 	print("STAGE_TWO_FAILURES=", failures)
 	quit(1 if failures else 0)
+
+func commission() -> void:
+	var console: Control = game.hud.port_console
+	press(console, "Naval office")
+	press(console, "Enlist with Astra Union")
+	check(saved().voyage.board.navy == 0, "Enlistment is saved")
+	press(console, "Resign commission")
+	press(console, "Cancel")
+	check(saved().voyage.board.navy == 0, "Cancelling keeps the current commission")
+	press(console, "Resign commission")
+	press(console, "Confirm resignation")
+	var record := saved().voyage.board
+	check(record.navy == -1 and record.service[0] == 1, "Confirming resignation saves past service without authority")
+	game.show_title()
+	game._continue_campaign()
+	await frames()
+	press(game.hud.port_console, "Naval office")
+	press(game.hud.port_console, "Reenlist with Astra Union")
+	check(saved().voyage.board.navy == 0 and saved().voyage.board.service[0] == 1, "Reenlistment after Continue grants no extra service")
 
 func port_jobs() -> void:
 	game.settings.voice_volume = 31

@@ -10,6 +10,7 @@ const HIT_RADIUS: float = 1.3
 const DAMAGE: float = 14.0
 
 var direction: Vector3 = Vector3.FORWARD
+var damage := DAMAGE
 var age: float = 0.0
 var active: bool = true
 var diverted: bool = false

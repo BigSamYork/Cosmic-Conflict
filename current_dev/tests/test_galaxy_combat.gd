@@ -31,6 +31,7 @@ func run() -> void:
 	await verify_mining()
 	await verify_wreckage()
 	await verify_skirmish()
+	await verify_security()
 	await verify_live_systems()
 	await verify_piracy()
 	await verify_merchant_emp()
@@ -320,7 +321,7 @@ func verify_skirmish() -> void:
 	field.event_rng.seed = 1024
 	field.crossing_clock = 11.5
 	var flight: FlightState = game.flight
-	check(is_inf(flight.duration) and not flight.autopilot_fitted and flight.max_shields == 0.0 and flight.primary_level == 0 and not game.god_mode and not game.one_hit_kill,
+	check(field.pursuit == null and field.wave_limit == 1 and is_inf(flight.duration) and not flight.autopilot_fitted and flight.max_shields == 0.0 and flight.primary_level == 0 and not game.god_mode and not game.one_hit_kill,
 		"The starter Rook faces a kill objective without a timer, deflectors or flight assistance")
 	# Feed the real mouse/trigger path at 30 Hz. A physics frame between
 	# shots updates the moving hulls in Godot's collision broad phase.
@@ -341,6 +342,66 @@ func verify_skirmish() -> void:
 	await process_frame
 	check(game.campaign.phase == "market" and game.campaign.cleared_sectors.is_empty() and game.campaign.voyage.run.is_empty(),
 		"Victory docks at the chosen system without completing a story sector")
+
+func verify_security() -> void:
+	var previous_armor := 6
+	var previous_damage := EnemyMissile.DAMAGE
+	var previous_interval := 3.0
+	for level in [PursuitWing.Force.POLICE, PursuitWing.Force.TACTICAL, PursuitWing.Force.NAVY]:
+		var pilot := preload("res://tests/pilot_fixture.gd").docked()
+		pilot.reward(650)
+		check(pilot.purchase("shield") == "", "Fit a basic shield generator")
+		var v := pilot.voyage
+		if level == PursuitWing.Force.NAVY:
+			v.board.enlist(v, 0)
+			v.board.service[0] = 4
+			v.board.completed = 3
+		check(v.jump(pilot, Atlas.HOME - 1) == "", "Reach Caph")
+		v.record_crime(3 if level == PursuitWing.Force.TACTICAL else 1)
+		check(v.jump(pilot, Atlas.HOME - Atlas.WIDTH) == "", "Altair enforces warrants from other systems")
+		await enter(pilot)
+		var field: MissionWorld = game.mission_world
+		var orders := field.pursuit
+		var lead: EnemyFighter = field.targets[0]
+		check(orders != null and orders.force == level and field.remaining_enemies() == (level + 2) * 3,
+			"Escalating security response, including a blockade taking precedence over a warrant")
+		check(lead.pursuit == orders and lead.armor > previous_armor and orders.laser_interval < previous_interval,
+			"Better protected ships make more frequent firing passes")
+		previous_armor = lead.armor
+		previous_interval = orders.laser_interval
+		var warhead := 0.0
+		# No shots fired by the pilot. Only real aim and projectile hits
+		# can damage the generator, and the opening second is safe.
+		for tick in 150:
+			await physics_frame
+			game._physics_process(1.0 / 30)
+			if tick == 29:
+				check(game.flight.impacts == 0, "Time to react before taking fire")
+			if not game.missiles.is_empty():
+				warhead = game.missiles[0].damage
+		check(lead.pursuing and field.wave_index == 2 and field.targets.size() == 6 and game.flight.impacts >= 2,
+			"The first wing closes and backs up the next one under live fire")
+		check(warhead > previous_damage and warhead == orders.missile_damage, "Escalating warheads reach the missiles in flight")
+		previous_damage = warhead
+		if level == PursuitWing.Force.NAVY:
+			var checkpoint := pilot.to_dict()
+			checkpoint.voyage.defeated = range(11)
+			var loaded := CampaignState.new()
+			check(loaded.restore(checkpoint).is_empty(), "Restore the last naval gunship")
+			await enter(loaded)
+			field = game.mission_world
+			var survivor: EnemyFighter = field.targets[0]
+			check(field.remaining_enemies() == 1 and survivor.heavy and survivor.encounter_id == 11 and survivor.pursuit.force == level,
+				"Reload skips cleared flights without demoting the fleet")
+			for tick in 60:
+				survivor.advance(1.0 / 30, game.camera.global_position, Vector3.ZERO)
+			check(survivor.pursuing, "The surviving gunship has started its run")
+			survivor.stun()
+			var position := survivor.global_position
+			var cooldown := survivor.cooldown
+			survivor.advance(0.5, game.camera.global_position, Vector3.ZERO)
+			check(not survivor.shield_active() and survivor.global_position == position and survivor.cooldown == cooldown,
+				"EMP still opens naval shields and stops pursuit and launchers")
 
 func verify_live_systems() -> void:
 	var pilot := preload("res://tests/pilot_fixture.gd").docked()

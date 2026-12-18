@@ -12,6 +12,7 @@ var shielded_escort: bool = false
 var cooldown: float = 2.0
 var dogfight: bool = false
 var sector_tactic := false
+var pursuit: PursuitWing
 var skipped := false
 var initial_armor := 0
 var drive_clock := 0.0
@@ -165,7 +166,8 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 			return
 		var anchored := sector_tactic and sector == "kharon" and heavy and fposmod(motion_age + phase, 8.0) > 4.5
 		var boosting := sector_tactic and sector == "ignis" and not heavy and fposmod(motion_age + phase, 6.0) > 4.3
-		if encounter_id >= 0 and sector_tactic and motion_age > 5.6:
+		var intercept_at := pursuit.intercept_at if pursuit != null else 5.6
+		if encounter_id >= 0 and sector_tactic and motion_age > intercept_at:
 			pursuing = true
 		if pursuing:
 			_intercept(moving_delta, pilot, anchored, boosting)
@@ -186,6 +188,10 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 			var sight := global_position.direction_to(pilot)
 			if not sight.is_zero_approx():
 				var track := smoothstep(2.5, 3.7, pass_time) * (1.0 - smoothstep(5.2, 6.7, pass_time))
+				if pursuit != null:
+					# Shorter breaks between attack runs. The bow still has to
+					# come round, exposing the side of the directional shield.
+					track = smoothstep(0.5, 1.6, pass_time) * (1.0 - smoothstep(5.9, 7.4, pass_time))
 				global_basis = global_basis.slerp(Basis.looking_at(sight, Vector3.RIGHT if absf(sight.y) > 0.99 else Vector3.UP), track)
 		var bank: float = sin(motion_age * 0.8 + phase) * 0.28
 		if has_directional_shield():
@@ -201,7 +207,7 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 		var gap := (assault_target.global_position if assault_target != null else pilot) - global_position
 		if laser_cooldown == 0 and gap.length() < LASER_RANGE and (-global_basis.z).dot(gap.normalized()) > cos(deg_to_rad(3)):
 			laser_requested.emit(self)
-			laser_cooldown = 3.0
+			laser_cooldown = pursuit.laser_interval if pursuit != null else 3.0
 			if cloak != null:
 				cloak.reveal(1.4)
 				guided_lockable = true
@@ -234,7 +240,8 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 			if cloak != null:
 				cloak.reveal(1.4)
 				guided_lockable = true
-			cooldown += (4.4 if heavy else 5.6) if dogfight else (3.2 if heavy else 4.5)
+			var reload_time := (4.4 if heavy else 5.6) if dogfight else (3.2 if heavy else 4.5)
+			cooldown += reload_time * (pursuit.missile_reload if pursuit != null else 1.0)
 
 func _flee(delta: float, pilot: Vector3) -> void:
 	if delta <= 0:
@@ -271,6 +278,11 @@ func _intercept(delta: float, pilot: Vector3, anchored: bool, boosting: bool) ->
 	var flank := side * (11.0 if heavy else 28.0)
 	var run := 75.0 + 24.0 * cos(pass_angle)
 	var lane := Vector3(flank + sin(pass_angle * 1.4) * 19, sin(pass_angle * 1.8) * 9.0, -run)
+	if pursuit != null and pursuit.force == PursuitWing.Force.NAVY:
+		# Split high and low while the gunship covers the centre line.
+		if encounter_id % 3 != 2:
+			lane.y += 18.0 * side
+		lane.z += 13.0 if heavy else -12.0
 	# Pass on the near side of the pilot before cutting across the nose.
 	# Charging directly through the player's blind spot causes unavoidable
 	# contact damage, particularly at full throttle in the starter hull.
@@ -278,10 +290,11 @@ func _intercept(delta: float, pilot: Vector3, anchored: bool, boosting: bool) ->
 	var pass_side := signf(local.x) if absf(local.x) > 1.0 else side
 	lane.x = lerpf(lane.x, pass_side * 30.0, smoothstep(-38.0, -8.0, local.z))
 	var gap := pilot + attack_frame * lane - global_position
-	var approach := (gap * 1.25).limit_length(90.0 if boosting else 74.0)
+	var thrust := 1.22 if pursuit != null else 1.0
+	var approach := (gap * 1.25).limit_length((90.0 if boosting else 74.0) * thrust)
 	if anchored and global_position.distance_to(pilot) < 150:
 		approach *= 0.08
-	velocity = velocity.move_toward(approach, delta * (44.0 if heavy else 68.0))
+	velocity = velocity.move_toward(approach, delta * (44.0 if heavy else 68.0) * thrust)
 	global_position += velocity * delta
 
 func has_directional_shield() -> bool:

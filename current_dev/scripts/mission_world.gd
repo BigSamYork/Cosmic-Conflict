@@ -40,6 +40,7 @@ var health_scale: float = 1.0
 var wave_clock: float = 0.0
 var wave_index: int = 0
 var wave_limit := 4
+var pursuit: PursuitWing
 var encounter := ""
 var callsign := ""
 var scanner := false
@@ -279,7 +280,8 @@ func advance(delta: float, pilot: Transform3D, distance: float = -1.0) -> void:
 				target.assault_target = null # Return to attacking the pilot.
 			live += 1
 	wave_clock += delta
-	if wave_index < wave_limit and (live == 0 or (live <= wing_size and wave_clock >= 8.0)):
+	var reinforcement_delay := pursuit.reinforcement_delay if pursuit != null else 8.0
+	if wave_index < wave_limit and (live == 0 or (live <= wing_size and wave_clock >= reinforcement_delay)):
 		_next_formation(pilot)
 		if not orbit_cleared():
 			sound_requested.emit("radar_ping")
@@ -359,12 +361,17 @@ func spawn_wave(pilot: Transform3D) -> void:
 		fighter.health_scale = health_scale
 		fighter.dogfight = true
 		fighter.sector_tactic = true
+		fighter.pursuit = pursuit
 		fighter.new_design = true
 		fighter.delta_wing = (wave_index + i) % 3 == 2
 		fighter.winged = not fighter.delta_wing and (wave_index + i) % 2 == 1
 		fighter.merchant = encounter == "trader"
 		fighter.heavy = i == 2 or encounter in ["assassin", "fugitive"]
+		if pursuit != null and i == 0 and wave_index % 2 == 1:
+			fighter.heavy = true
 		fighter.web_layer = i == 1 and wave_index % 2 == 1 and encounter != "defense"
+		if pursuit != null and pursuit.force == PursuitWing.Force.POLICE:
+			fighter.web_layer = false
 		fighter.shielded_escort = not fighter.heavy and not fighter.web_layer and not fighter.merchant
 		fighter.phase = wave_index * 1.7 + i
 		fighter.spawn_frame = pilot
@@ -384,6 +391,10 @@ func spawn_wave(pilot: Transform3D) -> void:
 		add_child(fighter)
 		fighter.global_position = fighter.spawn_position
 		fighter.cooldown = 2.5 + i
+		if pursuit != null:
+			# Stagger salvos across the flight, leaving time to roll or flare.
+			fighter.laser_cooldown = 1.65 + i * 0.85
+			fighter.cooldown *= pursuit.missile_reload
 		fighter.laser_requested.connect(laser_requested.emit)
 		fighter.missile_requested.connect(func(at: Vector3, direction: Vector3) -> void: missile_requested.emit(at, direction))
 		if fighter.web_layer:

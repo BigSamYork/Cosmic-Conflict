@@ -10,7 +10,6 @@ const PLANET := preload("res://shaders/chart_planet.gdshader")
 const SIZE := Vector2(1440, 810)
 const CORRIDOR := Rect2(207, 100, 1026, 602)
 const SWEEPS := 6
-const LOCK := 3
 const LIMITS := Rect2(0.055, 0.48, 0.89, 0.41)
 const AQUA := Color("#79f4dc")
 const SKY_BLUE := Color("#8dcfff")
@@ -28,7 +27,6 @@ var velocity := Vector2.ZERO
 var destination := Vector2.INF
 var started := false
 var resolved := false
-var detected := 0
 var results: Array[bool] = []
 var _centers := PackedFloat32Array()
 var _phases := PackedFloat32Array()
@@ -70,8 +68,8 @@ func setup(seed_value: int) -> void:
 func line_y(index: int) -> float:
 	return 0.15 + travel * 0.36 - index * 0.74
 
-func gap_center(index: int) -> float:
-	return _centers[index] + (0.022 + index * 0.011) * sin(_phases[index] + travel * 1.65)
+func gap_center(index: int, at_time: float = travel) -> float:
+	return _centers[index] + (0.022 + index * 0.011) * sin(_phases[index] + at_time * 1.65)
 
 func half_gap(index: int) -> float:
 	return 0.146 - index * 0.007
@@ -88,9 +86,7 @@ func advance(delta: float, stick: Vector2) -> void:
 	if resolved:
 		_feedback -= delta
 		if _feedback <= 0:
-			_emitted = true
-			set_process(false)
-			finished.emit(detected < LOCK)
+			_finish(true)
 		return
 	if not stick.is_zero_approx():
 		started = true
@@ -105,6 +101,9 @@ func advance(delta: float, stick: Vector2) -> void:
 		var input := stick
 		if destination.is_finite():
 			input = ((destination - position_uv) * 8.0).limit_length()
+		var index := results.size()
+		var before := position_uv
+		var distance := before.y - line_y(index)
 		var speed := Vector2(0.73, 0.51)
 		velocity = velocity.move_toward(input * speed, 4.5 * step)
 		var next := position_uv + velocity * step
@@ -114,16 +113,46 @@ func advance(delta: float, stick: Vector2) -> void:
 		if next.y != position_uv.y:
 			velocity.y = 0
 		travel += step
-		var index := results.size()
-		if line_y(index) >= position_uv.y:
-			# The ship's center transponder must pass the two marker posts.
-			var clear := absf(gap_center(index) - position_uv.x) <= half_gap(index)
+		var overshoot := line_y(index) - position_uv.y
+		if overshoot >= 0:
+			# Test both the moving posts and transponder at the instant they
+			# cross, so a near miss at the edge never depends on a later pose.
+			var fraction := clampf(distance / maxf(0.000001, distance + overshoot), 0.0, 1.0)
+			var crossing := before.lerp(position_uv, fraction)
+			var impact := travel - step * (1.0 - fraction)
+			var clear := absf(gap_center(index, impact) - crossing.x) <= half_gap(index)
 			results.append(clear)
 			if not clear:
-				detected += 1
-			resolved = detected >= LOCK or results.size() == SWEEPS
+				# A hit is a checkpoint. Hand off to custody before another
+				# frame can be processed or another input can reach the ship.
+				travel = impact
+				position_uv = crossing
+				velocity = Vector2.ZERO
+				SynthAudio.play_ui(get_tree(), "hazard_alert")
+				_finish(false)
+				return
+			resolved = results.size() == SWEEPS
 			_feedback = 1.15 if resolved else 0.68
-			SynthAudio.play_ui(get_tree(), "hazard_alert" if not clear else "tracking_jam" if resolved else "patrol_gate")
+			SynthAudio.play_ui(get_tree(), "tracking_jam" if resolved else "patrol_gate")
+
+func _finish(escaped: bool) -> void:
+	resolved = true
+	_emitted = true
+	set_process(false)
+	finished.emit(escaped)
+
+func show_lock() -> void:
+	# By this point the arrest has committed. Hold the exact intersection
+	# for a beat so the pilot sees which beam caught the transponder.
+	destination = Vector2.INF
+	_update_view()
+	var veil := ColorRect.new()
+	veil.color = Color("#04091000")
+	_cover(veil)
+	var fade := create_tween()
+	fade.tween_interval(0.55)
+	fade.tween_property(veil, "color:a", 1.0, 0.22)
+	await fade.finished
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventJoypadButton:
@@ -293,7 +322,7 @@ func _scan(i: int) -> void:
 	var y := line_y(i)
 	var center := _point(Vector2(gap_center(i), y))
 	var extent := half_gap(i) * CORRIDOR.size.x
-	var live := i >= results.size()
+	var live := i >= results.size() or not results[i]
 	var danger := DANGER if live else Color(DANGER, 0.27)
 	var clear := AQUA if live else Color(AQUA, 0.3)
 	var step := 1.0 if reduced_effects else 0.86 + 0.14 * cos(travel * 5.0)
@@ -331,6 +360,15 @@ func _scan(i: int) -> void:
 
 func _reticle() -> void:
 	var center := _point(position_uv)
+	if results.has(false):
+		_hud.draw_circle(center, 11, Color(DANGER, 0.5), true, -1, true)
+		_hud.draw_circle(center, 5, WHITE, true, -1, true)
+		for i in 4:
+			_hud.draw_arc(center, 66, PI * 0.5 * i - 0.48, PI * 0.5 * i + 0.48, 24, DANGER, 4, true)
+		return
+	# The transponder, not the span of the wings, has to clear both posts.
+	_hud.draw_circle(center, 6, INK, true, -1, true)
+	_hud.draw_circle(center, 3.5, AQUA, true, -1, true)
 	if destination.is_finite():
 		var p := _point(destination)
 		if p.distance_to(center) > 78:
@@ -342,13 +380,11 @@ func _reticle() -> void:
 		for d in [-1, 1]:
 			_line(p + Vector2(8 * side, d * 16), p + Vector2(8 * side, d * 7), AQUA, 2)
 	if _feedback > 0 and not resolved:
-		var ok := results.back() as bool
-		var tint := AQUA if ok else DANGER
 		var box := Rect2(center - Vector2(63, 84), Vector2(126, 29))
 		_hud.draw_rect(box, Color(INK, 0.95))
-		_label(box.position + Vector2(63, 21), "CLEAR" if ok else "SCANNED", tint, 17, true)
+		_label(box.position + Vector2(63, 21), "CLEAR", AQUA, 17, true)
 		if not reduced_effects:
-			_hud.draw_arc(center, 65 + (0.68 - _feedback) * 58, -PI * 0.25, PI * 1.25, 72, Color(tint, _feedback), 2.0, true)
+			_hud.draw_arc(center, 65 + (0.68 - _feedback) * 58, -PI * 0.25, PI * 1.25, 72, Color(AQUA, _feedback), 2.0, true)
 
 func _instruments() -> void:
 	var margin := _canvas_origin / _scale
@@ -364,17 +400,14 @@ func _instruments() -> void:
 		var tint := SKY_BLUE if i == results.size() else Color("#486780")
 		if i < results.size():
 			tint = AQUA if results[i] else DANGER
-		var current := i == results.size()
+		var current := not resolved and i == results.size()
 		_hud.draw_rect(Rect2(c - Vector2(25, 4), Vector2(50, 8)), tint, not current, 1.5 if current else -1)
-	_label(Vector2(1162, 35), "SCAN LOCK", MUTED, 16)
-	_label(Vector2(1162, 66), "%d / %d" % [detected, LOCK], DANGER if detected else WHITE, 26)
-	for i in LOCK:
-		var x := 1258 + 47 * i
-		_hud.draw_rect(Rect2(x, 32, 37, 31), DANGER if i < detected else Color("#284052"))
+	_label(Vector2(1162, 32), "TRANSPONDER", MUTED, 16)
+	var caught := results.has(false)
+	_label(Vector2(1162, 66), "Detected" if caught else "Undetected", DANGER if caught else AQUA, 26)
 	if resolved:
-		var escaped := detected < LOCK
-		_label(Vector2(720, 775), "Patrol evaded" if escaped else "Cargo detected", AQUA if escaped else DANGER, 32, true)
+		_label(Vector2(720, 775), "Cargo detected   /   Under arrest" if caught else "Patrol evaded", DANGER if caught else AQUA, 32, true)
 	else:
-		_label(Vector2(720, 756), "Fly through the gaps. Three scans expose your cargo.", WHITE, 23, true)
+		_label(Vector2(720, 756), "Guide the green dot through all six gaps. One beam hit means arrest.", WHITE, 23, true)
 		var steer := "Steer with %s or tap and drag" % Keys.movement_caption()
 		_label(Vector2(720, 788), steer if started else steer + " to start", MUTED if started else AQUA, 20, true)

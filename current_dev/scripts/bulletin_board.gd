@@ -36,6 +36,7 @@ static func clock(seconds: float) -> String:
 	var s := maxi(0, ceili(seconds))
 	return "%02d:%02d:%02d" % [s / 3600, (s / 60) % 60, s % 60]
 
+# Retain the earned rank in each service history. Only navy grants access.
 func rank(fleet: int) -> int:
 	if fleet not in [0, 1]:
 		return 0
@@ -48,27 +49,46 @@ func remaining() -> float:
 	return 0.0 if active.is_empty() else started + active.limit - elapsed
 
 func has_permit(id: int) -> bool:
-	return not Atlas.restricted(id) or rank(Atlas.faction(id)) >= permit_rank(id)
+	return not Atlas.restricted(id) or (navy == Atlas.faction(id) and rank(navy) >= permit_rank(id))
 
 static func permit_rank(id: int) -> int:
 	return 4 if id in [Atlas.SOL, Atlas.ACHENAR] else 3
 
+func _at_office(v) -> bool:
+	return v.enabled and v.work.registered and v.run.is_empty()
+
+func _transfer_notice() -> String:
+	return "Resign from %s at a naval office before joining another navy." % Atlas.FACTIONS[navy]
+
 func enlist(v, fleet: int) -> String:
-	if not active.is_empty() or not v.contract.is_empty():
-		return "Finish the current posting before transferring."
+	if not _at_office(v):
+		return "Dock at a station as a registered pilot to enlist."
+	if navy >= 0:
+		return "Already serving in that navy." if navy == fleet else _transfer_notice()
 	if fleet not in [0, 1] or Atlas.faction(v.system_id) != fleet:
 		return "Enlist in a home port of the navy you want to join."
-	if navy == fleet:
-		return "Already serving in that navy."
+	if not active.is_empty() or not v.contract.is_empty():
+		return "Finish or abandon your current contract before enlisting."
 	navy = fleet
 	service[fleet] = maxi(1, service[fleet])
 	v.reveal(Atlas.SOL if fleet == 0 else Atlas.ACHENAR)
 	v.message = "%s service recorded. You hold the rank of %s." % [Atlas.FACTIONS[fleet], RANKS[rank(fleet)]]
 	return ""
 
+func resign(v) -> String:
+	if not _at_office(v):
+		return "Dock at a station as a registered pilot to resign."
+	if navy < 0:
+		return "You hold no naval commission."
+	if active.get("kind") in NAVAL:
+		return "Finish or abandon your naval assignment before resigning."
+	v.message = "Resigned from %s. Reenlist to return as %s." % [Atlas.FACTIONS[navy], RANKS[rank(navy)]]
+	navy = -1
+	return ""
+
 func friction(id: int) -> bool:
 	var fleet := Atlas.faction(id)
-	return fleet in [0, 1] and rank(1 - fleet) >= 3 and rank(1 - fleet) > rank(fleet) and (Atlas.law(id) != "Free port" or Atlas.roll(id, 401, 3) == 0)
+	return fleet in [0, 1] and navy == 1 - fleet and rank(navy) >= 3 and (Atlas.law(id) != "Free port" or Atlas.roll(id, 401, 3) == 0)
 
 static func terms(origin: int, number: int, kind: String) -> Dictionary:
 	if kind not in JOBS:
@@ -119,7 +139,7 @@ func requirement(v, job: Dictionary) -> String:
 	if job.is_empty():
 		return "No posting here."
 	if job.fleet != -1 and navy != job.fleet:
-		return "Enlist at this station first."
+		return _transfer_notice() if navy >= 0 else "Enlist at this station first."
 	if job.kind == "recon" and not v.camera:
 		return "Fit a survey camera in Ship services."
 	if job.kind == "strike" and rank(navy) < 3:
@@ -313,6 +333,8 @@ func restore(data: Variant, v) -> bool:
 		return false
 	active = terms(int(data.source), completed + failed, data.kind)
 	if active.is_empty() or not v.contract.is_empty() or active.cabins > v.cabins or (active.fleet >= 0 and active.fleet != navy):
+		return false
+	if active.kind == "strike" and rank(navy) < 3:
 		return false
 	if (returning and active.site < 0) or (not tracked and active.kind != "assassin") or (tracked and not v.known(active.target)):
 		return false

@@ -145,6 +145,8 @@ func _run() -> void:
 	ui._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	await process_frame
 	check(not ui.sound.paused and ui.bar.actors[3].event_time > start,"Voice and face resume together")
+	await _mission_chart()
+	await _naval_office()
 	hud.show_market(pilot)
 	await settle("outfitter")
 	await _explored_galaxy()
@@ -153,6 +155,179 @@ func _run() -> void:
 	await process_frame
 	print("PORT_CONSOLE_FAILURES=", faults)
 	quit(1 if faults else 0)
+
+func _mission_chart() -> void:
+	var original := pilot.copy()
+	var v := pilot.voyage
+	ui.open("chart")
+	await settle("mission-here")
+	check(ui.map.mission == Atlas.HOME and ui.selection == Atlas.HOME, "A local job takes precedence over the suggested first trade")
+	ui.open("system")
+	await settle("mission-orbit")
+	check(ui.map.mission == v.contract.planet and ui.selection == v.contract.planet, "Planets opens on the assigned world")
+	var sites := ui.panel.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == "Mission site")
+	check(sites.size() == 1, "Mark the exact landing site")
+	v.abandon()
+	check(v.accept(pilot, "delivery") == "", "Accept the Caph run")
+	var destination := Atlas.HOME - 1
+	var detour := Atlas.HOME + 1
+	v.waypoint = detour
+	ui.open("chart")
+	await settle("mission-detour")
+	check(ui.map.route == detour and ui.map.mission == destination and ui.map.mission_hop == destination,
+		"Mission remains highlighted with another route selected")
+	check(ui.map.labels.has(destination), "Mission has a selectable nameplate")
+	ui.map.center += ui.map.camera.basis.x * 50
+	ui.map._refresh()
+	await settle("mission-edge")
+	check(ui.map.edge_marker == destination and ui.map.labels.has(destination), "A panned-away mission gets a direction arrow")
+	if ui.map.labels.has(destination):
+		var point: Vector2 = ui.map.global_position + ui.map.labels[destination].get_center()
+		_finger(0, point, true)
+		_finger(0, point, false)
+		await settle("mission-recentered")
+		check(ui.selection == destination and ui.map.edge_marker < 0 and v.waypoint == detour,
+			"Selecting the arrow restores the view without moving the manual waypoint")
+	check(v.jump(pilot, detour).is_empty(), "Take a detour with an active job")
+	ui.open("chart")
+	await settle("mission-hop")
+	check(ui.map.mission == destination and ui.map.mission_hop == Atlas.HOME and ui.selection == Atlas.HOME, "Mark the reachable step toward a distant port")
+	v.abandon()
+	ui.refresh(pilot)
+	await settle("mission-cancelled")
+	check(ui.map.mission == -1 and ui.map.mission_hop == -1 and ui.map.edge_marker == -1, "Abandoning a mission clears all guidance")
+	pilot = preload("res://tests/pilot_fixture.gd").docked()
+	v = pilot.voyage
+	v.board.enlist(v, 0)
+	v.board.sign(pilot, "defense")
+	ui.refresh(pilot)
+	ui.open("chart")
+	await settle("mission-escort")
+	check(ui.map.mission == v.board.target() and ui.map.labels.has(v.board.target()), "The next escort system gets a marker")
+	pilot = original
+	ui.refresh(pilot)
+
+func _button(text: String) -> Button:
+	for button: Button in ui.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree() and button.text == text:
+			return button
+	return null
+
+func _labels(text: String) -> int:
+	var count := 0
+	for label: Label in ui.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and text in label.text:
+			count += 1
+	return count
+
+func _click(text: String) -> void:
+	var button := _button(text)
+	check(button != null, "Missing naval office control " + text)
+	if button == null:
+		return
+	var center := button.get_global_rect().get_center()
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = center
+		event.pressed = down
+		event.button_index = MOUSE_BUTTON_LEFT
+		root.push_input(event, true)
+
+func _naval_office() -> void:
+	var original := pilot
+	pilot = preload("res://tests/pilot_fixture.gd").docked()
+	var v := pilot.voyage
+	var board := v.board
+	var orders := []
+	var observe := func(action: String, arg: Variant, count: int) -> void: orders.append([action, arg, count])
+	ui.command.connect(observe)
+	ui.refresh(pilot)
+	ui.open("navy")
+	await settle("navy-independent")
+	_click("Enlist with Astra Union")
+	check(orders == [["enlist", 0, 0]] and board.navy == -1, "Only the local navy can recruit, orders leave the pilot unchanged")
+	check(board.enlist(v, 0).is_empty() and board.sign(pilot, "defense").is_empty(), "Accept a naval order")
+	orders.clear()
+	ui.refresh(pilot)
+	await settle("navy-assigned")
+	check(_button("Station escort").theme_type_variation == "SelectedKey" and _button("Naval dispatch").disabled,
+		"The selected order matches the one that blocks resignation")
+	_click("Resign commission")
+	check(_labels("Finish or abandon") == 1 and _button("Confirm resignation") == null and orders.is_empty(),
+		"A naval assignment blocks resignation with instructions")
+	board.cancel(v, "Returned orders.")
+	board.service[0] = 11
+	v.system_id = Atlas.HOME - Atlas.WIDTH
+	ui.refresh(pilot)
+	await settle("navy-abroad")
+	check(_labels("Captain") == 2 and _labels("Authorized") == 1 and _button("Enlist with Vanguard Command") == null,
+		"A captain abroad sees only the current commission's permissions")
+	_click("Resign commission")
+	await settle("navy-confirm-astra")
+	check(orders.is_empty() and _labels("Resign from Astra Union?") == 1 and _labels("permits lapse") == 1
+		and root.gui_get_focus_owner() == _button("Cancel"), "Resignation requires a second, deliberate choice")
+	_click("Cancel")
+	await settle("navy-cancelled")
+	check(orders.is_empty() and _button("Confirm resignation") == null, "Cancel retains the commission")
+	_click("Resign commission")
+	var stale := _button("Confirm resignation")
+	check(stale != null, "The pilot can reconsider after cancelling")
+	ui.open("bbs")
+	ui.open("navy")
+	if stale:
+		stale.pressed.emit()
+	await settle("navy-reopened")
+	check(orders.is_empty() and _button("Confirm resignation") == null, "Tab changes discard pending confirmations")
+	_click("Resign commission")
+	await process_frame
+	await process_frame
+	_click("Confirm resignation")
+	check(orders == [["resign", "", 0]] and board.navy == 0, "Only the explicit confirmation issues an order")
+	check(board.resign(v).is_empty(), "Astra Union accepts resignation at a rival station")
+	ui.refresh(pilot)
+	await settle("navy-archive-astra")
+	check(_labels("Archived") == 1 and _labels("Independent") == 1 and _labels("Authorized") == 0
+		and _button("Resign commission") == null, "An archived captain has no active commission or permits")
+	orders.clear()
+	_click("Enlist with Vanguard Command")
+	check(orders == [["enlist", 1, 0]] and board.enlist(v, 1).is_empty(), "The pilot must explicitly join the new navy")
+	board.service[1] = 7
+	v.message = "Promoted to Commander."
+	v.system_id = Atlas.HOME - 1
+	ui.refresh(pilot)
+	await settle("navy-neutral")
+	check(_labels("Commander    /    7 marks") == 1 and _labels("Archived") == 1 and _labels("Authorized") == 1,
+		"Vanguard serves separately from the Astra record")
+	orders.clear()
+	_click("Resign commission")
+	await settle("navy-confirm-vanguard")
+	check(_labels("Resign from Vanguard Command?") == 1, "Confirmation names the current navy")
+	_click("Confirm resignation")
+	check(orders == [["resign", "", 0]] and board.resign(v).is_empty(), "Resignation also works at a neutral station")
+	ui.refresh(pilot)
+	await settle("navy-archive-vanguard")
+	check(_labels("Archived") == 2 and _labels("Authorized") == 0 and _button("Reenlist with Astra Union") == null
+		and _button("Reenlist with Vanguard Command") == null, "Both records are archived with no enlistment at neutral ports")
+	v.system_id = Atlas.HOME
+	ui.refresh(pilot)
+	await settle("navy-reenlist")
+	orders.clear()
+	_click("Reenlist with Astra Union")
+	check(orders == [["enlist", 0, 0]] and board.enlist(v, 0).is_empty() and board.sign(pilot, "parcel").is_empty(),
+		"Rejoin the local navy and take a civilian posting")
+	ui.refresh(pilot)
+	await settle("navy-civilian")
+	_click("Resign commission")
+	await settle("navy-confirm-civilian")
+	check(_button("Confirm resignation") != null and _labels("Captain") >= 2, "Civilian work permits resignation at the restored rank")
+	_click("Confirm resignation")
+	check(board.resign(v).is_empty() and board.active.get("kind") == "parcel", "Resigning keeps a civilian contract")
+	ui.refresh(pilot)
+	await settle("navy-busy-independent")
+	check(_button("Reenlist with Astra Union").disabled and _labels("before enlisting") == 1, "Enlistment waits for civilian work to finish")
+	ui.command.disconnect(observe)
+	pilot = original
+	ui.refresh(pilot)
 
 func _explored_galaxy() -> void:
 	pilot = preload("res://tests/pilot_fixture.gd").docked()

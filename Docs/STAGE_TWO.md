@@ -26,6 +26,12 @@ before permits. A chart hint reveals coordinates. The pilot learns local
 conditions separately. Route planning respects naval permits and the
 pilot’s recorded losses. Encounter generation stays independent of routing.
 
+The star chart reads the active contract separately from a manual
+waypoint. The green diamond follows the next reachable mission jump,
+the assigned planet and the return system. For a covert hit, the
+departure log stays marked until the pilot traces the target. A route
+through an unidentified system leaves the star and its intel anonymous.
+
 ## Money and progression
 
 [StationWork](../current_dev/scripts/station_work.gd) starts a new
@@ -57,21 +63,37 @@ settles or is abandoned. Reconstructing board terms from a saved source,
 kind and serial protects the reward and objective from stale UI data.
 Changing the offer algorithm requires a migration for jobs in progress.
 
+The saved `navy` selects one active commission. Both fleets retain their
+service marks, including in older saves that earned rank with both.
+Resigning sets `navy` to -1. Only the active commission confers permits,
+strike clearance and rival attention. A naval order blocks resignation
+until it ends. Criminal warrants and faction standings are independent.
+
 A jump spends fuel and advances the contract clock once, before inspection
 or combat. Cargo and passenger jobs settle after a safe docking. Recon
 and strike missions require a return to the issuing system. Combat score
 does not add money to the wallet. A legal warrant, completed job or sale
 of recovered goods can pay the pilot.
 
+During evasion, the scanner interpolates the instant a beam crosses
+the transponder. A single hit saves a `jail` checkpoint with the seized
+cargo manifest and advances station time by 120 seconds. The cell
+sequence plays in 7.4 seconds. Continue replays the booking without
+charging more time. Release resumes normal arrival checks, including
+local threats and deadlines. **Break the cordon** still forces combat.
+
 ## Local flights
 
 [EncounterTransit](../current_dev/scripts/encounter_transit.gd) flies the
-current ship out of the bay for a mining run or brings the first hostile
-wing across the bow after a jump or a customs pursuit. The transition
+current ship out of the bay for mining, station escorts and combat
+patrols. A jump ambush or customs pursuit brings the first hostile
+wing across the bow. The transition
 keeps the same camera, flight director and arena at handoff. It advances
 visuals and radar contacts while leaving encounter time, attack clocks,
-ammunition and contract deadlines untouched. A deliberate interception
-and the six original rescue routes retain their own rules.
+ammunition and contract deadlines untouched. The actual supply ship
+joins the escort's formation outside the station. Its remaining hull
+determines the return flight and radio exchange. Merchant, fugitive
+and assassination encounters and the six rescue routes keep their own rules.
 
 The encounter is saved before departure. Continue loads directly into
 flight. A successful run settles in the automatic slot before the ship
@@ -80,7 +102,17 @@ touch control reaches the same endpoint. The return has no gameplay
 effects, so an interruption resumes in port with the same cargo,
 credits and hull damage.
 
-The nine radio calls use the existing synthetic cast. The voice verifier
+[PursuitWing](../current_dev/scripts/pursuit_wing.gd) derives the response
+from the saved encounter and warrant. Local warrants and police states
+enforcing outside warrants bring two flights of three. At three wanted
+points, tactical police deploy three flights, including a web layer.
+Hostile navies deploy four flights, splitting high and low around their
+gunships. Their blockade takes precedence over a warrant or a broken
+customs cordon. Ordinary patrol contracts still face raiders. The
+reinforcement clock starts when the pilot gets control. Every weapon
+still uses the normal firing geometry and defensive systems.
+
+The 30 flight and customs radio calls use the existing synthetic cast. The voice verifier
 runs without a speech model. For a new recording use
 `python tools/build_approach_voice.py render --model-dir <local-model>`.
 The stereo flyby and engine burn can be rebuilt with NumPy, SciPy and
@@ -88,6 +120,8 @@ FFmpeg using `python tools/build_approach_sfx.py`.
 
 ```sh
 godot --headless --path current_dev --script res://tests/test_encounter_transit.gd
+godot --headless --path current_dev --script res://tests/test_customs_run.gd
+godot --headless --path current_dev --script res://tests/test_port_console.gd
 python tools/build_approach_voice.py verify
 ```
 
@@ -249,3 +283,8 @@ During manual review, try the following cases.
    and complete the field work. Check any return leg before payment.
 5. Compare a signed interception with an unauthorized one and revisit
    the local warrant after changing systems.
+6. Earn an Astra commission, cancel a resignation, then confirm it and
+   reload. Verify the archived marks and try to enlist at a Vanguard port.
+7. Fly from Caph to Altair with a warrant. Repeat as an Astra lieutenant.
+   Save partway through a wing, then check the remaining enemies and
+   the effect of countermeasures after loading.

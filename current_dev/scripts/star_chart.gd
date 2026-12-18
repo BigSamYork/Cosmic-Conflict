@@ -12,6 +12,7 @@ const WATER := ["#551e14", "#426987", "#542513", "#064277", "#174664", "#30284c"
 const LAND := ["#ff7a2d", "#ccf6ff", "#f3ac64", "#60e3d0", "#a8bd62", "#b58bdc", "#f8cd93", "#cdc4b6"]
 const CYAN := Color("#87e4f5")
 const GOLD := Color("#ffc277")
+const MISSION := Color("#b4ff91")
 const WHITE := Color("#e4f3ff")
 const FOG := Color("#6e8495")
 const DARK := Color("#04111de6")
@@ -42,6 +43,9 @@ var touch_ui := OS.has_feature("mobile")
 var two_fingers := false
 var home := -1
 var route := -1
+var mission := -1
+var mission_hop := -1
+var edge_marker := -1
 var short_font := Console.typeface(0.36)
 var label_rects: Array[Rect2] = []
 
@@ -56,6 +60,10 @@ func setup(state: CampaignState, local_view: bool, selection: int) -> void:
 	home = v.orbit if local else v.system_id
 	selected_id = selection
 	route = v.recommend() if not local else -1
+	mission = v.mission_orbit() if local else v.mission_system()
+	if not local and mission >= 0:
+		# A separately plotted course must not move the contract marker.
+		mission_hop = route if v.route_goal() == mission else v.mission_hop()
 	for id: int in v.visited + v.hints:
 		known_ids[id] = true
 	sky.shader = SKY
@@ -84,6 +92,7 @@ func setup(state: CampaignState, local_view: bool, selection: int) -> void:
 		center = Atlas.position_of(home)
 		extent = v.jump_range() * 2.55
 		_catalog()
+		_expose_route()
 	resized.connect(_refresh)
 	mouse_exited.connect(func() -> void:
 		focus_id = -1
@@ -217,11 +226,22 @@ func zoom(amount: float) -> void:
 	extent = clampf(extent * amount, 4.0, 48.0 if local else 245.0)
 	_refresh()
 
+func _expose_route() -> void:
+	# Some jumps point almost straight at the camera. Turn the chart
+	# broadside on opening so both ends can be picked independently.
+	if mission_hop < 0 or mission_hop == home:
+		return
+	var direction: Vector3 = locations[home].direction_to(locations[mission_hop])
+	var eye := Vector3(sin(yaw) * cos(tilt), sin(tilt), cos(yaw) * cos(tilt))
+	if absf(eye.dot(direction)) > 0.85:
+		yaw = atan2(-direction.z, direction.x)
+
 func reset_camera() -> void:
 	yaw = -.36
 	tilt = .67
 	center = Vector3.ZERO if local else Atlas.position_of(home)
 	extent = 7.6 + locations.size() * 1.94 if local else campaign.voyage.jump_range() * 2.55
+	_expose_route()
 	_refresh()
 
 func select(id: int, fit := false) -> void:
@@ -272,7 +292,9 @@ func _notification(what: int) -> void:
 func _tap(at: Vector2) -> void:
 	var id := _hit(at)
 	if id >= 0:
-		select(id)
+		if id == edge_marker:
+			reset_camera()
+		select(id, id == edge_marker and not local)
 		selected.emit(id)
 
 func _touch(event: InputEventScreenTouch) -> void:
@@ -389,6 +411,8 @@ func _caption(id: int, title: String, ink: Color, marker: String, priority: bool
 		short_font.get_string_size(marker, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x))
 	var dims := Vector2(w + 22, 54 if marker else 34)
 	var gap := (clampf(0.66 * size.y / extent, 18., 65.) if local else 16.) + 5
+	if ink == MISSION:
+		gap += 12
 	for offset in [Vector2(gap, -dims.y - 3), Vector2(gap, 3), Vector2(-gap-dims.x, -dims.y-3), Vector2(-gap-dims.x, 3), Vector2(-dims.x*.5, gap+3), Vector2(-dims.x*.5,-gap-dims.y)]:
 		var rect := Rect2((pt + offset).round(), dims)
 		if not Rect2(Vector2(8, 39), size - Vector2(16, 78)).encloses(rect):
@@ -398,6 +422,12 @@ func _caption(id: int, title: String, ink: Color, marker: String, priority: bool
 			if rect.grow(3).intersects(test):
 				taken = true
 				break
+		if mission >= 0:
+			# A nameplate must not cover the next jump or the selected star.
+			for contact in [home, selected_id, mission, mission_hop]:
+				if id != contact and points.has(contact) and rect.grow(25).has_point(points[contact]):
+					taken = true
+					break
 		if not taken and local:
 			var radius := 1.36 * size.y / extent
 			if rect.grow(radius).has_point(camera.unproject_position(Vector3.ZERO)):
@@ -414,12 +444,58 @@ func _caption(id: int, title: String, ink: Color, marker: String, priority: bool
 		label_rects.append(rect)
 		var end := pt.clamp(rect.position, rect.end)
 		overlay.draw_line(pt.lerp(end, .48), end, Color(ink, .78), 1.4, true)
-		overlay.draw_rect(rect, DARK)
+		overlay.draw_rect(rect, Color("#10261fed") if ink == MISSION else DARK)
 		overlay.draw_line(rect.position, rect.position + Vector2.DOWN * dims.y, ink, 2.)
 		_text(rect.position + Vector2(10, 23), title, ink, 18)
 		if marker:
-			_text(rect.position + Vector2(10, 44), marker, Color("#9bbacc"), 14)
+			_text(rect.position + Vector2(10, 44), marker, ink if ink == MISSION else Color("#9bbacc"), 14)
 		return
+
+func _mission_note(id: int) -> String:
+	if id != mission:
+		return "NEXT JUMP"
+	if local:
+		return "MISSION SITE"
+	if campaign.voyage.board.returning:
+		return "REPORT BACK"
+	return "MISSION HERE" if id == home else "MISSION"
+
+func _mission_beacon(at: Vector2, radius: float) -> void:
+	# The diamond stays distinct from the circular selection and route
+	# indicators even in a monochrome view or on a fully explored chart.
+	var corners := PackedVector2Array()
+	for axis in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+		corners.append(at + axis * radius)
+	overlay.draw_polyline(corners, Color("#031813e6"), 6.0, true)
+	overlay.draw_polyline(corners, MISSION, 2.5, true)
+	overlay.draw_circle(corners[0], 4.0, MISSION, true, -1.0, true)
+
+func _mission_edge() -> void:
+	# Keep an off-screen instruction reachable after a pan, zoom or a
+	# long jump. Tapping the arrow brings the star back into view.
+	edge_marker = -1
+	if mission < 0 or size.x < 280 or size.y < 200:
+		return
+	var id := mission_hop if mission_hop >= 0 else mission
+	var at := camera.unproject_position(locations[id])
+	if Rect2(Vector2(30, 45), size - Vector2(60, 90)).has_point(at):
+		return
+	edge_marker = id
+	var direction := (at - size * 0.5).normalized()
+	var text := _mission_note(id)
+	var dims := Vector2(short_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 53, 42)
+	var room := (size - dims) * 0.5 - Vector2(12, 43)
+	var distance := minf(room.x / maxf(0.001, absf(direction.x)), room.y / maxf(0.001, absf(direction.y)))
+	var rect := Rect2(((size - dims) * 0.5 + direction * distance).round(), dims)
+	overlay.draw_rect(rect, Color("#10261ff5"))
+	overlay.draw_rect(rect, MISSION, false, 1.5)
+	var p := rect.position + Vector2(20, 21)
+	var side := direction.orthogonal() * 7
+	overlay.draw_colored_polygon(PackedVector2Array([p + direction * 11, p - direction * 8 + side,
+		p - direction * 4, p - direction * 8 - side]), MISSION)
+	_text(rect.position + Vector2(40, 27), text, MISSION)
+	labels[id] = rect
+	label_rects.append(rect)
 
 func _draw_labels() -> void:
 	labels.clear()
@@ -428,11 +504,19 @@ func _draw_labels() -> void:
 	if not local:
 		var origin := camera.unproject_position(locations[home])
 		var destination := camera.unproject_position(locations[selected_id])
-		if home != selected_id:
+		if home != selected_id and selected_id != mission_hop:
 			overlay.draw_dashed_line(origin, destination, Color("#ffbf7899"), 1.6, 9.)
-		if route >= 0 and route != home:
+		if route >= 0 and route != home and route != mission_hop:
 			overlay.draw_line(origin, camera.unproject_position(locations[route]), GOLD, 2.4, true)
-	var priority := [selected_id, home, focus_id, route]
+		if mission_hop >= 0 and mission_hop != home:
+			var step := camera.unproject_position(locations[mission_hop])
+			overlay.draw_line(origin, step, Color(MISSION, 0.8), 2.5, true)
+			if step.distance_to(origin) > 110:
+				var mid := origin.lerp(step, 0.5)
+				var arrow := step.direction_to(origin) * 11
+				var span := arrow.orthogonal() * 0.65
+				overlay.draw_polyline(PackedVector2Array([mid + arrow + span, mid, mid + arrow - span]), MISSION, 3, true)
+	var priority := [mission_hop, mission, selected_id, home, focus_id, route]
 	if not local and v.waypoint >= 0:
 		priority.append(v.waypoint)
 	# Paint anonymous echoes underneath the text, never over the letters.
@@ -445,8 +529,9 @@ func _draw_labels() -> void:
 	var overview := named_points.size() > 90
 	var other_labels := Atlas.RESCUES.keys() if overview else named_points
 	var drawn := {}
+	_mission_edge()
 	for id: int in priority + other_labels:
-		if drawn.has(id) or not points.has(id):
+		if drawn.has(id) or id == edge_marker or not points.has(id):
 			continue
 		drawn[id] = true
 		var pt: Vector2 = points[id]
@@ -476,12 +561,18 @@ func _draw_labels() -> void:
 				note = "%.1f LY" % Atlas.distance(home, id)
 			elif id in v.hints:
 				note = "SIGNAL"
+		if id == mission or id == mission_hop:
+			ink = MISSION
+			note = _mission_note(id)
 		if important:
 			var r := clampf(.94 * size.y / extent, 20, 80) if local else 17.0
-			overlay.draw_arc(pt, r, 0, TAU, 64, Color(ink, .8), 1.7, true)
+			if ink == MISSION:
+				_mission_beacon(pt, r + 11)
+			else:
+				overlay.draw_arc(pt, r, 0, TAU, 64, Color(ink, .8), 1.7, true)
 			if id == selected_id:
 				for k in 4:
-					overlay.draw_arc(pt, r + 5, k * PI * .5 - .22, k * PI * .5 + .22, 10, ink, 2.5, true)
+					overlay.draw_arc(pt, r if ink == MISSION else r + 5, k * PI * .5 - .22, k * PI * .5 + .22, 10, WHITE if ink == MISSION else ink, 2.5, true)
 		_caption(id, text, ink, note, important or overview)
 	var legend := "SYSTEM   /   %s     ·     %s" % [Atlas.name_for(v.system_id).to_upper(), "BINARY" if Atlas.binary(v.system_id) else "CLASS " + Atlas.STARS[Atlas.star_type(v.system_id)]] if local else "CHART   /   %d VISITED     ·     %d SIGNALS" % [v.visited.size(), v.hints.size()]
 	_text(Vector2(18, 28), legend, CYAN)
