@@ -1,4 +1,9 @@
-# Cosmic Conflict - Player Guide (v2.0.0)
+# Cosmic Conflict - Player Guide (v2.0.1)
+
+Watch or skip the opening to enter **Astra Hangar / Overview**. Choose
+**Training**, **New Operation** or **Continue** on the upper-right bar.
+Continue appears when a checkpoint is available. Viewing the hangar at
+startup does not start, repair or replace a saved operation.
 
 Six complete planetary loops are playable: Ignis Prime, Cryo-Vex, Vespera-9,
 Xylo-Mire, Thalassa Reach and Kharon Dunes. Completing a tour awards a campaign rank and original medal,
@@ -62,8 +67,11 @@ During a ground sortie, a sound and an amber contact mark warn where a local haz
 Selecting a sector locks its lighting for the sortie. Seconds 00–14 of the current
 minute give twilight, 15–29 morning, 30–44 daylight, and 45–59 midnight.
 Vale and Lark comment on arrival. Astra Market sells a forward headlight for 200
-credits. Enable **Brackets & ranges** in Settings for range overlays. Check
-**Hide target text** to remove projected names, ranges, module prompts, salvage,
+credits. Target text starts **off in missions** and **on in training**.
+The hangar settings control mission labels. Use **Hide target text** in
+Pause to change the current mode; the game remembers the two choices separately.
+Clear it and enable **Brackets & ranges** to see distances. Hiding text
+removes projected names, ranges, module prompts, salvage,
 hoop and objective lettering without losing the brackets, incoming bearings,
 transfer progress arcs, radio captions or radar. These switches are saved
 independently of the graphics detail level.
@@ -178,12 +186,12 @@ these hoops.
 On your first successful rescue after both bosses, Astra brings a balance
 below 200 credits up to 200 so you can afford a first upgrade.
 
-Choose **New Operation / Choose Sector** to start a live mission, or **Continue Saved
-Operation / Market** to resume a checkpoint. Starting a new operation asks before
+Choose **New Operation** to start a live mission, or **Continue**
+to resume a checkpoint. Starting a new operation asks before
 replacing an existing save.
 
 For a topic-based, player-only guide, see the
-[illustrated Word user manual](Cosmic_Conflict_Player_Manual_v2.0.0.docx).
+[illustrated Word user manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx).
 See “Read the cockpit” (page 7) for the clocks and “Choose Safe or Hazard”
 (page 12) for both fork previews. Each sector has a rescue page and an
 annotated boss guide (pages 16–27). The printable flight card is on page 40.
@@ -241,7 +249,15 @@ station music continues. Asteroid artwork now takes less time to generate.
   marks the next strike. Watch for the branching leader and steer clear or
   barrel roll through the discharge. A direct hit can destroy your ship, a manta
   or a platform. A structure that intercepts the bolt can shelter a ship below it.
-  Tempest Gunship (a legless naval hover-gunship with hydro-plasma thruster pods) and Storm Ark are the ground/orbital bosses. The ocean-themed
+  Look for the Tempest Gunship's two rotating horizontal radar bars above
+  the bridge. It rides on twin pontoons, trailing a V-shaped wake and two
+  whitewater tracks from its submerged jets. Aim at the ballast
+  hatch on the end of each pontoon. The ship lists when you break one
+  and sinks when you break the other. Watch for turrets on patrol boats
+  bobbing beside the route. Low keeps the waves and wash with lighter
+  spray. High adds denser spray, fine foam and reflections, and the
+  passing wake lifts and rolls nearby boats, buoys and floating plants.
+  The Storm Ark guards orbit. The ocean-themed
   orbital escape retains mining, salvage and optional pirates.
 - **Kharon Dunes / desert ruins:** undulating dunes, broken arches, engraved
   monoliths, rotating rectangular open-array marine radars, and scarab fighters. Loose ruin blocks warn for two seconds before
@@ -970,6 +986,12 @@ rendering remain full-rate.
 
 ## Market, repairs, and recovery
 
+After a successful sortie, docking opens **Hangar / Overview** with the
+station controls at the upper right. Watch the crew repair your ship or
+select **[4] My Ship** for a closer look. Choose **Astra Market** when
+you want to shop. Ejection still takes you to the market for a replacement,
+and completing the tour still opens the final debrief.
+
 All docking repairs are free: intact ships regain full hull and shield strength.
 Shields also recharge at phase boundaries; hull damage carries between combat
 phases until docking.
@@ -1047,10 +1069,10 @@ panel restores an existing pause.
 
 Run the provided Windows installer. It installs for the current user without
 requiring administrator access and creates Start-menu shortcuts. Launch
-**Cosmic Conflict** and select **New Operation / Choose Sector**.
+**Cosmic Conflict** and select **New Operation** in the hangar.
 Select **Create a desktop shortcut** on the Additional Tasks page if desired;
 the option is unchecked on a fresh install.
-Use **Launch Training Flight** for the separate practice course.
+Use **Training** for the separate practice course.
 Installing this version updates an existing Flight Lab installation and retains
 your preferences. Earlier installers remain in their separate release folders.
 The installer keeps the same upgrade identity and reuses an existing installation

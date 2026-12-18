@@ -1,6 +1,6 @@
-# HANDOFF: Cosmic Conflict — 2.0.0 working build
+# HANDOFF: Cosmic Conflict — 2.0.1 working build
 
-Current player references: [flight guide](FLIGHT_LAB.md) and [illustrated manual](Cosmic_Conflict_Player_Manual_v2.0.0.docx). The graphics presets now scale the 3D world separately from the HUD; G shows a timed bottom-left notice. Debug can replay startup. High adds meteor wakes, hangar work lights and reflections. The ship and crane motion checks are in `test_radar_rocks_hangar.gd`; use `test_opening.gd` and the native `test_planet_arrival_render.gd` for replay and warp. Performance measurements and their limitations are in [the roadmap](INVESTIGATION_AND_ROADMAP.md).
+Current player references: [flight guide](FLIGHT_LAB.md) and [illustrated manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx). Startup and docking now open Hangar Overview. Test these with `test_opening.gd` and `test_continuous_flight.gd`. Regenerate the naval models with `tools/fleet/build_thalassa_boats.py` using FreeCAD 26.3's Python. Run `test_siege_tactics.gd`, `test_expansion.gd` and the native `test_storm_render.gd` for buoyancy and wake checks. Performance measurements and their limitations are in [the roadmap](INVESTIGATION_AND_ROADMAP.md).
 
 The remaining sections record earlier releases and are not publication claims for 2.0.0.
 

@@ -15,12 +15,30 @@ const UNDERSIDE := {
 	"cryo": Vector4(15.6, 23.2, -2.71, 10.62),
 	"vespera": Vector4(21.6, 22.8, -3.94, 5.23),
 	"xylo": Vector4(17.6, 18.6, -1.6, 7.28),
-	"thalassa": Vector4(34.8, 27.2, -3.8, 7.74),
+	"thalassa": Vector4(20.0, 25.0, -3.8, 10.8),
 	"kharon": Vector4(20.1, 23.5, -1.51, 10.62),
 }
 static var shadow_owner := 0
 static var shadow_pose := Vector4.ZERO
 static var shadow_shape := Vector4.ZERO
+
+# Sample the four buoyancy stations, not the short ripples at a single point.
+# Pitch and list belong to the whole ship, including its mounts and collision.
+static func float_tempest(rail: Transform3D, seconds: float, flooded_side: int, brace: float) -> Transform3D:
+	var outboard := rail.basis.x * 13.6
+	var fore := rail.origin - rail.basis.z * 10.0
+	var aft := rail.origin + rail.basis.z * 16.0
+	var port_bow := FrontierArt.sea_frame(fore - outboard, seconds).origin.y
+	var port_stern := FrontierArt.sea_frame(aft - outboard, seconds).origin.y
+	var starboard_bow := FrontierArt.sea_frame(fore + outboard, seconds).origin.y
+	var starboard_stern := FrontierArt.sea_frame(aft + outboard, seconds).origin.y
+	var pitch := (port_bow + starboard_bow - port_stern - starboard_stern) / 52.0 * 0.75
+	var roll := (starboard_bow + starboard_stern - port_bow - port_stern) / (4.0 * 13.6) * 0.70
+	# The centre of flotation is three metres aft of the model pivot.
+	rail.origin.y = (port_bow + starboard_bow + port_stern + starboard_stern) * 0.25 + 7.65 + 3.0 * pitch
+	rail.basis = Basis.looking_at(-rail.basis.z.slide(Vector3.UP), Vector3.UP)
+	rail = rail.rotated_local(Vector3.RIGHT, pitch + brace * 0.009)
+	return rail.rotated_local(Vector3.BACK, roll - flooded_side * 0.095)
 
 static func clear_contact(owner: int) -> void:
 	# A replacement boss can be ready before the preceding tile is freed.

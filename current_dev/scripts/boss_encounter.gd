@@ -8,6 +8,7 @@ const BossAttack := preload("res://scripts/boss_attack.gd")
 const PURSUIT_START := 480.0
 const PURSUIT_TIME_CONSTANT := 9.0
 const BossFooting := preload("res://scripts/boss_footing.gd")
+const TempestWake := preload("res://scripts/tempest_wake.gd")
 var rage_stage := 0
 var aggression := 0.0
 var last_armor := -1
@@ -46,7 +47,7 @@ var core_rings: Array[Node3D] = []
 var bio_legs: Array[Node3D] = []
 var tempest_legs: Array[Node3D] = []
 var kharon_legs: Array[Dictionary] = []
-var thalassa_plume: Node3D
+var tempest_wake: TempestWake
 var ocean_age := 0.0
 var collectors: Array[Node3D] = []
 var interlock_opened := false
@@ -66,7 +67,7 @@ const GROUND_MOUNTS := {
 	"cryo": [Vector3(14, -2, 14), Vector3(0, 0, 14)],
 	"vespera": [Vector3(11, 1, 12), Vector3(0, 15, 6)],
 	"xylo": [Vector3(10, 2, 9), Vector3(2.8, 14, 1.6)],
-	"thalassa": [Vector3(12, -2, 13), Vector3(0, 9, 5)],
+	"thalassa": [Vector3(13.6, -5.45, 22.0), Vector3(0, 9, 5)],
 	"kharon": [Vector3(11, 3, 12), Vector3(0, 8, 7)],
 }
 const ORBITAL_MOUNTS := {
@@ -103,18 +104,15 @@ func _ready() -> void:
 			model.add_child(leg)
 			bio_legs.append(leg)
 	elif sector == "thalassa" and not orbital:
-		# Pure ocean-skimming gunship: fair over the four side sponsons with hydro-plasma thruster pods (zero walker legs!).
+		# The jet bodies seat under the sponsons, with the outlets below the waterline.
 		for side in [-1.0, 1.0]:
 			for fore in [-1.0, 1.0]:
 				var pod := FleetArt.model("thalassa_thruster_pod", "ground")
-				pod.position = Vector3(side * 15.8, -0.75, -12.82 if fore > 0 else 5.23)
+				pod.position = Vector3(side * 13.6, -10.2, -12.82 if fore > 0 else 17.0)
 				pod.scale.x = side
 				model.add_child(pod)
-		thalassa_plume = StationHangar.create_mach_plume_cluster([
-			Vector3(-15.95, -0.70, 10.3), Vector3(15.95, -0.70, 10.3),
-			Vector3(-15.95, -0.70, -7.7), Vector3(15.95, -0.70, -7.7)
-		], Vector3.BACK, 7.5, 2.2, false)
-		model.add_child(thalassa_plume)
+		tempest_wake = TempestWake.new()
+		add_child(tempest_wake)
 	if sector == "vespera" and not orbital:
 		# Two lower races and a high crown leave the central module clear
 		# throughout the tilt of both outer rings.
@@ -218,6 +216,7 @@ func _ready() -> void:
 	for side in [-1.0, 1.0]:
 		var radar := BossRadar.new()
 		radar.sector = sector
+		radar.orbital = orbital
 		radar.biological = sector == "xylo"
 		radar.position = radar_mount(side)
 		var scan_height: float = radar.position.y + 9
@@ -380,10 +379,6 @@ func _animate_drive(delta: float) -> void:
 	if not pursuing and not (bio_legs.is_empty() and tempest_legs.is_empty() and kharon_legs.is_empty()):
 		var preview := Transform3D(Basis.IDENTITY, Vector3.UP * 9.5)
 		_step_legs(preview, drive_phase * 5.0)
-	if thalassa_plume != null:
-		thalassa_plume.visible = death_time < 0.0 and not StationHangar.reduced_effects
-		if thalassa_plume.visible:
-			StationHangar.set_exhaust(thalassa_plume, 0.92 + 0.22 * aggression, visual_age)
 	if drill != null:
 		drill.rotation.z = fposmod(drive_phase * 2.8, TAU)
 		drill.position.z = 14.0 - attack_brace * 2.8
@@ -452,11 +447,13 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3, pilot_radius: floa
 		death_time += delta
 		var fall := clampf(death_time / 1.5, 0, 1)
 		model.rotation.z = wreck_direction * fall * fall * (0.55 if orbital else 0.30)
-		model.position.y = -fall * fall * (9.0 if sector == "thalassa" and not orbital else 4.5)
+		model.position.y = -fall * fall * (22.0 if tempest_wake != null else 4.5)
 		for i in range(parts.size()):
 			parts[i].transform = model.transform * mounted_at_failure[i]
 		if death_time >= 1.5:
 			model.hide()
+			if tempest_wake != null:
+				tempest_wake.hide()
 			BossFooting.clear_contact(get_instance_id())
 			for part in parts:
 				part.hide()
@@ -831,27 +828,32 @@ func seconds_to_range() -> int:
 	var ratio := (pursuit_range - minimum) / (_module_range() - minimum)
 	return maxi(1, ceili(PURSUIT_TIME_CONSTANT * log(ratio)))
 
+func _lateral_drift(seconds: float) -> float:
+	var drift := sin(seconds * TAU / 24.0) * (8.0 if orbital else 4.0)
+	return drift + aggression * sin(seconds * (0.74 if orbital else 0.93)) * (2.4 if orbital else 1.15)
+
 func _update_pursuit() -> void:
 	var minimum := _pursuit_minimum()
 	pursuit_range = minimum + (PURSUIT_START - minimum) * exp(-age / PURSUIT_TIME_CONSTANT)
 	var distance: float = FlightState.SPEED * age + pursuit_range
-	var drift: float = sin(age * TAU / 24.0) * (8.0 if orbital else 4.0)
-	drift += aggression * sin(age * (0.74 if orbital else 0.93)) * (2.4 if orbital else 1.15)
+	var drift := _lateral_drift(age)
 	if orbital:
 		global_transform = course * Transform3D(Basis(Vector3.UP, sin(age * TAU / 28.0) * 0.10), Vector3(drift, sin(age * TAU / 30.0) * 1.5, -distance))
 	else:
 		var local: Transform3D = FlightState.rail_frame(canyon_start + distance)
-		local.origin.y = 9.5 + sin(age * 1.1) * 0.45
 		local.origin += local.basis.x * drift
+		if tempest_wake != null:
+			var flooded_side := int(parts[1].destroyed) - int(parts[0].destroyed)
+			local = BossFooting.float_tempest(local, ocean_age, flooded_side, attack_brace)
+		else:
+			local.origin.y = 9.5 + sin(age * 1.1) * 0.45
+			local = local.rotated_local(Vector3.FORWARD, sin(age * 0.7) * 0.025)
 		global_transform = ground_course * local
-		rotate_object_local(Vector3.FORWARD, sin(age * 0.7) * 0.025)
 	# Bank the entire mount assembly so shots, cover and radar follow the pose.
 	if orbital:
 		rotate_object_local(Vector3.FORWARD, -firing_side * attack_brace * 0.12 + aggression * sin(age * 0.74) * 0.042)
-	elif sector == "thalassa":
-		var flooded_side := int(parts[1].destroyed) - int(parts[0].destroyed)
-		rotate_object_local(Vector3.FORWARD, flooded_side * 0.095)
-	rotate_object_local(Vector3.RIGHT, attack_brace * (0.12 if sector == "xylo" else 0.045))
+	if tempest_wake == null:
+		rotate_object_local(Vector3.RIGHT, attack_brace * (0.12 if sector == "xylo" else 0.045))
 	if orbital:
 		return
 	var pose := ground_course.affine_inverse() * global_transform
@@ -861,6 +863,14 @@ func _update_pursuit() -> void:
 		_step_legs(pose, distance)
 	var opacity := 1.0 - smoothstep(0.82, 1.47, death_time) if model.is_visible_in_tree() else 0.0
 	BossFooting.project_contact(get_instance_id(), sector, pose, ocean_age, opacity)
+	if tempest_wake != null:
+		# The closing range changes the boat's speed through the water. Bend
+		# the distant wake back through the course it crossed three seconds ago.
+		var speed := maxf(0.0, FlightState.SPEED - (pursuit_range - minimum) / PURSUIT_TIME_CONSTANT)
+		var previous := FlightState.rail_point(canyon_start + distance - speed * 3.0)
+		previous.x += _lateral_drift(age - 3.0)
+		var bend := (previous - pose.origin).dot(pose.basis.x.slide(Vector3.UP))
+		tempest_wake.advance(pose, BossFooting.shadow_pose, ocean_age, speed, bend, death_time)
 
 func _step_legs(pose: Transform3D, distance: float) -> void:
 	if not kharon_legs.is_empty():

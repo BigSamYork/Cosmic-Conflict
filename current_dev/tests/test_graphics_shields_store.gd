@@ -153,15 +153,18 @@ func _run() -> void:
 	game.store = CampaignStore.new(save_path)
 	game._change_setting("graphics_quality", 1)
 	check(int(game.settings["graphics_quality"]) == 1 and not bool(game.settings["reduced_effects"]), "Medium graphics quality is active by default")
+	var title_settings := _find_button_by_text(game.hud, "SETTINGS")
+	check(title_settings != null and game.hangar_observation and _find_button_by_text(game.hud, "Hide target text") == null,
+		"Startup shows the hangar with settings tucked behind the top-right button")
+	title_settings.pressed.emit()
 	var hide_text := _find_button_by_text(game.hud, "Hide target text")
-	check(hide_text != null and not hide_text.button_pressed, "Target lettering is on by default")
-	if hide_text != null:
-		hide_text.button_pressed = true
-		var sign := preload("res://scripts/flight_tags.gd").make("TEST")
-		check(not game.hud.show_target_text and (game.camera.cull_mask & sign.layers) == 0, "New world signs and HUD lettering share the text switch")
-		hide_text.button_pressed = false
-		check(game.hud.show_target_text and (game.camera.cull_mask & sign.layers) != 0, "Restoring text brings existing signs back")
-		sign.free()
+	check(hide_text != null and hide_text.button_pressed, "Hangar settings default to hiding mission labels")
+	var text_layer := preload("res://scripts/flight_tags.gd").TEXT_LAYER
+	game.start_flight()
+	game.pause_flight()
+	hide_text = _find_button_by_text(game.hud.menu, "Hide target text")
+	check(not hide_text.button_pressed and game.hud.show_target_text and game.camera.get_cull_mask_value(text_layer),
+		"Training starts with projected labels and world signs visible")
 
 	# Test keyboard shortcuts [ ] and G
 	_press_key(game, KEY_BRACKETRIGHT)
@@ -217,6 +220,14 @@ func _run() -> void:
 	await game._load_phase()
 	game.resume_flight()
 	await process_frame
+	check(not game.hud.show_target_text and not game.camera.get_cull_mask_value(text_layer),
+		"Entering a mission hides both label systems even after training and preset changes")
+	game.pause_flight()
+	hide_text = _find_button_by_text(game.hud.menu, "Hide target text")
+	hide_text.button_pressed = false
+	check(game.hud.show_target_text and game.camera.get_cull_mask_value(text_layer), "A pilot can restore mission text in Pause")
+	hide_text.button_pressed = true
+	game.resume_flight()
 
 	var shielded_foe := EnemyFighter.new()
 	shielded_foe.dogfight = true

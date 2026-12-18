@@ -5,6 +5,8 @@ global uniform float ground_motion;
 global uniform float graphics_tier;
 render_mode cull_disabled, ambient_light_disabled;
 #include "sea_swell.gdshaderinc"
+#include "pursuit_shadow.gdshaderinc"
+#include "tempest_wake.gdshaderinc"
 #include "arrival_detail.gdshaderinc"
 
 varying vec3 leaf_normal;
@@ -27,6 +29,12 @@ void vertex() {
 	if (INSTANCE_CUSTOM.z > 0.5) {
 		vec3 gradient;
 		vec3 swell = sea_swell(origin, gradient);
+		if (graphics_tier > 1.5 && wake_drive.x > 0.0 && pursuit_shape.z > 0.0) {
+			vec2 q = wake_frame(origin + swell.xz);
+			if (q.y > -26.0 && q.y < 116.0 && abs(q.x) < 76.0) {
+				swell.y += wake_lift(q);
+			}
+		}
 		float heading = INSTANCE_CUSTOM.z - 1.0;
 		float c = cos(heading);
 		float s = sin(heading);

@@ -174,7 +174,8 @@ func verify_arrival() -> void:
 		if game.mode == game.Mode.MARKET:
 			break
 		game._physics_process(1.0 / 30)
-	check(game.mode == game.Mode.MARKET and (-game.camera.global_basis.z).dot(game.station.global_basis.z) > 0.999, "Automatic docking finishes already aligned for the next departure")
+	check(game.hangar_observation and (-game.director.frame.basis.z).dot(game.station.global_basis.z) > 0.999,
+		"Automatic docking leaves the ship aligned for departure while the hangar camera takes over")
 	DirAccess.remove_absolute(path)
 	game.sound.stop_all()
 	game.queue_free()

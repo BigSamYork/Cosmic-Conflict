@@ -392,13 +392,45 @@ func verify_wreck_seams(sector: String) -> void:
 		previous = current
 
 func verify_thalassa_ship_and_kharon_walker() -> void:
-	# 1. Thalassa Reach Ground Boss must be a pure ship (zero walker legs) with hydro-thruster pods & Mach plumes
 	var thalassa_boss := BossEncounter.new()
 	thalassa_boss.sector = "thalassa"
 	thalassa_boss.orbital = false
 	root.add_child(thalassa_boss)
-	check(thalassa_boss.tempest_legs.is_empty() and thalassa_boss.thalassa_plume != null and thalassa_boss.model.get_child_count() >= 5,
-		"Thalassa Reach ground boss is a pure ship with zero walker legs and four thruster pods")
+	var sea_course := Transform3D(Basis.from_euler(Vector3(0.21, 0.37, -0.17)), Vector3(71, 110, -352))
+	thalassa_boss.configure_pursuit(Transform3D.IDENTITY, 3780, sea_course)
+	var wake := thalassa_boss.tempest_wake
+	var min_height := INF
+	var max_height := -INF
+	var floating := true
+	var exposed := true
+	var submerged := true
+	for step in 180:
+		thalassa_boss.age = 10.0 + step * 0.41
+		thalassa_boss.ocean_age = 90.0 + thalassa_boss.age
+		thalassa_boss.attack_brace = sin(thalassa_boss.age * 2.1)
+		thalassa_boss._update_pursuit()
+		var pose := sea_course.affine_inverse() * thalassa_boss.global_transform
+		var tunnel := pose * Vector3(0, -5, -3.8)
+		floating = floating and tunnel.y > FrontierArt.sea_frame(tunnel, thalassa_boss.ocean_age).origin.y
+		for side: float in [-1.0, 1.0]:
+			var keel := pose * Vector3(side * 13.6, -10.8, -3.8)
+			var sea := FrontierArt.sea_frame(keel, thalassa_boss.ocean_age).origin.y
+			floating = floating and keel.y < sea and pose.origin.y > sea
+		min_height = minf(min_height, pose.origin.y)
+		max_height = maxf(max_height, pose.origin.y)
+		for feed: BossPart in thalassa_boss.parts.slice(0, 2):
+			var aim := sea_course.affine_inverse() * feed.aim_point()
+			exposed = exposed and aim.y > FrontierArt.sea_frame(aim, thalassa_boss.ocean_age).origin.y
+		for pod: Node3D in thalassa_boss.model.get_children().slice(1):
+			var jet := pose * pod.transform * Vector3(0.15, 0.05, 4.98)
+			submerged = submerged and jet.y < FrontierArt.sea_frame(jet, thalassa_boss.ocean_age).origin.y
+	check(floating and max_height - min_height > 1.0, "Both pontoon keels remain immersed with open water under the bridge")
+	check(exposed, "Both ballast aim points stay above the swell during the pursuit")
+	check(submerged and thalassa_boss.model.get_child_count() == 5, "All four waterjet outlets run below the surface")
+	check(wake.visible and wake.drive.x > 0.95, "The moving boat throws spray and drives its wake")
+	thalassa_boss.begin_destruction()
+	thalassa_boss.advance(1.6, PILOT, Vector3.ZERO)
+	check(not wake.visible, "No airborne spray remains after the hull sinks")
 	thalassa_boss.free()
 
 	# 2. Kharon Dunes Ground Boss must be the scaled-up 4-legged Kharon walker with 4 missile launchers,

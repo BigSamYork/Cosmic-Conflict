@@ -79,7 +79,9 @@ func run() -> void:
 	check(seen.keys() == ["aegis", "blockade", "departure", "answer"], "The short prologue leaves the six colony stories for the missions")
 	check(score_length >= cutscene_length, "The recording covers the final reply without looping")
 	await scene_changed
-	check(current_scene.scene_file_path == "res://main.tscn" and current_scene.hud.mode == "title", "Natural completion reaches the briefing")
+	check_hangar("Natural completion")
+	if native:
+		await capture("astra-overview")
 	current_scene.hud.opening_requested.emit()
 	await scene_changed
 	check(current_scene.index == 0, "Replay starts aboard the Aegis-4")
@@ -90,7 +92,7 @@ func run() -> void:
 	esc.pressed = true
 	root.push_input(esc, true)
 	await scene_changed
-	check(current_scene.scene_file_path == "res://main.tscn", "Escape hands control back to the title")
+	check_hangar("Skipping the replay")
 	current_scene._toggle_debug()
 	var buttons: Array[Node] = current_scene.hud.menu.find_children("*", "Button", true, false)
 	var starting := buttons.filter(func(button: Button) -> bool: return button.text == "PLAY STARTING SEQUENCE")
@@ -104,6 +106,16 @@ func run() -> void:
 		check(current_scene.hud.mode == "title", "Skipping a debug replay returns to the title")
 	print("OPENING_FAILURES=", failures)
 	quit(failures)
+
+func check_hangar(entry: String) -> void:
+	var game = current_scene
+	check(game.scene_file_path == "res://main.tscn" and game.hud.mode == "title" and game.hangar_observation
+			and game.hangar_cam_preset == 0 and game.station.docked_view_active and not game.is_campaign
+			and not game.get_node("CockpitArtworkLayer").visible and not game.display_ship.visible,
+		entry + " opens the live Astra overview without the cockpit or a running campaign")
+	check(game.hud.menu.find_child("HangarUpperRightNav", true, false) != null
+			and game.hud.menu.find_child("GraphicsQualitySelector", true, false) == null,
+		entry + " shows compact navigation instead of the briefing panel")
 
 func capture(id: String) -> void:
 	if captures.is_empty():

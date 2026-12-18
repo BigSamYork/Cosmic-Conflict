@@ -84,10 +84,11 @@ func _guide(at: Vector3) -> void:
 	moorings.append(at)
 	guides.append(guide)
 
-func ride_swell(seconds: float) -> void:
+func ride_swell(seconds: float, wake: BossEncounter.TempestWake = null) -> void:
 	if sector == "thalassa":
 		for i in guides.size():
-			guides[i].transform = FrontierArt.sea_frame(moorings[i], seconds)
+			var surface := FrontierArt.sea_frame(moorings[i], seconds)
+			guides[i].transform = wake.disturb(surface, seconds) if wake != null else surface
 
 func engages(target: RangeTarget, distance: float) -> bool:
 	if target is GroundTurret and turrets.has(target):

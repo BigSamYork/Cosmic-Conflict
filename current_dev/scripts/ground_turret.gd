@@ -17,6 +17,7 @@ var tracking_jammed: float = 0.0
 var sector: String = "ignis"
 var mount: Node3D
 var mooring: Vector3
+var boat_collider: CollisionShape3D
 
 const SOCKET := Vector3(0, 1.298, 0)
 const FREEBOARD := 1.72
@@ -36,6 +37,9 @@ func _ready() -> void:
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(7.0, 4.2, 8.0 if sector == "cryo" else 7.0)
 	collider.position.y = 1.0
+	if sector == "thalassa":
+		boat_collider = collider
+		shape.size = Vector3(6.7, 5.1, 10.8)
 	collider.shape = shape
 	add_child(collider)
 	reset()
@@ -47,8 +51,7 @@ func seat_mount(branching: bool) -> void:
 	if sector == "thalassa":
 		mooring = position
 		ride_swell(0.0)
-		var hulls := PackedVector3Array([Vector3(-2.43, -FREEBOARD, 0), Vector3(2.43, -FREEBOARD, 0)])
-		StageArt.contacts(mount, hulls, Vector2(1.96, 4.67), 0.52)
+		StageArt.contacts(mount, PackedVector3Array([Vector3(0, -FREEBOARD, 0)]), Vector2(3.64, 6.2), 0.52)
 		return
 	var plane := GroundArt.surface_plane(position, sector, branching)
 	var corners := PackedVector3Array()
@@ -85,14 +88,16 @@ func seat_mount(branching: bool) -> void:
 		var face := StageArt.contact_frame(transform.affine_inverse() * point, basis.inverse() * plane.normal, radii)
 		shadows.multimesh.set_instance_transform(i, face)
 
-func ride_swell(seconds: float) -> void:
+func ride_swell(seconds: float, wake: BossEncounter.TempestWake = null) -> void:
 	if sector != "thalassa" or destroyed:
 		return
 	var surface := FrontierArt.sea_frame(mooring, seconds)
-	# Keep the waterline moving with the tile and the swivel upright as
-	# the two pontoons roll. The collider follows the same moving socket.
+	if wake != null:
+		surface = wake.disturb(surface, seconds)
+	# Stabilize the swivel above the moving deck. The hull collider rolls with the boat.
 	mount.basis = Basis(Quaternion(Vector3.UP, basis.inverse() * surface.basis.y))
 	mount.position = SOCKET - mount.basis * SOCKET
+	boat_collider.transform = mount.transform.translated_local(Vector3(0, 0.48, 0.18))
 	position = surface.origin + surface.basis.y * (FREEBOARD + SOCKET.y) - basis * SOCKET
 
 func animate(_time: float) -> void:

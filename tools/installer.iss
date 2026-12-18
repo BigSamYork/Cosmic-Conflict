@@ -2,10 +2,10 @@
   #define Root ".."
 #endif
 #ifndef GameVersion
-  #define GameVersion "2.0.0"
+  #define GameVersion "2.0.1"
 #endif
 #ifndef ManualVersion
-  #define ManualVersion "2.0.0"
+  #define ManualVersion "2.0.1"
 #endif
 
 [Setup]

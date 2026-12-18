@@ -29,6 +29,7 @@ func run() -> void:
 	game.set_process(false)
 	game.set_physics_process(false)
 	await verify_worlds()
+	await verify_boat_wake()
 	await verify_surface_events()
 	await verify_walker_damage()
 	await verify_boss_radars()
@@ -381,7 +382,7 @@ func verify_swell() -> void:
 		var water := FrontierArt.sea_frame(turret.mooring, game.ocean_age)
 		var point := deck * Vector3(0, -GroundTurret.FREEBOARD, 0)
 		aligned = aligned and point.distance_to(water.origin) < 0.002 and deck.basis.y.dot(water.basis.y) > 0.9999
-	check(aligned, "Every pontoon follows the same moving waterline through the fork")
+	check(aligned, "Every patrol boat follows the same moving waterline through the fork")
 	if DisplayServer.get_name() == "headless":
 		return
 	# Run the actual wave include on the GPU. Compare both height and lateral
@@ -545,6 +546,40 @@ func verify_surface_events() -> void:
 	await phase("xylo", "orbit")
 	check(game.surface_events.effect == null, "Loading an orbital phase clears every active surface effect")
 
+func verify_boat_wake() -> void:
+	await phase("thalassa", "ground_boss")
+	var saved_quality := VectorArt.graphics_quality
+	var boss: BossEncounter = game.boss
+	game.flight.distance = FlightState.GROUND_DISTANCE + 24.0 * FlightState.SPEED
+	game._stream_road_turrets(game.flight.distance)
+	var boat: GroundTurret = game.turrets[0]
+	for item: GroundTurret in game.turrets:
+		if absf(item.travel - 4950.0) < absf(boat.travel - 4950.0):
+			boat = item
+	var peak := 0.0
+	var roll := 0.0
+	var ordinary := 0.0
+	for tier in [2, 0]:
+		game._change_setting("graphics_quality", tier)
+		for step in 80:
+			boss.age = 24.0 + step * 0.05
+			boss.ocean_age = FlightState.ASSAULT_DURATION + boss.age
+			boss._update_pursuit()
+			game.ocean_age = boss.ocean_age
+			game._advance_ocean(0.0)
+			var swell := FrontierArt.sea_frame(boat.mooring, game.ocean_age)
+			var deck := boat.transform * boat.mount.transform
+			var waterline := deck * (Vector3.DOWN * GroundTurret.FREEBOARD)
+			var lift := waterline.y - swell.origin.y
+			if tier == 2:
+				peak = maxf(peak, lift)
+				roll = maxf(roll, deck.basis.y.angle_to(swell.basis.y))
+			else:
+				ordinary = maxf(ordinary, absf(lift))
+	check(peak > 0.6 and roll > 0.10, "A passing Tempest crest lifts and rolls a moored patrol boat on High")
+	check(ordinary < 0.002, "Switching to Low restores ordinary swell without residual wake offsets")
+	game._change_setting("graphics_quality", saved_quality)
+
 func verify_boss_radars() -> void:
 	for sector in SectorCatalog.AVAILABLE:
 		for stage in ["ground_boss", "orbit_boss"]:
@@ -556,6 +591,15 @@ func verify_boss_radars() -> void:
 			game.director.advance(stage, 0, game.flight.distance, 60, game.targets)
 			game._update_camera()
 			game._update_contacts()
+			if sector == "thalassa" and stage == "ground_boss":
+				game._advance_ocean(0.25)
+				var shared: bool = game.ocean_material != null and game.ground_chunks.all(func(chunk: Node3D) -> bool:
+					return chunk.get_child(0).material_override == game.ocean_material)
+				check(shared and game.ocean_material.get_shader_parameter("wake_drive").x > 0.9,
+					"Resuming the Tempest checkpoint binds the active wake to every ocean tile")
+			elif sector == "thalassa":
+				check(boss.tempest_wake == null and game.ocean_material == null and boss.parts[0].face_offset.z > 0,
+					"The orbital Storm Ark retains its extended pressure generators and has no surface wake")
 			var boss_contacts: Array = game.hud.contacts.filter(func(c: Dictionary) -> bool: return c.get("boss_part", false))
 			check(not boss_contacts.is_empty() and boss_contacts.all(func(c: Dictionary) -> bool: return c.label.is_empty()), "%s %s hitbox markers have no overhead text" % [sector, stage])
 			check(boss.pursuit_range < (114 if stage == "orbit_boss" else 84), "%s %s closer framing reaches the approved range" % [sector, stage])
@@ -564,6 +608,12 @@ func verify_boss_radars() -> void:
 				all_visible = all_visible and game.camera.is_position_in_frustum(part.aim_point())
 			check(all_visible, "Closer framing retains every required weak point in view")
 			var radar: BossRadar = boss.radars[0]
+			if sector == "thalassa":
+				var scanner_id := "tempest_marine_radar_bar" if stage == "ground_boss" else "fleet_dish"
+				for mast in boss.radars:
+					var surface: MeshInstance3D = mast.scanner.get_child(0)
+					check(surface.mesh == FleetArt.mesh_for(scanner_id, "ground"),
+						"Only the Tempest carries the naval open arrays; the Storm Ark keeps its dishes")
 			game.cursor = game.camera.unproject_position(radar.aim_point())
 			game._update_contacts()
 			var focused: Array = game.hud.contacts.filter(func(c: Dictionary) -> bool: return c.has("focused_module"))
@@ -630,7 +680,7 @@ func verify_boss_radars() -> void:
 				var feed: BossPart = boss.parts[side]
 				game._strike({"collider": feed, "position": feed.aim_point()}, feed.armor)
 				if boss.defeated():
-					check(sector == "thalassa" and stage == "ground_boss" and side == 1, "The second ballast pod sinks its walker immediately")
+					check(sector == "thalassa" and stage == "ground_boss" and side == 1, "The second ballast pod sinks the Tempest immediately")
 					break
 				check("BATTERY RELOAD DOUBLED" in game.hud.message, "Breaking a feed reports the change to the pilot")
 				for battery in boss.turrets:

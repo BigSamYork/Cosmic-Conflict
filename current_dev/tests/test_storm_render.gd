@@ -98,6 +98,7 @@ func run() -> void:
 	game._advance_storm(0.04, game.camera.global_position)
 	check(field.channel.visible and field.ink.get_shader_parameter("quiet") and is_zero_approx(sky.get_shader_parameter("storm_glow")), "Reduced effects keeps the strike readable without cloud flashes")
 	check(is_zero_approx(game.ocean_material.get_shader_parameter("storm_glow")), "Reduced effects removes reflected flashes too")
+	await verify_tempest(game)
 	game.sound.stop_all()
 	game.free()
 	await process_frame
@@ -117,6 +118,35 @@ func changed_samples(left: Image, right: Image, threshold: float) -> int:
 			var delta := left.get_pixel(x, y) - right.get_pixel(x, y)
 			changed += int(absf(delta.r) + absf(delta.g) + absf(delta.b) > threshold)
 	return changed
+
+func verify_tempest(game: Node3D) -> void:
+	game.campaign.phase = "ground_boss"
+	await game._load_phase()
+	game.hud.hide()
+	game.get_node("CockpitArtworkLayer").hide()
+	var boss: BossEncounter = game.boss
+	boss.age = 32.0
+	boss.ocean_age = boss.age
+	boss.advance(0, game.camera.global_position, Vector3.ZERO)
+	game.flight.distance += boss.age * FlightState.SPEED
+	game._stream_ground(game.flight.distance)
+	game._advance_ocean(boss.age)
+	game.camera.global_position = boss.global_position + Vector3(0, 45, 99)
+	game.camera.look_at(boss.global_position + Vector3.BACK * 34.0)
+	for tier in [0, 2]:
+		game._change_setting("graphics_quality", tier)
+		var water: ShaderMaterial = game.ocean_material
+		# Isolate the water itself from airborne spray and keep the wave clock fixed.
+		boss.tempest_wake.hide()
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var driven := root.get_texture().get_image()
+		water.set_shader_parameter("wake_drive", Vector2.ZERO)
+		await process_frame
+		await RenderingServer.frame_post_draw
+		var calm := root.get_texture().get_image()
+		var changes := changed_samples(driven, calm, 0.20)
+		check(changes > 1500, "Tempest displaces and aerates water without relying on spray: tier %d, %d samples" % [tier, changes])
 
 func verify_water() -> void:
 	# A bare patch with one shallow offshore footprint isolates the water

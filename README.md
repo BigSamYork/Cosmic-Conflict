@@ -2,7 +2,7 @@
 
 Cosmic Conflict is a single-player, first-person 3D space combat game built with Godot 4. Launch from **Astra Station**, fly continuous planetary strike and evacuation runs across six worlds, battle twelve voiced bosses with destructible subsystems, and fight your way back through orbital blockades and asteroid/hive fields to dock at **Astra Market**.
 
-**[Download the latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest)** · **[Player Guide](Docs/FLIGHT_LAB.md)** · **[Visual Realism Review](Docs/ART_REVIEW.md)** · **[Illustrated Manual (DOCX)](Docs/Cosmic_Conflict_Player_Manual_v2.0.0.docx)** · **[The Second Manifest](Docs/HORROR_PASS.md)** · **[Development Outline](Docs/Cosmic_Conflict_Development_Outline.md)**
+**[Download the latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest)** · **[Player Guide](Docs/FLIGHT_LAB.md)** · **[Visual Realism Review](Docs/ART_REVIEW.md)** · **[Illustrated Manual (DOCX)](Docs/Cosmic_Conflict_Player_Manual_v2.0.1.docx)** · **[The Second Manifest](Docs/HORROR_PASS.md)** · **[Development Outline](Docs/Cosmic_Conflict_Development_Outline.md)**
 
 ![A Thalassa Reach flyover recorded from the v1.0.26 release build](Art/Thalassa%20flyover.gif)
 
@@ -13,10 +13,11 @@ Cosmic Conflict is a single-player, first-person 3D space combat game built with
 - **macOS (Universal — Apple Silicon & Intel):** Download `CosmicConflict-<version>-macOS-universal.zip` from the [latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest), extract `Cosmic Conflict.app`, and launch it (the bundle is ad-hoc signed; use Finder **Open** on first launch if Gatekeeper prompts).
 - **Android (ARM64 & x86_64):** Touch thumbstick + multi-touch canopy aiming are built in; see [Android build & install notes](Docs/FLIGHT_LAB.md#android).
 
-For a first flight, choose **Launch Training Flight**—the 75-second proving range is non-lethal and introduces live weapon heat in the final 20 seconds. When ready, choose **New Operation / Choose Sector**. The flight computer handles undocking, hyperspace, and atmospheric entry seamlessly; you take the controls as the canyon run begins.
+After the intro, Astra Hangar opens in **Overview**. Use the upper-right bar to choose **Training** for the non-lethal 75-second proving range, **New Operation** to pick a sector, or **Continue** to resume a save. When you dock, watch repairs from the hangar and open **Astra Market** when ready.
 
 ## Campaign, ships, and combat highlights
 
+- **Thalassa Reach (2.0.1):** The Tempest rides the sea on twin pontoons with rotating marine radar bars, a breaking bow wave and turbulent jet wash. On High, its wake rocks the turret boats and lifts floating vegetation. Target text defaults to off in missions and on in training; each mode remembers your choice in Pause.
 - **Choosing graphics in 2.0:** Start with **Low** on integrated graphics. **G** cycles the presets and briefly displays the new setting at the bottom left. Low renders the 3D world at 55% of each output dimension, Medium at 75%, and High at 100%; the cockpit and menus stay sharp. High adds meteor-like hyperspace trails, reflective canopies, wet decks, overhead shadows and welding spotlights. Use the backtick debug menu's **Play Starting Sequence** to replay the introduction; it returns to the title.
 - **Astra Hangar and flight display (`v2.0.0`):** Use **Hide target text** in Settings for a quieter view without giving up aiming brackets or radar. In the hangar, six underslung hoists set freight on marked deck positions, release, reattach and carry it across the bay. Watch the repaired escort lift off with smoke seeping from its three welded hatches and the full hull seam. Its starboard engine cuts out and relights as the pilot corrects the skid. A corrugated steel parts container supplies the next repair shift.
 - **658-Item Fleet, Environment & Effects Visual Realism Rework (`v1.0.25`):** Reworked all `202` 3D `.glb` assemblies, `47` surface/material maps, and `116` shaders & includes across five visual review rounds ([`Docs/ART_REVIEW.md`](Docs/ART_REVIEW.md)): load-bearing wing roots, engine saddles, canopy glazing, and flush seated landing gear across the fleet; directional terrain, structure, and foliage shadows across all six surface routes; articulated **Glacier Mauler** coat, paws, and muzzle seating; rebuilt weapon trails, impact lighting, damage states, creature effects, and legible high-contrast MFD warning indicators; aligned Astra Hangar cranes, cables, lifts, and repair androids; and 6-decimal fractional hull-damage debrief persistence across retirement and repeat tours.
@@ -49,7 +50,7 @@ See the [Player Guide](Docs/FLIGHT_LAB.md#controls) for full tactical details, s
 
 - **[Player Guide (`Docs/FLIGHT_LAB.md`)](Docs/FLIGHT_LAB.md)** — Complete controls, six-world rescue table, hazard & dogfight tactics, market economy, voice authoring, and build/benchmark commands.
 - **[Artwork & Visual Realism Review (`Docs/ART_REVIEW.md`)](Docs/ART_REVIEW.md)** — 658 completed fleet, surface, atmosphere, hangar, cockpit, and combat-effect improvements across five review rounds and 216 comparison sheets ([runtime asset index](Docs/art-review/sources.md) · [authoring & rebuild guide](Docs/art-review/authoring.md)).
-- **[Illustrated Player Manual (2.0.0)](Docs/Cosmic_Conflict_Player_Manual_v2.0.0.docx)** — First flight, Windows and Android controls, an annotated cockpit, six rescue routes, target guides for all twelve bosses, Astra Market, saves and a printable flight card.
+- **[Illustrated Player Manual (2.0.1)](Docs/Cosmic_Conflict_Player_Manual_v2.0.1.docx)** — First flight, Windows and Android controls, an annotated cockpit, six rescue routes, target guides for all twelve bosses, Astra Market, saves and a printable flight card.
 - **[The Second Manifest (`Docs/HORROR_PASS.md`)](Docs/HORROR_PASS.md)** — Atmospheric world lighting, boss radio recast, and cockpit intrusion reference.
 - **[Game Design & Development Outline (`Docs/Cosmic_Conflict_Development_Outline.md`)](Docs/Cosmic_Conflict_Development_Outline.md)** — Current architectural specification and verified release baselines.
 - **[Investigation & Development Roadmap (`Docs/INVESTIGATION_AND_ROADMAP.md`)](Docs/INVESTIGATION_AND_ROADMAP.md)** — Engineering history, benchmarks, and validation records.
@@ -64,7 +65,7 @@ See the [Player Guide](Docs/FLIGHT_LAB.md#controls) for full tactical details, s
 2. Run the automated headless test suite or compile a full Windows release installer (requires Inno Setup 6):
    ```powershell
    .\tools\build.ps1 -TestOnly
-   .\tools\build.ps1 -Version 2.0.0
+   .\tools\build.ps1 -Version 2.0.1
    ```
 
 The [game scripts](current_dev/scripts), [shaders](current_dev/shaders), and [automated test suites](current_dev/tests) live under [`current_dev/`](current_dev).

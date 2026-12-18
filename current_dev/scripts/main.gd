@@ -203,7 +203,11 @@ var plasma_bolts: Array[PlasmaBolt] = []
 var tachyon_beam: TachyonBeam
 var cursor := Vector2(960, 540)
 var fire_armed: bool = false
-var settings: Dictionary = {"graphics_quality": 1, "reduced_effects": false, "mute": false, "shake": true, "target_ranges": false, "hide_target_text": false, "response": 1, "voice_volume": 70, "music_volume": AmbientMusic.DEFAULT_VOLUME}
+var settings: Dictionary = {
+	"graphics_quality": 1, "reduced_effects": false, "mute": false, "shake": true, "target_ranges": false,
+	"hide_mission_target_text": true, "hide_training_target_text": false,
+	"response": 1, "voice_volume": 70, "music_volume": AmbientMusic.DEFAULT_VOLUME
+}
 var _applied_graphics_quality: int = 1
 var _applied_reduced_effects: bool = false
 var telemetry: Array[float] = []
@@ -240,7 +244,10 @@ func _ready() -> void:
 	player_probe.collision_mask = 1 | FleetArt.PILOT_LAYER
 	_define_inputs()
 	_build_environment()
-	_build_world()
+	display_ship = FrontierArt.player_ship(cockpit_skin, gun_level_displayed)
+	FleetArt.set_pristine(display_ship, true)
+	display_ship.hide()
+	add_child(display_ship)
 	EncounterArt.warm_cache()
 	CryoArt.warm_cache()
 	VesperaArt.warm_cache()
@@ -568,9 +575,7 @@ func _build_world(training: bool = true) -> void:
 		director.ground_route = ground_branch.route
 	add_child(world)
 	if sector == "thalassa":
-		ocean_material = ShaderMaterial.new()
-		ocean_age = 0
-		_configure_ocean_material()
+		_create_ocean()
 	if not training:
 		ground_horizon = FrontierArt.horizon(sector) if FrontierArt.is_frontier(sector) else XyloArt.horizon() if sector == "xylo" else VesperaArt.horizon() if sector == "vespera" else VectorArt.ground_horizon(icy)
 		world.add_child(ground_horizon)
@@ -700,10 +705,6 @@ func _build_world(training: bool = true) -> void:
 			tower.fractured.connect(_tower_fractured)
 			towers.append(tower)
 			targets.append(tower)
-	if display_ship == null:
-		display_ship = FrontierArt.player_ship(cockpit_skin, gun_level_displayed)
-		FleetArt.set_pristine(display_ship, true)
-		add_child(display_ship)
 
 func start_flight() -> void:
 	hud.fork_notice = ""
@@ -746,22 +747,13 @@ func start_flight() -> void:
 	_set_ground_environment(true)
 
 func show_title() -> void:
-	credit_hoops.clear()
-	surface_flight = false
-	surface_weather.configure("ignis", false, settings["reduced_effects"])
-	_clear_parasites()
 	computer_voice.stop_speech(true)
 	computer_voice.pause_speech(false)
-	if launch_approach != null:
-		launch_approach.queue_free()
-		launch_approach = null
-	if approaching_boss != null:
-		approaching_boss.queue_free()
-		approaching_boss = null
-	launch_prepared = false
-	camera.far = VectorArt.VIEW_DISTANCE
+	if mode != Mode.TITLE or station == null:
+		_create_docked_station()
+	# A title visit is a preview, not a docking event or a new checkpoint.
 	is_campaign = false
-	_apply_sector_light()
+	docked = false
 	god_mode = false
 	zero_heat = false
 	infinite_ammo = false
@@ -770,17 +762,10 @@ func show_title() -> void:
 	mode = Mode.TITLE
 	hud.autopilot = false
 	_set_pointer(false)
-	camera.transform = FlightState.rail_frame(15.0)
-	camera.position += Vector3(-2.0, 3.0, 0.0)
-	display_ship.show()
-	display_ship.transform = camera.transform
-	display_ship.position += camera.basis * Vector3(6.0, 0.1, -15.0)
-	display_ship.rotate_object_local(Vector3.UP, 2.7)
-	_clear_beams()
-	_clear_missiles()
-	_clear_debris()
-	_clear_torpedoes()
-	_clear_salvage()
+	_set_ground_environment(false)
+	_set_sky_planet_visibility(0.0)
+	_reset_hangar_overview()
+	_on_hangar_view_toggled(true)
 	sound.stop_all()
 	store = CampaignStore.new(normal_save_path)
 	hud.can_resume = false
@@ -795,8 +780,8 @@ func show_title() -> void:
 				{"label": "START NEW OPERATION (CONFIRM REPLACEMENT)", "action": _request_new_campaign},
 				{"label": "TRAINING / LEAVE SAVE UNCHANGED", "action": start_flight}])
 			return
-	_set_cockpit(campaign.ship if hud.can_resume and campaign != null else "rook", campaign.primary_level if hud.can_resume and campaign != null else 0)
-	hud.briefing_ship = cockpit_skin
+	_set_cockpit(campaign.ship if hud.can_resume else "rook", campaign.primary_level if hud.can_resume else 0)
+	station.set_docked_view(true, cockpit_skin, gun_level_displayed)
 	hud.show_menu("title", settings)
 	if not computer_voice.failure_message.is_empty():
 		hud.show_message(computer_voice.failure_message)
@@ -882,18 +867,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		_step_graphics_quality(-1, false)
 	elif event.is_action_pressed("graphics_up") and mode != Mode.NAMED_GAMES:
 		_step_graphics_quality(1, false)
-	elif mode == Mode.MARKET and hangar_observation and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+	elif _hangar_controls_active() and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var step := -5.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 5.0
 		hangar_zoom_fov = clampf(hangar_zoom_fov + step, 18.0, 96.0)
 		_apply_hangar_camera()
-	elif mode == Mode.MARKET and hangar_observation and event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT)) != 0:
+	elif _hangar_controls_active() and event is InputEventMouseMotion and (event.button_mask & (MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT)) != 0:
 		hangar_look_offset.x = clampf(hangar_look_offset.x - event.relative.x * 0.0045, -1.35, 1.35)
 		hangar_look_offset.y = clampf(hangar_look_offset.y - event.relative.y * 0.0038, -0.75, 0.75)
 		_apply_hangar_camera()
-	elif mode == Mode.MARKET and hangar_observation and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
+	elif _hangar_controls_active() and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
 		var idx: int = int(event.keycode) - int(KEY_1)
 		_select_hangar_camera(idx)
-		hud.show_station_hangar(campaign, idx)
+		hud.show_station_hangar(null if mode == Mode.TITLE else campaign, idx)
 	elif event.is_action_pressed("debug"):
 		_toggle_debug()
 	elif event.is_action_pressed("pause"):
@@ -2633,12 +2618,11 @@ func _process(delta: float) -> void:
 		if ship_loss.age >= PlayerDestruction.DURATION:
 			_end_ship_loss()
 			_show_market()
-	if mode == Mode.TITLE:
-		display_ship.rotate_object_local(Vector3.UP, delta * 0.13)
-	elif (mode == Mode.MARKET or (mode == Mode.NAMED_GAMES and named_games_origin == Mode.MARKET)) and station is StationHangar:
+	if (mode in [Mode.TITLE, Mode.MARKET] or (mode == Mode.NAMED_GAMES and named_games_origin == Mode.MARKET)) and station is StationHangar:
 		station.advance(delta)
-		_advance_docked_repairs(delta)
-		if mode == Mode.MARKET and hangar_observation:
+		if mode != Mode.TITLE:
+			_advance_docked_repairs(delta)
+		if _hangar_controls_active():
 			var pan_x: float = Input.get_axis("strafe_left", "strafe_right") + Input.get_axis("ui_left", "ui_right")
 			var pan_y: float = Input.get_axis("strafe_down", "strafe_up") + Input.get_axis("ui_down", "ui_up")
 			if absf(pan_x) > 0.01 or absf(pan_y) > 0.01:
@@ -2708,8 +2692,8 @@ func _step_graphics_quality(delta_step: int, wrap: bool) -> void:
 	hud.show_graphics_level(GRAPHICS_NAMES[next])
 	if mode == Mode.PAUSE and hud.mode == "pause":
 		hud.show_menu("pause", settings)
-	elif mode == Mode.TITLE and hud.mode == "title":
-		hud.show_menu("title", settings)
+	elif mode == Mode.TITLE and hud.mode == "title_settings":
+		hud.show_menu("title_settings", settings)
 	elif mode == Mode.MARKET and hud.station_tab == "settings":
 		hud.show_station_settings(campaign, settings)
 
@@ -2753,7 +2737,7 @@ func _apply_settings() -> void:
 	var quality_changed: bool = VectorArt.graphics_quality != quality
 
 	hud.show_target_ranges = settings["target_ranges"]
-	hud.show_target_text = not settings["hide_target_text"]
+	hud.show_target_text = not settings["hide_mission_target_text" if is_campaign else "hide_training_target_text"]
 	camera.set_cull_mask_value(preload("res://scripts/flight_tags.gd").TEXT_LAYER, hud.show_target_text)
 	flight.response = FlightState.RESPONSE_RATES[int(settings["response"])]
 	if is_campaign and campaign != null and not campaign.ship.is_empty():
@@ -2921,7 +2905,9 @@ func _spawn_road_turret(sector: String, health_scale: float) -> void:
 	turret.sector = sector
 	turret.health_scale = health_scale
 	turret.travel = ROAD_TURRET_START + i * ROAD_TURRET_SPACING
-	turret.lane.x = -18.0 if i % 2 == 0 else 18.0
+	# Leave the Tempest's two pontoons room to pass the moored boats.
+	var verge := 31.0 if sector == "thalassa" and turret.travel >= FlightState.GROUND_DISTANCE else 18.0
+	turret.lane.x = -verge if i % 2 == 0 else verge
 	turret.phase = float(i % 3) * 0.45
 	turret.missile_requested.connect(_launch_missile)
 	world.add_child(turret)
@@ -3041,12 +3027,19 @@ func _add_ground_cover(chunk: Node3D) -> void:
 	else:
 		trunks.free()
 
+func _create_ocean() -> void:
+	ocean_material = ShaderMaterial.new()
+	ocean_age = 0
+	_configure_ocean_material()
+
 func _configure_ocean_material() -> void:
 	# The orbital globe is still in the screen texture during descent. Reflect
 	# local geometry once the flight scene owns the entire background.
 	var reflect_scene: bool = launch_approach == null and not settings["reduced_effects"]
 	ocean_material.shader = FrontierArt.WATER_REFLECTION if reflect_scene else FrontierArt.WATER
 	ocean_material.set_shader_parameter("wave_time", ocean_age)
+	if boss != null and boss.tempest_wake != null:
+		ocean_material.set_shader_parameter("wake_drive", boss.tempest_wake.drive)
 	ocean_material.set_shader_parameter("sun_height", _sun_height())
 	ocean_material.set_shader_parameter("storm_glow", 0.0)
 	if settings["reduced_effects"]:
@@ -3069,10 +3062,16 @@ func _advance_ocean(delta: float) -> void:
 		return
 	ocean_age += delta
 	ocean_material.set_shader_parameter("wave_time", ocean_age)
+	var wake: BossEncounter.TempestWake = boss.tempest_wake if boss != null else null
+	if wake != null:
+		ocean_material.set_shader_parameter("wake_drive", wake.drive)
+	if VectorArt.graphics_quality < 2:
+		wake = null
+	GroundArt.foliage_material.set_shader_parameter(&"wake_drive", wake.drive if wake != null else Vector2.ZERO)
 	for turret in turrets:
-		turret.ride_swell(ocean_age)
+		turret.ride_swell(ocean_age, wake)
 	if ground_branch != null:
-		ground_branch.ride_swell(ocean_age)
+		ground_branch.ride_swell(ocean_age, wake)
 	for child in get_children():
 		if child is WorldEnvironment:
 			child.environment.sky.sky_material.set_shader_parameter("weather_time", ocean_age)
@@ -3260,6 +3259,9 @@ func _resume_checkpoint() -> void:
 	is_campaign = true
 	god_mode = false
 	if campaign.phase == "market":
+		if not campaign.ship.is_empty() and campaign.tour_result.is_empty():
+			_reset_hangar_overview()
+			hud.station_tab = "hangar"
 		_show_market()
 		_voice_event("recovery" if campaign.last_result == "ejected" else "docking")
 	else:
@@ -3379,7 +3381,7 @@ func _enter_phase(continuous: bool) -> void:
 	var previous_flight: FlightState = flight
 	var entry: Transform3D = director.frame
 	var old_offset: Vector2 = flight.offset if continuous else Vector2.ZERO
-	var canyon_distance: float = flight.distance if continuous else 90.0 * FlightState.SPEED
+	var canyon_distance: float = flight.distance if continuous else FlightState.GROUND_DISTANCE
 	flight = FlightState.new()
 	flight.configure_campaign(campaign)
 	flight.frost_slowdown = not (not automation.is_empty() and automation_frost_damage_only)
@@ -3391,7 +3393,7 @@ func _enter_phase(continuous: bool) -> void:
 	flight.zero_heat = zero_heat
 	flight.offset = old_offset
 	_set_cockpit(campaign.ship, campaign.primary_level)
-	flight.duration = FlightDirector.ASTEROID_DURATION if campaign.phase == "asteroids" else 90.0
+	flight.duration = FlightDirector.ASTEROID_DURATION if campaign.phase == "asteroids" else FlightState.ASSAULT_DURATION
 	if campaign.phase.ends_with("_boss"):
 		flight.duration = INF
 	if campaign.phase == "ground_boss":
@@ -3427,6 +3429,11 @@ func _enter_phase(continuous: bool) -> void:
 		if world == null:
 			world = Node3D.new()
 			add_child(world)
+			if campaign.sector == "thalassa":
+				_create_ocean()
+				ground_horizon = FrontierArt.horizon(campaign.sector)
+				world.add_child(ground_horizon)
+				_bind_ocean(ground_horizon)
 			next_ground_chunk = floorf(canyon_distance / VectorArt.CHUNK_LENGTH) * VectorArt.CHUNK_LENGTH - VectorArt.CHUNK_LENGTH
 			next_road_turret = maxi(0, ceili((canyon_distance - ROAD_TURRET_START) / ROAD_TURRET_SPACING))
 		_stream_ground(canyon_distance)
@@ -3434,6 +3441,7 @@ func _enter_phase(continuous: bool) -> void:
 		boss.sector = campaign.sector
 		boss.health_scale = campaign.health_multiplier()
 		world.add_child(boss)
+		boss.ocean_age = ocean_age
 		boss.configure_pursuit(entry, canyon_distance, director.ground_course)
 		targets.assign(boss.parts)
 		targets.append_array(turrets)
@@ -3746,6 +3754,7 @@ func _advance_sequence(delta: float) -> void:
 			if target is EnemyFighter:
 				target.advance(delta, director.frame.origin, Vector3.ZERO)
 	if boss != null:
+		boss.ocean_age = ocean_age
 		boss.advance(delta, director.frame.origin, (director.frame.origin - previous) / delta)
 	_advance_missiles(delta, previous, director.frame.origin, false)
 	_advance_debris(delta)
@@ -3921,7 +3930,8 @@ func _complete_docking() -> void:
 	docked = true
 	flight.offset = Vector2.ZERO
 	flight.speed = 0.0
-	hud.station_tab = "market"
+	hud.station_tab = "hangar" if campaign.tour_result.is_empty() else "market"
+	_reset_hangar_overview()
 	print("DOCKING_COMPLETE local_position=", station.to_local(camera.global_position))
 	_show_market()
 	sound.play_cue("docking_latch")
@@ -3977,8 +3987,15 @@ func _end_ship_loss() -> void:
 	$CockpitArtworkLayer.show()
 	hud.show()
 
+func _reset_hangar_overview() -> void:
+	hangar_zoom_fov = 75.0
+	_select_hangar_camera(0)
+
+func _hangar_controls_active() -> bool:
+	return hangar_observation and (mode == Mode.MARKET or (mode == Mode.TITLE and hud.mode == "title"))
+
 func _on_hangar_view_toggled(active: bool) -> void:
-	hangar_observation = active and mode == Mode.MARKET
+	hangar_observation = active and mode in [Mode.TITLE, Mode.MARKET]
 	if hangar_observation:
 		$CockpitArtworkLayer.hide()
 		camera.far = maxf(VectorArt.VIEW_DISTANCE, 900.0)
@@ -4022,6 +4039,16 @@ func _apply_hangar_camera() -> void:
 	base_xform.basis = base_xform.basis * Basis(Vector3.RIGHT, hangar_look_offset.y)
 	camera.global_transform = base_xform
 
+func _create_docked_station() -> void:
+	_clear_stage()
+	world = Node3D.new()
+	add_child(world)
+	station = MissionWorld.station()
+	station.position = Vector3(28, 15, -80)
+	world.add_child(station)
+	director.frame = station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -12))
+	camera.global_transform = director.frame
+
 func _show_market(error: String = "") -> void:
 	_clear_parasites()
 	computer_voice.pause_speech(false)
@@ -4029,15 +4056,8 @@ func _show_market(error: String = "") -> void:
 		hangar_observation = false
 	_set_cockpit(campaign.ship, campaign.primary_level)
 	if station == null:
-		_clear_stage()
-		world = Node3D.new()
-		add_child(world)
-		station = MissionWorld.station()
-		station.position = Vector3(28, 15, -80)
-		world.add_child(station)
-		camera.global_transform = station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -12))
-		director.frame = camera.global_transform
-		docked = true
+		_create_docked_station()
+	docked = true
 	if station is StationHangar:
 		station.set_docked_view(true, campaign.ship, campaign.primary_level)
 		var max_h := campaign.hull_capacity()
@@ -4057,7 +4077,7 @@ func _show_market(error: String = "") -> void:
 	if not campaign.tour_result.is_empty():
 		_on_hangar_view_toggled(false)
 		_show_campaign_result()
-	elif hud.station_tab == "hangar" and error.is_empty():
+	elif hud.station_tab == "hangar" and not campaign.ship.is_empty() and error.is_empty():
 		hud.show_station_hangar(campaign, hangar_cam_preset)
 		_on_hangar_view_toggled(true)
 	elif hud.station_tab == "stats" and error.is_empty():
@@ -4961,7 +4981,9 @@ func _run_mission_automation() -> void:
 		_check(campaign.debrief["shots"] > 0 and campaign.debrief["completion"] == 0 and campaign.cleared_sectors.has(campaign.sector), "Docking records marksmanship and sector completion without a repeatable completion bonus")
 		print("MISSION_OBJECTIVES radars=%d webs=%d pirates=%d debrief=%s" % [campaign.stats["radars"], campaign.stats["webs"], campaign.stats["pirates"], JSON.stringify(campaign.debrief)])
 		print("MISSION_TACTICS evasions=%d deflections=%d best_streak=%d combo_bonus=%d score=%d shield_blocks=%d" % [flight.evasions, flight.deflections, campaign.best_streak, campaign.combo_bonus_credits, campaign.combat_score, blocked_primary_hits])
-		_check(docked and station.to_local(camera.global_position).z < 0.0, "Market opens only after entering the station hangar")
+		_check(docked and station.to_local(director.frame.origin).z < 0.0, "The ship docks inside the station hangar")
+		_check(hangar_observation and hud.station_tab == "hangar" and hangar_cam_preset == 0,
+			"Docking opens the hangar overview before shopping")
 		_check(sequence_log.has("ascent") and sequence_log.has("docking"), "Mission includes continuous ascent and automatic docking")
 		_check(largest_phase_jump < 0.25 and largest_phase_turn < 0.02, "Phase boundaries preserve the pilot's position and orientation")
 		print("PHASE_CONTINUITY max_jump_m=", largest_phase_jump, " max_turn_rad=", largest_phase_turn)
@@ -4970,6 +4992,8 @@ func _run_mission_automation() -> void:
 			_finish_automation()
 			return
 		automation_stage = 2
+		await _capture("hangar-overview.png")
+		_on_station_tab_requested("market")
 		await _capture("market.png")
 		var catalog_budget: int = 4080
 		if campaign.credits < catalog_budget:
