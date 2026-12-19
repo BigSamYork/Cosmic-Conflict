@@ -59,6 +59,15 @@ stone piers. Parked ships, repairs and inbound/outbound traffic use local
 mission hulls; the pilot keeps their own ship. Other orbits select their
 fleet by planet kind and use the exterior cladding map inside.
 
+The pilot's berth uses a separate repair crew. The tracked arms and drone
+trace three plating seams defined in hull-local coordinates by `BERTH_SEAMS`
+in [StationHangar](../current_dev/scripts/station_hangar.gd). Each copper
+tip stops 20 mm short along its axis; sparks and lamps target the actual
+surface. When changing a hull or gun mount, run the `BERTH_WELD` study in
+[the hangar suite](../current_dev/tests/test_radar_rocks_hangar.gd). It
+checks tip placement and speed at 60 Hz and mesh clearance at 10 Hz through
+deployment, welding and withdrawal.
+
 For non-story ports other than Astra, `roman_piers`, `roman_girders`,
 `ceiling` (coffered, barrel, folded or coved) and `skylight` are independent
 address rolls. For an art preview, override any of these on `bay.architecture`

@@ -361,6 +361,91 @@ func verify_berth(station: StationHangar, id: String) -> void:
 			var hit := shell.intersect_ray(origin, Vector3.UP)
 			enclosed = enclosed and not hit.is_empty() and hit.position.y > part.y + 0.01
 	check(enclosed, "%s seat and instrument hood fit under the canopy" % id)
+	verify_berth_welds(station, id, shell)
+
+func verify_berth_welds(station: StationHangar, id: String, hull: TriangleMesh) -> void:
+	var saved_age := station.age
+	var ship := station.player_berth_ship
+	var frame := ship.transform * (ship.get_child(0) as MeshInstance3D).transform
+	var inverse := frame.affine_inverse()
+	var tools := station.berth_repair_bots + [station.berth_repair_drone]
+	var fixtures: Array[Dictionary] = []
+	for part: MeshInstance3D in ship.find_children("*", "MeshInstance3D", true, false):
+		var relative := station.global_transform.affine_inverse() * part.global_transform
+		fixtures.append({"box": part.get_aabb(), "inverse": relative.affine_inverse(),
+			"tri": hull if part == ship.get_child(0) else part.mesh.generate_triangle_mesh()})
+	var bodies: Array[MeshInstance3D] = [station.berth_repair_drone.node, station.berth_repair_drone.torch]
+	for bot in station.berth_repair_bots:
+		bodies.append(bot.root.get_child(0))
+		bodies.append(bot.arm)
+		bodies.append(bot.torch)
+	var previous := {}
+	var hits := 0
+	var samples := 0
+	var misses := 0
+	var worst_gap_error := 0.0
+	var worst_aim := 0.0
+	var peak_speed := 0.0
+	const DT := 1.0 / 60.0
+	station.set_player_hull_damage(0.6)
+	for tick in 540:
+		if tick == 420:
+			station.set_player_hull_damage(0.0)
+		station.age = saved_age + (tick + 1) * DT
+		station._advance_berth_repair(DT)
+		var welding := station.is_berth_repair_welding()
+		# An axial ray alone misses nozzle rims, rotors and protruding guns.
+		if tick % 6 == 0:
+			for body in bodies:
+				if body.visible and _berth_mesh_hit(body, fixtures):
+					hits += 1
+		for tool in tools:
+			var torch := tool.torch as MeshInstance3D
+			if not torch.visible:
+				if welding:
+					misses += 1
+				continue
+			# Measure the rendered mesh, independently of the IK target and particles.
+			var tip := torch.transform * (Vector3.BACK * torch.get_aabb().end.z)
+			if tool.has("arm") and not hull.intersect_segment(inverse * tool.arm.position, inverse * torch.position).is_empty():
+				hits += 1
+			if not hull.intersect_segment(inverse * torch.position, inverse * tip).is_empty():
+				hits += 1
+			if not welding:
+				continue
+			samples += 1
+			if previous.has(torch):
+				peak_speed = maxf(peak_speed, tip.distance_to(previous[torch]) / DT)
+			previous[torch] = tip
+			var ahead := tip + torch.basis.z.normalized() * 0.05
+			var hit := hull.intersect_segment(inverse * tip, inverse * ahead)
+			if hit.is_empty() or not tool.sparks.visible:
+				misses += 1
+				continue
+			var contact: Vector3 = frame * hit.position
+			worst_gap_error = maxf(worst_gap_error, absf(tip.distance_to(contact) - 0.020))
+			worst_aim = maxf(worst_aim, contact.distance_to(tool.sparks.position))
+			worst_aim = maxf(worst_aim, lamp_error(tool.task, station.to_global(contact)))
+	print("BERTH_WELD[%s]: samples=%d misses=%d hits=%d gap_error=%.3fmm aim_error=%.6f speed=%.2fm/s" % [
+		id, samples, misses, hits, worst_gap_error * 1000, worst_aim, peak_speed])
+	check(samples > 1000 and misses == 0 and worst_gap_error < 0.001 and worst_aim < 0.001,
+		id + " keeps all three weld tips 20 mm off real plating with sparks and lamps on the metal")
+	check(hits == 0 and peak_speed < 1.5 and not station.berth_repair_drone.torch.visible,
+		id + " clears the hull through deployment, seam tracking and withdrawal")
+	station.age = saved_age
+
+func _berth_mesh_hit(body: MeshInstance3D, fixtures: Array[Dictionary]) -> bool:
+	for fixture in fixtures:
+		var xf: Transform3D = fixture.inverse * body.transform
+		if not fixture.box.intersects(xf * body.get_aabb()):
+			continue
+		var faces := xf * body.mesh.get_faces()
+		var tri: TriangleMesh = fixture.tri
+		for i in range(0, faces.size(), 3):
+			for j in 3:
+				if not tri.intersect_segment(faces[i + j], faces[i + (j + 1) % 3]).is_empty():
+					return true
+	return false
 
 func lamp_error(spot: SpotLight3D, target: Vector3) -> float:
 	if not spot.is_visible_in_tree() or spot.global_position.distance_to(target) >= spot.spot_range:
