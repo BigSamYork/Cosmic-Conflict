@@ -41,16 +41,35 @@ attachment points share Astra's coordinate system. First-orbit examples:
 | Thalassa Reach | Tideglass pressure globes and marine turbines |
 | Kharon Dunes | Meridian ziggurat with a levitating survey beacon |
 
-Only ring ports use the complete terminal mesh. Other mechanical ports
-use its deck section and place rotating dishes, sweeping arrays and twin
-laser mounts on the structure. These mounts are visual; they do not start
-encounters. The six rescue ports are selected by the first orbit's story
-ID, not a random roll. [RescueYard](../current_dev/scripts/rescue_yard.gd)
-builds the five mechanical habitats. [Nightbloom](../current_dev/scripts/nightbloom.gd)
+Only Astra uses the complete terminal mesh. Other rings keep the annulus
+but replace the terminal inside it. The six rescue ports are selected by
+the first orbit's story ID, not a random roll.
+[RescueYard](../current_dev/scripts/rescue_yard.gd) builds the five mechanical
+habitats. [Nightbloom](../current_dev/scripts/nightbloom.gd)
 replaces the steel piers under all eight repair platforms and twelve aft
 racks with luminous green roots. The floor, walls and roof share the same
 resin texture. Both use station time so
 their mechanisms and limbs pause with the approach.
+
+[PortInterior](../current_dev/scripts/port_interior.gd) builds the other
+halls on those same 80 platform seats and 12 crane bearings. Caldera uses
+basalt and glowing casting pipes, Rime uses ice shards, Skyline uses paired
+neon blades, Tideglass uses banded pressure tubes and Meridian uses tapered
+stone piers. Parked ships, repairs and inbound/outbound traffic use local
+mission hulls; the pilot keeps their own ship. Other orbits select their
+fleet by planet kind and use the exterior cladding map inside.
+
+For non-story ports other than Astra, `roman_piers`, `roman_girders`,
+`ceiling` (coffered, barrel, folded or coved) and `skylight` are independent
+address rolls. For an art preview, override any of these on `bay.architecture`
+before adding the `StationHangar` to the scene tree. One glazed roof lantern
+spans the actual opening, including a deep light well on Citadels. The same
+roof coordinates drive wet-deck and canopy reflections. No save fields change.
+To bake just the mineral veins, relief and polishing mask, run from the root:
+
+```powershell
+gimp-console-3.2.exe -n -i -d -f --batch-interpreter=python-fu-eval -b "import runpy; runpy.run_path(r'tools\fleet\build_port_textures.py', run_name='inlay_only')" --quit
+```
 
 The four drive ranges span regions of 100, 484, 1,156 and 4,096 systems
 before permits. A chart hint reveals coordinates. The pilot learns local

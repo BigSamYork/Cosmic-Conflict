@@ -164,16 +164,17 @@ func _ready() -> void:
 	berth_light.shadow_blur = 2.0
 	berth_light.shadow_bias = 0.05
 	berth_light.hide()
-	var terminal := EncounterArt.station()
-	if architecture.shell != Architecture.Shell.RING:
+	var terminal := Node3D.new() if architecture.interior != null else EncounterArt.station()
+	if architecture.interior != null and architecture.shell == Architecture.Shell.RING:
+		var ring := MeshInstance3D.new()
+		ring.name = "Annulus"
+		ring.mesh = FleetArt.rigid_links(FleetArt.mesh_for("astra_terminal", "ground"), 3)[1]
+		ring.material_override = FleetArt.hull_material
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		terminal.add_child(ring)
+	elif architecture.shell == Architecture.Shell.NIGHTBLOOM:
 		var hull: MeshInstance3D = terminal.get_child(0)
-		var sections := FleetArt.rigid_links(hull.mesh, 3)
-		hull.mesh = sections[0]
-		if architecture.shell != Architecture.Shell.NIGHTBLOOM:
-			var steel := hull.duplicate() as MeshInstance3D
-			steel.name = "SteelPiers"
-			steel.mesh = sections[2]
-			terminal.add_child(steel)
+		hull.mesh = FleetArt.rigid_links(hull.mesh, 3)[0]
 	add_child(terminal)
 	architecture.build(self, terminal)
 	if architecture.shell == Architecture.Shell.NIGHTBLOOM:
@@ -195,12 +196,20 @@ func _ready() -> void:
 		bloom.coat_deck(runway_material)
 	elif architecture.district != null:
 		architecture.district.coat_deck(runway_material)
+	elif architecture.interior != null:
+		architecture.interior.coat_deck(runway_material)
+	if architecture.interior != null:
+		for finish: ShaderMaterial in [bay_clean, bay_worn, bay_pilot, bay_pilot_equip, traffic_finish, runway_material]:
+			finish.set_shader_parameter("hall_lights", architecture.interior.hall_lights)
+		bay_clean.set_shader_parameter("nav_tint", architecture.port_light)
+		bay_worn.set_shader_parameter("nav_tint", architecture.starboard_light)
+		traffic_finish.set_shader_parameter("nav_tint", architecture.port_light)
 	add_child(strip.instance(runway_material))
-	var factories: Array[Callable] = [EncounterArt.light_fighter, EncounterArt.strike_fighter, EncounterArt.delta_fighter, EncounterArt.escort_gunship]
+	var parked := architecture.fleet if not architecture.fleet.is_empty() else ["engine_scout", "strike", "delta", "escort"]
 	for side in [-1.0, 1.0]:
 		for row in range(4):
-			var design: int = (row + (1 if side > 0 else 0)) % factories.size()
-			var ship: Node3D = factories[design].call()
+			var design: int = (row + (1 if side > 0 else 0)) % parked.size()
+			var ship := FleetArt.model(parked[design])
 			ship.get_child(0).material_override = bay_clean if row % 2 == 0 else bay_worn
 			ship.name = "ParkedShip%d" % parked_ships.size()
 			ship.set_meta("design", design)
@@ -236,6 +245,8 @@ func _ready() -> void:
 			add_child(hoist)
 			if bloom != null:
 				bloom.graft_hoist(hoist)
+			elif architecture.interior != null:
+				hoist.get_node("DropTrack").material_override = architecture.interior.lining
 			lifts.append(hoist)
 			var crane_spot := _add_point_light(Vector3(side * 35.0, 17.5, bay.y), Color("#ffe0a6"), 2.35, 38.0, false)
 			high_accent_lights.append(crane_spot)
@@ -458,6 +469,9 @@ func _build_supply_bay(slip: Node3D) -> void:
 
 func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	var hull_id: String = spec["hull"]
+	if not architecture.fleet.is_empty():
+		hull_id = architecture.fleet[(idx + (1 if side > 0 else 0)) % architecture.fleet.size()]
+	var fixture_key := "%s_%d" % [hull_id, idx]
 	var cut_side := 1.0 if (idx % 2 == 0) else -1.0
 	var is_humanoid_slip := side < 0.0 and idx == 3
 	var meshes := RepairHull.sections(hull_id, cut_side, float(spec["cut"]))
@@ -483,10 +497,10 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	var body := _stripped_hull(meshes[0])
 	_apply_battle_scars(body, idx * 3.7 + side, is_humanoid_slip)
 	craft.add_child(body)
-	var rib_node := StageArt.fitting(craft, "rib%d" % idx, RepairHull.torn_edge.bind(meshes[0], cut_side, true))
+	var rib_node := StageArt.fitting(craft, "rib_" + fixture_key, RepairHull.torn_edge.bind(meshes[0], cut_side, true))
 	slip.add_child(craft)
 	repair_ships.append(craft)
-	var stand_node := StageArt.fitting(slip, "stand%d_%d" % [idx, side], RepairHull.support_stand.bind(meshes[0], craft.transform))
+	var stand_node := StageArt.fitting(slip, "stand_%s_%d" % [fixture_key, side], RepairHull.support_stand.bind(meshes[0], craft.transform))
 	var occlusion := StageArt.shadow(slip, Vector3.ZERO, Vector2(box.size.x * 0.79, box.size.z * 0.67))
 	occlusion.rotation.y = craft.rotation.y
 
@@ -496,7 +510,8 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	severed.name = "RemovedPanel"
 	severed.rotation = Vector3(0, 0, -0.05 * cut_side)
 	var piece := StageArt.bounds(meshes[1], severed.basis)
-	var long_load := piece.size.z > 12
+	# The staffed slip is restocked by crane 1; its hook stops at station Z 39.5.
+	var long_load := piece.size.z > 12 or is_humanoid_slip
 	var center := Vector3(cut_side * (8.58 if long_load else 7.24), 0, 0.6 if long_load else 9.14)
 	var cart_count := 2 if long_load else 1
 	var dolly_nodes: Array[Node3D] = []
@@ -512,10 +527,10 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 		dolly_shadows.append(cart_sh)
 	severed.position = center - piece.get_center()
 	severed.position.y = 0.745 - piece.position.y
-	var torn_node := StageArt.fitting(severed, "torn%d" % idx, RepairHull.torn_edge.bind(meshes[1], -cut_side, false))
+	var torn_node := StageArt.fitting(severed, "torn_" + fixture_key, RepairHull.torn_edge.bind(meshes[1], -cut_side, false))
 	slip.add_child(severed)
 	var load_pose := Transform3D(severed.basis, severed.position - center)
-	var blocks := StageArt.fitting(slip, "supports%d" % idx, RepairHull.saddles.bind(meshes[1], load_pose, piece.size))
+	var blocks := StageArt.fitting(slip, "supports_" + fixture_key, RepairHull.saddles.bind(meshes[1], load_pose, piece.size))
 	blocks.position = center
 	slip.set_meta("body_box", AABB(box.position + craft.position, box.size))
 	slip.set_meta("cart", center)
@@ -524,6 +539,11 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 
 	var intact_edge := absf(box.position.x if cut_side > 0 else box.end.x)
 	var stand_x := -cut_side * clampf(intact_edge + 1.89, 7.42, 8.47)
+	if architecture.interior != null:
+		# The crane lowers the whole rotated load, including the thruster collars.
+		var envelope := craft.transform * StageArt.bounds(meshes[0])
+		var reach := envelope.end.x if cut_side < 0 else -envelope.position.x
+		stand_x = -cut_side * maxf(absf(stand_x), reach + 1.89)
 	var scaffold := StageArt.fitting(
 		slip,
 		"humanoid_tower" if is_humanoid_slip else "service_tower",
@@ -568,6 +588,7 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 		slip.add_child(humanoid_crew)
 		humanoid_crew.setup(slip, craft, stand_x, {
 			"station": self,
+			"hull_id": hull_id,
 			"hull_material": bay_worn,
 			"meshes": meshes,
 			"severed": severed,
@@ -649,6 +670,8 @@ func _build_hull_leaks() -> void:
 		var inv := frame.affine_inverse()
 		var body := craft.get_child(0) as MeshInstance3D
 		var socket := Vector3(0.0, 0.0, -3.4)
+		if architecture.interior != null:
+			socket.z = body.mesh.get_aabb().position.z * 0.38
 		var local := RepairHull.sample(body.mesh, inv * socket, inv.basis * Vector3.UP)
 		if not local.is_finite():
 			push_error("No underside for oil outlet on %s" % craft.name)
@@ -743,10 +766,10 @@ func _advance_oil(leak: Dictionary, bridges: Vector3) -> void:
 	drop.material_override.set_shader_parameter(&"station_drop", Vector4(point.x, point.y, point.z, tension))
 
 func _build_bridge_cranes() -> void:
-	if bloom != null:
+	if bloom != null or architecture.interior != null:
 		var tracks := StageArt.fitting(self, "hive_rails", Fittings.rails.bind(false))
 		tracks.name = "CraneRunways"
-		tracks.material_override = bloom.lining
+		tracks.material_override = bloom.lining if bloom != null else architecture.interior.lining
 	else:
 		StageArt.fitting(self, "rails", Fittings.rails).name = "CraneRunways"
 	var tread := FleetArt.mesh_for("hangar_crane_trolley", "ground").get_aabb().position.y
@@ -757,6 +780,8 @@ func _build_bridge_cranes() -> void:
 		bridge.position = Vector3(0.0, 23.4, crane_bases[i])
 		add_child(bridge)
 		var girder := FleetArt.model("hangar_bridge_girder", "ground")
+		if architecture.interior != null:
+			girder.get_child(0).material_override = architecture.interior.lining
 		girder.name = "BridgeGirder"
 		bridge.add_child(girder)
 		architecture.dress_bridge(bridge)
@@ -887,15 +912,17 @@ func _build_flight_traffic() -> void:
 	launch_portal = LaunchPortal.new()
 	launch_portal.build()
 	add_child(launch_portal)
-	if bloom != null:
+	if bloom != null or architecture.interior != null:
 		for panel: MeshInstance3D in launch_portal.find_children("*", "MeshInstance3D", true, false):
-			panel.material_override = bloom.lining
+			panel.material_override = bloom.lining if bloom != null else architecture.interior.lining
 		launch_portal.tunnel_light.light_color = architecture.port_light
 	var specs: Array[Dictionary] = []
-	for i in LAUNCH_ROSTER.size():
-		specs.append({"mode": "launch", "hull": LAUNCH_ROSTER[i], "lane_x": LaunchPortal.LANE_X, "pad_z": 0.0, "period": LAUNCH_SLOT * LAUNCH_ROSTER.size(), "offset": LAUNCH_SLOT * i})
-	specs.append({"mode": "dock", "hull": "delta", "lane_x": -6.8, "pad_z": 72.0, "period": 24.0, "offset": 0.0})
-	specs.append({"mode": "dock", "hull": "escort", "lane_x": -6.8, "pad_z": 134.0, "period": 24.0, "offset": 8.5})
+	var roster := LAUNCH_ROSTER if architecture.fleet.is_empty() else architecture.fleet
+	var inbound := ["delta", "escort"] if architecture.fleet.is_empty() else architecture.fleet
+	for i in roster.size():
+		specs.append({"mode": "launch", "hull": roster[i], "lane_x": LaunchPortal.LANE_X, "pad_z": 0.0, "period": LAUNCH_SLOT * roster.size(), "offset": LAUNCH_SLOT * i})
+	for i in 2:
+		specs.append({"mode": "dock", "hull": inbound[i], "lane_x": -6.8, "pad_z": 72.0 + i * 62.0, "period": 24.0, "offset": i * 8.5})
 	for i in range(specs.size()):
 		var sp: Dictionary = specs[i]
 		var craft := FleetArt.model(String(sp["hull"]))
@@ -981,7 +1008,7 @@ static func launch_z(entry: Dictionary, tau: float) -> float:
 func launch_clock() -> Vector2:
 	var s_total := maxf(0.0, age - docked_session_start)
 	var slot := floorf(s_total / LAUNCH_SLOT)
-	return Vector2(fposmod(slot, float(LAUNCH_ROSTER.size())), s_total - slot * LAUNCH_SLOT)
+	return Vector2(fposmod(slot, float(launch_ships.size())), s_total - slot * LAUNCH_SLOT)
 
 func launch_door_amount(entry: Dictionary, s: float) -> float:
 	var close := float(entry["door_close"])

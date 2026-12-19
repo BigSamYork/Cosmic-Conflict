@@ -684,6 +684,75 @@ func verify_equipment(station: StationHangar) -> void:
 	station.set_docked_view(false)
 	station.apply_graphics_quality(1)
 
+func verify_hall(bay: StationHangar, deck: MeshInstance3D) -> void:
+	var port := bay.architecture
+	var terminal := deck.get_parent()
+	var title := port.title
+	var columns := terminal.get_node("PlatformPiers") as MeshInstance3D
+	var piers := columns.mesh.generate_triangle_mesh()
+	var seats := 0
+	for side: float in [-1, 1]:
+		var crowns: Array[Vector3] = []
+		for slip in StationHangar.REPAIR_SLIPS:
+			for x: float in [-11.02, 11.02]:
+				for z: float in [-12.24, 12.24]:
+					crowns.append(Vector3(side * slip.pos.x + x, slip.pos.y - 1.45, slip.pos.z + z))
+		for rack: Vector3 in StationHangar.AFT_RACKS:
+			var rows := [-0.78, -10.77] if is_equal_approx(rack.y, 2.78) else [-10.2, 10.2]
+			for x: float in [-7.06, 7.06]:
+				for z: float in rows:
+					crowns.append(Vector3(side * (rack.x + x), rack.y - 1.1, rack.z + z))
+		for z: float in StationHangar.Fittings.SUPPORT_Z:
+			crowns.append(Vector3(side * 48, 21.9, z))
+		for crown in crowns:
+			var foot := Vector3(crown.x, StationHangar.APRON + 0.32, crown.z)
+			var top := crown - Vector3.UP * 1.1
+			var reach := Vector3.RIGHT * 3
+			if not piers.intersect_segment(foot - reach, foot + reach).is_empty() and not piers.intersect_segment(top - reach, top + reach).is_empty():
+				seats += 1
+	check(not terminal.has_node("SteelPiers") and seats == 92, "%s: %d/92 platform and gantry supports meet both ends" % [title, seats])
+	check(deck.material_override == port.interior.lining and columns.material_override == port.interior.lining
+			and bay.workshop.metal == port.interior.lining and not bay.workshop.has_node("CeilingLouvres")
+			and bay.runway_material.get_shader_parameter("yard") >= 0, title + " uses local structure and surface finishes")
+	var local := true
+	for ship in bay.parked_ships:
+		local = local and String(ship.get_child(0).name) in port.fleet
+	for entry in bay.traffic_ships:
+		local = local and String(entry.node.get_child(0).name) in port.fleet
+	for ship in bay.repair_ships:
+		local = local and port.fleet.any(func(id: String) -> bool: return ship.name.begins_with("DamagedShip_%s_" % id))
+	var study := bay.evaluate_launches()
+	check(local and study.hull_types == port.fleet.size() and study.fit_errors == 0 and study.door_hits == 0
+			and bay.hull_leaks.size() == 7, title + " berths, repairs and launches its local fleet")
+	if port.district != null:
+		var signature: String = {"cryo": "cryo", "vespera": "vespera", "ignis": "strike", "thalassa": "tide", "kharon": "scarab"}[port.district.world]
+		check(bay.parked_ships.any(func(ship: Node3D) -> bool: return ship.get_child(0).mesh == FleetArt.mesh_for(signature)),
+				title + " racks include the mission fighter mesh")
+		var crew := bay.humanoid_crew
+		var outlets := FleetArt.engine_ports(crew.hull_id)
+		var aligned := 0
+		for jet in crew.departure.jets:
+			for nozzle: Node3D in jet.get_children():
+				if outlets.has(nozzle.position):
+					aligned += 1
+		check(aligned == outlets.size() and crew.departure.thrusters.size() == 4, title + " repair jets fit the actual engines")
+	var overhead := deck.mesh.generate_triangle_mesh()
+	var p := Vector3(2.5, 31, port.well_z + 2.5)
+	var end := p + Vector3.UP * 300
+	if port.skylight:
+		var glass := bay.get_node("RoofLantern/Glazing") as MeshInstance3D
+		var exterior := bay.get_node("PortSuperstructure") as MeshInstance3D
+		var roof := glass.mesh.generate_triangle_mesh()
+		check(overhead.intersect_segment(p, end).is_empty() and exterior.mesh.generate_triangle_mesh().intersect_segment(p, end).is_empty()
+				and not roof.intersect_segment(p, end).is_empty() and not roof.intersect_segment(end, p).is_empty(),
+				title + " has one open light well with glazing visible from both directions")
+	else:
+		check(not bay.has_node("RoofLantern") and not overhead.intersect_segment(p, end).is_empty(), title + " has a closed pressure roof")
+	bay.apply_graphics_quality(0)
+	check(deck.is_visible_in_tree() and columns.is_visible_in_tree() and not bay.workshop.visible,
+			title + " keeps its structural shell on Low")
+	bay.apply_graphics_quality(2)
+
 func verify_port_exteriors() -> void:
 	const Atlas := preload("res://scripts/star_atlas.gd")
 	const Port := preload("res://scripts/port_architecture.gd")
@@ -693,14 +762,24 @@ func verify_port_exteriors() -> void:
 		Atlas.RESCUES.find_key("vespera"): Port.Shell.SKYLINE, Atlas.RESCUES.find_key("thalassa"): Port.Shell.TIDEGLASS,
 		Atlas.RESCUES.find_key("kharon"): Port.Shell.MERIDIAN,
 		Atlas.RESCUES.find_key("xylo"): Port.Shell.NIGHTBLOOM}
+	var combinations := {}
+	for id in 512:
+		var sample := Port.new(id, 0)
+		combinations[Vector4i(sample.ceiling, int(sample.skylight), int(sample.roman_piers), int(sample.roman_girders))] = true
+		if sample.shell == Port.Shell.RING and sample.roman_piers and sample.roman_girders and sample.skylight and not examples.values().has(Port.Shell.RING):
+			examples[id] = Port.Shell.RING
+	check(combinations.size() == 32 and examples.values().has(Port.Shell.RING), "Independent roof, glazing, pillar and beam choices occur on the chart")
 	for system: int in examples:
 		var bay := StationHangar.new(system)
+		if examples[system] in [Port.Shell.SUNPETAL, Port.Shell.CRUISER, Port.Shell.SPIRES]:
+			bay.architecture.skylight = true
 		root.add_child(bay)
 		bay.apply_graphics_quality(2)
 		var title := bay.architecture.title
 		var deck: MeshInstance3D = bay.get_child(0).get_child(0)
-		check(bay.architecture.shell == examples[system] and deck.get_aabb().size.y < 90.0 and deck.get_aabb().size.z >= 400.0,
-			title + " has the full repair deck without Astra's ring or spokes")
+		check(bay.architecture.shell == examples[system] and deck.get_aabb().size.y < 90.0 and deck.get_aabb().size.z >= 400.0
+				and bay.get_child(0).has_node("Annulus") == (examples[system] == Port.Shell.RING),
+			title + " keeps a full repair deck and only a ring port has the annulus")
 		var layers := ["PortSuperstructure", "ArrivalBrow"]
 		if bay.architecture.district != null:
 			layers.append("Habitat")
@@ -744,7 +823,7 @@ func verify_port_exteriors() -> void:
 							check(not piers.intersect_segment(crown - Vector3.RIGHT * 3, crown + Vector3.RIGHT * 3).is_empty(),
 								"Living supports meet the aft shelf at " + str(crown))
 		else:
-			check(bay.get_child(0).has_node("SteelPiers"), title + " keeps the mechanical deck supports")
+			verify_hall(bay, deck)
 			check(not bay.radar_domes.is_empty() and not bay.marine_radars.is_empty() and not bay.gun_heads.is_empty(),
 				title + " has dishes, rotating arrays and lasers")
 			if bay.architecture.district != null:
@@ -754,7 +833,10 @@ func verify_port_exteriors() -> void:
 				check(not drive.transform.is_equal_approx(prior), title + " has a working local mechanism")
 		for i in active.size():
 			var pose: Transform3D = active[i].global_transform
-			check(pose.origin.is_equal_approx(poses[i].origin) and not pose.basis.is_equal_approx(poses[i].basis) and pose.origin.y > 30,
+			var raised := pose.origin.y > 30
+			if examples[system] == Port.Shell.RING:
+				raised = Vector2(pose.origin.x, pose.origin.y - 6).length() >= 167.9
+			check(pose.origin.is_equal_approx(poses[i].origin) and not pose.basis.is_equal_approx(poses[i].basis) and raised,
 				title + " deck equipment turns about a fixed raised mount")
 		bay.free()
 

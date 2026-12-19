@@ -302,7 +302,9 @@ func _gallery(bay: StationHangar, hull: IndustrialArt, skin: IndustrialArt) -> v
 			var z := 118 - 39 * i
 			var back := Vector3(73 * side, 1, z)
 			var floor_at := Vector3(17 * side, -25.19, z)
-			skin.box(floor_at, Vector3(3.6, 0.11, 38.8), accent, 0, Basis.IDENTITY, LIGHT)
+			hull.box(floor_at, Vector3(2.1, 0.11, 38.8), DARK)
+			for k in 9:
+				skin.box(floor_at + Vector3(0, 0.08, (k - 4) * 4.3), Vector3(0.48, 0.09, 3.45), accent, 0, Basis.IDENTITY, LIGHT)
 			match world:
 				"ignis":
 					var vessel := Vector3(66 * side, 3, z)
@@ -310,6 +312,11 @@ func _gallery(bay: StationHangar, hull: IndustrialArt, skin: IndustrialArt) -> v
 					skin.rod(vessel + Vector3.DOWN * 26, vessel + Vector3.UP * 28, 10, COPPER, Art.PAINT, 16)
 					for h in 5:
 						hull.hoop(vessel + Vector3.UP * (h * 11 - 22), Vector3.UP, 10.1, 0.93, DARK)
+					for k in 12:
+						var frame := Basis(Vector3.UP, TAU * k / 12)
+						var rib := vessel + frame.z * 10.1
+						hull.box(rib, Vector3(3.8, 55, 0.84), IRON, 0.27, frame)
+						hull.box(rib + frame.z * 0.47, Vector3(1.15, 54, 0.37), COPPER, 0.1, frame)
 					bay.architecture._fixture(bay, "port_conduit", back + Vector3(0, 1, 15), Basis.IDENTITY.scaled(Vector3(0.56, 1.7, 0.56)))
 				"cryo":
 					for k in 4:
@@ -367,9 +374,14 @@ func support_pad(slip: Node3D) -> void:
 			for edge: float in SIDES:
 				art.rod(Vector3(edge * 12, -3.6, -18), Vector3(edge * 12, -3.6, 18), 2.65, WATER, Art.PAINT, 16)
 		"ignis", "vespera", "kharon":
-			art.box(base, Vector3(30, 2.2, 36.4), pigment, 0.8)
+			var frame := Art.new()
+			frame.box(base, Vector3(30, 2.2, 36.4), DARK, 0.8)
 			for i in 3:
-				art.box(base + Vector3.DOWN * (1.2 + i * 0.8), Vector3(30 - i * 2, 0.35, 36 - i * 2), pigment, 0, Basis.IDENTITY, LIGHT)
+				var course := base + Vector3.DOWN * (1.2 + i * 0.56)
+				frame.box(course, Vector3(30 - i * 2, 0.58, 36 - i * 2), SAND if world == "kharon" else IRON, 0.12)
+				for side: float in SIDES:
+					art.box(course + Vector3(side * (15 - i), 0, 0), Vector3(0.15, 0.17, 35 - i * 2), pigment, 0, Basis.IDENTITY, LIGHT)
+			slip.add_child(frame.instance())
 	slip.add_child(art.instance(surface))
 
 func fit_crane(bridge: Node3D) -> void:

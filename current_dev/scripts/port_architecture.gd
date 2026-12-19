@@ -10,8 +10,18 @@ const PLATING := preload("res://assets/textures/port_shipyard.png")
 const ARMOUR := preload("res://assets/textures/port_citadel.png")
 const CELLS := preload("res://assets/textures/port_collector.png")
 const RescueYard := preload("res://scripts/rescue_yard.gd")
+const Interior := preload("res://scripts/port_interior.gd")
 enum Shell { RING, CRUISER, CITADEL, SPIRES, SUNPETAL, NIGHTBLOOM, CALDERA, RIME, SKYLINE, TIDEGLASS, MERIDIAN }
 enum Hall { STANDARD, COMPACT, ARSENAL }
+enum Ceiling { COFFERED, BARREL, FOLDED, COVED }
+const FLEETS := {
+	"ignis": ["strike", "delta", "engine_scout", "escort"],
+	"cryo": ["cryo", "escort"],
+	"vespera": ["vespera", "escort"],
+	"thalassa": ["tide", "tide_heavy"],
+	"kharon": ["scarab", "scarab_heavy"],
+}
+const LOCAL_FLEETS := ["ignis", "cryo", "kharon", "thalassa", "ignis", "vespera", "thalassa", "kharon"]
 const MISSION_YARDS := {
 	"ignis": [Shell.CALDERA, "#ff6334", "#ffb04b", "#8d4233", 2, 2, 0.86],
 	"cryo": [Shell.RIME, "#7ffaff", "#c8daff", "#6faacd", 1, 1, 0.21],
@@ -38,6 +48,14 @@ var enamel: Color
 var mast_count: int
 var cladding: ShaderMaterial
 var district: RescueYard
+var interior: Interior
+var fleet: Array = []
+var ceiling: Ceiling
+var roman_piers := false
+var roman_girders := false
+var skylight := false
+var well_z := 100.0
+var well_top := 49.0
 
 func _init(system: int, orbit: int) -> void:
 	address = system * 10 + orbit
@@ -55,6 +73,11 @@ func _init(system: int, orbit: int) -> void:
 		hall = Hall.STANDARD
 		if shell != Shell.NIGHTBLOOM:
 			district = RescueYard.new(planet.story)
+			interior = Interior.new()
+			fleet = FLEETS[planet.story]
+			ceiling = {Shell.CALDERA: Ceiling.BARREL, Shell.RIME: Ceiling.FOLDED,
+				Shell.SKYLINE: Ceiling.COFFERED, Shell.TIDEGLASS: Ceiling.COVED,
+				Shell.MERIDIAN: Ceiling.COFFERED}[shell]
 		return
 	var home := address == Atlas.HOME * 10
 	var shape := Atlas.roll(address, 501, 10)
@@ -72,6 +95,17 @@ func _init(system: int, orbit: int) -> void:
 		shell = Shell.SUNPETAL
 	hall = Hall.STANDARD
 	if not home:
+		interior = Interior.new()
+		fleet = FLEETS[LOCAL_FLEETS[planet.kind]]
+		roman_piers = Atlas.roll(address, 508, 3) == 0
+		roman_girders = Atlas.roll(address, 509, 3) == 0
+		ceiling = Atlas.roll(address, 518, Ceiling.size()) as Ceiling
+		skylight = Atlas.roll(address, 519, 2) == 1
+		# Clear the cruiser bridge and open a light well through the citadel armour.
+		if shell == Shell.CRUISER:
+			well_z = 25.0
+		elif shell == Shell.CITADEL:
+			well_top = 264.0
 		match shell:
 			Shell.CRUISER, Shell.SPIRES: hall = Hall.ARSENAL
 			Shell.CITADEL: hall = Hall.COMPACT
@@ -96,6 +130,8 @@ func build(bay: StationHangar, terminal: Node3D) -> void:
 		_skin(section)
 	cladding = FleetArt.hull_material.duplicate()
 	cladding.set_shader_parameter("port_plate_map", ARMOUR if shell == Shell.CITADEL else CELLS if shell == Shell.SUNPETAL else PLATING)
+	if interior != null:
+		interior.build(bay, terminal)
 	_registry(bay)
 	var exterior := Art.new()
 	if district != null:
@@ -125,7 +161,7 @@ func build(bay: StationHangar, terminal: Node3D) -> void:
 			_bulkheads(fittings, side, light)
 		elif hall == Hall.ARSENAL:
 			_stacks(fittings, side, light)
-	var deck := fittings.instance()
+	var deck := fittings.instance(interior.lining if interior != null else null)
 	deck.name = "YardFittings"
 	bay.add_child(deck)
 
@@ -277,7 +313,10 @@ func _citadel(art: IndustrialArt, bay: StationHangar) -> void:
 	# A ventilated square envelope around the open approach and launch lanes.
 	for side: float in [-1, 1]:
 		art.box(Vector3(side * 177, 5, -50), Vector3(146, 114, 480), Art.SEAL, 4)
-		art.box(Vector3(0, 5 + side * 153, -50), Vector3(500, 192, 480), Art.SEAL, 6)
+		if side > 0 and skylight:
+			Interior.open_slab(art, 158, 192, 250, -290, 190, well_z, Art.SEAL)
+		else:
+			art.box(Vector3(0, 5 + side * 153, -50), Vector3(500, 192, 480), Art.SEAL, 6)
 		for i in 10:
 			for j in 10:
 				var seed_value := Atlas.roll(address, 530 + i * 10 + j, 97)
@@ -285,16 +324,19 @@ func _citadel(art: IndustrialArt, bay: StationHangar) -> void:
 				var z := -266.0 + i * 48
 				var y := 5.0 + (j - 4.5) * 49.5
 				art.box(Vector3(side * 249, y, z), Vector3(7 + seed_value % 14, 46, 45), tint, 1.4)
-				art.box(Vector3((j - 4.5) * 49.5, 5 + side * 248, z), Vector3(46, 7 + seed_value % 9, 45), tint, 1.4)
+				var over_well := skylight and side > 0 and j in [4, 5] and absf(z - well_z) < 48
+				if not over_well:
+					art.box(Vector3((j - 4.5) * 49.5, 5 + side * 248, z), Vector3(46, 7 + seed_value % 9, 45), tint, 1.4)
 				if seed_value % 3 == 0:
 					var socket := Vector3(side * 258, y, z)
 					art.box(socket, Vector3(10, 31, 28), Art.SEAL, 2)
 					art.hoop(socket + Vector3.RIGHT * side * 5, Vector3.RIGHT, 9, 1.1, enamel, Art.STEEL, 12, 4)
 					art.box(socket + Vector3.RIGHT * side * 5, Vector3(0.8, 1.6, 9), port_light, 0, Basis.IDENTITY, Art.LIGHT)
-				var roof := Vector3((j - 4.5) * 49.5, 5 + side * 254, z)
-				art.box(roof, Vector3(35, 6 + seed_value % 9, 30), Art.IRON.lerp(tint, 0.6), 1.7)
-				for fin in 4:
-					art.box(roof + Vector3(-13 + fin * 8, side * 6, 0), Vector3(5.6, 4, 24), Art.SEAL)
+				if not over_well:
+					var roof := Vector3((j - 4.5) * 49.5, 5 + side * 254, z)
+					art.box(roof, Vector3(35, 6 + seed_value % 9, 30), Art.IRON.lerp(tint, 0.6), 1.7)
+					for fin in 4:
+						art.box(roof + Vector3(-13 + fin * 8, side * 6, 0), Vector3(5.6, 4, 24), Art.SEAL)
 				var x := 24.5 + 49.0 * (i % 5)
 				if i >= 5 or (x < 105 and absf(y - 5) < 65):
 					continue
@@ -545,8 +587,8 @@ func _bulkheads(art: IndustrialArt, side: float, light: Color) -> void:
 		for j in 3:
 			var pipe := post + Vector3(-5.4 * side, 0, j * 1.35 - 14)
 			art.rod(pipe + Vector3.DOWN * 27, pipe + Vector3.UP * 28, 0.52, enamel if j == 1 else Art.ALLOY)
-		art.box(Vector3(31 * side, 33, z), Vector3(62, 4.5, 31.7), Art.IRON, 0.45)
-		art.box(Vector3(25 * side, 30.65, z), Vector3(1.2, 0.25, 23), light, 0, Basis.IDENTITY, Art.LIGHT)
+		art.box(Vector3(54 * side, 33, z), Vector3(16, 4.5, 31.7), Art.IRON, 0.45)
+		art.box(Vector3(48 * side, 30.65, z), Vector3(1.2, 0.25, 23), light, 0, Basis.IDENTITY, Art.LIGHT)
 
 func _stacks(art: IndustrialArt, side: float, light: Color) -> void:
 	for i in 6:
@@ -558,7 +600,7 @@ func _stacks(art: IndustrialArt, side: float, light: Color) -> void:
 			for end: float in [-1, 1]:
 				var foot := base + Vector3(12 * side, -1, end * 12)
 				art.rail(foot, foot + Vector3(-21 * side, 0, 0), Vector2(1.2, 1.2), Art.ALLOY)
-				art.rail(foot, foot + Vector3(0, -14 if level == 0 else -20, 0), Vector2(1.6, 1.6), Art.IRON)
+				interior.pier(art, foot, -25.325 if level == 0 else -9.0, 0.88, roman_piers)
 				art.box(base + Vector3(-14 * side, 0, end * 8), Vector3(0.3, 0.36, 8), light, 0, Basis.IDENTITY, Art.LIGHT)
 
 func mark_pad(slip: Node3D, side: float) -> void:
@@ -578,7 +620,7 @@ func mark_pad(slip: Node3D, side: float) -> void:
 		if pad == 2:
 			for z: float in [-15.5, 15.5]:
 				art.box(Vector3(edge * 7, 0.05, z), Vector3(10, 0.08, 0.68), light, 0, Basis.IDENTITY, Art.LIGHT)
-	slip.add_child(art.instance())
+	slip.add_child(art.instance(interior.lining))
 
 func dress_bridge(bridge: Node3D) -> void:
 	if district != null:
@@ -601,4 +643,4 @@ func dress_bridge(bridge: Node3D) -> void:
 			for dy: float in [-2, 2]:
 				art.box(center + Vector3.UP * dy, Vector3(44, 0.36, 0.78), Art.ALLOY, 0.07)
 			art.box(center + Vector3(0, -2.23, 0), Vector3(18, 0.13, 0.34), starboard_light, 0, Basis.IDENTITY, Art.LIGHT)
-	bridge.add_child(art.instance())
+	bridge.add_child(art.instance(interior.lining))

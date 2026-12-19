@@ -124,9 +124,28 @@ def strata():
     save_rgba_via_gimp(RUNTIME_TEX / "port_strata.png", N, N, bytes(pixels))
 
 
-stencil()
-plate("shipyard", 7188, 8, 8)
-plate("citadel", 9127, 16, 8)
-plate("collector", 2267, 8, 16)
-chitin()
-strata()
+def inlay():
+    """Tileable stone veins, worked relief and anisotropic polishing tracks."""
+    bedding = solid_noise_gray(N, N, 6281, 6, 5, 9)
+    warp = solid_noise_gray(N, N, 2601, 5, 3, 4)
+    pores = solid_noise_gray(N, N, 5067, 10, 16, 16, True)
+    streak = solid_noise_gray(N, N, 4113, 8, 16, 2)
+    pixels = bytearray([255]) * (N * N * 4)
+    for i in range(N * N):
+        phase = math.tau * ((i % N + 2 * (i // N)) / N + warp[i] / 121 + bedding[i] / 318)
+        vein = (1 - abs(math.sin(phase))) ** 7
+        pits = max(0, pores[i] - 110)
+        pixels[4*i] = byte(198 + (bedding[i] - 128) * 0.48 - 139 * vein - pits)
+        pixels[4*i+1] = byte(92 + 0.32 * pores[i] - 54 * vein - pits)
+        pixels[4*i+2] = byte(streak[i] * 0.81 + pores[i] * 0.43)
+    save_rgba_via_gimp(RUNTIME_TEX / "port_inlay.png", N, N, bytes(pixels))
+
+
+inlay()
+if __name__ != "inlay_only":
+    stencil()
+    plate("shipyard", 7188, 8, 8)
+    plate("citadel", 9127, 16, 8)
+    plate("collector", 2267, 8, 16)
+    chitin()
+    strata()

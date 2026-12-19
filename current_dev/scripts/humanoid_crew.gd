@@ -33,7 +33,8 @@ var station_ref: Node3D
 var hull_material: Material
 var body_mesh: ArrayMesh
 var wing_mesh: ArrayMesh
-var full_escort_mesh: Mesh
+var hull_id: String
+var full_hull_mesh: Mesh
 var body_tri: TriangleMesh
 var wing_tri: TriangleMesh
 var full_tri: TriangleMesh
@@ -64,6 +65,8 @@ var craft_init_xf := Transform3D.IDENTITY
 var sev_init_xf := Transform3D.IDENTITY
 var joined_xf := Transform3D.IDENTITY
 var cart_init_center := Vector3.ZERO
+var wing_margin := 0.0
+var chine_grips: Dictionary[float, Vector3] = {}
 var dolly_z_offsets: Array[float] = []
 var bot_init_base_pos := Vector3.ZERO
 var drone_init_base := Vector3.ZERO
@@ -219,10 +222,11 @@ func setup(p_slip: Node3D, p_craft: Node3D, p_stand_x: float, context: Dictionar
 		wing_mesh = mesh_pair[1] as ArrayMesh
 	else:
 		body_mesh = (craft.get_child(0) as MeshInstance3D).mesh as ArrayMesh
-	full_escort_mesh = FleetArt.mesh_for("escort")
+	hull_id = context.get("hull_id", "escort")
+	full_hull_mesh = FleetArt.mesh_for(hull_id)
 	body_tri = body_mesh.generate_triangle_mesh()
 	wing_tri = wing_mesh.generate_triangle_mesh() if wing_mesh != null else body_tri
-	full_tri = full_escort_mesh.generate_triangle_mesh()
+	full_tri = full_hull_mesh.generate_triangle_mesh()
 
 	severed = context.get("severed") as MeshInstance3D
 	rib_node = context.get("rib_node") as Node3D
@@ -245,6 +249,8 @@ func setup(p_slip: Node3D, p_craft: Node3D, p_stand_x: float, context: Dictionar
 	joined_xf = Transform3D(Basis.IDENTITY, Vector3(-0.85, 2.56, 0.0))
 	if slip.has_meta("cart"):
 		cart_init_center = slip.get_meta("cart")
+		if hull_id != "escort":
+			wing_margin = maxf(0.0, float(slip.get_meta("cart_half").x) - 1.49)
 	for d_node in dolly_nodes:
 		dolly_z_offsets.append(d_node.position.z - cart_init_center.z)
 	if not welding_bot.is_empty():
@@ -366,6 +372,26 @@ static func _clearance_push(xf: Transform3D, box: AABB, center: Vector3, clear: 
 	return out_dir * minf(clear - d + 0.01, 0.10)
 
 func _sample_ship_work_sites() -> void:
+	if hull_id != "escort":
+		var bow := _sample_local_surface(body_tri, -0.4, -2.12)
+		patch1_local_pt = bow[0]
+		patch1_local_nrm = bow[1]
+		cabin_radar_local_pt = _sample_local_surface(body_tri, -0.48, 0.4)[0]
+		port_gun_local_pt = _sample_local_surface(body_tri, -1.08, -2.6)[0] + Vector3.UP * 0.04
+		stbd_gun_local_pt = _sample_local_surface(body_tri, 1.08, -2.6)[0] + Vector3.UP * 0.04
+		# Clear the entire hand span as the wing rolls and slides into place.
+		for z: float in [-0.65, 2.25]:
+			var contact := Vector3.INF
+			for dz in range(-6, 7):
+				for y in range(-10, 10):
+					var hit := RepairHull.sample(wing_mesh, Vector3(-9, y * 0.1, z + dz * 0.1), Vector3.RIGHT)
+					if hit.x < contact.x:
+						contact = hit
+			if contact.is_finite():
+				chine_grips[z] = contact
+			else:
+				push_error("No wing grip for %s at z=%.2f" % [hull_id, z])
+		return
 	var s1 := _sample_local_surface(body_tri, -0.45, -3.88)
 	patch1_local_pt = s1[0]
 	patch1_local_nrm = s1[1]
@@ -447,7 +473,9 @@ func _build_props_and_robot() -> void:
 
 	# Patch 2: Conformable Hull-Matching Flight-Deck Patch (over STRIKE[1] at local (1.14, 1.02, 0.52))
 	var use_mat: Material = hull_material if hull_material != null else FleetArt.scenery
-	patch2_kit = RepairKit.build_conformable_hull_patch(body_mesh, Vector2(1.14, 0.52), Vector2(0.82, 0.84), 0.88, use_mat, 0.036)
+	var escort := hull_id == "escort"
+	var patch_size := Vector2(0.82, 0.84) if escort else Vector2(0.57, 0.68)
+	patch2_kit = RepairKit.build_conformable_hull_patch(body_mesh, Vector2(1.14, 0.52), patch_size, 0.88 if escort else 0.56, use_mat, 0.036)
 	var p2_inst := patch2_kit["installed_node"] as Node3D
 	p2_inst.name = "InstalledHullPatch_Deck"
 	p2_inst.hide()
@@ -456,7 +484,7 @@ func _build_props_and_robot() -> void:
 	craft.add_child(weld_seam_2["root"] as Node3D)
 
 	# Patch 3: Conformable Hull-Matching Cabin-Brow Patch (over STRIKE[0] at local (-1.12, 1.54, -1.86))
-	patch3_kit = RepairKit.build_conformable_hull_patch(body_mesh, Vector2(-1.12, -1.86), Vector2(0.36, 0.68), 1.10, use_mat, 0.034)
+	patch3_kit = RepairKit.build_conformable_hull_patch(body_mesh, Vector2(-1.12, -1.86), Vector2(0.36, 0.68), 1.10 if escort else 0.2, use_mat, 0.034)
 	var p3_inst := patch3_kit["installed_node"] as Node3D
 	p3_inst.name = "InstalledHullPatch_CabinBrow"
 	p3_inst.hide()
@@ -464,11 +492,20 @@ func _build_props_and_robot() -> void:
 	weld_seam_3 = RepairKit.build_progressive_weld_seam(body_tri, patch3_kit["perim_pts"] as PackedVector3Array, true, 44, 0.052)
 	craft.add_child(weld_seam_3["root"] as Node3D)
 
-	# Longitudinal Full-Ship Join Weld Seam (runs stern z=+6.05 to bow z=-7.30 along the joined halves!)
+	# Follow the actual length of the cut on compact rescue fighters.
 	var join_ctrl := PackedVector3Array()
 	var join_steps := 48
+	var stern := 6.05
+	var bow := -7.30
+	if not escort:
+		var seam: PackedVector3Array = body_mesh.get_meta("seam")
+		stern = -INF
+		bow = INF
+		for point in seam:
+			stern = maxf(stern, point.z)
+			bow = minf(bow, point.z)
 	for j_i in range(join_steps + 1):
-		var z_v := lerpf(6.05, -7.30, float(j_i) / float(join_steps))
+		var z_v := lerpf(stern, bow, float(j_i) / float(join_steps))
 		var x_v := -1.55 + 0.055 * z_v
 		var sh := _sample_local_surface(full_tri, x_v, z_v, 4.5, -0.5)
 		join_ctrl.append(sh[0])
@@ -499,8 +536,8 @@ func _build_props_and_robot() -> void:
 	craft.add_child(mounted_gun_stbd)
 
 	# --- 4. Twin Engine Exhaust Plumes on `craft` for Post-Repair Hangar Departure ---
-	departure.build(joined_xf, center_join_seam, [weld_seam_1, weld_seam_2, weld_seam_3])
-	departure.fit_thrusters(craft, severed)
+	departure.build(joined_xf, center_join_seam, [weld_seam_1, weld_seam_2, weld_seam_3], hull_id)
+	departure.fit_thrusters(craft, severed, escort)
 	craft.add_child(departure)
 
 	# --- 5. Unmounted Stock Parts Sitting Visibly on Pad Stations 1, 2 & 3 + Carried Instances ---
@@ -1336,7 +1373,7 @@ func _update_supporting_robots_and_ship(t: float, reduced: bool) -> void:
 			d_node.rotation = patrol_rot
 			d_beam.visible = (not reduced) and (sin(t * 1.53 + d_phase) > -0.82)
 			if d_beam.visible:
-				var active_mesh: Mesh = full_escort_mesh if halves_join_ratio >= 0.99 else body_mesh
+				var active_mesh: Mesh = full_hull_mesh if halves_join_ratio >= 0.99 else body_mesh
 				if not active_mesh.has_meta("surface"):
 					active_mesh.set_meta("surface", full_tri)
 				var loc_probe := Vector3(0.25 * ox, 20.0, -0.56 + oz * 1.65)
@@ -1760,7 +1797,7 @@ func _choreography_pose(t: float) -> Dictionary:
 	var p_scaf_top := Vector3(stand_x, DECK_Y, ladder_z - 0.65)
 	var p_scaf_lip := Vector3(stand_x - 1.56, DECK_Y, scaffold_pos.z + 1.10)
 	var p_loc1 := Vector3(loc1_pos.x - 1.10, 0.0, loc1_pos.z)
-	var p_loc2_plate := Vector3(5.26, 0.0, loc2_pos.z - 0.44)
+	var p_loc2_plate := Vector3(5.26 if hull_id == "escort" else 4.95, 0.0, loc2_pos.z - 0.44)
 	var p_loc2_radar := Vector3(5.26, 0.0, loc2_pos.z + 0.44)
 	var p_loc3_plate := loc3_pos + Vector3(0.78, 0.0, 1.40)
 	var p_loc3_gun1 := loc3_pos + Vector3(-0.68, 0.0, 1.40)
@@ -1776,14 +1813,18 @@ func _choreography_pose(t: float) -> Dictionary:
 	var st_loc3_gun1 := _ground_stand_dict(p_loc3_gun1, 0.0, 0.0)
 	var st_loc3_gun2 := _ground_stand_dict(p_loc3_gun2, 0.0, 0.0)
 
-	var site1_stand := _craft_stand_pose(Vector2(-0.45, -4.74), PI, body_tri)
+	var patch_stance := Vector2(patch1_local_pt.x, patch1_local_pt.z - 0.86)
+	var gun1_stance := Vector2(port_gun_local_pt.x, port_gun_local_pt.z + 1.22)
+	var gun2_stance := Vector2(stbd_gun_local_pt.x, stbd_gun_local_pt.z + 1.22)
+	var site1_stand := _craft_stand_pose(patch_stance, PI, body_tri)
 	var site2_stand_fwd := _craft_stand_pose(Vector2(1.14, -0.94), PI, body_tri)
 	var site3_stand_fwd := _craft_stand_pose(Vector2(-0.98, -3.28), PI, body_tri)
-	var site3_deck_stand := _craft_stand_pose(PATCH3_DECK_STANCE, PI * 0.5, body_tri)
+	var deck_stance := PATCH3_DECK_STANCE if hull_id == "escort" else Vector2(-0.49, -2.42)
+	var site3_deck_stand := _craft_stand_pose(deck_stance, PI * 0.5, body_tri)
 	var radar_stand := _craft_stand_pose(Vector2(0.36, 0.40), PI * 0.5, body_tri)
 	var radar_back_stand := _craft_stand_pose(Vector2(0.64, 0.40), PI * 0.5, body_tri)
-	var gun1_stand := _craft_stand_pose(Vector2(-1.08, -5.36), 0.0, body_tri)
-	var gun2_stand := _craft_stand_pose(Vector2(1.08, -5.36), 0.0, body_tri)
+	var gun1_stand := _craft_stand_pose(gun1_stance, 0.0, body_tri)
+	var gun2_stand := _craft_stand_pose(gun2_stance, 0.0, body_tri)
 
 	# --- MASTER CHOREOGRAPHY STATE MACHINE (-EXIT_DUR .. 278.0s) ---
 	if t < 0.0:
@@ -1922,7 +1963,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		suction_climbing = true
 		var u := (t - 20.6) / 2.4
 		var crouch := sin(u * PI) * 0.08
-		var st := _craft_stand_pose(Vector2(-0.45, -4.74), PI, body_tri, crouch)
+		var st := _craft_stand_pose(patch_stance, PI, body_tri, crouch)
 		pelvis_pos = st["pelvis"]
 		pelvis_yaw = st["yaw"]
 		left_foot_world = st["lf"]
@@ -1949,7 +1990,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		current_phase = "wrench_white_patch"
 		suction_climbing = true
 		var u := (t - 23.0) / 4.0
-		var st := _craft_stand_pose(Vector2(-0.45, -4.74), PI, body_tri, 0.08 * sin(u * PI))
+		var st := _craft_stand_pose(patch_stance, PI, body_tri, 0.08 * sin(u * PI))
 		pelvis_pos = st["pelvis"]
 		pelvis_yaw = st["yaw"]
 		left_foot_world = st["lf"]
@@ -1986,7 +2027,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		current_phase = "weld_white_patch_perimeter"
 		suction_climbing = true
 		var u := (t - 27.0) / 11.8
-		var st := _craft_stand_pose(Vector2(-0.45, -4.74), PI, body_tri, 0.07 * sin(u * PI))
+		var st := _craft_stand_pose(patch_stance, PI, body_tri, 0.07 * sin(u * PI))
 		pelvis_pos = st["pelvis"]
 		pelvis_yaw = st["yaw"]
 		left_foot_world = st["lf"]
@@ -2127,6 +2168,8 @@ func _choreography_pose(t: float) -> Dictionary:
 			seat_xf = craft.transform * Transform3D(Basis.IDENTITY, c2 + n2 * (patch2_kit["thickness"] as float))
 			seat_w = smoothstep(0.08, 0.26, u)
 			var edge_w := craft.transform * Vector3(c2.x, c2.y + 0.05, c2.z - 0.78)
+			if hull_id != "escort":
+				edge_w = craft.transform * (_sample_local_surface(body_tri, 1.14, -0.28)[0] + Vector3.UP * 0.28)
 			var chest_p := pelvis_pos + (st["fwd"] as Vector3) * 0.42 + Vector3.UP * 0.22
 			var hc := chest_p.lerp(edge_w, smoothstep(0.0, 0.24, u))
 			left_hand_world = hc - (st["right"] as Vector3) * 0.28
@@ -2137,6 +2180,8 @@ func _choreography_pose(t: float) -> Dictionary:
 		else:
 			wrench_in_hand = u >= 0.30 and u <= 0.88
 			var target_w := craft.transform * Vector3(1.14, 1.06, -0.28)
+			if hull_id != "escort":
+				target_w = craft.transform * (_sample_local_surface(body_tri, 1.14, -0.28)[0] + Vector3.UP * 0.18)
 			var grip_w := target_w - (st["fwd"] as Vector3) * 0.24 + Vector3.UP * 0.08
 			var belt2 := pelvis_pos - (st["right"] as Vector3) * 0.24 + Vector3.UP * 0.12
 			left_hand_world = grip_w.lerp(belt2, smoothstep(0.88, 0.97, u))
@@ -2286,19 +2331,19 @@ func _choreography_pose(t: float) -> Dictionary:
 		if t < PATCH3_WELD_T0:
 			pose_branch = "to_deck"
 			var mu := (t - 111.4) / (PATCH3_WELD_T0 - 111.4)
-			st = _craft_path_shuffle([Vector2(-0.98, -3.28), Vector2(-0.40, -3.28), PATCH3_DECK_STANCE], mu, body_tri, PI, PI * 0.5)
+			st = _craft_path_shuffle([Vector2(-0.98, -3.28), Vector2(-0.40, -3.28), deck_stance], mu, body_tri, PI, PI * 0.5)
 		elif t < 126.8:
 			pose_branch = "weld"
 			var fu := (t - PATCH3_WELD_T0) / (126.8 - PATCH3_WELD_T0)
 			var follow := func(v: float) -> Vector3:
 				var tv := lerpf(PATCH3_WELD_T0, 126.8, v)
 				var tip3: Vector3 = RepairKit.seam_tip(weld_seam_3, _timeline(tv)["seam3_prog"])["tip"]
-				return Vector3(PATCH3_DECK_STANCE.x, 0.0, clampf(tip3.z, PATCH3_DECK_STANCE.y, PATCH3_DECK_STANCE.y + 0.80))
+				return Vector3(deck_stance.x, 0.0, clampf(tip3.z, deck_stance.y, deck_stance.y + 0.80))
 			var face := func(_v: float) -> float: return PI * 0.5
 			st = _gait(follow, face, _hull_ground(body_tri), fu, 17, true, 0.07, 0.85, craft.basis)
 		else:
 			pose_branch = "watch"
-			st = _craft_stand_pose(PATCH3_DECK_STANCE, PI * 0.5, body_tri)
+			st = _craft_stand_pose(deck_stance, PI * 0.5, body_tri)
 		pelvis_pos = st["pelvis"]
 		pelvis_yaw = st["yaw"]
 		left_foot_world = st["lf"]
@@ -2395,8 +2440,8 @@ func _choreography_pose(t: float) -> Dictionary:
 		else:
 			st = _craft_stand_pose(Vector2(0.64, 0.40), PI * 0.5, body_tri)
 		var ext_bell := smoothstep(0.0, 0.20, u) * (1.0 - step_back)
-		leg_extension = 0.32 * ext_bell
-		spine_extension = 0.36 * ext_bell
+		leg_extension = 0.32 * ext_bell if hull_id == "escort" else 0.0
+		spine_extension = 0.36 * ext_bell if hull_id == "escort" else 0.0
 		arm_extension = 0.46 * ext_bell
 		pelvis_pos = (st["pelvis"] as Vector3) + (st["c_nrm"] as Vector3) * leg_extension
 		pelvis_yaw = st["yaw"]
@@ -2406,7 +2451,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		rf_nrm = st["rf_nrm"]
 		torso_pitch = 0.18 * ext_bell
 
-		var roof_slip := craft.transform * (cabin_radar_local_pt + Vector3(0.18, 0.12, 0.0))
+		var roof_slip := craft.transform * (cabin_radar_local_pt + Vector3(0.18, 0.12 if hull_id == "escort" else 0.34, 0.0))
 		pose_branch = "carry" if not radar_mounted else ("work" if u < 0.76 else "free")
 		if not radar_mounted:
 			active_carry_node = carried_radar
@@ -2498,7 +2543,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		current_phase = "mount_front_gun1"
 		suction_climbing = true
 		var u := (t - 171.8) / 5.0
-		var st := _craft_stand_pose(Vector2(-1.08, -5.36), 0.0, body_tri, 0.30 * smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.90, 1.0, u)))
+		var st := _craft_stand_pose(gun1_stance, 0.0, body_tri, 0.30 * smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.90, 1.0, u)))
 		pelvis_pos = st["pelvis"]
 		pelvis_yaw = st["yaw"]
 		left_foot_world = st["lf"]
@@ -2507,7 +2552,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		rf_nrm = st["rf_nrm"]
 		torso_pitch = 0.34
 		arm_extension = 0.30
-		var mount1_w := craft.transform * (port_gun_local_pt + Vector3(0.0, 0.10, 0.32))
+		var mount1_w := craft.transform * (port_gun_local_pt + Vector3(0.0, 0.10 if hull_id == "escort" else 0.39, 0.32))
 		if not gun1_mounted:
 			active_carry_node = carried_gun
 			carry_in_hands = true
@@ -2589,7 +2634,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		current_phase = "mount_front_gun2"
 		suction_climbing = true
 		var u := (t - 192.2) / 5.0
-		var st := _craft_stand_pose(Vector2(1.08, -5.36), 0.0, body_tri, 0.30 * smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.90, 1.0, u)))
+		var st := _craft_stand_pose(gun2_stance, 0.0, body_tri, 0.30 * smoothstep(0.0, 0.22, u) * (1.0 - smoothstep(0.90, 1.0, u)))
 		pelvis_pos = st["pelvis"]
 		pelvis_yaw = st["yaw"]
 		left_foot_world = st["lf"]
@@ -2598,7 +2643,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		rf_nrm = st["rf_nrm"]
 		torso_pitch = 0.34
 		arm_extension = 0.30
-		var mount2_w := craft.transform * (stbd_gun_local_pt + Vector3(0.0, 0.10, 0.32))
+		var mount2_w := craft.transform * (stbd_gun_local_pt + Vector3(0.0, 0.10 if hull_id == "escort" else 0.39, 0.32))
 		if not gun2_mounted:
 			active_carry_node = carried_gun
 			carry_in_hands = true
@@ -2690,7 +2735,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		# Lift up and over the severed hull section from the cut gap to its outboard (port) flank.
 		var u := (t - 215.2) / 7.2
 		var st_gap := _ground_stand_dict(Vector3(cart_cur_x_at(0.52) + 2.00, 0.0, -3.30), PI * 0.5, 0.0)
-		var st_port := _ground_stand_dict(Vector3(cart_cur_x_at(0.52) - 1.84, 0.0, -0.65), -PI * 0.5, 0.0)
+		var st_port := _ground_stand_dict(Vector3(cart_cur_x_at(0.52, true) - 1.84, 0.0, -0.65), -PI * 0.5, 0.0)
 		var jp := _jetpack_between_stands(st_gap, st_port, u, 5.6)
 		pelvis_pos = jp["pelvis"]
 		pelvis_yaw = jp["yaw"]
@@ -2706,8 +2751,8 @@ func _choreography_pose(t: float) -> Dictionary:
 	elif t < 226.4:
 		current_phase = "push_ship_halves_step3"
 		var u := (t - 222.4) / 4.0
-		var p_s := Vector3(cart_cur_x_at(0.52) - 1.84, 0.0, -0.65)
-		var p_e := Vector3(cart_cur_x_at(0.78) - 1.84, 0.0, -0.65)
+		var p_s := Vector3(cart_cur_x_at(0.52, true) - 1.84, 0.0, -0.65)
+		var p_e := Vector3(cart_cur_x_at(0.78, true) - 1.84, 0.0, -0.65)
 		var w := _walk_feet(p_s, p_e, smoothstep(0.12, 0.88, u), 0.0, 4, -PI * 0.5, -PI * 0.5)
 		var push_bell3 := sin(clampf(u * 1.05, 0.0, 1.0) * PI)
 		leg_extension = 0.26 * push_bell3
@@ -2728,9 +2773,9 @@ func _choreography_pose(t: float) -> Dictionary:
 	elif t < 231.6:
 		current_phase = "push_ship_halves_step4"
 		var u := (t - 226.4) / 5.2
-		var p_prev := Vector3(cart_cur_x_at(0.78) - 1.84, 0.0, -0.65)
-		var p_aft_s := Vector3(cart_cur_x_at(0.78) - 1.84, 0.0, 2.25)
-		var p_aft_e := Vector3(cart_cur_x_at(1.00) - 1.84, 0.0, 2.25)
+		var p_prev := Vector3(cart_cur_x_at(0.78, true) - 1.84, 0.0, -0.65)
+		var p_aft_s := Vector3(cart_cur_x_at(0.78, true) - 1.84, 0.0, 2.25)
+		var p_aft_e := Vector3(cart_cur_x_at(1.00, true) - 1.84, 0.0, 2.25)
 		pose_branch = "walk" if u < 0.34 else "push"
 		if u < 0.34:
 			var w0 := _walk_feet(p_prev, p_aft_s, u / 0.34, 0.0, 4, -PI * 0.5, -PI * 0.5, true)
@@ -2764,7 +2809,7 @@ func _choreography_pose(t: float) -> Dictionary:
 		var u := (t - 231.6) / 6.4
 		var p_aft_hover := craft.transform * _seam_hover_local(0.0)
 		var r_aft := Vector3(cos(-0.38), 0.0, -sin(-0.38))
-		var st_port_done := _ground_stand_dict(Vector3(cart_cur_x_at(1.00) - 1.84, 0.0, 2.25), -PI * 0.5, 0.0)
+		var st_port_done := _ground_stand_dict(Vector3(cart_cur_x_at(1.00, true) - 1.84, 0.0, 2.25), -PI * 0.5, 0.0)
 		var su := smoothstep(0.0, 1.0, u)
 		pelvis_pos = (st_port_done["pelvis"] as Vector3).lerp(p_aft_hover, su) + Vector3(-0.72 * sin(u * PI), sin(u * PI) * 1.75, 0.0)
 		pelvis_yaw = lerp_angle(-PI * 0.5, -0.38, smoothstep(0.10, 0.85, u))
@@ -2933,12 +2978,22 @@ func setup_resupply(station: StationHangar, crate: SupplyCrate) -> void:
 	var body_pick := Transform3D(Basis.IDENTITY, Vector3(-inner.x - body_box.position.x, floor_y + cradle - body_box.position.y, -body_box.get_center().z))
 	var sev_x0 := body_pick.origin.x + body_box.end.x + 0.40
 	var sev_pick := Transform3D(Basis.IDENTITY, Vector3(sev_x0 - sev_box.position.x, floor_y + cradle - sev_box.position.y, -sev_box.get_center().z))
+	var strip_x0 := sev_pick.origin.x + sev_box.end.x + 0.40
+	if strip_x0 > inner.x - 3.0:
+		# Broad manta and scarab wings fit end-to-end along the crate's long axis.
+		var turn := Basis(Vector3.UP, PI * 0.5)
+		var a := Transform3D(turn, Vector3.ZERO) * body_box
+		var b := Transform3D(turn, Vector3.ZERO) * sev_box
+		body_pick = Transform3D(turn, Vector3(-inner.x - a.position.x, floor_y + cradle - a.position.y, -inner.y - a.position.z))
+		sev_pick = Transform3D(turn, Vector3(-inner.x - b.position.x, floor_y + cradle - b.position.y, inner.y - b.end.z))
+		strip_x0 = -inner.x + maxf(a.size.x, b.size.x) + 0.23
 	for pair: Array in [[body_pick, body_box], [sev_pick, sev_box]]:
 		var pk: Transform3D = pair[0]
 		var bx: AABB = pair[1]
-		var c := pk * bx.get_center()
+		var packed_box := pk * bx
+		var c := packed_box.get_center()
 		for fz: float in [-0.34, 0.0, 0.34]:
-			crate.add_dunnage(Vector3(c.x, floor_y + cradle * 0.5, c.z + fz * bx.size.z), Vector3(bx.size.x * 0.86, cradle, 0.46))
+			crate.add_dunnage(Vector3(c.x, floor_y + cradle * 0.5, c.z + fz * packed_box.size.z), Vector3(packed_box.size.x * 0.86, cradle, 0.46))
 	var sev_tri: TriangleMesh = wing_tri if severed.mesh == wing_mesh else severed.mesh.generate_triangle_mesh()
 	var body_node := craft.get_child(0) as Node3D
 	loads.append({"name": "severed", "members": [{"node": severed, "rel": Transform3D.IDENTITY}], "space": slip,
@@ -2949,7 +3004,6 @@ func setup_resupply(station: StationHangar, crate: SupplyCrate) -> void:
 		"surfaces": [{"tri": body_tri, "xf": body_node.transform}]})
 
 	# Small parts strip alongside the severed section, packed along Z on dunnage at their station heights.
-	var strip_x0 := sev_pick.origin.x + sev_box.end.x + 0.40
 	var bundles := [
 		["white_patch", [rack_white_patch], Vector3.ZERO, true],
 		["bench_bundle", [rack_hull_patch2, rack_marine_radar], loc2_pos, false],
@@ -3155,6 +3209,8 @@ func _welder_return(back: float) -> void:
 	_solve_tracked_bot(b_pos, 0.0, stowed.lerp(lip, smoothstep(0.78, 1.0, v)))
 
 func _severed_port_chine(z_slip: float) -> Vector3:
+	if chine_grips.has(z_slip):
+		return severed.transform * chine_grips[z_slip]
 	if severed == null:
 		return Vector3(-4.5, 1.92, z_slip)
 	var inv_s := severed.transform.affine_inverse()
@@ -3174,9 +3230,10 @@ func _severed_port_chine(z_slip: float) -> Vector3:
 		best_x = severed.position.x - 3.35
 	return Vector3(best_x, best_y, z_slip)
 
-func cart_cur_x_at(join_u: float) -> float:
+func cart_cur_x_at(join_u: float, outboard := false) -> float:
 	var dx := (sev_init_xf.interpolate_with(joined_xf, join_u)).origin.x - sev_init_xf.origin.x
-	return cart_init_center.x + dx
+	# Stand clear of the leading edge, not the centre of the wider manta wing.
+	return cart_init_center.x + dx + (-wing_margin if outboard else wing_margin)
 
 static func _seg_dist_to_aabb_xz(p: Vector3, box: AABB) -> float:
 	if p.y < box.position.y or p.y > box.end.y:
