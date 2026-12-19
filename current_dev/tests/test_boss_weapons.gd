@@ -114,9 +114,11 @@ func check_pursuit(orbital: bool) -> void:
 	# The original approach crosses the threshold at 8.216s in orbit and 8.922s on the ground.
 	boss.advance(6.21 if orbital else 6.92, Vector3.ZERO, Vector3.ZERO)
 	feed.receive_hit()
+	check(feed.hits_taken == 0, "Blocked shots do not advance the boss hit counter")
 	check(boss.objective().ends_with("1s") and feed.armor == feed.maximum_armor, "The last instant of the countdown still blocks hits")
 	boss.advance(0.01, Vector3.ZERO, Vector3.ZERO)
 	feed.receive_hit()
+	check(feed.hits_taken == 1, "A penetrating round advances the counter exactly once")
 	check(boss.seconds_to_range() == 0 and not boss.objective().contains("CLOSING") and feed.armor == feed.maximum_armor - 1, "The objective changes on the tick modules take damage")
 	check(boss.target_hint(feed).contains("WEAKEN") and not boss.core.unlocked, "The live feed explains its tactical effect while the core stays sealed")
 	if not orbital:

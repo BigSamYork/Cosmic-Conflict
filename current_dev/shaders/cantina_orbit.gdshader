@@ -3,6 +3,8 @@ shader_type sky;
 
 uniform sampler2D weather : repeat_enable, filter_linear_mipmap;
 uniform bool compatibility;
+uniform sampler2D planets : source_color, filter_linear_mipmap, repeat_disable;
+uniform int sector = -1;
 
 // A distant gas giant beyond the observation lounge. Intersect its rings
 // separately so the near arcs cross the disc and the far arcs disappear.
@@ -23,7 +25,12 @@ void sky() {
 	float limit = 100.0;
 	if (depth > 0.0) {
 		col += vec3(0.12, 0.21, 0.36) * exp(-8.0 * abs(1.0 - d2));
-		if (d2 < 1.0) {
+		if (d2 < 1.0 && sector >= 0) {
+			vec2 cell = vec2(float(sector % 3), float(sector / 3));
+			vec2 disc = (vec2(-q.x, -q.y) * .48 + .5 + cell) / vec2(3., 2.);
+			col = texture(planets, disc).rgb;
+			if (compatibility) { col = pow(col, vec3(2.2)); }
+		} else if (d2 < 1.0) {
 			limit = depth - sqrt(1.0 - d2);
 			vec3 normal = normalize(limit * ray - center);
 			vec3 storm = texture(weather, vec2(normal.x * 0.19, normal.y * 0.76)).rgb;
@@ -35,7 +42,7 @@ void sky() {
 		}
 	}
 	float t = dot(pole, center) / max(0.001, dot(ray, pole));
-	if (t < limit) {
+	if (t < limit && sector < 0) {
 		vec3 pos = t * ray - center;
 		float radius = length(pos);
 		float rings = smoothstep(1.11, 1.19, radius) * (1.0 - smoothstep(1.73, 1.78, radius));

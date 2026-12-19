@@ -224,6 +224,16 @@ func check_warnings() -> void:
 		"Hide target text suppresses names, salvage, ranges, module and transfer captions")
 	check(layout.panels.has(&"release") and layout.panels.has(&"story") and layout.blocked.any(func(b: Rect2) -> bool: return b.size == Vector2.ONE * 54),
 		"Target brackets, pilot prompts and transmissions survive decluttering")
+	hud.show_target_ranges = false
+	hud.contacts[0].hits_left = 3
+	hud.boss_hits = 12
+	hud.boss_fraction = .42
+	await frame("boss_hits")
+	check(layout.tags.size() == 1 and not layout.panels.has(&"module") and clear_layout(),
+		"Boss hit counter survives both text and range suppression without showing tactical hints")
+	hud.contacts[0].erase("hits_left")
+	hud.boss_fraction = -1
+	hud.show_target_ranges = true
 	hud.show_target_text = true
 	hud.cursor = Vector2(1070, 499)
 	hud.touch_area = Rect2(134, 0, 1724, 1056)

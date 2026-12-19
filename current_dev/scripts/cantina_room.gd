@@ -26,6 +26,7 @@ const GLOW := IndustrialArt.LIGHT
 const STEEL := IndustrialArt.STEEL
 
 var camera := Camera3D.new()
+var house: Patron.House
 var patrons: Array[Patron] = []
 var attendants: Array[Attendant] = []
 var reduce := false
@@ -56,7 +57,8 @@ var _time := 0.0
 var _ships: Array[Node3D] = []
 var _jets: Array[Node3D] = []
 
-func setup(job: Job) -> void:
+func setup(job: Job, sector := "", seating_draw := 0) -> void:
+	house = Patron.House.new(sector, seating_draw)
 	camera.name = "DinerView"
 	camera.near = 0.036
 	camera.far = 280.0
@@ -89,6 +91,9 @@ func _lighting() -> void:
 	var atmosphere := ShaderMaterial.new()
 	atmosphere.shader = preload("res://shaders/cantina_orbit.gdshader")
 	atmosphere.set_shader_parameter("weather", FleetArt.HULL_GRIME)
+	if not house.story.is_empty():
+		atmosphere.set_shader_parameter("planets", preload("res://assets/catalogue/sectors.png"))
+		atmosphere.set_shader_parameter("sector", SectorCatalog.AVAILABLE.find(house.story))
 	atmosphere.set_shader_parameter("compatibility", RenderingServer.get_current_rendering_method() == "gl_compatibility")
 	sky.sky_material = atmosphere
 	var env := Environment.new()
@@ -106,6 +111,9 @@ func _lighting() -> void:
 	camera.environment = env
 	var fill := DirectionalLight3D.new()
 	fill.light_color = Color("#99ceff")
+	if not house.story.is_empty():
+		fill.light_color = SectorCatalog.ACCENTS[house.story]
+		env.ambient_light_color = env.ambient_light_color.lerp(fill.light_color, .6)
 	fill.light_energy = 0.38
 	fill.rotation_degrees = Vector3(-27, -32, 0)
 	add_child(fill)
@@ -317,7 +325,9 @@ func _counter() -> void:
 	h.box(Vector3(0, 3.20, -6.15), Vector3(4.97, 0.56, 0.19), IRON, 0.043, Basis.IDENTITY, DECK)
 	for y in [2.945, 3.455]:
 		h.rod(Vector3(-2.40, y, -6.04), Vector3(2.40, y, -6.04), 0.022, BRASS)
-	_letters(Vector3(0, 3.209, -6.02), 0.0, "C  A  N  T  I  N  A", HONEY, 0.439)
+	var local := not house.story.is_empty()
+	_letters(Vector3(0, 3.209, -6.02), 0.0, house.title.to_upper() if local else "C  A  N  T  I  N  A",
+		SectorCatalog.ACCENTS[house.story] if local else HONEY, 0.439)
 	add_child(h.instance(_surface))
 
 func _bottle(h: IndustrialArt, base: Vector3, style: int) -> void:
@@ -388,7 +398,7 @@ func _booth(index: int) -> void:
 	person.position = hips + Vector3(-0.038 * side, -0.035 if index == 2 else -0.012, 0)
 	person.rotation.y = side * PI * 0.5
 	person.reduce = reduce
-	person.setup(index)
+	person.setup(index, house)
 	patrons.append(person)
 	var meal := MeshInstance3D.new()
 	meal.position = table + Vector3(0, 0.836, 0)

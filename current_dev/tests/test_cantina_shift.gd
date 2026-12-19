@@ -297,13 +297,15 @@ func check_shift() -> void:
 	preload("res://scripts/pilot_bindings.gd").install({"strafe_right": KEY_RIGHT})
 	var scene := Shift.new()
 	root.add_child(scene)
-	scene.setup("tables", 12, true)
+	scene.setup("tables", 12, true, {}, "xylo", 2)
 	scene.set_process(false)
 	await process_frame
 	var paid: Array[int] = []
 	scene.finished.connect(func(credits: int) -> void: paid.append(credits))
 	check(scene.world.own_world_3d and scene.world.get_camera_3d() == scene.room.camera, "An isolated 3D camera renders the room")
 	check(scene.room.reduce and scene.room.patrons.size() == 4, "Four seated guests honor reduced motion")
+	check(scene.room.patrons[1].android != null and scene.room.patrons[2].trunk != null
+		and scene.room.patrons[3].face.has_fans, "Xylo's table shift seats the same drawn crew, including Ilex")
 	check(scene.room.attendants.size() == 3, "Each counter has a service unit")
 	var cook := scene.room.attendants[0]
 	var rest: Vector3 = cook.arms[1].wrist_pt

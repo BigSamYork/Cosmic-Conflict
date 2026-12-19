@@ -174,6 +174,8 @@ func dock(completed: bool, progressive_repair: bool = false, landed_hull: float 
 	var settling := settled_sortie_id != sortie_id
 	var failed := completed and escort_lost()
 	if settling:
+		if voyage.enabled:
+			voyage.seat_cantina()
 		debrief = EMPTY_DEBRIEF.duplicate()
 		debrief["shots"] = stats["shots"] - sortie_start_shots
 		debrief["hits"] = stats["hits"] - sortie_start_hits

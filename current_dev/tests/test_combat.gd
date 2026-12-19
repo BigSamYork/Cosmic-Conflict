@@ -12,6 +12,12 @@ func verify_sector_tactics() -> void:
 		arena.build("orbit", Transform3D.IDENTITY, sector)
 		var light := arena.targets[0] as EnemyFighter
 		var heavy := arena.targets[2] as EnemyFighter
+		var wing := arena.targets[1] as EnemyFighter
+		var handoff := wing.global_position
+		wing.advance(0., Vector3.ZERO, Vector3.ZERO)
+		check(wing.global_position.is_equal_approx(handoff), "%s preserves the last formation position at handoff" % sector)
+		wing.advance(1. / 60., Vector3.ZERO, Vector3.ZERO)
+		check(wing.global_position.distance_to(handoff) < 1., "%s has no first-frame lateral jump" % sector)
 		if sector == "cryo":
 			var lasers: Array[EnemyFighter] = []
 			arena.laser_requested.connect(func(source: EnemyFighter) -> void: lasers.append(source))

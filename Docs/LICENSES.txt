@@ -12,9 +12,18 @@ that they may be redistributed with the game.
 No recordings, music, or models from the historical reference games are included.
 
 Stage Two
-The cantina illustrations, backdrop and character texture sheets in
+The original cantina illustrations, backdrop and character texture sheets in
 current_dev/assets/frontier were created for Cosmic Conflict with OpenAI
-image generation. The four seated character models, skeletons and props
+image generation. The six rescue cantinas adapt those paintings and the
+game's planet and surface maps with procedural scenery, costume painting,
+GIMP finishing and new articulated headgear.
+The 24 local heads use CC0 MakeHuman Team assets: the MPFB base topology,
+adult sculpts, expression units and MakeHuman system skin, eye, hair,
+eyebrow and tooth assets. The individual fits and expression rigs were
+built for Cosmic Conflict.
+https://github.com/makehumancommunity/mpfb2/blob/master/LICENSE.md
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+The four original seated character models, skeletons and props
 were built for these illustrations using tools/model-cantina.gd. The
 canteen, hand and dish meshes, procedural landscapes, new shaders and
 synthesized galley sounds are original game assets. No external character
@@ -80,6 +89,12 @@ clips in tools/cantina_cast. The game plays the finished Ogg recordings and
 uses their amplitude envelopes for facial animation and helmet lights.
 https://github.com/resemble-ai/chatterbox
 https://huggingface.co/ResembleAI/chatterbox-turbo
+
+The 24 mission contacts and the Ilex-7 conductor have synthetic voices
+rendered locally with Kokoro-82M v1.0 (Apache 2.0) and kokoro-onnx (MIT).
+Only the resulting Ogg recordings and animation tracks are used in game.
+https://huggingface.co/hexgrad/Kokoro-82M
+https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
 
 This game uses Godot Engine under the MIT license.
 https://godotengine.org/license

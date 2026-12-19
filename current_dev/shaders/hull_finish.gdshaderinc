@@ -178,6 +178,14 @@ void fragment() {
         polish = mix(0.36, 0.71, vascular) + 0.12 * fiber;
         relief = (0.009 * fiber - 0.004 * thin + 0.001 * pore) * visibility / scale;
     } else if (finish < 0.4) {
+#ifdef BERTH_FINISH
+        if (nav_tint.a > 0.0 && finish < 0.19) {
+            float band = abs(abs(local_position.x) - 1.91 + local_position.z * 0.22);
+            float stripe = 1.0 - smoothstep(0.12, 0.15 + pixel, band);
+            stripe += 1.0 - smoothstep(0.025, 0.04 + pixel, abs(band - 0.28));
+            paint = mix(paint, nav_tint.rgb, clamp(stripe * 0.84 + 0.06, 0.0, 0.96));
+        }
+#endif
 #ifdef FLEET_MOTION
         if (terminal && yard_finish.a > 0.0) {
             float age = yard_finish.a;

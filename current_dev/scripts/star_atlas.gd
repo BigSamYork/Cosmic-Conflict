@@ -206,7 +206,7 @@ static func law(id: int) -> String:
 	return "Free port" if r < 73 else "Faction patrol"
 
 static func has_pub(id: int) -> bool:
-	return id in [HOME, HOME - 1, HOME + WIDTH] or roll(id, 13, 100) < 36
+	return RESCUES.has(id) or id in [HOME, HOME - 1, HOME + WIDTH] or roll(id, 13, 100) < 36
 
 static func has_belt(id: int) -> bool:
 	return id in [HOME, HOME - 1] or roll(id, 14, 100) < 33

@@ -14,7 +14,7 @@ existing stream numbers and table order stable. The names use astronomical
 naming conventions. The coordinates describe a fictional galaxy.
 
 The current catalogue has 13,210 orbital destinations, 96 binaries,
-1,528 systems with public bars and 1,340 with mineable belts. Six first
+1,532 systems with public bars and 1,340 with mineable belts. Six first
 orbits open the original rescue sequences. Other orbits can support local
 exploration in six terrain types. The chart, flights and the planets share
 these identifiers. [SystemSky](../current_dev/scripts/system_sky.gd) puts up
@@ -41,16 +41,44 @@ attachment points share Astra's coordinate system. First-orbit examples:
 | Thalassa Reach | Tideglass pressure globes and marine turbines |
 | Kharon Dunes | Meridian ziggurat with a levitating survey beacon |
 
-Only ring ports use the complete terminal mesh. Other mechanical ports
-use its deck section and place rotating dishes, sweeping arrays and twin
-laser mounts on the structure. These mounts are visual; they do not start
-encounters. The six rescue ports are selected by the first orbit's story
-ID, not a random roll. [RescueYard](../current_dev/scripts/rescue_yard.gd)
-builds the five mechanical habitats. [Nightbloom](../current_dev/scripts/nightbloom.gd)
+Only Astra uses the complete terminal mesh. Other rings keep the annulus
+but replace the terminal inside it. The six rescue ports are selected by
+the first orbit's story ID, not a random roll.
+[RescueYard](../current_dev/scripts/rescue_yard.gd) builds the five mechanical
+habitats. [Nightbloom](../current_dev/scripts/nightbloom.gd)
 replaces the steel piers under all eight repair platforms and twelve aft
 racks with luminous green roots. The floor, walls and roof share the same
 resin texture. Both use station time so
 their mechanisms and limbs pause with the approach.
+
+[PortInterior](../current_dev/scripts/port_interior.gd) builds the other
+halls on those same 80 platform seats and 12 crane bearings. Caldera uses
+basalt and glowing casting pipes, Rime uses ice shards, Skyline uses paired
+neon blades, Tideglass uses banded pressure tubes and Meridian uses tapered
+stone piers. Parked ships, repairs and inbound/outbound traffic use local
+mission hulls; the pilot keeps their own ship. Other orbits select their
+fleet by planet kind and use the exterior cladding map inside.
+
+The pilot's berth uses a separate repair crew. The tracked arms and drone
+trace three plating seams defined in hull-local coordinates by `BERTH_SEAMS`
+in [StationHangar](../current_dev/scripts/station_hangar.gd). Each copper
+tip stops 20 mm short along its axis; sparks and lamps target the actual
+surface. When changing a hull or gun mount, run the `BERTH_WELD` study in
+[the hangar suite](../current_dev/tests/test_radar_rocks_hangar.gd). It
+checks tip placement and speed at 60 Hz and mesh clearance at 10 Hz through
+deployment, welding and withdrawal.
+
+For non-story ports other than Astra, `roman_piers`, `roman_girders`,
+`ceiling` (coffered, barrel, folded or coved) and `skylight` are independent
+address rolls. For an art preview, override any of these on `bay.architecture`
+before adding the `StationHangar` to the scene tree. One glazed roof lantern
+spans the actual opening, including a deep light well on Citadels. The same
+roof coordinates drive wet-deck and canopy reflections. No save fields change.
+To bake just the mineral veins, relief and polishing mask, run from the root:
+
+```powershell
+gimp-console-3.2.exe -n -i -d -f --batch-interpreter=python-fu-eval -b "import runpy; runpy.run_path(r'tools\fleet\build_port_textures.py', run_name='inlay_only')" --quit
+```
 
 The four drive ranges span regions of 100, 484, 1,156 and 4,096 systems
 before permits. A chart hint reveals coordinates. The pilot learns local
@@ -204,6 +232,37 @@ Rook starts without one. An older build cannot read the upgraded slot.
 
 ## The Last Orbit
 
+All six rescue systems guarantee a pub. [CantinaHouse](../current_dev/scripts/cantina_house.gd)
+uses the docked planet's `story` ID, not the active mission or last
+visited sector. Other orbits keep the original cast. Each rescue set
+in `assets/frontier/<story>` contains the room, costume plates, four
+head meshes and their skin atlases. `speech.webp` is the sink's strip
+of four 296 x 242 portraits in contract order, independent of seating.
+The four `body_*.scn` rigs omit the Astra heads. Each local head and
+its headgear follow the same head joint at the counter and in the booth.
+Blink, brow raise, eye movement, jaw, lip rounding, spreading, smile
+and frown use eleven blend shapes. Eye contact and idle movement use
+the character's own clock, never the voice playback rate.
+The window effects stop in reduced mode.
+Each head atlas has a repeatable, character-specific complexion. Its skin
+alpha channel stores relief; hair cards and corneas retain their cutouts.
+`millinery.webp` supplies cloth relief, staining and metal wear. The neck
+and lower hood follow the chest as the head turns. Collar facings sample
+the corresponding work coat, not the original portrait's chin or beard.
+The new inspection items attach to existing hand and prop joints.
+On Xylo, Moss Ivo's trunk is extruded from the nose boundary and skinned
+to fifteen joints with a fixed skull bind. Dr. Sorrel's ears are an
+extension of her head topology; the shader flexes them outward from the
+temples. Their two custom body scenes use fused, skinned hand meshes.
+Ilex-7 can substitute for any one of the four job roles at any rescue
+port, wearing a different outfit for each world. Its ticket and optics
+are independent mechanisms. Its status strip and jaw use the recorded take.
+The optional voyage field `cantina_draw` stores one of 120 arrangements:
+five choices of absent guest times 24 orders. A missing field selects the
+original four locals. Contracts, dish orders and booths keep their role IDs.
+Run `test_cantina_cast.gd` with a native renderer and `-- --capture-dir=<directory>`
+to capture all six counters alongside the Astra reference views.
+
 The committed scenes in [assets/frontier](../current_dev/assets/frontier)
 are ready to load. The game instantiates the same seated skeletons at the
 bar and in the first-person dining room. A closed bar skips the dialogue
@@ -214,7 +273,10 @@ registered eyelid, mouth and clothing swatches. These characters are
 authored for seated conversations and aisle views.
 
 The dialogue controller plays the recorded line for the active speaker
-and uses its 25 Hz amplitude envelope to move the jaw. Muting voices keeps
+and uses its 25 Hz amplitude envelope to move the jaw. Rescue contacts
+also have a second track based on the balance of low and high speech
+frequencies, which drives the lips between rounded and spread shapes.
+Muting voices keeps
 the timing and captions. The counter projects each prop joint into the
 player's view, so a tap on a raised flask still reaches the right object.
 Inspection, explanation, acceptance, refusal, late service and table
@@ -279,9 +341,35 @@ godot --headless --path current_dev --script res://tests/test_dish_station.gd
 godot --headless --path current_dev --script res://tests/test_hallway_shift.gd
 godot --headless --path current_dev --script res://tests/test_deckhand_shift.gd
 python tools/build_cantina_voice.py verify
+python tools/build_local_cast.py
 python tools/build_cantina_crowd.py verify
 python tools/generate_sfx.py verify
 ```
+
+The rescue heads are offline builds; no modelling or speech dependencies
+ship with the game. To rebuild them, use Python with NumPy and Pillow,
+SciPy and scikit-image for hands, the `src/mpfb/data` directory of [MPFB](https://github.com/makehumancommunity/mpfb2/tree/232321450cb8f1090efb30dd70465c6749dc94d6)
+and the [CC0 system asset pack](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html).
+Pass an absolute directory for the intermediate mesh arrays:
+
+```powershell
+godot --headless --path current_dev --script ..\tools\model-cantina.gd -- --local-cast
+python tools\build_xylo_grips.py .tools\grips
+godot --headless --path current_dev --script ..\tools\model-cantina.gd -- --xylo-grips "$PWD\.tools\grips"
+python tools\build_cantina_heads.py $mpfbData $systemZip .tools\heads
+godot --headless --path current_dev --script ..\tools\pack-cantina-heads.gd -- "$PWD\.tools\heads"
+godot --headless --path current_dev --import
+```
+
+To record the rescue cast, install `kokoro-onnx==0.6.1` and `soundfile`
+in an authoring environment. Place `kokoro-v1.0.int8.onnx` and `voices-v1.0.bin`
+from [Kokoro ONNX v1.0](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
+in the same local model directory. `python tools/build_local_cast.py --render <directory>`
+records 528 contact lines, three conductor lines and 80 substitute takes.
+Add `--only xylo/greet_3`
+for a single retake.
+Import in Godot after recording. Running without arguments verifies the
+script, audio hashes and both expression tracks without loading the model.
 
 Check the character from the front, at both sides of the booth and
 during a hand gesture. The cast test also saves stills if launched with

@@ -36,6 +36,7 @@ var objective: String = ""
 var release_fire_hint := false
 var incoming_count: int = 0
 var boss_fraction: float = -1.0
+var boss_hits := 0
 var boss_warning := ""
 var show_target_ranges := false
 var radar_contacts: Array[Dictionary] = []
@@ -146,11 +147,12 @@ func _combiner() -> void:
 		tag = "LEG"
 	elif boss_fraction >= 0.0:
 		progress = boss_fraction
-		tag = "BOSS"
+		tag = "%d HITS  /  BOSS" % boss_hits
 	progress = clampf(progress, 0.0, 1.0)
-	_line(20, 23, 472 if tag.is_empty() else 365, phase_title, 18, CYAN)
+	var readout_width := 183 if not in_transit and boss_fraction >= 0 else 99
+	_line(20, 23, 472 if tag.is_empty() else 464 - readout_width, phase_title, 18, CYAN)
 	if not tag.is_empty():
-		_line(393, 23, 99, "%s %d%%" % [tag, roundi(progress * 100)], 16, AMBER, HORIZONTAL_ALIGNMENT_RIGHT)
+		_line(492 - readout_width, 23, readout_width, "%s %d%%" % [tag, roundi(progress * 100)], 16, AMBER, HORIZONTAL_ALIGNMENT_RIGHT)
 	if _briefing != objective:
 		_briefing = objective
 		_rows = objective_rows(objective)

@@ -103,6 +103,9 @@ func ride_swell(seconds: float, wake: BossEncounter.TempestWake = null) -> void:
 func animate(_time: float) -> void:
 	pass
 
+func aim_point() -> Vector3:
+	return head.global_position
+
 func reset() -> void:
 	clear_impact_marks()
 	destroyed = false

@@ -95,8 +95,11 @@ func _run() -> void:
 	if ui.map.points.has(Atlas.HOME):
 		check(ui.map._hit(ui.map.points[Atlas.HOME]) == Atlas.HOME, "Astra is selectable by its 3D projection")
 	await _gestures()
+	check(ui.map._height(Atlas.HOME + Atlas.PLANE) > 0 and ui.map._height(Atlas.HOME - Atlas.PLANE) < 0
+		and ui.map._height(Atlas.HOME) == 0, "Elevation is measured above and below the home port after chart gestures")
 	var pose := [ui.map.center, ui.map.yaw, ui.map.tilt, ui.map.extent]
 	ui.open("system")
+	check(ui.map.locations.keys().all(func(id: int) -> bool: return ui.map._height(id) == 0), "Planar local orbits never show false elevation")
 	ui.map.zoom(1.5)
 	ui.open("exchange")
 	ui.open("chart")
@@ -134,6 +137,45 @@ func _run() -> void:
 			for id in Atlas.planet_count(Atlas.HOME):
 				ui._choose_on_map(id)
 				check(ui.selection == id, "Local planet selection")
+	for id: int in Atlas.RESCUES:
+		pilot.voyage.system_id = id
+		ui.open("cantina")
+		var story: String = Atlas.RESCUES[id]
+		await settle(story + "-counter")
+		var first := ui.bar._pick(ui.bar.size * Vector2(.15, .5))
+		check(ui.bar.opened and ui.bar.house.story == story and ui.patrons.get_child(0).text == ui.bar.house.names[first],
+			"Rescue port opens the right room and local cast: " + story)
+		ui._talk(first)
+		check(ui.sound.last_line == story + "/greet_%d" % first and ui.conversation.text.contains(ui.sound.last_caption)
+			and ui.sound.last_caption != Console.Audio.caption("greet", first), "Greeting, face and recording agree: " + story)
+		var slot := SectorCatalog.AVAILABLE.find(story) % 4
+		pilot.voyage.cantina_draw = slot + 1
+		ui.open("cantina")
+		var android := ui.bar.actors[slot].android
+		var before := android.token.global_position
+		ui._talk(slot, true)
+		android.advance(.5)
+		await settle(story + "-ilex")
+		var item := ui.bar._prop_center(slot)
+		var scale_factor := minf(ui.bar.size.x / ui.bar.DIMENSIONS.x, ui.bar.size.y / ui.bar.DIMENSIONS.y)
+		var at := ui.bar.size * .5 + (item - ui.bar.DIMENSIONS * .5) * scale_factor
+		check(ui.patrons.get_child_count() == 4 and ui.bar.actors.size() == 4 and ui.sound.last_line == "vespera/inspect_4"
+			and ui.bar._pick(at) == slot and ui.bar._on_prop(at, slot) and android.token.global_position.distance_to(before) > .01,
+			"Ilex occupies one of four seats and keeps a moving token at " + story)
+		ui._reply("explain", "details")
+		check(ui.sound.last_line == "ilex/details_%d" % slot, "Ilex explains the absent contact's job")
+		var other := (slot + 1) % 4
+		ui._talk(other)
+		check(android.duration == 0 and ui.contact == other, "A job contact takes the conversation back from Ilex")
+		var crew := ui.bar.house.names.duplicate()
+		var stage := ui.bar
+		ui.open("work")
+		check(ui.bar == stage and ui.patrons.get_child_count() == 4, "Work board retains the same four people")
+		ui.open("chart")
+		ui.open("cantina")
+		check(ui.bar.house.names == crew and ui.bar.actors[slot].android != null, "Returning from the chart keeps this visit's crew")
+		pilot.voyage.cantina_draw = 0
+	pilot.voyage.system_id = Atlas.HOME
 	pilot.voyage.accept(pilot, "surface")
 	ui.open("cantina")
 	await settle("contract")

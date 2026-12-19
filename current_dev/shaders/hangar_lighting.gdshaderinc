@@ -1,7 +1,7 @@
-// The six banks of luminaires in build_astra_hangar_glb.py are centered
-// at Y = 40.81, Z = 142 - 16.5 * bay. Reflect the array in station space.
+// X is the height of the lamp banks; Y/Z locate the optional roof lantern.
+uniform vec3 hall_lights = vec3(40.7, 0.0, 0.0);
 vec3 deck_reflection(vec3 p, vec3 ray, float polish) {
-    float travel = (40.7 - p.y) / max(ray.y, 0.01);
+    float travel = (hall_lights.x - p.y) / max(ray.y, 0.01);
     vec2 hit = p.xz + travel * ray.xz;
     float x = abs(hit.x);
     float across = min(min(abs(x - 26.0), abs(x - 52.0)), abs(x - 74.0));
@@ -11,7 +11,14 @@ vec3 deck_reflection(vec3 p, vec3 ray, float polish) {
         (1.0 - smoothstep(max(0.0, 4.23 - blur), 4.23 + blur, along));
     float inside = 1.0 - smoothstep(142.0, 149.0, abs(hit.y - 1.75));
     vec3 lamp = hit.x < 0.0 ? vec3(0.61, 0.86, 1.0) : vec3(1.0, 0.84, 0.62);
-    return lamp * strip * inside * smoothstep(0.02, 0.22, ray.y) * (0.62 / (1.0 + blur));
+    vec3 reflection = lamp * strip * inside * smoothstep(0.02, 0.22, ray.y) * (0.62 / (1.0 + blur));
+    if (hall_lights.y > 0.0) {
+        vec2 glass = p.xz + ray.xz * ((hall_lights.y - p.y) / max(ray.y, 0.01)) - vec2(0.0, hall_lights.z);
+        float window = (1.0 - smoothstep(19.0, 21.0, abs(glass.x))) * (1.0 - smoothstep(24.0, 26.0, abs(glass.y)));
+        vec2 rail = abs(mod(glass + 2.5, 5.0) - 2.5);
+        reflection += vec3(0.12, 0.27, 0.43) * window * smoothstep(0.08, 0.73, min(rail.x, rail.y)) * polish;
+    }
+    return reflection;
 }
 
 #ifdef BERTH_FINISH
