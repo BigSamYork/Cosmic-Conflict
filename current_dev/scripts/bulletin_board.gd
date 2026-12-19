@@ -143,7 +143,7 @@ func requirement(v, job: Dictionary) -> String:
 	if job.fleet != -1 and navy != job.fleet:
 		return _transfer_notice() if navy >= 0 else "Enlist at this station first."
 	if job.kind == "recon" and not v.camera:
-		return "Fit a survey camera in Ship services."
+		return "Fit a survey camera under Ship > Equipment."
 	if job.kind == "strike" and rank(navy) < 3:
 		return "Nuclear ordnance requires the rank of Lieutenant."
 	if job.kind == "assassin" and job.obscured and not v.analyzer:

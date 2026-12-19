@@ -3,6 +3,7 @@ extends Control
 ## service clock. This scene reports only checkpoint data and one payout.
 signal checkpoint(state: Dictionary)
 signal finished(credits: int)
+signal pause_requested
 
 const Rules := preload("res://scripts/hallway_rules.gd")
 const Room := preload("res://scripts/hallway_room.gd")
@@ -106,19 +107,19 @@ func _release_mouse() -> void:
 	_mouse = false
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_DISABLED]:
 		_suspended = true
 		sound.pause(true)
 		if job and not job.done():
 			job.awaiting_input = true
 			job.running = false
 			job.moving = false
-	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+	elif can_process() and what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_ENABLED]:
 		if _suspended:
 			_suspended = false
 			_wait_release = _held()
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED,
-			NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]:
+			NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE, NOTIFICATION_DISABLED]:
 		_release_mouse()
 		_key = false
 		_latched = false
@@ -182,7 +183,9 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if event is InputEventKey or event is InputEventAction or event is InputEventJoypadButton:
-		if event.is_action_pressed("pause") or (job.done() and event.is_action_pressed("ui_accept")):
+		if Keys.menu_cancel(event):
+			pause_requested.emit()
+		elif job.done() and event.is_action_pressed("ui_accept"):
 			_clock_out()
 		elif event.is_action_released("primary"):
 			_key = false
@@ -205,7 +208,7 @@ func _input(event: InputEvent) -> void:
 			if event.index == _turn_id:
 				_turn_id = -1
 		elif EXIT.has_point(at):
-			_clock_out()
+			pause_requested.emit()
 		elif at.distance_to(SCRUB) < 127:
 			_latched = not _latched
 		elif CENTER.has_point(at):
@@ -226,7 +229,7 @@ func _input(event: InputEvent) -> void:
 			_release_mouse()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed and not _captured and EXIT.has_point(_canvas.affine_inverse() * event.position):
-				_clock_out()
+				pause_requested.emit()
 			elif not job.done():
 				if event.pressed and not _captured and get_window().has_focus() and DisplayServer.get_name() != "headless":
 					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -283,7 +286,7 @@ func _dashboard() -> void:
 	for i in Rules.STRIKES:
 		draw_rect(Rect2(1499 + 38 * i, 116, 29, 16), HOT if i < job.strikes else EDGE)
 	_panel(EXIT)
-	_text(EXIT.position.x + 8, 78, "CLOCK OUT" if _touch else "CLOCK OUT    " + Keys.caption("pause"), 21, PALE, 214, true, true)
+	_text(EXIT.position.x + 8, 78, "PAUSE SHIFT" if _touch else "PAUSE    " + Keys.caption("pause"), 21, PALE, 214, true, true)
 
 func _map() -> void:
 	var start := Vector2(1555, 235 if _touch else 734)

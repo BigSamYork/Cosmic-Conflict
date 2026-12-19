@@ -10,6 +10,37 @@ const LINE := Color("#354b5b")
 const BACK := Color("#0a141eff")
 const INSET := Color("#060f18")
 
+# Controls are rebuilt after an order. Prefer stable action names over prices.
+static func focus_key(control: Control) -> String:
+	if control == null:
+		return ""
+	if not str(control.name).begins_with("@"):
+		return str(control.name)
+	if control is Button:
+		return control.text
+	return ""
+
+static func restore_focus(root: Control, key: String) -> void:
+	if key.is_empty():
+		return
+	for element: Control in root.find_children("*", "Control", true, false):
+		if element.focus_mode != Control.FOCUS_NONE and element.is_visible_in_tree() and focus_key(element) == key:
+			if not (element is BaseButton and element.disabled):
+				element.grab_focus()
+				return
+
+static func select_key(key: Button) -> void:
+	key.theme_type_variation = &"SelectedKey"
+	var underline := ColorRect.new()
+	underline.color = ICE
+	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	key.add_child(underline)
+	underline.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	underline.offset_left = 10
+	underline.offset_right = -10
+	underline.offset_top = -5
+	underline.offset_bottom = -2
+
 # A small nine-slice keeps the lit upper lip, gasket and underside the
 # same width on a short selector and on a full-width command key.
 static func keycap(face: Color, trim: Color, down := false) -> StyleBoxTexture:

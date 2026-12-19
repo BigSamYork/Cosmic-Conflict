@@ -313,7 +313,7 @@ func jump_error(pilot, id: int) -> String:
 	if Atlas.distance(system_id, id) > jump_range():
 		return "Beyond drive range. Follow the plotted hops or upgrade your drive."
 	if fuel < Atlas.fuel_for(system_id, id):
-		return "Buy more hyperspace fuel at the exchange."
+		return "Buy more hyperspace fuel under Trade or Ship."
 	return ""
 
 func ready(pilot) -> bool:
@@ -698,7 +698,7 @@ func refuel(pilot, units: int) -> String:
 	fuel += units
 	pilot.credits -= cost
 	pilot.spent += cost
-	message = "Loaded %d units of hyperspace fuel for %d CR." % [units, cost]
+	message = "Loaded %d %s of hyperspace fuel for %d CR." % [units, "unit" if units == 1 else "units", cost]
 	return ""
 
 const Jobs := preload("res://scripts/cantina_jobs.gd")

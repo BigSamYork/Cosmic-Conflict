@@ -430,6 +430,14 @@ func check_wallet() -> void:
 	leave.physical_keycode = KEY_ESCAPE
 	leave.pressed = true
 	root.push_input(leave)
+	check(game.modal.has_node("ShiftPause") and game.campaign.credits == initial and scene.sound.paused, "Pause freezes the shift with tips unpaid")
+	root.push_input(leave)
+	check(not game.modal.has_node("ShiftPause") and not scene._suspended and is_equal_approx(scene.elapsed_seconds(), 1.75), "Escape again resumes the same shift")
+	root.push_input(leave)
+	for button: Button in game.modal.find_children("*", "Button", true, false):
+		if button.text == "CLOCK OUT":
+			button.pressed.emit()
+			break
 	check(game.mode == game.Mode.MARKET and game.modal == null, "Clock out returns to the station")
 	await process_frame
 	var stored := CampaignStore.new(path)

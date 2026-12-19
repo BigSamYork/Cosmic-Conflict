@@ -107,6 +107,20 @@ var title_font: Font
 var credits_text: String = ""
 var campaign: CampaignState
 var station_tab: String = "market"
+var ship_page := "fleet"
+var port_views := {}
+var station_history: Array[String] = []
+var station_focus := {}
+var back_action := Callable()
+var title_preview := ""
+var has_named_games := false
+var selected_slot := ""
+var save_draft := ""
+var hall_assisted := false
+var hall_scroll := 0
+var title_cameras := false
+var space_checkpoint := false
+var first_ship_tip := false
 var hangar_cam_index: int = 0
 var can_resume: bool = false
 var phase_title: String = "01 // CANYON APPROACH"
@@ -136,6 +150,7 @@ var displayed_secondary: String = ""
 var displayed_flares: int = -1
 
 func _menu_stack(width: float = 620.0, y: float = 180.0, x: float = 110.0, pad: int = 24, gap: int = 12, keep_station_nav: bool = false) -> VBoxContainer:
+	back_action = Callable()
 	queue_redraw()
 	if not keep_station_nav and station_nav != null:
 		station_nav.hide()
@@ -166,7 +181,7 @@ func _fit_station_nav() -> void:
 	if station_nav != null and station_nav.visible:
 		station_nav.reset_size()
 		var hud_w := size.x if size.x > 0.0 else 1920.0
-		station_nav.position = Vector2(maxf(856.0, hud_w - station_nav.size.x - 24.0), 14.0)
+		station_nav.position = Vector2(maxf(24.0, hud_w - station_nav.size.x - 24.0), 12.0)
 
 func _fit_menu() -> void:
 	if menu.visible:
@@ -202,6 +217,8 @@ func _ready() -> void:
 	station_nav.hide()
 	station_nav.minimum_size_changed.connect(_fit_station_nav, CONNECT_DEFERRED)
 	add_child(station_nav)
+	move_child(station_nav, menu.get_index())
+	get_viewport().gui_focus_changed.connect(_remember_content_focus)
 	graphics_level = _add_label(self, "", 21, Console.ICE)
 	graphics_level.name = "GraphicsLevel"
 	graphics_level.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -386,11 +403,20 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 		show_station_hangar(null)
 		return
 	var stack := _menu_stack(814, 148, 84, 24, 11)
-	if mode == "title_settings":
+	if mode in ["title_settings", "pause_settings"]:
 		_add_label(stack, "Station & flight settings", 32, WHITE)
 		_add_settings(stack)
 		_control_reference(stack)
-		_add_button(stack, "BACK", func() -> void: show_station_hangar(null, hangar_cam_index)).grab_focus()
+		back_action = show_menu.bind("pause", settings) if mode == "pause_settings" else show_station_hangar.bind(null, hangar_cam_index)
+		_add_button(stack, "BACK", back_action).grab_focus()
+		return
+	if mode == "extras":
+		_add_label(stack, "Extras", 32, WHITE)
+		_add_button(stack, "HALL OF FAME", func() -> void: hall_requested.emit()).grab_focus()
+		_add_button(stack, "REPLAY OPENING", func() -> void: opening_requested.emit())
+		_add_button(stack, "CREDITS", show_menu.bind("credits", settings))
+		back_action = show_station_hangar.bind(null, hangar_cam_index)
+		_add_button(stack, "BACK", back_action)
 		return
 	if mode == "credits":
 		_add_label(stack, "ASTRA RESCUE COMMAND", 16, CYAN)
@@ -403,16 +429,20 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 		legal.add_theme_font_size_override("font_size", 19)
 		legal.add_theme_constant_override("line_spacing", 3)
 		stack.add_child(legal)
-		_add_button(stack, "BACK", func() -> void: title_requested.emit()).grab_focus()
+		back_action = show_menu.bind("extras", settings)
+		_add_button(stack, "BACK", back_action).grab_focus()
 		return
 	if mode == "pause":
 		_pause_readout(stack)
+		_add_button(stack, "SETTINGS & CONTROLS", show_menu.bind("pause_settings", settings))
+		_add_button(stack, "RETURN TO MAIN MENU", func() -> void: title_requested.emit())
+		return
 	else:
 		_training_debrief(stack)
 	_add_settings(stack)
 	_control_reference(stack)
 	var footer := _row(stack)
-	_add_button(footer, "RETURN TO HANGAR", func() -> void: title_requested.emit())
+	_add_button(footer, "RETURN TO MAIN MENU", func() -> void: title_requested.emit())
 	var exit := _add_button(footer, "EXIT", func() -> void: quit_requested.emit())
 	exit.size_flags_horizontal = Control.SIZE_SHRINK_END
 	exit.custom_minimum_size.x = 128
@@ -446,11 +476,11 @@ func _title_tabs(nav: HBoxContainer) -> void:
 		resume = _station_key(nav, "CONTINUE", false, func() -> void: continue_requested.emit())
 	var start := _station_key(nav, "NEW OPERATION", false, func() -> void: mission_requested.emit())
 	(resume if can_resume else start).grab_focus()
+	if has_named_games:
+		_station_key(nav, "LOAD GAME", false, func() -> void: named_games_requested.emit())
 	_station_key(nav, "TRAINING", false, func() -> void: launch_requested.emit())
 	_station_key(nav, "SETTINGS", false, func() -> void: show_menu("title_settings", settings))
-	_station_key(nav, "HALL OF FAME", false, func() -> void: hall_requested.emit())
-	_station_key(nav, "REPLAY OPENING", false, func() -> void: opening_requested.emit())
-	_station_key(nav, "CREDITS", false, func() -> void: show_menu("credits", settings))
+	_station_key(nav, "EXTRAS", false, show_menu.bind("extras", settings))
 	_station_key(nav, "EXIT", false, func() -> void: quit_requested.emit())
 
 func _paired_metrics(parent: Control, rows: Array) -> void:
@@ -497,6 +527,8 @@ func _pause_readout(stack: VBoxContainer) -> void:
 		var checkpoint := _add_label(status, "Checkpoint    /    " + phase_title, 17, AMBER)
 		checkpoint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var resume_at := "Exiting restarts this phase at its saved boundary."
+		if space_checkpoint:
+			resume_at = "Continue resumes this encounter at the last successful checkpoint."
 		if passage != null:
 			resume_at = "Already saved. Continue returns you to port." if passage.kind == EncounterTransit.RETURN else "Continue starts the encounter with your controls active."
 		_add_label(status, resume_at, 16, MUTED)
@@ -566,6 +598,9 @@ func show_notice(title: String, body: String, actions: Array[Dictionary]) -> voi
 	for action in actions:
 		var button := _add_button(stack, action["label"], action["action"])
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if action.get("cancel", false) or action.label == "CANCEL" or action.label.begins_with("BACK"):
+			back_action = action.action
+			button.grab_focus()
 		if not decision:
 			_primary(button)
 
@@ -592,25 +627,28 @@ func _station_status_text(state: CampaignState) -> String:
 		return "%d CR · %d REP" % [state.credits, state.voyage.work.reputation]
 	if state.ship.is_empty() or state.hull_capacity() <= 0.0:
 		return "%d CR · POD" % state.credits
+	if state.voyage.enabled and station_tab != "hangar":
+		return "%s    /    %d CR" % [CampaignState.SHIPS[state.ship].name, state.credits]
 	var pct := roundi(clampf(100.0 * state.hull / state.hull_capacity(), 0.0, 100.0))
 	return "%d CR · %d%%" % [state.credits, pct]
 
 func _station_key(row: HBoxContainer, caption: String, active: bool, action: Callable) -> Button:
 	var key := _add_button(row, caption, action)
-	key.add_theme_font_size_override("font_size", 13)
+	key.add_theme_font_size_override("font_size", 16)
 	key.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	key.custom_minimum_size.y = 36
+	key.custom_minimum_size.y = 50 if OS.has_feature("mobile") else 46
 	if active:
-		key.theme_type_variation = &"SelectedKey"
+		Console.select_key(key)
 	return key
 
 func _trigger_station_tab(tab: String, state: CampaignState) -> void:
 	if station_tab_requested.get_connections().size() > 0:
 		station_tab_requested.emit(tab)
 		return
-	# Standalone HUD fallback for isolated layout tests (e.g. test_console_layout.gd)
+	# The standalone console is also used by the layout and camera tests.
 	match tab:
-		"market":
+		"market", "fleet", "weapons":
+			ship_page = "weapons" if tab == "weapons" else "fleet"
 			hangar_view_toggled.emit(false)
 			show_market(state)
 		"stats":
@@ -634,22 +672,115 @@ func _trigger_station_tab(tab: String, state: CampaignState) -> void:
 		"title":
 			hangar_view_toggled.emit(false)
 			title_requested.emit()
+		_:
+			if tab in PortConsole.PAGES:
+				show_sector_map(state, tab)
+
+func reset_station() -> void:
+	station_history.clear()
+	station_focus.clear()
+	port_views = {}
+	ship_page = "fleet"
+	hall_assisted = false
+	hall_scroll = 0
+	first_ship_tip = false
+
+func station_page() -> String:
+	if station_tab == "sector" and is_instance_valid(port_console) and port_console.is_inside_tree():
+		return port_console.page
+	return ship_page if station_tab == "market" else station_tab
+
+func remember_station() -> void:
+	if station_tab == "sector" and is_instance_valid(port_console) and port_console.is_inside_tree():
+		port_console.remember()
+	if station_tab == "hall":
+		var scroll := menu.find_child("HallOfFameRecords", true, false) as ScrollContainer
+		if scroll:
+			hall_scroll = scroll.scroll_vertical
+
+# Clicking Menu transfers focus to the header before its pressed signal.
+func _remember_content_focus(focus: Control) -> void:
+	if mode in ["sector", "market", "hall_of_fame"] and menu.is_ancestor_of(focus):
+		station_focus[station_page()] = Console.focus_key(focus)
+
+func restore_station_focus() -> void:
+	Console.restore_focus(menu, station_focus.get(station_page(), ""))
+
+func _nav_key(nav: HBoxContainer, label: String, tab: String, active: bool) -> Button:
+	var key := _station_key(nav, label, active, func() -> void: _trigger_station_tab(tab, campaign))
+	key.name = "Station_" + tab
+	if active:
+		key.grab_focus()
+	return key
+
+func _local_tabs(tabs: HBoxContainer, state: CampaignState) -> void:
+	var page := station_page()
+	var v := state.voyage
+	_add_label(tabs, v.here().port.to_upper(), 21, WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if page == "exchange":
+		for i in 3:
+			var key := _station_key(tabs, ["General", "Restricted", "Salvage"][i], i == port_console.cargo_page, port_console._category.bind(i))
+			key.name = "Category%d" % i
+			key.size_flags_horizontal = Control.SIZE_FILL
+			key.custom_minimum_size.x = 195
+	else:
+		var group := PortConsole.TRAVEL if page in PortConsole.TRAVEL else PortConsole.SHIP if page in PortConsole.SHIP else PortConsole.JOBS
+		for id: String in group:
+			var key := _station_key(tabs, group[id], page == id, _trigger_station_tab.bind(id, state))
+			key.name = "Port_" + id
+			key.size_flags_horizontal = Control.SIZE_FILL
+			key.custom_minimum_size.x = 205
+	_add_label(tabs, "    %.1f LY    /    %s" % [v.jump_range(), PortConsole.Board.clock(v.board.elapsed)], 18, MUTED)
+	for child: Control in tabs.get_children():
+		if child is Label:
+			child.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		elif child is Button:
+			child.custom_minimum_size.y = 50
 
 func _station_tabs(nav: HBoxContainer, state: CampaignState) -> void:
+	var page := station_page()
+	var utility := page in ["stats", "settings", "hall", "saves"]
 	if not state.voyage.work.registered:
-		_station_key(nav, "STATION WORK", station_tab == "sector", func() -> void: _trigger_station_tab("sector", state))
-		_station_key(nav, "SAVE / LOAD", station_tab == "saves", func() -> void: _trigger_station_tab("saves", state))
-		_station_key(nav, "SETTINGS", station_tab == "settings", func() -> void: _trigger_station_tab("settings", state))
-		_station_key(nav, "TITLE", false, func() -> void: _trigger_station_tab("title", state))
-		return
-	_station_key(nav, "OUTFITTER" if state.voyage.enabled else "ASTRA MARKET", station_tab == "market", func() -> void: _trigger_station_tab("market", state))
-	_station_key(nav, "STATS", station_tab == "stats", func() -> void: _trigger_station_tab("stats", state))
-	_station_key(nav, "HANGAR", station_tab == "hangar", func() -> void: _trigger_station_tab("hangar", state))
-	_station_key(nav, "STAR CHART" if state.voyage.enabled else "SECTOR MAP", station_tab == "sector", func() -> void: _trigger_station_tab("sector", state))
-	_station_key(nav, "SAVE / LOAD", station_tab == "saves", func() -> void: _trigger_station_tab("saves", state))
-	_station_key(nav, "SETTINGS", station_tab == "settings", func() -> void: _trigger_station_tab("settings", state))
-	_station_key(nav, "HALL OF FAME", station_tab == "hall", func() -> void: _trigger_station_tab("hall", state))
-	_station_key(nav, "TITLE", false, func() -> void: _trigger_station_tab("title", state))
+		_nav_key(nav, "STATION WORK", "work", not utility)
+	elif not state.voyage.enabled:
+		_nav_key(nav, "ASTRA MARKET", "market", page == "fleet")
+		_nav_key(nav, "SECTOR MAP", "sector", station_tab == "sector")
+		_nav_key(nav, "HANGAR", "hangar", page == "hangar")
+	else:
+		var ready := not state.ship.is_empty()
+		_nav_key(nav, "TRAVEL", "chart", page in PortConsole.TRAVEL).disabled = not ready
+		_nav_key(nav, "TRADE", "exchange", page == "exchange").disabled = not ready
+		_nav_key(nav, "SHIP", "services" if ready else "fleet", page in PortConsole.SHIP)
+		_nav_key(nav, "JOBS", "jobs", page in PortConsole.JOBS).disabled = not ready
+		_nav_key(nav, "HANGAR", "hangar", page == "hangar").disabled = not ready
+		var v := state.voyage
+		if ready and station_tab != "hangar":
+			for child: Control in nav.get_children():
+				if child is Button:
+					child.size_flags_horizontal = Control.SIZE_FILL
+					child.custom_minimum_size.x = 145
+			_nav_key(nav, "Hull %d/%d" % [state.hull, state.hull_capacity()], "hull", false)
+			_nav_key(nav, "Fuel %d/%d" % [v.fuel, v.tank_capacity(state.ship)], "fuel", false)
+			_add_label(nav, "  Hold %d/%d t  " % [v.hold_used(), v.capacity(state.ship)], 17, CYAN).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if ready and v.mission_system() >= 0:
+			var job := _nav_key(nav, "Active job: " + CampaignState.Atlas.name_for(v.mission_system()), "active_job", false)
+			job.add_theme_color_override("font_color", Color("#a7e0c3"))
+	if not station_history.is_empty() and page not in ["hall", "saves"]:
+		_nav_key(nav, "BACK", "back", false)
+	_nav_key(nav, "MENU", "menu", utility)
+
+func show_station_menu(state: CampaignState) -> void:
+	mode = "station_menu"
+	station_tab = "menu"
+	var stack := _menu_stack(580, 170, 670, 26, 12)
+	_add_label(stack, "Station menu", 32, WHITE)
+	_add_label(stack, "Your automatic checkpoint keeps docked purchases and progress.", 17, MUTED).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_primary(_add_button(stack, "SAVE / LOAD", _trigger_station_tab.bind("saves", state)))
+	_add_button(stack, "SETTINGS & CONTROLS", _trigger_station_tab.bind("settings", state))
+	if state.voyage.work.registered:
+		_add_button(stack, "PILOT RECORDS", _trigger_station_tab.bind("stats", state))
+	_add_button(stack, "RETURN TO MAIN MENU", _trigger_station_tab.bind("title", state))
+	_add_button(stack, "BACK", _trigger_station_tab.bind("back", state))
 
 func _show_persistent_station_nav(state: CampaignState) -> void:
 	if state == null or station_nav == null:
@@ -658,16 +789,17 @@ func _show_persistent_station_nav(state: CampaignState) -> void:
 		station_nav.remove_child(child)
 		child.queue_free()
 	station_nav.visible = true
+	station_nav.custom_minimum_size.x = 1852 if state.voyage.enabled and state.voyage.work.registered else 0
 	var margin := MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 10)
 	margin.add_theme_constant_override("margin_right", 10)
 	margin.add_theme_constant_override("margin_top", 8)
 	margin.add_theme_constant_override("margin_bottom", 8)
 	station_nav.add_child(margin)
-	var nav := _row(margin, 5)
+	var nav := _row(margin, 8)
 	var badge := _card_panel(Console.INSET, AMBER if (not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1) else Console.LINE, 2, 10, 4)
 	nav.add_child(badge)
-	station_status_label = _add_label(badge, _station_status_text(state), 14, CYAN if (not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1) else AMBER)
+	station_status_label = _add_label(badge, _station_status_text(state), 18 if state.voyage.enabled else 14, AMBER)
 	station_status_label.add_theme_font_override("font", heading_font)
 	station_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	station_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -697,35 +829,17 @@ func refresh_live_hull(state: CampaignState, repairing: bool) -> void:
 			market_preview_node.exhibit(state.ship, state.primary_level, preview_frames, dmg)
 
 func _build_station_header(stack: VBoxContainer, state: CampaignState, error: String = "") -> void:
-	var top := _row(stack, 18)
-	var title := "Astra Market" if station_tab == "market" else "Pilot statistics"
 	if state.voyage.enabled and station_tab == "market":
-		title = "Outfitter"
-	_add_label(top, title, 26, WHITE).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var location := _add_label(top, "%s    /    TOUR %d    /    %d OF %d WORLDS" % [
-		state.voyage.here().port.to_upper() if state.voyage.enabled else SectorCatalog.name_for(state.sector).to_upper(), state.tour,
-		state.cleared_sectors.size(), state.required_sectors.size()], 16, CYAN)
-	location.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	location.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if not state.ship.is_empty() and state.hull_capacity() > 0.0:
-		var repairing := state.hull < state.hull_capacity() - 0.1
-		var pct := roundi(clampf(100.0 * state.hull / state.hull_capacity(), 0.0, 100.0))
-		market_repair_label = _add_label(top, ("HANGAR ROBOTS REPAIRING HULL — %d%%" % pct) if repairing else "HULL INTEGRITY 100%", 15, CYAN if repairing else Color("#9bd5bd"))
-		if state.voyage.enabled and repairing:
-			market_repair_label.text = "HULL %d%%   /   REPAIR AT SHIP SERVICES" % pct
-		market_repair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var wallet := _card_panel(Console.INSET, Console.LINE, 1, 14, 4)
-	wallet.custom_minimum_size.x = 160
-	top.add_child(wallet)
-	var balance := _add_label(wallet, "%d CR" % state.credits, 21, AMBER)
-	balance.add_theme_font_override("font", heading_font)
-	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	balance.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-
+		if not state.ship.is_empty():
+			_local_tabs(_row(stack), state)
+		else:
+			_add_label(stack, "Ships & fleet", 26, WHITE)
+	else:
+		_station_summary(stack, state)
 	var arrival := _row(stack, 16)
 	var status := "DOCKED AT ASTRA"
 	if state.voyage.enabled:
-		status = "HOLD %d / %d t" % [state.voyage.hold_used(), state.voyage.capacity(state.ship)]
+		status = "TOUR %d" % state.tour
 	if state.last_result == "completed":
 		status = SectorCatalog.name_for(state.sector).to_upper() + " COMPLETE"
 	elif state.last_result == "escort_lost":
@@ -741,9 +855,15 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 	_add_label(arrival, status, 15, AMBER)
 	var note := "Hangar repair robots restore damaged hulls automatically upon landing. Upgrades transfer across ships."
 	if state.voyage.enabled:
-		note = "Star chart opens the exchange, fuel, ship services, pub and bulletin board."
+		note = "Switch parked ships for free. Equipment transfers; each hull keeps its damage."
+		if station_tab == "stats":
+			note = "Compare this tour with your career or review completed tours in the Hall of Fame."
+		elif ship_page == "weapons":
+			note = "Launchers share ordnance. Use the selector on the left to change the active weapon."
 	if not error.is_empty():
 		note = error
+	elif state.ship.is_empty():
+		note = "Choose or claim a hull to unlock travel, trade, jobs and hangar cameras." if state.voyage.enabled else "Select a replacement hull before departure."
 	elif state.last_result == "escort_lost":
 		note = "Evacuation failed. Return to %s to retry the rescue." % SectorCatalog.name_for(state.sector)
 	elif state.last_result == "completed":
@@ -755,6 +875,29 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 	rule.custom_minimum_size.y = 1
 	rule.color = Console.LINE
 	stack.add_child(rule)
+
+func _station_summary(stack: VBoxContainer, state: CampaignState) -> void:
+	var top := _row(stack, 18)
+	_add_label(top, "Astra Market" if station_tab == "market" else "Pilot statistics", 26, WHITE).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var location := _add_label(top, "%s    /    TOUR %d    /    %d OF %d WORLDS" % [
+		state.voyage.here().port.to_upper() if state.voyage.enabled else SectorCatalog.name_for(state.sector).to_upper(), state.tour,
+		state.cleared_sectors.size(), state.required_sectors.size()], 16, CYAN)
+	location.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	location.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if state.voyage.enabled:
+		return
+	if not state.ship.is_empty() and state.hull_capacity() > 0.0:
+		var repairing := state.hull < state.hull_capacity() - 0.1
+		var pct := roundi(clampf(100.0 * state.hull / state.hull_capacity(), 0.0, 100.0))
+		market_repair_label = _add_label(top, ("HANGAR ROBOTS REPAIRING HULL — %d%%" % pct) if repairing else "HULL INTEGRITY 100%", 15, CYAN if repairing else Color("#9bd5bd"))
+		market_repair_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var wallet := _card_panel(Console.INSET, Console.LINE, 1, 14, 4)
+	wallet.custom_minimum_size.x = 160
+	top.add_child(wallet)
+	var balance := _add_label(wallet, "%d CR" % state.credits, 21, AMBER)
+	balance.add_theme_font_override("font", heading_font)
+	balance.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	balance.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 func _market_loadout(parent: HBoxContainer, state: CampaignState) -> void:
 	var column := VBoxContainer.new()
@@ -846,9 +989,11 @@ func show_market(state: CampaignState, error: String = "") -> void:
 		return
 	campaign = state
 	station_tab = "market"
+	if state.ship.is_empty() or not state.voyage.enabled:
+		ship_page = "fleet"
 	mode = "market"
 	_show_persistent_station_nav(state)
-	var stack := _menu_stack(1832, 84, 44, 16, 10, true)
+	var stack := _menu_stack(1852 if state.voyage.enabled else 1832, 84, 34 if state.voyage.enabled else 44, 16, 10, true)
 	_build_station_header(stack, state, error)
 	var body := _row(stack, 14)
 	_market_loadout(body, state)
@@ -890,11 +1035,15 @@ func _market_catalogue(parent: HBoxContainer, state: CampaignState) -> void:
 		descriptions.shield[1] = "Adds a recharging shield generator. Second tier adds 25 shield."
 		descriptions.tractor[1] = "Pulls wreckage and mineral cores within 32 m into the hold."
 
-	var grid := _command_grid(parent, 4)
+	var grid := _command_grid(parent, 2 if state.voyage.enabled and ship_page == "fleet" else 4)
 	grid.name = "MarketCatalogGrid"
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("v_separation", 10)
 	for item: String in MarketIcon.ITEMS:
+		if state.voyage.enabled:
+			var weapons := item in ["primary", "secondary", "swarm", "emp", "countermeasures", "ammo", "flare_reload"]
+			if not (weapons if ship_page == "weapons" else CampaignState.SHIPS.has(item)):
+				continue
 		var card := _card_panel(Console.INSET, Console.LINE, 1, 12, 10)
 		card.custom_minimum_size = Vector2(324, 185)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -931,6 +1080,7 @@ func _market_key(parent: VBoxContainer, item: String, state: CampaignState) -> v
 	var cost := state.price(item)
 	var request := "switch:" + item if parked else item
 	var key := _add_button(parent, "BUY    /    %d CR" % cost, func() -> void: purchase_requested.emit(request))
+	key.name = "Purchase_" + item
 	key.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	key.custom_minimum_size.y = 41
 	key.add_theme_font_size_override("font_size", 16)
@@ -958,8 +1108,8 @@ func _market_key(parent: VBoxContainer, item: String, state: CampaignState) -> v
 		key.text = "BAY FULL"
 		key.disabled = true
 	elif state.credits < cost:
-		# Keep the status response to a purchase request available.
 		key.text = "%d CR    /    SHORT %d" % [cost, cost - state.credits]
+		key.disabled = state.voyage.enabled
 		key.add_theme_color_override("font_color", Color("#d4bd9a"))
 	else:
 		key.theme_type_variation = &"CommandKey"
@@ -1129,6 +1279,7 @@ func show_station_stats(state: CampaignState) -> void:
 	_show_persistent_station_nav(state)
 	var stack := _menu_stack(1832, 84, 44, 16, 10, true)
 	_build_station_header(stack, state)
+	_add_button(stack, "HALL OF FAME", _trigger_station_tab.bind("hall", state)).grab_focus()
 	var tour := state.tour_totals()
 	var columns := _row(stack, 12)
 	_score_card(columns, state, tour)
@@ -1175,6 +1326,19 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	var nav := _row(stack, 5)
 	if state == null:
 		_title_tabs(nav)
+		var info := _row(stack, 8)
+		var preview := _add_label(info, title_preview if can_resume else "New operation: start on foot at Astra. Earn your first ship.", 17, CYAN)
+		preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		preview.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		if can_resume:
+			_add_label(info, "New operation: earn your first ship at Astra.", 16, MUTED).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var cameras_key := _station_key(info, "HIDE CAMERAS" if title_cameras else "DECK CAMERAS", false, func() -> void:
+			title_cameras = not title_cameras
+			show_station_hangar(null, hangar_cam_index))
+		cameras_key.size_flags_horizontal = Control.SIZE_SHRINK_END
+		if not title_cameras:
+			return
 	else:
 		var repairing := not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1
 		var badge := _card_panel(Console.INSET, AMBER if repairing else Console.LINE, 2, 10, 4)
@@ -1194,11 +1358,18 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	for i in names.size():
 		var preset := i
 		var legend := "[%s] %s" % [PilotBindings.caption("hangar_%d" % (i + 1)), names[i]]
-		_station_key(cameras, legend, cam_index == i, func() -> void:
+		var key := _station_key(cameras, legend, cam_index == i, func() -> void:
 			show_station_hangar(state, preset)
 			hangar_camera_selected.emit(preset))
-	var hint := _add_label(cameras, "Tap to change view" if OS.has_feature("android") else "· Drag to pan · Wheel to zoom", 13, MUTED)
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		key.add_theme_font_size_override("font_size", 14)
+		if cam_index == i:
+			key.grab_focus()
+	if state != null and state.voyage.enabled:
+		_nav_key(cameras, "Manage ship", "fleet", false).add_theme_font_size_override("font_size", 14)
+		_nav_key(cameras, "Crane shift", "crane", false).add_theme_font_size_override("font_size", 14)
+	else:
+		var hint := _add_label(cameras, "Tap to change view" if OS.has_feature("android") else "· Drag to pan · Wheel to zoom", 13, MUTED)
+		hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 func show_named_games(names: PackedStringArray, can_save: bool, status: String, save: Callable, load_slot: Callable, back: Callable, docked_state: CampaignState = null) -> void:
 	mode = "named_games"
@@ -1213,10 +1384,12 @@ func show_named_games(names: PackedStringArray, can_save: bool, status: String, 
 	if can_save:
 		var writer := _inset(stack, 10, 16)
 		_add_label(writer, "SAVE A CHECKPOINT", 16, CYAN)
-		_add_label(writer, "Flight saves restart the phase. Market saves keep your purchases.", 18, MUTED)
+		_add_label(writer, "Saves your docked progress." if docked_state != null else "Saves this encounter." if space_checkpoint else "Saves the last phase checkpoint.", 18, MUTED)
 		var entry := LineEdit.new()
 		entry.placeholder_text = "Save name (1–40 letters, numbers, spaces, - or _)"
 		entry.max_length = 40
+		entry.text = save_draft
+		entry.text_changed.connect(func(text: String) -> void: save_draft = text)
 		entry.custom_minimum_size.y = 46
 		writer.add_child(entry)
 		entry.text_submitted.connect(func(text: String) -> void:
@@ -1231,9 +1404,13 @@ func show_named_games(names: PackedStringArray, can_save: bool, status: String, 
 		var slots := _option_button()
 		for label in names:
 			slots.add_item(label)
+		if selected_slot in names:
+			slots.select(names.find(selected_slot))
+		slots.item_selected.connect(func(index: int) -> void: selected_slot = names[index])
 		reader.add_child(slots)
 		_add_button(reader, "LOAD SELECTED GAME", func() -> void: load_slot.call(slots.get_item_text(slots.selected)))
-	_add_button(stack, "BACK", back)
+	back_action = back
+	_add_button(stack, "BACK", back).grab_focus()
 
 const PortConsole := preload("res://scripts/port_console.gd")
 var port_console: PortConsole
@@ -1243,21 +1420,33 @@ func show_sector_map(state: CampaignState = null, page := "chart") -> void:
 	if state != null:
 		campaign = state
 		station_tab = "sector"
-		_show_persistent_station_nav(state)
 	var stack := _menu_stack(1852, 84, 34, 16, 0, state != null)
-	var session := state
-	if session == null or not session.voyage.enabled:
-		session = CampaignState.new()
-		session.voyage.enabled = true
-		session.phase = "market"
+	if state == null or not state.voyage.enabled:
+		if state != null:
+			_show_persistent_station_nav(state)
+		_add_label(stack, "Select a rescue sector", 32, WHITE)
+		for id: String in SectorCatalog.AVAILABLE:
+			var key := _add_button(stack, SectorCatalog.name_for(id), sector_selected.emit.bind(id))
+			key.disabled = state != null and not state.can_visit(id)
+		back_action = sector_cancelled.emit
+		if state == null or station_history.is_empty():
+			_add_button(stack, "BACK", back_action).grab_focus()
+		return
 	port_console = PortConsole.new()
+	port_console.views = port_views
+	port_console.first_ship_tip = first_ship_tip
 	port_console.reduced_effects = settings.get("reduced_effects", false)
 	port_console.custom_minimum_size = Vector2(0, 924)
 	stack.add_child(port_console)
 	station_audio_created.emit(port_console.sound)
 	port_console.command.connect(func(action: String, arg: Variant, count: int) -> void:
 		port_requested.emit(action, arg, count))
-	port_console.setup(session, page)
+	port_console.navigated.connect(func(tabs: HBoxContainer) -> void:
+		_show_persistent_station_nav(port_console.pilot)
+		if tabs:
+			_local_tabs(tabs, port_console.pilot))
+	port_console.navigate.connect(_trigger_station_tab.bind(state))
+	port_console.setup(state, page)
 
 func _record_header(stack: VBoxContainer, record: Dictionary, worlds: int) -> void:
 	var top := _row(stack, 22)
@@ -1337,6 +1526,8 @@ func show_campaign_result(record: Dictionary, actions: Array[Dictionary], final_
 	if actions.is_empty():
 		return
 	_primary(_add_button(stack, actions[0].label, actions[0].action))
+	if actions.size() == 1 and actions[0].label.begins_with("BACK"):
+		back_action = actions[0].action
 	if actions.size() > 1:
 		var buttons := _command_grid(stack, 2)
 		for action: Dictionary in actions.slice(1):
@@ -1353,8 +1544,14 @@ func _record_fields(parent: HBoxContainer, values: Array, header: bool) -> void:
 
 func _hall_row(rows: VBoxContainer, entry: Dictionary, go_back: Callable) -> void:
 	var heading := "%04d / %s" % [entry.rating, CampaignHonors.RANKS[entry.rank]]
+	var row_name := "Record%d" % rows.get_child_count()
 	var key := _add_button(rows, heading, func() -> void:
-		show_campaign_result(entry, [{"label": "BACK TO RECORDS", "action": go_back}]))
+		hall_scroll = rows.get_parent().scroll_vertical
+		var restore := func() -> void:
+			go_back.call()
+			Console.restore_focus(menu, row_name)
+		show_campaign_result(entry, [{"label": "BACK TO RECORDS", "action": restore}]))
+	key.name = row_name
 	key.custom_minimum_size.y = 56
 	var detail := HBoxContainer.new()
 	detail.add_theme_constant_override("separation", 10)
@@ -1369,6 +1566,9 @@ func _hall_row(rows: VBoxContainer, entry: Dictionary, go_back: Callable) -> voi
 
 func show_hall_of_fame(records: Array[Dictionary], assisted: bool, back: Callable, toggle: Callable, docked_state: CampaignState = null) -> void:
 	mode = "hall_of_fame"
+	if hall_assisted != assisted:
+		hall_scroll = 0
+	hall_assisted = assisted
 	if docked_state != null:
 		campaign = docked_state
 		station_tab = "hall"
@@ -1399,14 +1599,16 @@ func show_hall_of_fame(records: Array[Dictionary], assisted: bool, back: Callabl
 		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		scroll.follow_focus = true
 		table.add_child(scroll)
+		scroll.set_deferred("scroll_vertical", hall_scroll)
 		var rows := VBoxContainer.new()
 		rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rows.add_theme_constant_override("separation", 6)
 		scroll.add_child(rows)
-		var go_back := show_hall_of_fame.bind(records, assisted, back, toggle)
+		var go_back := show_hall_of_fame.bind(records, assisted, back, toggle, docked_state)
 		for record: Dictionary in records:
 			_hall_row(rows, record, go_back)
-	_add_button(stack, "BACK", back)
+	back_action = back
+	_add_button(stack, "BACK", back).grab_focus()
 
 func _add_secondary_selector(stack: VBoxContainer, state: CampaignState, compact: bool = false) -> void:
 	var selector := _option_button()
@@ -1539,7 +1741,7 @@ class MarketIcon extends CataloguePortrait:
 func _add_settings(stack: VBoxContainer) -> void:
 	var area := _inset(stack, 5, 10)
 	var switches := _row(area, 10)
-	var training := mode in ["pause", "complete"] and flight != null and flight.training
+	var training := mode in ["pause", "pause_settings", "complete"] and flight != null and flight.training
 	var text_key := "hide_training_target_text" if training else "hide_mission_target_text"
 	for item in [["mute", "Mute"], ["shake", "Shake"], ["chase_camera", "Chase view"], ["target_ranges", "Brackets & ranges"], [text_key, "Hide target text"]]:
 		var check := CheckBox.new()
@@ -1612,8 +1814,10 @@ func _add_button(parent: Node, text: String, action: Callable) -> Button:
 	button.custom_minimum_size.y = 44
 	if parent is HBoxContainer:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(func() -> void: SynthAudio.play_ui(get_tree(), "ui_click"))
-	button.pressed.connect(action)
+	button.pressed.connect(func() -> void:
+		if button.is_visible_in_tree() and not button.disabled:
+			SynthAudio.play_ui(get_tree(), "ui_click")
+			action.call())
 	parent.add_child(button)
 	return button
 

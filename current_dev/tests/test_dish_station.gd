@@ -159,7 +159,13 @@ func _leave_early() -> void:
 	leave.action = "pause"
 	leave.pressed = true
 	root.push_input(leave)
-	game._input(leave)
+	check(main.modal.has_node("ShiftPause") and partial.is_empty() and main.campaign.credits == credits, "Pause does not pay or end a shift")
+	var clock_out: Button
+	for b: Button in main.modal.find_children("*", "Button", true, false):
+		if b.text == "CLOCK OUT":
+			clock_out = b
+	clock_out.pressed.emit()
+	clock_out.pressed.emit()
 	check(main.mode == main.Mode.MARKET and main.modal == null and partial == [2],"Leaving mid-shift pays only stacked plates once")
 	await process_frame
 	var stored := CampaignStore.new(path)

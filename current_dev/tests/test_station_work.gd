@@ -150,6 +150,16 @@ func apprenticeship() -> bool:
 		var shift = game.modal.get_child(0)
 		shift.set_process(false)
 		await settle()
+		var pause := InputEventAction.new()
+		pause.action = "pause"
+		pause.pressed = true
+		root.push_input(pause)
+		await settle("pause-" + kind)
+		check(game.modal.has_node("ShiftPause") and root.gui_get_focus_owner().text == "RESUME SHIFT" and pilot().credits == wages, "Safe pause on " + kind)
+		var panel: Control = game.modal.get_node("ShiftPause").get_child(0)
+		check(panel.get_global_rect().get_center().distance_to(root.get_visible_rect().get_center()) < 1, "Centered pause panel on " + kind)
+		root.push_input(pause)
+		check(shift.can_process() and not shift._suspended and game.modal.get_child_count() == 1, "Resume " + kind)
 		game._shift_paid(999)
 		check(game.mode == game.Mode.SHIFT and pilot().credits == wages, "Reject a mismatched pay slip")
 		for n in 3:
@@ -208,8 +218,7 @@ func sale() -> void:
 	check(p.price("rook") == 600 and p.voyage.trade(p,"grain",1).is_empty(), "Normal hull price and working capital")
 	p.eject()
 	check(p.purchase("emergency").is_empty() and p.voyage.work.registered, "Recovery survives losing the first ship")
-	ui().open("cantina")
-	click("All shifts    /    Concourse and hangar")
+	click("JOBS")
 	await settle()
 	ui().find_child("Duty3", true, false).pressed.emit()
 	if click("Start shift    /    Work the hangar"):

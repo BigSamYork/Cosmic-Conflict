@@ -196,10 +196,12 @@ func check_pilot() -> void:
 	check(shift.job.awaiting_input and not shift.job.running, "Held input cannot restart a paused machine")
 	Input.action_release("strafe_up")
 	shift._process(0.01)
+	var pauses := []
+	shift.pause_requested.connect(func() -> void: pauses.append(true))
 	_press(shift, KEY_ESCAPE, true)
-	check(not shift._sent, "Original pause key remapped away")
+	check(pauses.is_empty(), "Original pause key remapped away")
 	_press(shift, KEY_Z, true)
-	check(shift._sent, "Remapped clock out")
+	check(not shift._sent and pauses.size() == 1, "Remapped pause never settles the shift")
 	shift.free()
 	Keys.install()
 	await process_frame
@@ -266,7 +268,11 @@ func check_touch() -> void:
 	await draw_room()
 	again._process(20.0)
 	check(again.job.awaiting_input and again.elapsed_seconds() == resume.elapsed, "Resume waits for new input")
+	var pauses := []
+	again.pause_requested.connect(func() -> void: pauses.append(true))
 	_tap(again, Shift.EXIT.get_center())
-	check(earnings == [0, 3], "Touch clock out settles all prior work once")
+	check(pauses.size() == 1 and earnings == [0], "Touch pause preserves unpaid work")
+	again._clock_out()
+	check(earnings == [0, 3], "Explicit clock out settles all prior work once")
 	again.free()
 	await process_frame
