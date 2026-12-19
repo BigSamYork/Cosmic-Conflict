@@ -343,7 +343,10 @@ func _ready() -> void:
 	hud.sector_cancelled.connect(func() -> void:
 		if choosing_new_operation:
 			show_title()
+		elif not hud.station_history.is_empty():
+			_station_back()
 		else:
+			hud.station_tab = "market"
 			_show_market())
 	hud.debug_action.connect(_debug_action)
 	music = AmbientMusic.new()
@@ -754,6 +757,8 @@ func start_flight() -> void:
 	_set_ground_environment(true)
 
 func show_title() -> void:
+	hud.reset_station()
+	hud.title_cameras = false
 	if mode == Mode.JUMP:
 		_close_overlay()
 	computer_voice.stop_speech(true)
@@ -778,16 +783,26 @@ func show_title() -> void:
 	sound.stop_all()
 	store = CampaignStore.new(normal_save_path)
 	hud.can_resume = false
+	hud.has_named_games = not store.slot_names().is_empty()
+	hud.title_preview = ""
 	if FileAccess.file_exists(store.path):
 		var error: Error = store.load_game()
 		if error == OK:
 			campaign = store.state
 			hud.can_resume = true
+			var v := campaign.voyage
+			var place := Atlas.name_for(v.system_id) if v.enabled else SectorCatalog.name_for(campaign.sector)
+			var hull: String = CampaignState.SHIPS[campaign.ship].name if not campaign.ship.is_empty() else "On foot" if not v.work.registered else "Recovery pod"
+			var phase := v.run.capitalize() if not v.run.is_empty() else "Docked" if campaign.phase == "market" else campaign.phase.capitalize()
+			hud.title_preview = "%s   /   %s   /   %s" % [place, hull, phase]
 		else:
 			push_warning(store.message)
-			hud.show_notice("CAMPAIGN SAVE NEEDS ATTENTION", store.message + "\nThe existing file has not been replaced.", [
+			var recovery: Array[Dictionary] = [
 				{"label": "START NEW OPERATION (CONFIRM REPLACEMENT)", "action": _request_new_campaign},
-				{"label": "TRAINING / LEAVE SAVE UNCHANGED", "action": start_flight}])
+				{"label": "TRAINING / LEAVE SAVE UNCHANGED", "action": start_flight}]
+			if hud.has_named_games:
+				recovery.push_front({"label": "LOAD GAME", "action": _open_named_games})
+			hud.show_notice("CAMPAIGN SAVE NEEDS ATTENTION", store.message + "\nThe existing file has not been replaced.", recovery)
 			return
 	# The title camera can inspect the crew sale ship before registration.
 	var has_ship := hud.can_resume and not campaign.ship.is_empty()
@@ -803,6 +818,7 @@ func pause_flight() -> void:
 	if mode != Mode.FLIGHT and not (mode == Mode.TRANSITION and not sequence.is_empty()):
 		return
 	resume_mode = mode
+	hud.space_checkpoint = mode == Mode.FLIGHT and _can_checkpoint_space()
 	if mode == Mode.FLIGHT:
 		_save_space_progress()
 	mode = Mode.PAUSE
@@ -864,10 +880,29 @@ func _grant_test_credits() -> void:
 	hud.show_message(note)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if mode == Mode.SHIFT and modal != null and modal.has_node("ShiftPause"):
+		if PilotBindings.menu_cancel(event):
+			_resume_shift()
+			get_viewport().set_input_as_handled()
+		return
 	if mode in [Mode.EXPEDITION, Mode.HOLD, Mode.JUMP, Mode.SHIFT]:
 		return
 	if hud.mode == "pilot_keys":
 		return
+	if mode in [Mode.MARKET, Mode.TITLE, Mode.PAUSE, Mode.NAMED_GAMES, Mode.CAMPAIGN_COMPLETE]:
+		if PilotBindings.menu_cancel(event):
+			if hud.back_action.is_valid():
+				hud.back_action.call()
+			elif mode == Mode.MARKET and hud.mode in ["sector", "market", "station_menu"]:
+				_station_back()
+			elif mode == Mode.PAUSE and hud.mode == "pause":
+				resume_flight()
+			else:
+				return
+			get_viewport().set_input_as_handled()
+			return
+		if get_viewport().gui_get_focus_owner() is LineEdit:
+			return
 	if mode == Mode.TRANSITION and passage != null:
 		var tap: bool = event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed
 		if event is InputEventScreenTouch:
@@ -931,10 +966,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pause"):
 		if mode == Mode.FLIGHT or (mode == Mode.TRANSITION and not sequence.is_empty()):
 			pause_flight()
-		elif mode == Mode.PAUSE:
-			resume_flight()
-		elif mode == Mode.NAMED_GAMES:
-			_close_named_games()
 		elif mode == Mode.DEBUG:
 			_debug_action("close")
 	elif mode == Mode.FLIGHT and (event.is_action_pressed("throttle_up") or event.is_action_pressed("throttle_down")):
@@ -3094,12 +3125,9 @@ func _step_graphics_quality(delta_step: int, wrap: bool) -> void:
 	_change_setting("graphics_quality", next)
 	SynthAudio.play_ui(get_tree(), "ui_adjust")
 	hud.show_graphics_level(GRAPHICS_NAMES[next])
-	if mode == Mode.PAUSE and hud.mode == "pause":
-		hud.show_menu("pause", settings)
-	elif mode == Mode.TITLE and hud.mode == "title_settings":
-		hud.show_menu("title_settings", settings)
-	elif mode == Mode.MARKET and hud.station_tab == "settings":
-		hud.show_station_settings(campaign, settings)
+	var selector := hud.menu.find_child("GraphicsQualitySelector", true, false) as OptionButton
+	if selector:
+		selector.select(next)
 
 func _change_setting(key: String, value: Variant) -> void:
 	settings[key] = value
@@ -3702,6 +3730,7 @@ func _continue_campaign() -> void:
 		hud.show_message("OLDER SAVE LOADED / EXISTING PROGRESS PRESERVED")
 
 func _resume_checkpoint(fresh := false) -> void:
+	hud.reset_station()
 	is_campaign = true
 	god_mode = false
 	if campaign.voyage.run in campaign.voyage.SHIFTS:
@@ -3725,6 +3754,8 @@ func _resume_checkpoint(fresh := false) -> void:
 		elif not campaign.ship.is_empty() and campaign.tour_result.is_empty():
 			_reset_hangar_overview()
 			hud.station_tab = "sector" if campaign.voyage.enabled else "hangar"
+		else:
+			hud.station_tab = "market"
 		_show_market()
 		if campaign.voyage.work.registered:
 			_voice_event("recovery" if campaign.last_result == "ejected" else "docking")
@@ -3747,14 +3778,16 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 	if not campaign.voyage.ready(campaign):
 		return
 	match action:
-		"outfit":
-			_on_station_tab_requested("market")
+		"dismiss_tip":
+			hud.first_ship_tip = false
+			hud.port_console.first_ship_tip = false
+			hud.port_console.refresh(campaign)
 			return
 		"rescue":
 			_depart_market(arg)
 			return
 		"target_planet":
-			hud.port_console.open("system")
+			_on_station_tab_requested("system")
 			hud.port_console._choose_on_map(arg)
 			return
 	var next := campaign.copy()
@@ -3771,7 +3804,8 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 		"buy":
 			var cost := next.price(arg)
 			error = next.purchase(arg)
-			v.message = "Ship services complete. Paid %d CR." % cost
+			var name_on_receipt: String = FlightHUD.PortConsole.EQUIPMENT[arg][0] if arg in FlightHUD.PortConsole.EQUIPMENT else str(arg).capitalize()
+			v.message = "%s   /   Paid %d CR." % [name_on_receipt, cost]
 		"trade": error = v.trade(next, arg, count)
 		"pod": error = v.resolve_pod(next, arg)
 		"fuel": error = v.refuel(next, arg)
@@ -3793,6 +3827,8 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 		SynthAudio.play_ui(get_tree(), "ui_denied")
 		return
 	_commit_port(next, action)
+	if action == "buy" and arg in ["shield", "armor", "cooling", "tractor", "headlight"] and mode == Mode.MARKET:
+		_voice_event("upgrade")
 
 func _commit_port(next: CampaignState, action: String) -> void:
 	var retrying := mode == Mode.SAVE_ERROR
@@ -3801,6 +3837,7 @@ func _commit_port(next: CampaignState, action: String) -> void:
 		return
 	var v := campaign.voyage
 	if action == "jump":
+		hud.reset_station()
 		mode = Mode.JUMP
 		var transit := JumpTransit.new()
 		_overlay(transit)
@@ -3824,9 +3861,14 @@ func _commit_port(next: CampaignState, action: String) -> void:
 	else:
 		mode = Mode.MARKET
 		hud.refresh_live_hull(campaign, false)
+		if action in ["trade", "buy", "fuel", "pod", "shift"]:
+			hud.port_views.receipt_page = hud.port_console.page
+		else:
+			hud.port_views.erase("receipt_page")
 		hud.port_console.refresh(campaign)
 		if action == "plot":
-			hud.port_console.open("chart")
+			_on_station_tab_requested("chart")
+			hud.port_console._show_detail("route")
 			if v.waypoint >= 0:
 				hud.port_console._choose_on_map(v.waypoint, true)
 	if action == "buy" and station is StationHangar:
@@ -3873,6 +3915,7 @@ func _begin_shift(kind: String) -> void:
 	_overlay(shift)
 	_bind_cantina(shift.sound)
 	shift.finished.connect(_shift_paid)
+	shift.pause_requested.connect(_pause_shift)
 	shift.checkpoint.connect(_shift_checkpoint.bind(kind))
 	if kind == "dishes":
 		shift.setup(kind, v.shift_seed(), v.shift, v.here().story, v.cantina_draw)
@@ -3880,6 +3923,44 @@ func _begin_shift(kind: String) -> void:
 		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift, v.here().story, v.cantina_draw)
 	else:
 		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift)
+
+func _pause_shift() -> void:
+	if mode != Mode.SHIFT or modal == null or modal.has_node("ShiftPause"):
+		return
+	var shift := modal.get_child(0) as Control
+	shift.process_mode = Node.PROCESS_MODE_DISABLED
+	var report: Dictionary = shift.snapshot()
+	var wages: int = shift.job.pay()
+	var preview := campaign.voyage.Work.new()
+	preview.reputation = campaign.voyage.work.reputation
+	var receipt := preview.settle(_shift_kind, report, wages)
+	var center := CenterContainer.new()
+	center.name = "ShiftPause"
+	modal.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.theme = hud.theme
+	panel.custom_minimum_size.x = 690
+	center.add_child(panel)
+	var stack := hud._inset(panel, 16, 24)
+	hud._add_label(stack, "Shift paused", 32, Color.WHITE)
+	hud._add_label(stack, "If you clock out now", 19, FlightHUD.CYAN)
+	hud._add_label(stack, receipt, 20, Color.WHITE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not campaign.voyage.work.registered:
+		hud._add_label(stack, "First ship   /   %d of %d REP" % [preview.reputation, preview.SIGNATURE], 18, FlightHUD.AMBER)
+	hud._primary(hud._add_button(stack, "RESUME SHIFT", _resume_shift))
+	hud._add_button(stack, "CLOCK OUT", func() -> void:
+		if panel.is_visible_in_tree():
+			if _shift_kind == "dishes":
+				shift._finish()
+			else:
+				shift._clock_out())
+
+func _resume_shift() -> void:
+	var center := modal.get_node("ShiftPause")
+	modal.remove_child(center)
+	center.queue_free()
+	modal.get_child(0).process_mode = Node.PROCESS_MODE_INHERIT
 
 func _shift_checkpoint(state: Dictionary, kind: String) -> void:
 	if mode != Mode.SHIFT or modal == null:
@@ -4054,7 +4135,8 @@ func _finish_surface_save(next: CampaignState, destination: String) -> void:
 	elif not next.ship.is_empty():
 		_begin_port_arrival(true)
 	else:
-		hud.station_tab = "sector"
+		hud.reset_station()
+		hud.station_tab = "market"
 		_show_market()
 
 func _open_hold() -> void:
@@ -4118,9 +4200,14 @@ func _close_hold() -> void:
 		computer_voice.pause_speech(false)
 
 func _open_named_games() -> void:
-	if mode not in [Mode.MARKET, Mode.PAUSE]:
+	if mode not in [Mode.MARKET, Mode.PAUSE, Mode.TITLE]:
 		return
+	if mode == Mode.MARKET:
+		_remember_station("saves")
+		_on_hangar_view_toggled(false)
 	named_games_origin = mode
+	hud.save_draft = ""
+	hud.selected_slot = ""
 	mode = Mode.NAMED_GAMES
 	_named_games_menu()
 
@@ -4129,9 +4216,13 @@ func _named_games_menu(status: String = "") -> void:
 	hud.show_named_games(store.slot_names(), is_campaign, status, _save_named_game, _request_named_load, _close_named_games, docked_state)
 
 func _close_named_games() -> void:
+	if mode != Mode.NAMED_GAMES:
+		return
 	mode = named_games_origin
 	if mode == Mode.MARKET:
-		_show_market()
+		_station_back()
+	elif mode == Mode.TITLE:
+		show_title()
 	else:
 		hud.show_menu("pause", settings)
 
@@ -4561,6 +4652,7 @@ func _shade_passage(cover: bool) -> void:
 	passage_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func _begin_port_arrival(planets: bool) -> void:
+	hud.reset_station()
 	# Peaceful jumps and orbital transfers have no combat world to coast
 	# through. Their destination has already been paid for and saved.
 	_clear_stage()
@@ -4994,6 +5086,7 @@ func _advance_sequence(delta: float) -> void:
 			"docking": _complete_docking()
 
 func _prepare_launch(reuse_station: bool = false) -> void:
+	hud.reset_station()
 	launch_sky_start = sky_icy_mix
 	launch_city_start = sky_city_mix
 	launch_swamp_start = sky_swamp_mix
@@ -5101,6 +5194,7 @@ func _prepare_station(preserve_belt: bool = false) -> void:
 	phase_log.append("docking")
 
 func _complete_docking() -> void:
+	hud.reset_station()
 	var next: CampaignState = _snapshot()
 	next.dock(true, automation.is_empty(), flight.hull)
 	if not _save_campaign(next, _complete_docking):
@@ -5135,6 +5229,8 @@ func _eject() -> void:
 	next.eject()
 	if not _save_campaign(next, _eject):
 		return
+	hud.reset_station()
+	hud.station_tab = "market"
 	mode = Mode.TRANSITION
 	_set_pointer(false)
 	sound.stop_all()
@@ -5170,7 +5266,7 @@ func _reset_hangar_overview() -> void:
 	_select_hangar_camera(0)
 
 func _hangar_controls_active() -> bool:
-	return hangar_observation and (mode == Mode.MARKET or (mode == Mode.TITLE and hud.mode == "title"))
+	return hangar_observation and ((mode == Mode.MARKET and hud.station_tab == "hangar") or (mode == Mode.TITLE and hud.mode == "title"))
 
 func _on_hangar_view_toggled(active: bool) -> void:
 	hangar_observation = active and mode in [Mode.TITLE, Mode.MARKET]
@@ -5179,7 +5275,6 @@ func _on_hangar_view_toggled(active: bool) -> void:
 		camera.far = maxf(VectorArt.VIEW_DISTANCE, 900.0)
 		_apply_hangar_camera()
 	else:
-		hangar_zoom_fov = 75.0
 		camera.fov = 75.0
 		$CockpitArtworkLayer.visible = campaign == null or campaign.voyage.work.registered
 		if station != null and mode == Mode.MARKET:
@@ -5284,52 +5379,104 @@ func _show_market(error: String = "") -> void:
 	elif hud.station_tab == "sector" and error.is_empty() and not campaign.ship.is_empty():
 		_on_hangar_view_toggled(false)
 		_open_sector_map(false)
-	elif hud.station_tab == "hall" and error.is_empty():
-		_on_hangar_view_toggled(false)
-		_show_hall_of_fame(false)
 	else:
 		_on_hangar_view_toggled(false)
 		hud.show_market(campaign, error)
 		if not error.is_empty():
 			SynthAudio.play_ui(get_tree(), "ui_denied")
 
-func _on_station_tab_requested(tab: String) -> void:
-	if not is_campaign or campaign == null:
+func _remember_station(destination: String) -> void:
+	var page := hud.station_page()
+	if page in ["menu", "saves", "title"] or page == destination:
 		return
-	if not campaign.voyage.work.registered and tab not in ["sector", "saves", "settings", "title"]:
+	hud.remember_station()
+	hud.station_history.erase(page)
+	hud.station_history.append(page)
+	if hud.station_history.size() > 8:
+		hud.station_history.pop_front()
+
+func _station_back() -> void:
+	if hud.mode == "sector" and is_instance_valid(hud.port_console) and hud.port_console.cancel_detail():
+		return
+	if hud.station_history.is_empty():
+		if hud.station_tab == "menu":
+			_show_market()
+		else:
+			_on_station_tab_requested("menu")
+		return
+	var page: String = hud.station_history.pop_back()
+	_on_station_tab_requested(page, true)
+	hud.restore_station_focus()
+
+func _on_station_tab_requested(tab: String, returning := false) -> void:
+	if not is_campaign or campaign == null or mode not in [Mode.MARKET, Mode.NAMED_GAMES] or not campaign.tour_result.is_empty():
+		return
+	var v := campaign.voyage
+	if not v.work.registered and tab not in ["sector", "work", "menu", "back", "saves", "settings", "title"]:
+		return
+	if tab == "back":
+		_station_back()
 		return
 	if mode == Mode.NAMED_GAMES:
+		if named_games_origin != Mode.MARKET or hud.mode != "named_games":
+			return
 		mode = Mode.MARKET
+	if tab == "saves":
+		_open_named_games()
+		return
+	var shortcut := tab
+	if tab == "sector" and v.enabled:
+		tab = "chart" if v.work.registered else "work"
+	elif tab == "market":
+		tab = "fleet"
+	elif tab in ["hull", "fuel"]:
+		tab = "services"
+	elif tab == "crane":
+		tab = "work"
+	elif tab in ["jobs", "active_job"]:
+		tab = "work"
+		if not v.contract.is_empty():
+			tab = "cantina"
+		elif not v.board.active.is_empty():
+			tab = "navy" if v.board.active.fleet >= 0 else "bbs"
+	if v.work.registered and campaign.ship.is_empty() and tab not in ["fleet", "menu", "saves", "settings", "stats", "hall", "title"]:
+		hud.show_message("SELECT A REPLACEMENT HULL FIRST")
+		return
+	if not returning:
+		_remember_station(tab)
+		hud.station_history.erase(tab)
+	else:
+		hud.remember_station()
+	_on_hangar_view_toggled(tab == "hangar")
 	match tab:
-		"market":
-			hud.station_tab = "market"
-			_on_hangar_view_toggled(false)
+		"fleet", "weapons":
+			hud.ship_page = tab
 			hud.show_market(campaign)
 		"stats":
-			hud.station_tab = "stats"
-			_on_hangar_view_toggled(false)
 			hud.show_station_stats(campaign)
 		"hangar":
-			hud.station_tab = "hangar"
 			hud.show_station_hangar(campaign, hangar_cam_preset)
-			_on_hangar_view_toggled(true)
 		"sector":
-			_on_hangar_view_toggled(false)
 			_open_sector_map(false)
-		"saves":
-			_on_hangar_view_toggled(false)
-			_open_named_games()
+		"menu":
+			hud.show_station_menu(campaign)
 		"settings":
-			hud.station_tab = "settings"
-			_on_hangar_view_toggled(false)
 			hud.show_station_settings(campaign, settings)
 		"hall":
-			hud.station_tab = "hall"
-			_on_hangar_view_toggled(false)
-			_show_hall_of_fame(false)
+			_show_hall_of_fame(returning and hud.hall_assisted)
 		"title":
-			_on_hangar_view_toggled(false)
 			show_title()
+		_:
+			if not v.enabled or tab not in FlightHUD.PortConsole.PAGES:
+				return
+			if hud.mode == "sector" and is_instance_valid(hud.port_console) and hud.port_console.is_inside_tree():
+				hud.port_console.open(tab, "hangar" if shortcut == "crane" else "")
+			else:
+				hud.show_sector_map(campaign, tab)
+				if shortcut == "crane":
+					hud.port_console._choose_work(v.Work.JOBS.find("hangar"))
+			if shortcut in ["fuel", "hull"]:
+				hud.port_console.focus_service(shortcut)
 
 func _advance_docked_repairs(delta: float) -> void:
 	if not is_campaign or campaign == null or campaign.voyage.enabled or campaign.ship.is_empty() or not (station is StationHangar):
@@ -5459,7 +5606,7 @@ func _begin_next_tour() -> void:
 
 func _show_hall_of_fame(assisted_records: bool = false) -> void:
 	var from_docked := is_campaign and campaign != null and campaign.tour_result.is_empty() and mode in [Mode.MARKET, Mode.NAMED_GAMES]
-	var back: Callable = _show_market.bind("") if from_docked else (_show_campaign_result if is_campaign and not campaign.tour_result.is_empty() else show_title)
+	var back: Callable = _station_back if from_docked else (_show_campaign_result if is_campaign and not campaign.tour_result.is_empty() else hud.show_menu.bind("extras", settings))
 	var hall: HallOfFameStore = _hall_store()
 	if hall.load_records() != OK:
 		push_error(hall.message)
@@ -5476,9 +5623,13 @@ func _market_purchase(item: String) -> void:
 		return
 	if _save_campaign(next, func() -> void: _market_purchase(item)):
 		if first_ship:
+			hud.reset_station()
+			hud.first_ship_tip = true
 			hud.station_tab = "sector"
 			_reset_hangar_overview()
 		_show_market()
+		if not first_ship:
+			hud.restore_station_focus()
 		SynthAudio.play_ui(get_tree(), "market_purchase")
 		if first_ship:
 			_voice_event("docking")

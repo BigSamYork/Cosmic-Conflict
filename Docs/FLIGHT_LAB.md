@@ -2,8 +2,12 @@
 
 Watch or skip the opening to enter **Astra Hangar / Overview**. Choose
 **Training**, **New Operation** or **Continue** on the upper-right bar.
-Continue appears when a checkpoint is available. Viewing the hangar at
-startup does not start, repair or replace a saved operation.
+**Continue** resumes the automatic checkpoint. **Load Game** appears
+when you have named saves, even without an automatic checkpoint. Loading
+a named game asks before replacing the automatic checkpoint. **Extras**
+contains the Hall of Fame, opening replay and credits. **Deck cameras**
+shows the camera presets. Viewing the hangar does not start, repair or
+replace a saved operation.
 
 Six complete planetary loops are playable: Ignis Prime, Cryo-Vex, Vespera-9,
 Xylo-Mire, Thalassa Reach and Kharon Dunes. Completing a tour awards a campaign rank and original medal,
@@ -11,6 +15,13 @@ with a local Hall of Fame and repeat tours.
 The 75-second training range is non-lethal. Practice freely for 55 seconds,
 then try to intercept a missile with live weapon heat. Use short bursts or
 press **V** on desktop to let the governor manage cooling.
+
+While flying, pause with **Esc** or the right mouse button. Open
+**Settings & controls** for graphics, sound and keyboard bindings.
+**Resume flight** returns to the live flight. Before returning to the
+main menu, read the checkpoint line: some encounters resume in space,
+while scripted phases restart at their saved boundary. Training allows
+loading a game, not saving over a campaign.
 
 ## Your first flight
 
@@ -37,16 +48,32 @@ Choose **Inspect Rook Scout** and then **Buy Rook Scout**. Your first ship
 comes with a gun, a short-range drive, 20 units of fuel and a four-tonne
 hold. Buy a deflector and autopilot separately.
 
-1. Open **Exchange**. With 18 CR left from eight perfect shifts, buy
+Once registered, use the station bar:
+
+| Destination | What you can do |
+| --- | --- |
+| **Travel** | Inspect the **Star chart** or visit **Local planets**. **Route** shows the trip; only **Jump to…** spends jump fuel. |
+| **Trade** | Compare prices, buy and sell cargo, or refuel. |
+| **Ship** | Open **Service & fuel**, **Ships & fleet**, **Equipment** or **Weapons & ammo**. The hull and fuel readouts also open service. |
+| **Jobs** | Choose **Station shifts**, **Cantina**, **Bulletin board** or **Naval office**. With a contract, **Jobs** opens its issuer. |
+| **Hangar** | Watch traffic and berth crews. **Crane shift** selects the job; the crane camera only changes the view. |
+| **Menu** | Open **Save / Load**, **Settings & controls** or **Pilot records**, or return to the main menu. |
+
+**Back** or **Esc** cancels a pending decision or returns to the previous
+screen. At a station root, **Esc** opens **Menu**. Browsing does not buy
+an item or launch your ship. After ejection, switch to a parked ship,
+buy a replacement or claim the free skiff if eligible.
+
+1. Open **Trade**. With 18 CR left from eight perfect shifts, buy
    one tonne of grain. Leave two tonnes of cargo space free if you take
    Mara’s first shipment as well.
-2. Open **Star chart** and select Caph. **Jump** costs four units of fuel.
+2. Open **Travel → Star chart** and select Caph. **Jump to Caph** costs four units of fuel.
    Use the **Intel** tab to review what you’ve learned. A blank file means
    you haven’t received a report yet.
 3. At Caph, sell the grain. Compare the titanium bid at Astra with the local
    ask before you buy a return load. Price changes apply to each tonne in
    an order. Check your fuel before spending your last credits.
-4. For a rescue, head to **Ignis Prime**. Open **Planets**, enter the first
+4. For a rescue, head to **Ignis Prime**. Open **Local planets**, enter the first
    orbit and choose **Launch rescue**. Other stations offer contracts,
    local traffic, surface exploration or asteroid runs.
 
@@ -59,14 +86,14 @@ Hover or select a system to read its height in light-years at the top
 right. A dashed line leads to its foot on the plane. Panning and
 rotating never change the reference height. Local planetary orbits
 share a plane and read **ON PLANE**.
-**Here** selects your present location. **Center** resets the camera.
+**Select current system** selects your location. **Center view** resets the camera.
 The chart remembers your pan, rotation and zoom when you switch station
 screens. A named save keeps that view. Arriving at another port starts
 with the local area in view. All six rescue systems use their mission names.
 **Plot route** records a destination and **Next hop** selects a reachable
 step. Confirm each jump separately. Bring the target into range and have
 enough fuel on board. All stations sell fuel.
-The local **Planets** display lets you move between ports in the same system.
+The **Local planets** display lets you move between ports in the same system.
 
 ### Port spotting
 
@@ -87,10 +114,15 @@ platform beneath the living cranes. **Thalassa Reach** has ocean reservoirs and 
 
 ### Following a mission
 
+Choose **Active job** to review your instructions, reward and any deadline.
+Clearing a plotted route does not cancel a contract. **Abandon contract**
+shows the consequences before you decide; **Keep contract** or **Esc**
+cancels the request.
+
 With an active contract, look for the **green diamond**. **Mission** centers
 the destination. If you need several jumps, follow the green arrow to the
 next one. A manual detour stays gold. Tap the green edge marker to bring
-an offscreen objective back into view. For surface work, open **Planets**
+an offscreen objective back into view. For surface work, open **Local planets**
 in the target system to find the marked world and its **Mission site**.
 Recon and strike orders point home once you have the mission data.
 
@@ -108,8 +140,12 @@ star names are the same on each playthrough.
 
 ### Making a living
 
-Each port buys and sells at its own rates. **Exchange** lists ordinary
-cargo, restricted goods and salvage. Compare what a port produces with
+Each port buys and sells at its own rates. **Trade** lists ordinary
+cargo, restricted goods and salvage. **Buy 1** and **Sell 1** place immediate
+orders. For larger orders, select a commodity name. **Maximum** quotes
+the largest affordable purchase that fits, or all the units you can sell.
+Pick a smaller quantity if needed. Check the exact total on the order
+button before pressing it. Compare what a port produces with
 what the next one needs. Buy in small lots when cash is tight. Repeating
 a trade moves the price against you until local supply recovers.
 **Paid/t** shows the average price paid for the purchased tonnes still
@@ -125,13 +161,15 @@ recorded purchase price and do not lower the average.
 | Aegis Titan | 18 t | 2 | 90 | 37,500 CR |
 | Nova Bastion | 28 t | 2 | 120 | 95,000 CR |
 
-Fit up to four **external fuel pods** in **Ship services**. Each costs
+Fit up to four **external fuel pods** in **Ship → Service & fuel**. Each costs
 750 CR and adds 25 units of capacity, not fuel. Four add 100 units.
 They transfer between hulls. Excess fuel stays in storage when you
 switch to a smaller tank. Pods do not change single-jump drive range.
 
-Open **Ship services** for repairs, cabins, scanners, scoops and drive
-upgrades. The first deflector is 650 CR at the **Outfitter**. Autopilot
+Open **Ship → Service & fuel** for repairs or fines. A patch repairs up to
+five hull points. **Fill** tops up the tank; **Max** shows a partial fill
+when credits are short. Open **Ship → Equipment** for cabins, scanners,
+scoops and drive upgrades. The first deflector is 650 CR alongside the drive. Autopilot
 costs 1,250 CR. Drive ranges progress from 5.4 to 9.2, 13.0 and 16.8 ly.
 Successive drives cost 6,800, 62,000 and 415,000 CR. The larger units
 need improvements to the rest of the ship. Check the installation
@@ -218,9 +256,12 @@ laughter while keeping the band, job sounds and spoken dialogue.
 ### Station work
 
 Before your first flight the station work board opens automatically.
-As a pilot, select **Cantina** and **All shifts**. Even stations without
+As a pilot, select **Jobs → Station shifts**. Even stations without
 a public bar have a service entrance. The galley and dining room give
 you up to 75 seconds each. The clock waits for input on a resumed shift.
+During a shift, press **Esc** or choose **Pause shift** to see earned pay
+and promotion progress. **Resume shift** or **Esc** continues without
+settling wages. **Clock out** ends the shift and collects the pay shown.
 
 - **Wash dishes**. Pick up a plate from the dirty stack, drag the sponge
   across individual stains and lift between strokes. Three scratches end
@@ -268,7 +309,7 @@ You can read the offers while docked without using up the clock.
   fire an EMP Nova within 70 m to force it to drop cargo. The crew
   survives and you face a piracy charge. Destroying the ship brings a
   murder charge and leaves an escape pod. Cargo scoops recover intact
-  goods and pods. Under **Exchange → Salvage**, transfer survivors to
+  goods and pods. Under **Trade → Salvage**, transfer survivors to
   a clinic, demand ransom or sell them to slavers where available.
   Ransom and trafficking add to your warrant.
 - **Smuggling** depends on local law. Surrender restricted goods, pay the
@@ -277,7 +318,7 @@ You can read the offers while docked without using up the clock.
   One beam hit sends you to jail. Customs confiscates locally banned
   goods and two minutes pass on the contract clock. The cell unlocks
   automatically. Your ship, cash and legal cargo stay yours. Review
-  warrants under **Intel** and settle fines at **Ship services**.
+  warrants under **Intel** and settle fines at **Ship → Service & fuel**.
 - **Naval service** offers dispatches, patrols, escorts, reconnaissance
   and strikes. Enlist at an Astra Union or Vanguard Command port. A
   lieutenant can enter that navy’s staging areas and take strike orders.

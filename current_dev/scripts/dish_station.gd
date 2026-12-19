@@ -3,6 +3,7 @@ extends Control
 ## simulated time once, when this overlay reports that the player left.
 
 signal finished(credits: int)
+signal pause_requested
 signal checkpoint(state: Dictionary)
 
 const Wash := preload("res://scripts/dish_wash.gd")
@@ -208,8 +209,8 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventKey or event is InputEventAction or event is InputEventJoypadButton:
 		get_viewport().set_input_as_handled()
-		if event.is_action_pressed("pause"):
-			_finish()
+		if Keys.menu_cancel(event):
+			pause_requested.emit()
 			return
 		for action in ["primary","secondary","ui_accept"]:
 			if action == "ui_accept" and not Keys.allow_ui_fallback(event):
@@ -248,7 +249,7 @@ func _input(event: InputEvent) -> void:
 			if event.button_index == MOUSE_BUTTON_LEFT:
 				_pointer(event.position,event.pressed)
 			elif event.is_action_pressed("pause"):
-				_finish()
+				pause_requested.emit()
 	elif event is InputEventMouseMotion:
 		if _finger < 0 and event.device != InputEvent.DEVICE_ID_EMULATION:
 			_keyboard = false
@@ -261,7 +262,7 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if not job or _sent:
 		return
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_DISABLED]:
 		_suspended = true
 		_key = false
 		_down = false
@@ -271,7 +272,7 @@ func _notification(what: int) -> void:
 		sound.pause(true)
 		_checkpoint()
 		queue_redraw()
-	elif _suspended and what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+	elif _suspended and can_process() and what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_ENABLED]:
 		_suspended = false
 		sound.pause(_waiting)
 
@@ -284,7 +285,10 @@ func _pointer(screen: Vector2, pressed: bool) -> void:
 		_down = false
 		job.release()
 		return
-	if EXIT.has_point(_cursor) or job.stage == Wash.DONE:
+	if EXIT.has_point(_cursor):
+		pause_requested.emit()
+		return
+	if job.stage == Wash.DONE:
 		_finish()
 		return
 	if _waiting:
@@ -387,7 +391,7 @@ func _draw() -> void:
 		else:
 			_guide()
 		_card(EXIT,BED.lightened(0.1) if EXIT.has_point(_cursor) else BED)
-		var hint := "End shift" if _touch else "%s   End shift" % Keys.caption("pause")
+		var hint := "Pause shift" if _touch else "%s   Pause shift" % Keys.caption("pause")
 		_label(hint,EXIT.get_center(),24,DIM,217,true,true)
 	else:
 		draw_rect(Rect2(_canvas.affine_inverse()*Vector2.ZERO,size/_canvas.x.x),Color("#02080caf"))

@@ -3,6 +3,7 @@ extends Control
 ## controls nor the room renderer owns a reference to the pilot's wallet.
 signal checkpoint(state: Dictionary)
 signal finished(credits: int)
+signal pause_requested
 
 const Job := preload("res://scripts/deckhand_rules.gd")
 const Sound := preload("res://scripts/deckhand_audio.gd")
@@ -152,7 +153,7 @@ func _act() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_checkpoint()
-	elif what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+	elif what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_DISABLED]:
 		_suspended = true
 		_finger = -1
 		_stick = Vector2.ZERO
@@ -161,7 +162,7 @@ func _notification(what: int) -> void:
 			job.awaiting_input = job.started and not job.done()
 			_checkpoint()
 			queue_redraw()
-	elif _suspended and what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]:
+	elif _suspended and can_process() and what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_ENABLED]:
 		_suspended = false
 		_wait_for_release = not _keys().is_zero_approx()
 		if job:
@@ -173,7 +174,9 @@ func _pointer(id: int, screen: Vector2, pressed: bool) -> void:
 		if id == _finger:
 			_finger = -1
 			_stick = Vector2.ZERO
-	elif EXIT.has_point(at) or job.done():
+	elif EXIT.has_point(at):
+		pause_requested.emit()
+	elif job.done():
 		_clock_out()
 	elif at.distance_to(STICK) < 166 and _finger == -1:
 		_finger = id
@@ -190,8 +193,10 @@ func _input(event: InputEvent) -> void:
 	if not job or _suspended or _sent or not is_visible_in_tree():
 		return
 	get_viewport().set_input_as_handled()
-	if event is InputEventKey:
-		if event.is_action_pressed("pause") or (job.done() and event.is_action_pressed("ui_accept")):
+	if event is InputEventKey or event is InputEventAction or event is InputEventJoypadButton:
+		if Keys.menu_cancel(event):
+			pause_requested.emit()
+		elif job.done() and event.is_action_pressed("ui_accept"):
 			_clock_out()
 		elif event.is_action_pressed("secondary") or event.is_action_pressed("surface_use") or event.is_action_pressed("primary"):
 			_act()
@@ -251,7 +256,7 @@ func _status() -> void:
 	for i in Job.STRIKES:
 		draw_rect(Rect2(1406 + i * 70, 111, 57, 14), WARN if job.strikes > i else EDGE)
 	_panel(EXIT, EDGE)
-	_text(Vector2(EXIT.get_center().x, 74), "Clock out", 26, PAPER, EXIT.size.x - 26, true)
+	_text(Vector2(EXIT.get_center().x, 74), "Pause shift", 26, PAPER, EXIT.size.x - 26, true)
 
 func _point(point: Vector2, height: float) -> Vector2:
 	var projection := room.camera.unproject_position(Vector3(point.x, height, point.y))

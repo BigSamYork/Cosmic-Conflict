@@ -162,6 +162,7 @@ func _run() -> void:
 	var text_layer := preload("res://scripts/flight_tags.gd").TEXT_LAYER
 	game.start_flight()
 	game.pause_flight()
+	_find_button_by_text(game.hud.menu, "SETTINGS & CONTROLS").pressed.emit()
 	hide_text = _find_button_by_text(game.hud.menu, "Hide target text")
 	check(not hide_text.button_pressed and game.hud.show_target_text and game.camera.get_cull_mask_value(text_layer),
 		"Training starts with projected labels and world signs visible")
@@ -223,6 +224,7 @@ func _run() -> void:
 	check(not game.hud.show_target_text and not game.camera.get_cull_mask_value(text_layer),
 		"Entering a mission hides both label systems even after training and preset changes")
 	game.pause_flight()
+	_find_button_by_text(game.hud.menu, "SETTINGS & CONTROLS").pressed.emit()
 	hide_text = _find_button_by_text(game.hud.menu, "Hide target text")
 	hide_text.button_pressed = false
 	check(game.hud.show_target_text and game.camera.get_cull_mask_value(text_layer), "A pilot can restore mission text in Pause")
@@ -300,6 +302,7 @@ func _run() -> void:
 
 	# 4. Verify Pause screen Graphics selector & 1080p fit
 	game.pause_flight()
+	_find_button_by_text(game.hud.menu, "SETTINGS & CONTROLS").pressed.emit()
 	await process_frame
 	await process_frame
 	var pause_gfx := game.hud.menu.find_child("GraphicsQualitySelector", true, false) as OptionButton
@@ -380,21 +383,19 @@ func _run() -> void:
 	_check_portraits(game.hud.menu, FlightHUD.MarketIcon.MARKET, FlightHUD.MarketIcon.ITEMS)
 
 	var market_btn := _find_button_by_text(game.hud, "ASTRA MARKET")
-	var stats_btn := _find_button_by_text(game.hud, "STATS")
 	var hangar_btn := _find_button_by_text(game.hud, "HANGAR")
-	var settings_btn := _find_button_by_text(game.hud, "SETTINGS")
-	var hall_btn := _find_button_by_text(game.hud, "HALL OF FAME")
-	check(market_btn != null and stats_btn != null and hangar_btn != null and settings_btn != null and hall_btn != null,
-		"Persistent upper-right station bar provides Market, Stats, Hangar, Sector Map, Save/Load, Settings, Hall of Fame, and Title")
+	var menu_btn := _find_button_by_text(game.hud, "MENU")
+	check(market_btn != null and hangar_btn != null and menu_btn != null,
+		"Legacy pilots have Market, Hangar and Menu without voyage-only services")
 	check(game.hud.station_nav.visible and game.hud.station_nav.position.x > 850.0 and game.hud.station_nav.position.y < 40.0 and not game.hud.station_nav.get_global_rect().intersects(game.hud.menu.get_global_rect()),
 		"Persistent upper-right station bar stays anchored in upper right on Astra Market without overlapping content")
 	await _save_shot(game.get_viewport(), "05_astra_market_single_screen_high.png")
 
-	# Click STATS button and verify Mission Statistics & Performance Dossier
-	stats_btn.pressed.emit()
+	menu_btn.pressed.emit()
+	_find_button_by_text(game.hud.menu, "PILOT RECORDS").pressed.emit()
 	await process_frame
 	await process_frame
-	check(game.hud.station_tab == "stats" and game.hud.mode == "market" and game.hud.station_nav.visible, "Clicking STATS opens the docked Stats screen with persistent upper-right nav")
+	check(game.hud.station_tab == "stats" and game.hud.station_nav.visible and _find_button_by_text(game.hud.menu, "HALL OF FAME") != null, "Pilot records includes Hall of Fame and station navigation")
 	check(_find_label_containing(game.hud.menu, "HOW YOU ARE DOING") != null and _find_label_containing(game.hud.menu, "MISSION TELEMETRY LEDGER") != null,
 		"Stats screen shows pilot performance assessment and Tour vs. Career mission statistics")
 	check(game.get_viewport().get_visible_rect().encloses(game.hud.menu.get_global_rect()),
@@ -409,7 +410,8 @@ func _run() -> void:
 	await process_frame
 	check(game.hud.mode == "sector" and game.hud.station_nav.visible and game.hud.station_nav.position.x > 850.0,
 		"Persistent upper-right navigation bar stays visible on Sector Map")
-	var set_btn := _find_button_by_text(game.hud, "SETTINGS")
+	_find_button_by_text(game.hud.station_nav, "MENU").pressed.emit()
+	var set_btn := _find_button_by_text(game.hud.menu, "SETTINGS & CONTROLS")
 	set_btn.pressed.emit()
 	await process_frame
 	await process_frame
@@ -427,7 +429,7 @@ func _run() -> void:
 		"Clicking HANGAR activates unobstructed Hangar Observation Mode")
 	check(nav_rect.position.x > 850.0 and nav_rect.position.y < 50.0 and nav_rect.size.y < 140.0 and game.get_viewport().get_visible_rect().encloses(nav_rect),
 		"Hangar mode moves all navigation buttons into a compact upper-right bar (pos %s, size %s)" % [str(nav_rect.position), str(nav_rect.size)])
-	check(_find_button_by_text(game.hud.menu, "ASTRA MARKET") != null and _find_button_by_text(game.hud.menu, "STATS") != null and _find_button_by_text(game.hud.menu, "SECTOR MAP") != null,
+	check(_find_button_by_text(game.hud.menu, "ASTRA MARKET") != null and _find_button_by_text(game.hud.menu, "MENU") != null and _find_button_by_text(game.hud.menu, "SECTOR MAP") != null,
 		"Upper-right Hangar bar preserves all station navigation buttons")
 
 	var st: StationHangar = game.station as StationHangar

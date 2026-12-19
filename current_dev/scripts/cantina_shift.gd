@@ -3,6 +3,7 @@ extends Control
 ## and only the final clock-out settles the entire shift.
 
 signal finished(credits: int)
+signal pause_requested
 signal checkpoint(state: Dictionary)
 
 const Job := preload("res://scripts/cantina_shift_rules.gd")
@@ -194,21 +195,21 @@ func _release_mouse() -> void:
 		_captured = false
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_DISABLED]:
 		_suspended = true
 		sound.pause(true)
 		if job and job.started and not job.done():
 			job.awaiting_input = true
 			job.moving = false
 			queue_redraw()
-	elif _suspended and what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED]:
+	elif _suspended and can_process() and what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_ENABLED]:
 		_suspended = false
 		if job:
 			sound.pause(job.awaiting_input)
 		# A key held across an app switch is not a request to resume.
 		_wait_for_release = not Input.get_vector("strafe_left", "strafe_right", "strafe_up", "strafe_down").is_zero_approx() \
 			or not Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down").is_zero_approx()
-	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE, NOTIFICATION_DISABLED]:
 		_release_mouse()
 		_move_id = -1
 		_turn_id = -1
@@ -228,8 +229,10 @@ func _input(event: InputEvent) -> void:
 	if _sent or _suspended or job == null or not is_visible_in_tree():
 		return
 	get_viewport().set_input_as_handled()
-	if event is InputEventKey:
-		if event.is_action_pressed("pause") or (job.done() and event.is_action_pressed("ui_accept")):
+	if event is InputEventKey or event is InputEventAction or event is InputEventJoypadButton:
+		if Keys.menu_cancel(event):
+			pause_requested.emit()
+		elif job.done() and event.is_action_pressed("ui_accept"):
 			_clock_out()
 		elif event.is_action_pressed("surface_use") or event.is_action_pressed("primary") or event.is_action_pressed("secondary"):
 			_act()
@@ -244,7 +247,7 @@ func _input(event: InputEvent) -> void:
 			if _turn_id == event.index:
 				_turn_id = -1
 		elif EXIT.has_point(at):
-			_clock_out()
+			pause_requested.emit()
 		elif at.distance_to(USE) <= 97.0 or (ACTION_PROMPT.has_point(at) and job.can_use()):
 			_act()
 		elif at.distance_to(START_STICK) <= 170.0 and _move_id == -1:
@@ -263,7 +266,7 @@ func _input(event: InputEvent) -> void:
 			_release_mouse()
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if not _captured and EXIT.has_point(_canvas.affine_inverse() * event.position):
-				_clock_out()
+				pause_requested.emit()
 			elif not job.done():
 				if not _captured and get_window().has_focus() and DisplayServer.get_name() != "headless":
 					Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -336,7 +339,7 @@ func _ticket() -> void:
 	_line(1423, 76, "%d CR" % job.pay(), 25, GOLD, true)
 	_line(1423, 106, "SPILLS   %d / 3" % job.strikes, 18, HOT if job.strikes > 0 else DIM, true)
 	_box(EXIT)
-	var leave := "CLOCK OUT" if _mobile else "CLOCK OUT    /    " + Keys.caption("pause")
+	var leave := "PAUSE SHIFT" if _mobile else "PAUSE SHIFT    /    " + Keys.caption("pause")
 	_center(EXIT.get_center() + Vector2(0, 8), leave, 20, PALE, true, 231)
 
 func _point(at: Vector2) -> Vector2:

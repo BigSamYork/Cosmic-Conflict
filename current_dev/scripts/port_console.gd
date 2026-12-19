@@ -2,6 +2,8 @@ extends VBoxContainer
 ## Docked navigation, local trade, the cantina and the bulletin board. This
 ## view never mutates a pilot. Main commits a validated copy on every order.
 signal command(action: String, argument: Variant, amount: int)
+signal navigate(page: String)
+signal navigated(tabs: HBoxContainer)
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Voyage := preload("res://scripts/star_voyage.gd")
 const Board := preload("res://scripts/bulletin_board.gd")
@@ -20,7 +22,10 @@ const GOLD := Color("#ffc47e")
 const GREEN := Color("#a7e0c3")
 const ROSE := Color("#f3987d")
 const LINE := Color("#304a5e")
-const PAGES := {"chart":"Star chart", "system":"Planets", "exchange":"Exchange", "services":"Ship services", "cantina":"Cantina", "bbs":"Bulletin board", "navy":"Naval office"}
+const TRAVEL := {"chart":"Star chart", "system":"Local planets"}
+const SHIP := {"services":"Service & fuel", "fleet":"Ships & fleet", "equipment":"Equipment", "weapons":"Weapons & ammo"}
+const JOBS := {"work":"Station shifts", "cantina":"Cantina", "bbs":"Bulletin board", "navy":"Naval office"}
+const PAGES := ["chart", "system", "exchange", "services", "equipment", "work", "cantina", "bbs", "navy"]
 const EQUIPMENT := {
 	"drive": ["Hyperdrive", "Cross wider lanes. The drive license stays with you after ejection."],
 	"autopilot": ["Autopilot", "Maintains cruise and assists steering when engaged."],
@@ -29,10 +34,21 @@ const EQUIPMENT := {
 	"analyzer": ["Cloud analyzer", "Traces encrypted hyperspace wakes after a target departs."],
 	"camera": ["Survey camera", "Capture classified imagery over military installations."],
 	"cabin": ["Passenger cabin", "One berth per cabin. Spare cabins remain in your hangar."],
+	"shield": ["Deflector", "Recharging shields. The second tier adds 25 shield."],
+	"armor": ["Hull plating", "Adds 25 hull per tier."],
+	"cooling": ["Cooling vents", "Reduces weapon heat by 18% per tier."],
+	"tractor": ["Tractor beam", "Pull wreckage and mineral cores within 32 m into the hold."],
+	"headlight": ["Forward headlight", "Lights dark sectors and space ahead."],
 }
 var pilot: CampaignState
 var v: Voyage
-var page := "chart"
+var page := ""
+var views := {}
+var first_ship_tip := false
+var _context := []
+var good_selected := "grain"
+var quantity := 0 # Maximum affordable purchase / entire sellable stack.
+var cancel_decision := Callable()
 var selection := -1
 var detail := "route"
 var cargo_page := 0
@@ -139,12 +155,16 @@ func _button(base: Control, caption: String, pressed: Callable, width := 0., hei
 	b.text = caption
 	b.custom_minimum_size = Vector2(width, height)
 	b.add_theme_font_size_override("font_size", 17)
-	if not style.is_empty():
+	if style == "SelectedKey":
+		Console.select_key(b)
+	elif not style.is_empty():
 		b.theme_type_variation = style
 	if width <= 0:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.pressed.connect(pressed)
+	b.pressed.connect(func() -> void:
+		if b.is_visible_in_tree() and not b.disabled:
+			pressed.call())
 	base.add_child(b)
 	return b
 
@@ -167,18 +187,43 @@ func _pair(base: Control, title: String, value: String, accent := INK) -> void:
 	_label(row, title, 18, SOFT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(row, value, 18, accent)
 
+func remember() -> void:
+	if page.is_empty():
+		return
+	var view := {"context": _context, "selection": selection, "detail": detail, "cargo": cargo_page,
+		"compare": compare, "good": good_selected, "quantity": quantity, "kind": job_kind,
+		"contact": contact, "posting": posting, "inspect": _viewing_rook}
+	var search := find_child("FindSystem", true, false) as LineEdit
+	if search != null:
+		view.search = search.text
+	if page == "system" and is_instance_valid(map):
+		view.camera = [map.center, map.yaw, map.tilt, map.extent]
+	views[page] = view
+
+func _view_context() -> Array:
+	return [v.system_id, v.orbit, v.mission_system(), v.mission_orbit(), v.waypoint]
+
 func open(section: String, shift_kind := "") -> void:
+	remember()
 	if page == "work" and section == "cantina":
 		_reply_text = ""
 	page = section if v.work.registered else "work"
+	_context = _view_context()
+	var view: Dictionary = views.get(page, {})
+	var same_route: bool = view.get("context") == _context
 	detail = "route"
 	error_text = ""
 	if page == "work":
 		sound.stop()
-		posting = maxi(0, Work.JOBS.find(shift_kind)) if v.work.registered else v.work.grade()
-		_viewing_rook = false
+		posting = view.get("posting", 0 if v.work.registered else v.work.grade())
+		if not shift_kind.is_empty():
+			posting = maxi(0, Work.JOBS.find(shift_kind))
+		_viewing_rook = not v.work.registered and posting == Work.JOBS.size() and view.get("inspect", false)
 		_reply_text = ""
-		_introduce_post = not v.work.registered and v.shift_count == 0
+		_introduce_post = not v.work.registered and v.shift_count == 0 and view.is_empty()
+	elif page in TRAVEL and same_route:
+		selection = view.selection
+		detail = view.detail
 	elif page == "chart":
 		selection = v.recommend()
 		if selection < 0:
@@ -187,11 +232,27 @@ func open(section: String, shift_kind := "") -> void:
 			selection = Atlas.HOME - 1
 	elif page == "system":
 		selection = v.mission_orbit() if v.mission_orbit() >= 0 else v.orbit
-	elif page == "cantina" and not v.contract.is_empty():
-		contact = Jobs.KINDS.find(v.contract.kind)
+	elif page == "exchange":
+		cargo_page = view.get("cargo", 0)
+		compare = view.get("compare", -1)
+		good_selected = view.get("good", "grain")
+		quantity = view.get("quantity", 0)
+	elif page == "cantina":
+		contact = Jobs.KINDS.find(v.contract.kind) if not v.contract.is_empty() else view.get("contact", 0)
 	elif page == "bbs" or page == "navy":
-		job_kind = "dispatch" if page == "navy" else "bulk"
+		job_kind = view.get("kind", "dispatch" if page == "navy" else "bulk")
 	_render()
+	if page == "system" and same_route and view.has("camera"):
+		map.center = view.camera[0]
+		map.yaw = view.camera[1]
+		map.tilt = view.camera[2]
+		map.extent = view.camera[3]
+		map._refresh()
+	if same_route and not view.get("search", "").is_empty():
+		var search := find_child("FindSystem", true, false) as LineEdit
+		if search != null:
+			search.text = view.search
+			search.text_changed.emit(search.text)
 	if page == "cantina" and bar.opened and bar.current != contact:
 		_greeting()
 
@@ -206,8 +267,7 @@ func refresh(state: CampaignState, error := "") -> void:
 		if promoted:
 			posting = v.work.grade()
 			_introduce_post = true
-	if page == "system":
-		selection = v.orbit
+	_context = _view_context()
 	_render()
 	if page == "cantina" and bar.opened:
 		if not error.is_empty():
@@ -235,6 +295,9 @@ func _pause_dialogue(active: bool) -> void:
 		bar.process_mode = PROCESS_MODE_DISABLED if active else PROCESS_MODE_INHERIT
 
 func _render() -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	var restore := Console.focus_key(focus) if focus and is_ancestor_of(focus) else ""
+	cancel_decision = Callable()
 	_update_audio()
 	# Preserve the active skeletons when an order updates the ledger.
 	if page in ["work", "cantina"] and is_instance_valid(bar) and bar.house.story == v.here().story \
@@ -244,40 +307,41 @@ func _render() -> void:
 		bar = null
 	_clear(self)
 	map = null
+	navigated.emit(_row(self) if v.work.registered else null)
 	if page == "work":
 		_work_board()
+		Console.restore_focus(self, restore)
 		return
-	var header := _row(self, 20)
-	var marker := _label(header, v.here().port.to_upper(), 24, INK)
-	marker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(header, "%d CR" % pilot.credits, 25, GOLD)
-	_label(header, "%d / %d t" % [v.hold_used(), v.capacity(pilot.ship)], 21, CYAN)
-	_label(header, "FUEL  %d / %d" % [v.fuel, v.tank_capacity(pilot.ship)], 19, CYAN)
-	_label(header, "DRIVE  %.1f LY" % v.jump_range(), 19, CYAN)
-	_label(header, Board.clock(v.board.elapsed), 18, SOFT)
-	var tabs := _row(self, 7)
-	for key: String in PAGES:
-		var tab := _button(tabs, PAGES[key], open.bind(key), 0, 47, "SelectedKey" if page == key else "")
-		tab.name = "Port_" + key
-	_button(tabs, "Outfitter", _order("outfit"))
 	var content := _row(self, 14)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	match page:
 		"chart", "system": _chart_view(content)
 		"exchange": _exchange(content)
 		"services": _services(content)
+		"equipment": _equipment(content)
 		"cantina": _cantina(content)
 		"bbs", "navy": _bulletins(content)
 	_rule(self)
 	var bottom := _row(self, 18)
 	bottom.custom_minimum_size.y = 57
-	_label(bottom, "COMMS" if error_text.is_empty() else "REFUSED", 16, CYAN if error_text.is_empty() else ROSE)
-	status = _body(bottom, v.message if error_text.is_empty() else error_text, INK if error_text.is_empty() else ROSE, 18)
-	if not v.contract.is_empty():
-		_button(bottom, "Pub job   /   %s" % Atlas.name_for(v.contract.target), open.bind("cantina"), 280)
-	elif not v.board.active.is_empty():
-		var remaining := v.board.remaining()
-		_button(bottom, "%s   /   %s" % [Board.JOBS[v.board.active.kind], Board.clock(remaining)], open.bind("navy" if v.board.active.fleet >= 0 else "bbs"), 300)
+	if first_ship_tip and page == "chart" and v.mission_system() < 0 and error_text.is_empty():
+		status = _body(bottom, "Your Rook is ready. Trade buys cargo. Ship handles repairs. Jobs still has station shifts.", GOLD, 19)
+		_button(bottom, "Compare prices", navigate.emit.bind("exchange"), 190)
+		_button(bottom, "Show first route", func() -> void:
+			detail = "route"
+			_choose_on_map(Atlas.HOME - 1, true), 190)
+		_button(bottom, "Dismiss", _order("dismiss_tip"), 120)
+	else:
+		_label(bottom, "COMMS" if error_text.is_empty() else "REFUSED", 16, CYAN if error_text.is_empty() else ROSE)
+		status = _body(bottom, _message(), INK if error_text.is_empty() else ROSE, 18)
+	Console.restore_focus(self, restore)
+
+func _message() -> String:
+	if not error_text.is_empty():
+		return error_text
+	if views.get("receipt_page", page) != page:
+		return ""
+	return v.message
 
 func _sort_by_distance(ids: Array[int]) -> Dictionary:
 	# Project each star once. Recomputing positions on every comparison
@@ -312,8 +376,8 @@ func _chart_view(base: Control) -> void:
 		choice.chosen.connect(_choose_on_map.bind(true))
 	_button(top, "−", func() -> void: map.zoom(1.24), 50, 42)
 	_button(top, "+", func() -> void: map.zoom(.80), 50, 42)
-	_button(top, "Center", func() -> void: map.reset_camera(), 112, 42)
-	_button(top, "Here", _choose_on_map.bind(v.system_id if page == "chart" else v.orbit, true), 90, 42)
+	_button(top, "Center view", func() -> void: map.reset_camera(), 136, 46)
+	_button(top, "Select current system" if page == "chart" else "Select current orbit", _choose_on_map.bind(v.system_id if page == "chart" else v.orbit, true), 217, 46)
 	var objective := v.mission_system() if page == "chart" else v.mission_orbit()
 	if objective >= 0:
 		var focus := _button(top, "Mission", _choose_on_map.bind(objective, true), 110, 42)
@@ -338,7 +402,7 @@ func _next_hop() -> void:
 		if not refusal.is_empty():
 			status.text = refusal
 		elif Atlas.tier_between(v.system_id, target) > v.drive:
-			status.text = "No route on this drive. Check ship services for the next range upgrade."
+			status.text = "No route on this drive. Check Ship > Equipment for the next range upgrade."
 		else:
 			status.text = "No plotted route available. Choose a different waypoint."
 
@@ -362,6 +426,7 @@ func _choose_on_map(id: int, fit := false) -> void:
 func _show_detail(which: String) -> void:
 	detail = which
 	_details()
+	Console.restore_focus(panel, "System_" + which)
 
 func _details() -> void:
 	_clear(panel)
@@ -376,7 +441,7 @@ func _details() -> void:
 	_label(panel, label, 33, INK)
 	var modes := _row(panel)
 	for key in ["route", "intel"]:
-		var b := _button(modes, "Jump" if key == "route" else "Intel", _show_detail.bind(key), 0, 44, "SelectedKey" if key == detail else "")
+		var b := _button(modes, "Route" if key == "route" else "Intel", _show_detail.bind(key), 0, 46, "SelectedKey" if key == detail else "")
 		b.name = "System_" + key
 	_rule(panel)
 	if detail == "intel":
@@ -430,17 +495,15 @@ func _details() -> void:
 		var refusal := v.jump_error(pilot, id)
 		if not refusal.is_empty():
 			_body(panel, refusal, GOLD)
-		var jump := _button(panel, "Jump     /     %d fuel" % Atlas.fuel_for(v.system_id, id), _order("jump", id), 0, 55, "CommandKey")
+		var jump := _button(panel, "Jump to %s   /   %d fuel" % [label, Atlas.fuel_for(v.system_id, id)], _order("jump", id), 0, 55, "CommandKey")
 		jump.name = "EngageDrive"
 		jump.disabled = not refusal.is_empty()
 	else:
-		_button(panel, "View local planets", open.bind("system"), 0, 55, "CommandKey")
+		_button(panel, "View local planets", navigate.emit.bind("system"), 0, 55, "CommandKey")
 	var options := _row(panel)
-	_button(options, "Trade & refuel", open.bind("exchange"))
+	_button(options, "Trade & refuel", navigate.emit.bind("exchange"))
 	if v.waypoint >= 0:
 		_button(options, "Clear route", _order("plot", -1))
-	else:
-		_button(options, "Local traffic", open.bind("bbs"))
 
 func _intel(id: int) -> void:
 	if v.briefed(id):
@@ -507,7 +570,6 @@ func _planet() -> void:
 		_button(panel, "Launch to surface", _order("surface"), 0, 54, "CommandKey")
 	if Atlas.has_belt(v.system_id):
 		_button(panel, "Mine asteroid belt", _order("mining"))
-	_button(panel, "Return to star chart", open.bind("chart"))
 
 const MARKET_PAGES := [
 	["grain", "water", "alloy", "meds", "chips", "silk", "machinery", "liquor"],
@@ -516,7 +578,19 @@ const MARKET_PAGES := [
 ]
 
 func _category(index: int) -> void:
-	cargo_page = index
+	if cargo_page != index:
+		cargo_page = index
+		good_selected = MARKET_PAGES[index][0]
+		quantity = 0
+	_render()
+
+func _select_good(good: String) -> void:
+	good_selected = good
+	quantity = 0
+	_render()
+
+func _set_quantity(index: int) -> void:
+	quantity = index
 	_render()
 
 func _compare_to(id: int) -> void:
@@ -529,10 +603,9 @@ func _exchange(base: Control) -> void:
 	_label(head, "Commodity exchange", 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(head, "%s    /    %s    /    TECH %d" % [Atlas.economy(v.system_id).to_upper(), Atlas.climate(v.system_id).to_upper(), Atlas.tech(v.system_id)], 17, CYAN)
 	var filters := _row(shop, 8)
-	for i in 3:
-		_button(filters, ["General", "Restricted", "Salvage"][i], _category.bind(i), 139, 42, "SelectedKey" if i == cargo_page else "")
-	_label(filters, "    Compare bids", 17, SOFT)
+	_label(filters, "Compare bids", 18, SOFT)
 	var options := Index.new()
+	options.name = "CompareBids"
 	var choices: Array[int] = []
 	for id: int in v.hints + v.visited:
 		if id != v.system_id and v.briefed(id):
@@ -546,9 +619,9 @@ func _exchange(base: Control) -> void:
 	options.chosen.connect(_compare_to)
 	_rule(shop)
 	var cols := _row(shop, 8)
-	for field in [["Commodity", 179], ["Here", 98], ["Buy", 62], ["Sell", 62], ["There", 71], ["Hold", 52], ["Paid/t", 87]]:
+	for field in [["Commodity", 217], ["Here", 98], ["Buy", 62], ["Sell", 62], ["There", 71], ["Hold", 52], ["Paid/t", 87]]:
 		_label(cols, field[0], 17, SOFT, field[1])
-	_label(cols, "Orders     /     CR per tonne", 16, SOFT)
+	_label(cols, "Quick orders   /   CR per tonne", 16, SOFT)
 	for good: String in MARKET_PAGES[cargo_page]:
 		_line_item(shop, good)
 	if cargo_page == 2 and v.cargo.has("capsule"):
@@ -565,14 +638,69 @@ func _exchange(base: Control) -> void:
 		"Licensed exports only. Local bans apply on arrival. Fences buy prohibited goods at a premium.",
 		"Sell mined ore and damaged parts here. Ransom and trafficking both leave a criminal record. Sealed freight belongs to your client."
 	][cargo_page], SOFT, 17)
-	var right := _well(base, 510, 12)
+	var right := _well(base, 562, 9)
+	_order_ticket(right)
+	_rule(right)
 	_fuel(right)
 	_rule(right)
 	_cargo_summary(right)
 	_grow(right)
 	if compare >= 0:
 		_button(right, "Plot course to %s" % Atlas.name_for(compare), _order("plot", compare))
-	_button(right, "Ship services", open.bind("services"))
+
+func _buy_limit(good: String) -> int:
+	var limit := v.capacity(pilot.ship) - v.hold_used()
+	while limit > 0:
+		var total := v.quote(v.system_id, good, limit)
+		if total > 0 and total <= pilot.credits:
+			return limit
+		limit -= 1
+	return 0
+
+func _order_ticket(base: Control) -> void:
+	var good := good_selected
+	var limit := _buy_limit(good)
+	var held := int(v.cargo.get(good, 0)) if v.quote(v.system_id, good, -1) else 0
+	_label(base, Voyage.GOODS[good][0], 24, CYAN)
+	var max_order := maxi(limit, held)
+	# Keep both sides and the fuel controls stationary as the hold fills.
+	var ticket := _stack(base, 8)
+	ticket.custom_minimum_size.y = 158
+	if not max_order:
+		var reason := "No units to sell. Not for sale here."
+		if good == "freight":
+			reason = "Sealed freight belongs to the client."
+		elif v.quote(v.system_id, good, 1):
+			reason = "Hold full." if v.hold_used() >= v.capacity(pilot.ship) else "Not enough credits to buy one tonne."
+		_body(ticket, reason, GOLD)
+		return
+	quantity = clampi(quantity, 0, max_order)
+	var row := _row(ticket)
+	_label(row, "Quantity (tonnes)", 18, SOFT)
+	var picker := OptionButton.new()
+	picker.name = "TradeQuantity"
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picker.custom_minimum_size.y = 46
+	picker.add_item("Maximum")
+	for n in range(1, max_order + 1):
+		picker.add_item(str(n))
+	picker.select(quantity)
+	picker.item_selected.connect(_set_quantity)
+	row.add_child(picker)
+	for side: int in [1, -1]:
+		var available := limit if side > 0 else held
+		var line := _row(ticket)
+		line.custom_minimum_size.y = 48
+		if not available:
+			_label(line, "No units available to buy" if side > 0 else "None in hold", 17, SOFT)
+			continue
+		var verb := "Buy" if side > 0 else "Ransom" if good == "capsule" else "Sell"
+		var amount := quantity if quantity else available
+		if amount <= available:
+			var total := v.quote(v.system_id, good, amount * side)
+			_button(line, "%s %d t / %d CR" % [verb, amount, total], _order("trade", good, amount * side), 0, 48, "CommandKey").name = verb + "Order"
+		else:
+			_label(line, "%s limit: %d t" % [verb, available], 17, GOLD)
 
 func _line_item(shop: Control, good: String) -> void:
 	var item := _row(shop, 8)
@@ -582,7 +710,7 @@ func _line_item(shop: Control, good: String) -> void:
 	var held := int(v.cargo.get(good, 0))
 	var available := v.capacity(pilot.ship) - v.hold_used()
 	var supply := "Banned" if Voyage.banned(v.system_id, good) else "Export" if good == Voyage.producer(v.system_id) else "Demand" if good == Voyage.consumer(v.system_id) else "Client" if good == "freight" else "—"
-	_label(item, Voyage.GOODS[good][0], 18, INK, 179)
+	_button(item, Voyage.GOODS[good][0], _select_good.bind(good), 217, 49, "SelectedKey" if good_selected == good else "").name = "Good_" + good
 	_label(item, supply, 16, ROSE if supply == "Banned" else GOLD if supply == "Demand" else GREEN if supply == "Export" else SOFT, 98)
 	_label(item, str(ask) if ask else "—", 19, INK, 62)
 	_label(item, str(offer) if offer else "—", 19, INK, 62)
@@ -598,23 +726,13 @@ func _line_item(shop: Control, good: String) -> void:
 	if total:
 		receipt.mouse_filter = Control.MOUSE_FILTER_PASS
 		receipt.tooltip_text = "Average paid for %d t. Oldest first (CR): %s" % [paid.size(), ", ".join(paid)]
-	var limit := available if ask else 0
-	while limit > 0 and v.quote(v.system_id, good, limit) > pilot.credits:
-		limit -= 1
-	var sell := "Ransom" if good == "capsule" else "Sell"
-	var labels := ["Buy 1", "Buy ×%d" % limit if limit > 1 else "Buy max", sell + " 1",
-		"%s ×%d" % [sell, held] if held > 1 else sell + " all"]
-	var amounts := [1, limit, -1, -held]
-	for slot in amounts.size():
-		var n: int = amounts[slot]
-		var buy := slot < 2
-		var bulk := slot % 2 == 1
-		var caption: String = labels[slot]
-		var b := _button(item, caption, _order("trade", good, n), 0, 47)
-		b.disabled = (limit == 0 if buy else held == 0 or offer == 0) or (bulk and absi(n) < 2)
-		if not b.disabled:
-			b.tooltip_text = "%d t   /   %d CR total" % [absi(n), v.quote(v.system_id, good, n)]
-			if buy: b.theme_type_variation = "CommandKey"
+	if ask > 0 and available > 0 and ask <= pilot.credits:
+		_button(item, "Buy 1 / %d CR" % ask, _order("trade", good, 1), 194, 49, "CommandKey").name = "Buy_" + good
+	else:
+		_label(item, "Hold full" if ask and not available else "Short %d CR" % (ask - pilot.credits) if ask else "", 16, SOFT, 194)
+	if held and offer:
+		var sell := "Ransom" if good == "capsule" else "Sell"
+		_button(item, "%s 1 / %d CR" % [sell, offer], _order("trade", good, -1), 194, 49).name = "Sell_" + good
 	_rule(shop)
 
 func _fuel(base: Control) -> void:
@@ -632,13 +750,13 @@ func _fuel(base: Control) -> void:
 	base.add_child(bar)
 	var row := _row(base, 6)
 	var fill := mini(tank - v.fuel, pilot.credits / price)
-	for n: int in [1, 5]:
-		var b := _button(row, "+%d   /   %d CR" % [n, n * price], _order("fuel", n), 0, 46, "CommandKey")
-		b.disabled = n < 1 or n > fill
-	var title := "Full" if v.fuel == tank else "Max   /   %d CR" % (fill * price) if fill else "Max"
-	var top_up := _button(row, title, _order("fuel", fill), 0, 46, "CommandKey")
-	top_up.tooltip_text = "%d units of fuel" % fill
-	top_up.disabled = fill < 1
+	if fill <= 0:
+		_label(row, "Tank full" if v.fuel == tank else "Not enough credits for fuel", 18, GOLD)
+	for n: int in [1, 5, fill]:
+		if n <= 0 or n > fill or row.has_node("Fuel%d" % n):
+			continue
+		var title := "Buy %d fuel" % n if n in [1, 5] else "%s +%d" % ["Fill" if v.fuel + n == tank else "Max", n]
+		_button(row, "%s / %d CR" % [title, n * price], _order("fuel", n), 0, 50, "CommandKey").name = "Fuel%d" % n
 	if v.stored_fuel:
 		_body(base, "%d units stored for hull changes." % v.stored_fuel, SOFT, 17)
 
@@ -649,10 +767,14 @@ func _cargo_summary(base: Control) -> void:
 		rows.append("%d t   %s" % [int(v.cargo[good]), Voyage.GOODS[good][0]])
 	_body(base, "Empty" if rows.is_empty() else "     ·     ".join(rows), INK, 17)
 
-func _services(base: Control) -> void:
-	var bay := _well(base, 0, 8)
-	_label(bay, "Flight systems", 26)
+func _equipment(base: Control) -> void:
+	var systems := _well(base, 0, 10)
+	var fittings := _well(base, 0, 10)
+	_label(systems, "Flight systems", 26)
+	_label(fittings, "Protection & utilities", 26)
+	var levels := {"shield":pilot.shield_level, "armor":pilot.hull_armor_level, "cooling":pilot.heat_sink_level}
 	for item: String in EQUIPMENT:
+		var bay := fittings if item in levels or item in ["tractor", "headlight"] else systems
 		var line := _row(bay, 13)
 		var text := _stack(line, 2)
 		var title: String = EQUIPMENT[item][0]
@@ -670,42 +792,66 @@ func _services(base: Control) -> void:
 			if v.stored_cabins:
 				title += "    ·    %d stored" % v.stored_cabins
 			installed = v.cabins == v.cabin_limit(pilot.ship)
-		elif item == "autopilot":
-			installed = pilot.autopilot
+		elif item in levels:
+			title += "    /    Tier %d of 2" % levels[item]
+			installed = levels[item] == 2
+		elif item in ["autopilot", "tractor", "headlight"]:
+			installed = pilot.get(item)
 		else:
 			installed = bool(v.get(item))
 		_label(text, title, 20, CYAN if installed else INK)
 		_body(text, note, SOFT, 17)
-		var caption := "Installed" if installed else "%d CR" % pilot.price(item)
+		var caption := "Installed" if installed else "Fit %s / %d CR" % [EQUIPMENT[item][0], pilot.price(item)]
 		if item == "cabin" and v.cabin_limit(pilot.ship) == 0:
 			caption = "No berths"
-		var key := _button(line, caption, _order("buy", item), 176, 65, "CommandKey")
-		key.disabled = installed
+		var key := _button(line, caption, _order("buy", item), 310, 65, "CommandKey")
+		key.name = "Fit_" + item
+		key.disabled = installed or pilot.credits < pilot.price(item) or (item == "drive" and not pilot.drive_requirement().is_empty())
 		_rule(bay)
-	_grow(bay)
-	_button(bay, "Open outfitter    /    Hulls, shields, armament and tractor beam", _order("outfit"))
-	var right := _well(base, 531, 12)
-	_label(right, CampaignState.SHIPS[pilot.ship].name, 26)
-	_pair(right, "Hull integrity", "%.1f / %d" % [pilot.hull, pilot.hull_capacity()], GOLD)
-	_body(right, "Hull work costs %d CR per point. A patch restores up to five points." % CampaignState.REPAIR_RATE, SOFT, 17)
-	var buttons := _row(right)
+	_grow(fittings)
+	_body(fittings, "Installed systems transfer when you switch ships.", CYAN)
+	_button(fittings, "Weapons & ammunition", navigate.emit.bind("weapons"))
+
+func focus_service(shortcut: String) -> void:
+	Console.restore_focus(self, "Fuel1" if shortcut == "fuel" else "PatchHull")
+
+func _services(base: Control) -> void:
+	var bay := _well(base, 0, 12, 24)
+	_label(bay, CampaignState.SHIPS[pilot.ship].name, 32)
+	_pair(bay, "Hull integrity", "%.1f / %d" % [pilot.hull, pilot.hull_capacity()], GOLD)
+	_body(bay, "Hull work costs %d CR per point, rounded up. Upgrades transfer; damage stays with the hull." % CampaignState.REPAIR_RATE)
+	var damage := maxf(0., pilot.hull_capacity() - pilot.hull)
+	if not damage:
+		_label(bay, "Hull fully repaired", 21, GREEN)
 	for service in ["patch", "repair"]:
 		var cost := pilot.price(service)
-		var b := _button(buttons, "%s    /    %d CR" % ["Patch" if service == "patch" else "Repair", cost], _order("buy", service))
-		b.disabled = cost == 0
-	_rule(right)
-	_pair(right, "Outstanding warrants", str(v.wanted), ROSE if v.wanted else GREEN)
-	_button(right, "Settle fines    /    %d CR" % pilot.price("amnesty"), _order("buy", "amnesty")).disabled = not v.wanted
-	_rule(right)
+		if not cost or (service == "patch" and damage <= 5):
+			continue
+		var label := "Patch +5 hull" if service == "patch" else "Repair to %d hull" % pilot.hull_capacity()
+		var b := _button(bay, "%s   /   %d CR" % [label, cost], _order("buy", service), 0, 58, "CommandKey")
+		b.name = "PatchHull" if service == "patch" or damage <= 5 else "RepairHull"
+		b.disabled = pilot.credits < cost
+	_rule(bay)
+	_pair(bay, "Outstanding warrants", str(v.wanted), ROSE if v.wanted else GREEN)
+	if v.wanted:
+		_button(bay, "Settle fines    /    %d CR" % pilot.price("amnesty"), _order("buy", "amnesty")).disabled = pilot.credits < pilot.price("amnesty")
+	var preview := Preview.new()
+	preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bay.add_child(preview)
+	preview.exhibit(pilot.ship, pilot.primary_level, _ship_frames, damage / pilot.hull_capacity())
+	_button(bay, "Manage parked ships", navigate.emit.bind("fleet"))
+	var right := _well(base, 0, 18, 28)
 	_fuel(right)
+	_rule(right)
 	_pair(right, "External fuel pods", "%d / %d" % [v.fuel_pods, Voyage.MAX_PODS], GOLD)
 	var pods := _button(right, "Fit pod  /  +%d capacity  /  %d CR" % [Voyage.POD_SIZE, pilot.price("fuel_pod")], _order("buy", "fuel_pod"))
 	pods.disabled = v.fuel_pods >= Voyage.MAX_PODS or pilot.credits < pilot.price("fuel_pod")
 	_grow(right)
-	_button(right, "Star chart", open.bind("chart"))
+	_button(right, "Fit a drive, deflector or other equipment", navigate.emit.bind("equipment"))
 
 func _talk(i: int, inspect_prop := false) -> void:
 	contact = i
+	cancel_decision = Callable()
 	for n in patrons.get_child_count():
 		patrons.get_child(n).theme_type_variation = "SelectedKey" if bar.house.seating[n] == i else ""
 	if page == "work":
@@ -754,7 +900,8 @@ func _cantina(base: Control) -> void:
 	if pub:
 		patrons = _row(clients, 8)
 		for i: int in bar.house.seating:
-			_button(patrons, bar.house.names[i], _talk.bind(i), 0, 46, "SelectedKey" if contact == i else "")
+			var patron := _button(patrons, bar.house.names[i], _talk.bind(i))
+			patron.theme_type_variation = "SelectedKey" if contact == i else ""
 		conversation = _body(clients, "“%s”" % _reply_text, INK, 20)
 		conversation.custom_minimum_size.y = 75
 		if entering or _reply_text.is_empty():
@@ -764,15 +911,65 @@ func _cantina(base: Control) -> void:
 	job_panel = _well(base, 545, 10)
 	_cantina_job(job_panel, pub)
 
+func cancel_detail() -> bool:
+	if cancel_decision.is_valid():
+		cancel_decision.call()
+		return true
+	if page == "chart" and detail == "intel":
+		_show_detail("route")
+		return true
+	if page == "work" and _viewing_rook:
+		_choose_work(posting)
+		return true
+	return false
+
+func _abandon(slot: VBoxContainer, asking := false) -> void:
+	if not slot.is_visible_in_tree():
+		return
+	var returning := slot.get_child_count() > 0
+	_clear(slot)
+	cancel_decision = Callable()
+	if not asking:
+		var abandon := _button(slot, "Abandon contract", _abandon.bind(slot, true))
+		if returning:
+			abandon.grab_focus()
+		return
+	var posting := not v.board.active.is_empty()
+	var job := v.board.active if posting else v.contract
+	var source := int(job.source)
+	var effects := PackedStringArray(["Forfeit the %d CR reward." % job.pay])
+	if posting:
+		effects.append("Counts as a failed posting.")
+	if Atlas.faction(source) != Atlas.NEUTRAL and v.reputation(source) > -10:
+		effects.append("Lose 1 standing with %s." % Atlas.FACTIONS[Atlas.faction(source)])
+	if v.cargo.has("freight"):
+		effects.append("Return %d t of sealed freight." % v.cargo.freight)
+	if v.waypoint == v.mission_system():
+		effects.append("Clear the matching waypoint.")
+	_body(slot, "Abandon contract? " + " ".join(effects), GOLD, 18)
+	var row := _row(slot)
+	cancel_decision = _abandon.bind(slot)
+	_button(row, "Keep contract", cancel_decision, 0, 50, "CommandKey").grab_focus()
+	_button(row, "Confirm abandonment", func() -> void:
+		if row.is_visible_in_tree() and job == (v.board.active if posting else v.contract):
+			row.hide()
+			cancel_decision = Callable()
+			command.emit("abandon", "", 0))
+
 func _cantina_job(side: VBoxContainer, pub: bool) -> void:
 	if not v.contract.is_empty():
-		_label(side, "Under contract", 23, CYAN)
+		var owner := Jobs.KINDS.find(v.contract.kind)
+		_label(side, Jobs.TITLES[owner], 23, CYAN)
+		_pair(side, Jobs.ROLES[owner], Atlas.name_for(v.contract.source))
 		_body(side, Jobs.instructions(v.contract), INK)
 		_pair(side, "On completion", "%d CR" % v.contract.pay, GOLD)
-		_button(side, "Show destination", _order("plot", v.contract.target))
-		_button(side, "Abandon contract", func() -> void:
-			contact = Jobs.KINDS.find(v.contract.kind)
-			command.emit("abandon", "", 0))
+		if v.mission_orbit() >= 0:
+			_button(side, "View landing zone", _order("target_planet", v.mission_orbit()))
+		elif v.contract.target == v.system_id and v.contract.kind == "mining":
+			_button(side, "View local belt", navigate.emit.bind("system"))
+		else:
+			_button(side, "Show route", _order("plot", v.contract.target))
+		_abandon(_stack(side))
 	elif not v.board.active.is_empty():
 		_body(side, "Finish your posting on the bulletin board before signing new work.")
 	elif pub:
@@ -799,7 +996,6 @@ func _cantina_job(side: VBoxContainer, pub: bool) -> void:
 	var kitchen := _row(side)
 	_button(kitchen, "Bus tables", _order("shift", "tables"))
 	_button(kitchen, "Wash dishes", _order("shift", "dishes"))
-	_button(side, "All shifts    /    Concourse and hangar", open.bind("work"))
 
 const BRIEF := [
 	"Pick up a dirty plate on the left. Scrub the food, lift between stains, then stack it on the right.",
@@ -825,10 +1021,8 @@ func _work_board() -> void:
 	_label(head, " / ", 22, LINE)
 	_label(head, "Station work", 32).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(head, career.title(), 23)
-	_label(head, "%d REP" % career.reputation, 23, CYAN)
-	_label(head, "%d CR" % pilot.credits, 25, GOLD)
-	if career.registered:
-		_button(head, "Back to cantina", open.bind("cantina"), 196, 50)
+	if not career.registered:
+		_label(head, "First ship: %d/%d REP to unlock   /   %d/%d CR to buy" % [career.reputation, Work.SIGNATURE, pilot.credits, Work.CREW_PRICE], 19, GOLD)
 	var row := _row(self, 18)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var left := _well(row, 0, 14, 20)
@@ -865,7 +1059,7 @@ func _work_board() -> void:
 		line.offset_top = 0
 		line.offset_bottom = 0
 		_label(line, "%02d" % (i + 1), 18, GOLD if i == posting else CYAN if available else SOFT)
-		_label(line, Work.LABELS[i], 23, INK if available else SOFT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(line, "Hangar crane" if i == 3 else Work.LABELS[i], 23, INK if available else SOFT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var badge := "%d REP" % (Work.STEP * i)
 		if available:
 			badge = "%d CR" % Work.CREW_PRICE if i == Work.JOBS.size() else "Up to %d CR" % (3 * Work.RATES[i])
@@ -886,8 +1080,8 @@ func _work_board() -> void:
 		_button(side, "Buy Rook Scout    /    %d CR" % Work.CREW_PRICE, _order("buy", "rook"), 0, 68, "CommandKey").disabled = pilot.credits < Work.CREW_PRICE
 	var bottom := _row(self, 18)
 	bottom.custom_minimum_size.y = 56
-	_label(bottom, "SHIFT LOG" if error_text.is_empty() else "REFUSED", 17, CYAN)
-	status = _body(bottom, v.message if error_text.is_empty() else error_text, INK if error_text.is_empty() else ROSE, 21)
+	_label(bottom, "COMMS" if error_text.is_empty() else "REFUSED", 17, CYAN)
+	status = _body(bottom, _message(), INK if error_text.is_empty() else ROSE, 21)
 	_label(bottom, Board.clock(v.board.elapsed), 18, SOFT)
 
 func introduce_post() -> void:
@@ -913,7 +1107,8 @@ func _work_counter(left: VBoxContainer) -> void:
 		return
 	patrons = _row(left, 10)
 	for i: int in bar.house.seating:
-		_button(patrons, bar.house.names[i], _talk.bind(i), 0, 55, "SelectedKey" if contact == i else "")
+		var patron := _button(patrons, bar.house.names[i], _talk.bind(i), 0, 55)
+		patron.theme_type_variation = "SelectedKey" if contact == i else ""
 	conversation = _body(left, "", INK, 23)
 	conversation.custom_minimum_size.y = 89
 	if _introduce_post:
@@ -966,6 +1161,7 @@ func _resign(actions: HBoxContainer, fleet: int) -> void:
 func _resignation(slot: VBoxContainer, fleet: int, asking := false) -> void:
 	if not slot.is_inside_tree() or fleet != v.board.navy:
 		return
+	cancel_decision = Callable()
 	var returning := slot.get_child_count() > 0
 	_clear(slot)
 	var busy: bool = v.board.active.get("kind") in Board.NAVAL
@@ -973,7 +1169,8 @@ func _resignation(slot: VBoxContainer, fleet: int, asking := false) -> void:
 		_body(slot, "Resign from %s?" % Atlas.FACTIONS[fleet], GOLD, 21)
 		_body(slot, "You become independent. Your rank and marks stay on file. Military authority and permits lapse until you rejoin this navy.", INK, 18)
 		var row := _row(slot)
-		var cancel := _button(row, "Cancel", _resignation.bind(slot, fleet), 150, 52)
+		cancel_decision = _resignation.bind(slot, fleet)
+		var cancel := _button(row, "Cancel", cancel_decision, 150, 52)
 		var confirm := _button(row, "Confirm resignation", _resign.bind(row, fleet), 0, 52)
 		confirm.add_theme_color_override("font_color", ROSE)
 		cancel.grab_focus()
@@ -1034,12 +1231,13 @@ func _bulletins(base: Control) -> void:
 	if not v.contract.is_empty():
 		_label(file, "Cantina contract in progress", 26, GOLD)
 		_body(file, Jobs.instructions(v.contract))
-		_button(file, "Visit cantina", open.bind("cantina"))
+		_button(file, "Visit cantina", navigate.emit.bind("cantina"))
 	elif job.is_empty():
 		_label(file, "No local posting", 26)
 		_body(file, "Find an Astra Union or Vanguard Command port to apply for naval missions." if navy else "Try a different port.")
 	else:
-		_label(file, "SIGNED CONTRACT" if active else "BBS    /    OPEN CONTRACT", 16, CYAN)
+		var employer: String = Atlas.FACTIONS[job.fleet] if job.fleet >= 0 else "Civilian"
+		_label(file, "%s    /    %s    /    %s" % [employer, Atlas.name_for(job.source), "SIGNED" if active else "OPEN"], 16, CYAN)
 		_label(file, Board.JOBS[job.kind], 31)
 		_body(file, board.describe(job), INK, 21)
 		_rule(file)
@@ -1062,7 +1260,7 @@ func _bulletins(base: Control) -> void:
 			else:
 				_button(file, "Plot course", _order("plot", board.target()), 0, 52, "CommandKey")
 			_grow(file)
-			_button(file, "Abandon contract", _order("abandon"))
+			_abandon(_stack(file))
 		else:
 			var requires := board.requirement(v, job)
 			if requires:
@@ -1084,4 +1282,4 @@ func _bulletins(base: Control) -> void:
 		_button(side, "Hunt fugitive", _order("intercept", "fugitive"))
 		_button(side, "Intercept merchant", _order("intercept", "trader"))
 	_grow(side)
-	_button(side, "Ship services", open.bind("services"))
+	_button(side, "View equipment", navigate.emit.bind("equipment"))

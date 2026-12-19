@@ -15,7 +15,9 @@ Cosmic Conflict is a single-player 3D space trading and combat game built with G
 
 **Version 3.0.0** brings the Stage Two galaxy, six rescue ports, local crews and a traveling android to the campaign. The [Player Guide](Docs/FLIGHT_LAB.md) covers 3.0. The illustrated manual covers the earlier 2.0.1 release.
 
-After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** for the first shift at Astra, or **Continue** to resume a save. Existing pilots keep their ships and registration. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for the jobs, your first trade and a rescue route.
+After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** for the first shift at Astra, **Continue** for the automatic checkpoint, or **Load Game** for named saves. Existing pilots keep their ships and registration. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for the jobs, your first trade and a rescue route.
+
+While docked, use **Travel**, **Trade**, **Ship**, **Jobs**, **Hangar** and **Menu**. **Menu** contains saves, controls and pilot records. Before registration, only **Station Work** and **Menu** are available. During a shift, **Esc** pauses without clocking out.
 
 ## Stage Two
 

@@ -99,21 +99,23 @@ func run() -> void:
 	check(saved().voyage.reputation(HOME) == 5 and saved().credits == 5940, "Pilot grant affects local standing after the crew sale")
 	game._toggle_debug()
 	preload("res://tests/pilot_fixture.gd").load_into(game)
+	await station_navigation()
+	preload("res://tests/pilot_fixture.gd").load_into(game)
 	await frames(4, "pilot")
 	game.campaign.voyage.add_cargo("rook", "capsule", 1)
-	press(game.hud.port_console, "Exchange")
+	press(game.hud, "TRADE")
 	press(game.hud.port_console, "Salvage")
 	press(game.hud.port_console, "Release to clinic")
 	check(saved().voyage.hold_used() == 0 and saved().credits == 112 and saved().voyage.wanted == 0, "Release a rescued pilot at the clinic")
 	press(game.hud.port_console, "General")
-	press(game.hud.port_console, "Buy ×4")
+	press(game.hud.port_console, "Buy 4 t / %d CR" % game.campaign.voyage.quote(HOME, "grain", 4))
 	check(saved().voyage.cargo == {"grain": 4}, "Buy the first export through the station")
-	press(game.hud.port_console, "Star chart")
-	press(game.hud.port_console, "Jump     /     4 fuel")
+	press(game.hud, "TRAVEL")
+	press(game.hud.port_console, "Jump to Caph   /   4 fuel")
 	check(saved().voyage.system_id == CAPH and saved().voyage.fuel == 16, "Debit and arrival are durable before the visual transition")
 	await arrive()
-	press(game.hud.port_console, "Exchange")
-	press(game.hud.port_console, "Sell ×4")
+	press(game.hud, "TRADE")
+	press(game.hud.port_console, "Sell 4 t / %d CR" % game.campaign.voyage.quote(CAPH, "grain", -4))
 	var cash: int = game.campaign.credits
 	check(cash > 112 and saved().voyage.cargo.is_empty(), "Interstellar exchange profits")
 	order("fuel", 8)
@@ -144,7 +146,7 @@ func run() -> void:
 	await commission()
 	order("jump", HOME + 1)
 	await arrive()
-	press(game.hud.port_console, "Planets")
+	press(game.hud.port_console, "Local planets")
 	press(game.hud.port_console, "Launch rescue")
 	check(game.mode == game.Mode.TRANSITION and saved().phase == "launch" and game.campaign.sector == "ignis", "Ignis Prime launches the original rescue")
 	game.queue_free()
@@ -155,7 +157,185 @@ func run() -> void:
 	print("STAGE_TWO_FAILURES=", failures)
 	quit(1 if failures else 0)
 
+func escape() -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_ESCAPE
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	game.automated_session = false
+	root.push_input(key, true)
+	key.pressed = false
+	root.push_input(key, true)
+	game.automated_session = true
+
+func mouse_press(caption: String) -> void:
+	await frames()
+	for button: Button in game.hud.find_children("*", "Button", true, false):
+		if button.text == caption and button.is_visible_in_tree() and not button.disabled:
+			var center := button.get_global_rect().get_center()
+			game.automated_session = false
+			for down: bool in [true, false]:
+				var event := InputEventMouseButton.new()
+				event.button_index = MOUSE_BUTTON_LEFT
+				event.position = center
+				event.pressed = down
+				root.push_input(event, true)
+			game.automated_session = true
+			return
+	check(false, "Missing pointer target " + caption)
+
+func station_navigation() -> void:
+	var hud: FlightHUD = game.hud
+	var slot := CampaignStore.new(path).named_slot("ReturnCheck")
+	check(slot.save_game(game.campaign) == OK, "Create an isolated named checkpoint")
+	game.campaign.hull = 78
+	game.campaign.voyage.fuel = 10
+	var routes := {
+		"chart":["Select current system", "Intel"], "system":["Local planets"], "exchange":["TRADE", "Salvage"],
+		"services":["SHIP"], "cantina":["JOBS", "Cantina"], "bbs":["Bulletin board", "Passenger charter"],
+		"navy":["Naval office"], "stats":["MENU", "PILOT RECORDS"], "hangar":["HANGAR", "[4] MY SHIP"],
+		"settings":["MENU", "SETTINGS & CONTROLS"], "fleet":["SHIP", "Ships & fleet"]
+	}
+	var passes := 0
+	for page: String in routes:
+		for label: String in routes[page]:
+			press(hud, label)
+		await frames(3, "return-" + page)
+		check(hud.station_page() == page, "Reach " + page)
+		check(root.get_visible_rect().encloses(hud.menu.get_global_rect()), "Panel fits: " + page)
+		if hud.station_nav.visible:
+			check(root.get_visible_rect().encloses(hud.station_nav.get_global_rect()) and not hud.station_nav.get_global_rect().intersects(hud.menu.get_global_rect()), "Header fits: " + page)
+		if page == "stats":
+			press(hud, "HALL OF FAME")
+			press(hud, "BACK")
+			check(hud.station_page() == "stats", "Records return to pilot statistics without looping")
+		for use_key: bool in [false, true]:
+			press(hud, "MENU")
+			press(hud, "SAVE / LOAD")
+			check(game.mode == game.Mode.NAMED_GAMES, "Open checkpoints from " + page)
+			if use_key:
+				escape()
+			else:
+				press(hud, "BACK")
+			var ok: bool = hud.station_page() == page and game.mode == game.Mode.MARKET
+			match page:
+				"chart": ok = ok and hud.port_console.selection == HOME and hud.port_console.detail == "intel" and root.gui_get_focus_owner().name == "System_intel"
+				"exchange": ok = ok and hud.port_console.cargo_page == 2 and hud.port_console.compare == CAPH
+				"bbs": ok = ok and hud.port_console.job_kind == "passenger"
+				"hangar": ok = ok and game.hangar_observation and game.hangar_cam_preset == 3
+			check(ok, "Restore %s via %s" % [page, "Escape" if use_key else "Back"])
+			passes += int(ok)
+			await frames(1)
+	print("STATION_RETURNS=", passes, "/22")
+	await mouse_press("TRADE")
+	await mouse_press("General")
+	await frames(3, "trade-empty")
+	var buttons := hud.find_children("*", "BaseButton", true, false).filter(func(b: BaseButton) -> bool: return b.is_visible_in_tree())
+	var disabled := buttons.filter(func(b: BaseButton) -> bool: return b.disabled)
+	print("EMPTY_EXCHANGE_BUTTONS=", buttons.size(), " DISABLED=", disabled.size())
+	check(buttons.size() <= 35 and disabled.size() < 4, "Quick orders without a wall of disabled controls")
+	await mouse_press("Salvage")
+	await mouse_press("MENU")
+	await mouse_press("SAVE / LOAD")
+	await mouse_press("BACK")
+	check(hud.station_page() == "exchange" and hud.port_console.cargo_page == 2 and root.gui_get_focus_owner().name == "Category2", "Pointer round trip restores the focused category")
+	press(hud, "TRAVEL")
+	check(hud.port_console.selection == HOME and hud.port_console.detail == "intel", "Section changes preserve the chart subject")
+	press(hud, "SHIP")
+	press(hud, "Weapons & ammo")
+	await frames(3, "weapons")
+	check(root.get_visible_rect().encloses(hud.menu.get_global_rect()), "Weapon catalogue fits")
+	press(hud, "HANGAR")
+	press(hud, "SHIP")
+	press(hud, "Patch +5 hull   /   25 CR")
+	press(hud, "Buy 1 fuel / 2 CR")
+	check(saved().hull == 83 and saved().voyage.fuel == 11 and saved().credits == 85, "Exact service quotes and balances")
+	press(hud, "Fuel 11/42")
+	check(root.gui_get_focus_owner().name == "Fuel1" and saved().credits == 85, "Fuel shortcut focuses the order without spending")
+	press(hud, "Equipment")
+	await frames(3, "equipment")
+	check(hud.port_console.find_child("Fit_drive", true, false).disabled and hud.port_console.find_child("Fit_shield", true, false) != null and saved().credits == 85, "Drive and deflector together without auto-purchase")
+	press(hud, "TRADE")
+	press(hud, "General")
+	var cost: int = game.campaign.voyage.quote(HOME, "grain", 2)
+	hud.port_console.find_child("TradeQuantity", true, false).item_selected.emit(2)
+	press(hud, "Buy 2 t / %d CR" % cost)
+	check(saved().credits == 85 - cost and saved().voyage.hold_used() == 2, "Quantity uses actual multi-tonne quote")
+	var affordable: int = saved().credits / 2
+	var partial := hud.menu.find_child("Fuel%d" % affordable, true, false) as Button
+	check(partial != null and partial.text == "Max +%d / %d CR" % [affordable, 2 * affordable], "Partial fuel purchase names the exact affordable amount")
+	press(hud, "JOBS")
+	press(hud, "Cantina")
+	press(hud, "Mara Quill")
+	press(hud, "Take the job")
+	press(hud, "HANGAR")
+	await frames(3, "active-job")
+	press(hud, "Active job: Caph")
+	press(hud, "Abandon contract")
+	await frames(3, "keep-contract")
+	check(root.gui_get_focus_owner().text == "Keep contract", "Keep is the default")
+	escape()
+	check(saved().voyage.contract.get("kind") == "delivery" and saved().voyage.cargo.freight == 2, "Escape keeps freight")
+	press(hud, "Abandon contract")
+	press(hud, "Confirm abandonment")
+	check(saved().voyage.contract.is_empty() and not saved().voyage.cargo.has("freight") and saved().voyage.waypoint == -1, "Explicit abandonment clears matching freight and waypoint")
+	press(hud, "Bulletin board")
+	press(hud, "Express parcel")
+	press(hud, "Sign contract")
+	press(hud, "Abandon contract")
+	escape()
+	check(saved().voyage.board.active.get("kind") == "parcel", "Escape keeps a signed civilian posting")
+	press(hud, "Abandon contract")
+	press(hud, "Confirm abandonment")
+	press(hud, "Naval office")
+	press(hud, "Enlist with Astra Union")
+	press(hud, "Station escort")
+	press(hud, "Sign contract")
+	press(hud, "Abandon contract")
+	escape()
+	check(saved().voyage.board.active.get("kind") == "defense", "Escape keeps a signed naval order")
+	DirAccess.remove_absolute(path)
+	game.show_title()
+	await frames(3, "title-named")
+	press(hud, "LOAD GAME")
+	press(hud, "LOAD SELECTED GAME")
+	var stale: Button
+	for button: Button in hud.menu.find_children("*", "Button", true, false):
+		if button.text == "LOAD GAME":
+			stale = button
+	escape()
+	stale.pressed.emit()
+	check(hud.mode == "named_games" and not FileAccess.file_exists(path), "Cancel named-only load without replacing autosave")
+	press(hud, "LOAD SELECTED GAME")
+	press(hud, "LOAD GAME")
+	check(saved().credits == 112 and hud.station_history.is_empty() and hud.station_page() == "chart", "Title load starts a fresh navigation history")
+	escape()
+	check(hud.mode == "station_menu", "Escape at a station root opens Menu")
+	escape()
+	check(hud.station_page() == "chart", "Escape closes Menu without leaving port")
+	game.campaign.eject()
+	game._resume_checkpoint()
+	await frames(3, "recovery")
+	check(hud.station_page() == "fleet" and hud.station_nav.find_child("Station_chart", true, false).disabled and hud.menu.find_child("PatchHull", true, false) == null, "Ejection leads to fleet, not paid repairs")
+	game._on_station_tab_requested("services")
+	check(hud.station_page() == "fleet", "A missing hull cannot open service")
+	game.show_title()
+	await frames(3, "title-both")
+	check(root.gui_get_focus_owner().text == "CONTINUE", "Automatic save has first focus")
+	game.start_flight()
+	game.pause_flight()
+	await frames(3, "training-pause")
+	press(hud, "LOAD GAME")
+	escape()
+	check(game.mode == game.Mode.PAUSE and hud.mode == "pause", "Training load returns to Pause")
+	press(hud, "SETTINGS & CONTROLS")
+	escape()
+	check(game.mode == game.Mode.PAUSE and hud.mode == "pause", "Closing controls does not resume flight")
+	game.show_title()
+	DirAccess.remove_absolute(slot.path)
+
 func commission() -> void:
+	press(game.hud, "JOBS")
 	var console: Control = game.hud.port_console
 	press(console, "Naval office")
 	press(console, "Enlist with Astra Union")
@@ -170,6 +350,7 @@ func commission() -> void:
 	game.show_title()
 	game._continue_campaign()
 	await frames()
+	press(game.hud, "JOBS")
 	press(game.hud.port_console, "Naval office")
 	press(game.hud.port_console, "Reenlist with Astra Union")
 	check(saved().voyage.board.navy == 0 and saved().voyage.board.service[0] == 1, "Reenlistment after Continue grants no extra service")
@@ -178,6 +359,7 @@ func port_jobs() -> void:
 	game.settings.voice_volume = 31
 	game.settings.crowd_volume = 45
 	game._apply_settings()
+	press(game.hud, "JOBS")
 	press(game.hud.port_console, "Cantina")
 	await frames(6, "contacts")
 	check(game.hud.port_console.sound.voice_level == 31 and game.hud.port_console.sound.crowd_level == 45 and game.hud.port_console.sound.suppressed,
