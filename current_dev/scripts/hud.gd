@@ -732,7 +732,8 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 		status = "PILOT RECOVERED"
 	var credit := int(state.debrief.get("rescue", 0))
 	if credit > 0:
-		status += "    ·    RESCUE / +%d CR" % credit
+		var award := "RESCUE" if state.voyage.enabled else "FIRST RESCUE"
+		status += "    ·    %s / +%d CR" % [award, credit]
 	if state.assisted:
 		status += "    ·    DEVELOPER-ASSISTED"
 	_add_label(arrival, status, 15, AMBER)
