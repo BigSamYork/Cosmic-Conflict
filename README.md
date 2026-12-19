@@ -13,7 +13,7 @@ Cosmic Conflict is a single-player 3D space trading and combat game built with G
 - **macOS (Universal — Apple Silicon & Intel):** Download `CosmicConflict-<version>-macOS-universal.zip` from the [latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest), extract `Cosmic Conflict.app`, and launch it (the bundle is ad-hoc signed; use Finder **Open** on first launch if Gatekeeper prompts).
 - **Android (ARM64 & x86_64):** Touch thumbstick + multi-touch canopy aiming are built in; see [Android build & install notes](Docs/FLIGHT_LAB.md#android).
 
-The instructions below cover the **Stage Two source build**. The release downloads and illustrated manual describe the published game.
+**Version 3.0.0** brings the Stage Two galaxy, six rescue ports, local crews and a traveling android to the campaign. The [Player Guide](Docs/FLIGHT_LAB.md) covers 3.0. The illustrated manual covers the earlier 2.0.1 release.
 
 After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** for the first shift at Astra, or **Continue** to resume a save. Existing pilots keep their ships and registration. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for the jobs, your first trade and a rescue route.
 
@@ -84,7 +84,7 @@ See the [Stage Two development notes](Docs/STAGE_TWO.md) for the save format, un
 2. Run the automated headless test suite or compile a full Windows release installer (requires Inno Setup 6):
    ```powershell
    .\tools\build.ps1 -TestOnly
-   .\tools\build.ps1 -Version 2.0.1
+   .\tools\build.ps1 -Version 3.0.0
    ```
 
 The [game scripts](current_dev/scripts), [shaders](current_dev/shaders), and [automated test suites](current_dev/tests) live under [`current_dev/`](current_dev).
