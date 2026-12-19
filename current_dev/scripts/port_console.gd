@@ -251,7 +251,7 @@ func _render() -> void:
 	marker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(header, "%d CR" % pilot.credits, 25, GOLD)
 	_label(header, "%d / %d t" % [v.hold_used(), v.capacity(pilot.ship)], 21, CYAN)
-	_label(header, "FUEL  %d / %d" % [v.fuel, Voyage.TANK], 19, CYAN)
+	_label(header, "FUEL  %d / %d" % [v.fuel, v.tank_capacity(pilot.ship)], 19, CYAN)
 	_label(header, "DRIVE  %.1f LY" % v.jump_range(), 19, CYAN)
 	_label(header, Board.clock(v.board.elapsed), 18, SOFT)
 	var tabs := _row(self, 7)
@@ -389,7 +389,7 @@ func _details() -> void:
 		_pair(panel, "Location", "Docked", GREEN)
 	if known and id in Atlas.RESCUES:
 		var sector: String = Atlas.RESCUES[id]
-		_label(panel, SectorCatalog.name_for(sector), 23, GOLD)
+		_label(panel, "Rescue   /   %d CR" % CampaignState.RESCUE_PAY, 23, GOLD)
 		_body(panel, SectorCatalog.DISTRESS[sector], INK)
 	elif not known:
 		_body(panel, "No transmission on file. A visit will add the system to your chart.")
@@ -545,7 +545,7 @@ func _exchange(base: Control) -> void:
 	options.chosen.connect(_compare_to)
 	_rule(shop)
 	var cols := _row(shop, 8)
-	for field in [["Commodity", 179], ["Here", 110], ["Buy", 80], ["Sell", 80], ["There", 90], ["Hold", 66]]:
+	for field in [["Commodity", 179], ["Here", 98], ["Buy", 62], ["Sell", 62], ["There", 71], ["Hold", 52], ["Paid/t", 87]]:
 		_label(cols, field[0], 17, SOFT, field[1])
 	_label(cols, "Orders     /     CR per tonne", 16, SOFT)
 	for good: String in MARKET_PAGES[cargo_page]:
@@ -582,11 +582,21 @@ func _line_item(shop: Control, good: String) -> void:
 	var available := v.capacity(pilot.ship) - v.hold_used()
 	var supply := "Banned" if Voyage.banned(v.system_id, good) else "Export" if good == Voyage.producer(v.system_id) else "Demand" if good == Voyage.consumer(v.system_id) else "Client" if good == "freight" else "—"
 	_label(item, Voyage.GOODS[good][0], 18, INK, 179)
-	_label(item, supply, 16, ROSE if supply == "Banned" else GOLD if supply == "Demand" else GREEN if supply == "Export" else SOFT, 110)
-	_label(item, str(ask) if ask else "—", 19, INK, 80)
-	_label(item, str(offer) if offer else "—", 19, INK, 80)
-	_label(item, str(there) if there else "—", 19, GREEN if ask > 0 and there > ask else SOFT, 90)
-	_label(item, str(held), 19, GOLD if held else SOFT, 66)
+	_label(item, supply, 16, ROSE if supply == "Banned" else GOLD if supply == "Demand" else GREEN if supply == "Export" else SOFT, 98)
+	_label(item, str(ask) if ask else "—", 19, INK, 62)
+	_label(item, str(offer) if offer else "—", 19, INK, 62)
+	_label(item, str(there) if there else "—", 19, GREEN if ask > 0 and there > ask else SOFT, 71)
+	_label(item, str(held), 19, GOLD if held else SOFT, 52)
+	var total := 0
+	var paid := PackedStringArray()
+	for price: int in v.cargo_prices.get(good, []):
+		if price > 0:
+			total += price
+			paid.append(str(price))
+	var receipt := _label(item, "—" if paid.is_empty() else "%.2f" % (float(total) / paid.size()), 17, GOLD if total else SOFT, 87)
+	if total:
+		receipt.mouse_filter = Control.MOUSE_FILTER_PASS
+		receipt.tooltip_text = "Average paid for %d t. Oldest first (CR): %s" % [paid.size(), ", ".join(paid)]
 	var limit := available if ask else 0
 	while limit > 0 and v.quote(v.system_id, good, limit) > pilot.credits:
 		limit -= 1
@@ -608,25 +618,28 @@ func _line_item(shop: Control, good: String) -> void:
 
 func _fuel(base: Control) -> void:
 	var price := Voyage.fuel_price(v.system_id)
+	var tank := v.tank_capacity(pilot.ship)
 	_label(base, "Hyperspace fuel", 24)
-	_pair(base, "%d CR / unit" % price, "%d  /  %d" % [v.fuel, Voyage.TANK], CYAN)
+	_pair(base, "%d CR / unit" % price, "%d  /  %d" % [v.fuel, tank], CYAN)
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
-	bar.max_value = Voyage.TANK
+	bar.max_value = tank
 	bar.value = v.fuel
 	bar.custom_minimum_size.y = 12
 	bar.add_theme_stylebox_override("background", Console.well(Color("#162b3e"), LINE))
 	bar.add_theme_stylebox_override("fill", Console.well(Color("#68c3d2"), CYAN))
 	base.add_child(bar)
 	var row := _row(base, 6)
-	var fill := mini(Voyage.TANK - v.fuel, pilot.credits / price)
+	var fill := mini(tank - v.fuel, pilot.credits / price)
 	for n: int in [1, 5]:
 		var b := _button(row, "+%d   /   %d CR" % [n, n * price], _order("fuel", n), 0, 46, "CommandKey")
 		b.disabled = n < 1 or n > fill
-	var title := "Full" if v.fuel == Voyage.TANK else "Max   /   %d CR" % (fill * price) if fill else "Max"
+	var title := "Full" if v.fuel == tank else "Max   /   %d CR" % (fill * price) if fill else "Max"
 	var top_up := _button(row, title, _order("fuel", fill), 0, 46, "CommandKey")
 	top_up.tooltip_text = "%d units of fuel" % fill
 	top_up.disabled = fill < 1
+	if v.stored_fuel:
+		_body(base, "%d units stored for hull changes." % v.stored_fuel, SOFT, 17)
 
 func _cargo_summary(base: Control) -> void:
 	_pair(base, "Cargo hold", "%d / %d t" % [v.hold_used(), v.capacity(pilot.ship)], GOLD)
@@ -684,6 +697,9 @@ func _services(base: Control) -> void:
 	_button(right, "Settle fines    /    %d CR" % pilot.price("amnesty"), _order("buy", "amnesty")).disabled = not v.wanted
 	_rule(right)
 	_fuel(right)
+	_pair(right, "External fuel pods", "%d / %d" % [v.fuel_pods, Voyage.MAX_PODS], GOLD)
+	var pods := _button(right, "Fit pod  /  +%d capacity  /  %d CR" % [Voyage.POD_SIZE, pilot.price("fuel_pod")], _order("buy", "fuel_pod"))
+	pods.disabled = v.fuel_pods >= Voyage.MAX_PODS or pilot.credits < pilot.price("fuel_pod")
 	_grow(right)
 	_button(right, "Star chart", open.bind("chart"))
 

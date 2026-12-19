@@ -375,9 +375,9 @@ func spawn_wave(pilot: Transform3D) -> void:
 		fighter.shielded_escort = not fighter.heavy and not fighter.web_layer and not fighter.merchant
 		fighter.phase = wave_index * 1.7 + i
 		fighter.spawn_frame = pilot
-		# Spawn strictly behind the camera plane (|bearing| >= 96 deg -> local +Z > 0) so ships
-		# never pop or teleport into view in front of the pilot during dogfighting.
-		var angles: PackedFloat32Array = PackedFloat32Array([96.0, -114.0, 146.0]) if wave_index % 2 == 0 else PackedFloat32Array([-98.0, 116.0, -146.0])
+		# Leave room behind the chase camera for the entire hull and shield,
+		# including the initial weave and a turning pilot.
+		var angles := [131.0, -142.0, 162.0] if wave_index % 2 == 0 else [-131.0, 142.0, -162.0]
 		var bearing: float = deg_to_rad(angles[i])
 		var distance: float = 85.0 + i * 18
 		fighter.spawn_position = pilot * Vector3(sin(bearing) * distance, (i - 1) * 16, -cos(bearing) * distance)

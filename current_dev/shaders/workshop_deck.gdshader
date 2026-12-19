@@ -37,7 +37,13 @@ void fragment() {
     paint *= 1.0 - seam * 0.79 - screw * 0.76;
     float relief = -seam * 0.011 - screw * 0.013;
     float polish = 0.35;
-    work_tracks(bay, film, paint, polish, relief);
+    vec3 sap = vec3(0.0);
+    if (nursery) {
+        sap = resin_deck(bay, lip, paint, polish, relief);
+    } else {
+        work_tracks(bay, film, paint, polish, relief);
+        if (yard >= 0) { sap = local_deck(bay, lip, paint, polish, relief); }
+    }
     vec2 slope = (dFdx(p) * dFdx(relief) + dFdy(p) * dFdy(relief)) / max(0.00001, dot(pixel, pixel));
     vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
     NORMAL = normalize(mat3(VIEW_MATRIX) * MODEL_NORMAL_MATRIX * n);
@@ -46,11 +52,11 @@ void fragment() {
     vec3 reflected = deck_reflection(center + local, reflect(-eye, n), polish);
     vec3 spill = center.x < 0.0 ? vec3(0.37, 0.59, 0.77) : vec3(0.76, 0.53, 0.34);
     vec3 bounce = paint * (vec3(0.15, 0.19, 0.23) + 0.26 * spill);
-    bounce += reflected * (0.13 + 1.45 * rim) * polish;
+    bounce += reflected * (0.13 + 1.45 * rim) * polish + sap;
     bounce += spill * exp(-lip * 1.9) * (0.018 + 0.12 * rim);
     ALBEDO = OUTPUT_IS_SRGB ? pow(paint, vec3(1.0 / 2.2)) : paint;
     EMISSION = OUTPUT_IS_SRGB ? pow(bounce, vec3(1.0 / 2.2)) : bounce;
-    METALLIC = 0.23;
+    METALLIC = nursery ? 0.0 : 0.23;
     SPECULAR = 0.47;
     ROUGHNESS = clamp(0.86 - polish * 0.76 + seam * 0.18, 0.14, 0.94);
 }

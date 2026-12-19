@@ -57,6 +57,54 @@ static func mesh_for(id: String, folder: String = "fleet") -> Mesh:
 		imported.free()
 	return meshes[path]
 
+# Shaded assemblies use UV.y = 0.5 + link / 8 for detachable parts.
+# Group by that tag, never by triangle order (the importer reorders faces).
+static func rigid_links(mesh: Mesh, count: int) -> Array[ArrayMesh]:
+	if mesh.has_meta(&"rigid_links"):
+		return mesh.get_meta(&"rigid_links")
+	var source := mesh.surface_get_arrays(0)
+	var uv: PackedVector2Array = source[Mesh.ARRAY_TEX_UV]
+	var positions: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = source[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = source[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array = source[Mesh.ARRAY_INDEX]
+	var links: Array[ArrayMesh] = []
+	var remap := PackedInt32Array()
+	remap.resize(positions.size())
+	for link in count:
+		var points := PackedVector3Array()
+		var directions := PackedVector3Array()
+		var tint := PackedColorArray()
+		var finish := PackedVector2Array()
+		var faces := PackedInt32Array()
+		remap.fill(-1)
+		for i in uv.size():
+			if roundi((uv[i].y - 0.5) * 8.0) == link:
+				remap[i] = points.size()
+				points.append(positions[i])
+				directions.append(normals[i])
+				tint.append(colors[i])
+				finish.append(uv[i])
+		for index in indices:
+			if remap[index] >= 0:
+				faces.append(remap[index])
+		assert(not faces.is_empty() and faces.size() % 3 == 0)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_NORMAL] = directions
+		arrays[Mesh.ARRAY_COLOR] = tint
+		arrays[Mesh.ARRAY_TEX_UV] = finish
+		arrays[Mesh.ARRAY_INDEX] = faces
+		var part := ArrayMesh.new()
+		part.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		part.set_meta(&"fragment_vertices", points)
+		part.set_meta(&"fragment_indices", faces)
+		part.set_meta(&"fragment_colors", tint)
+		links.append(part)
+	mesh.set_meta(&"rigid_links", links)
+	return links
+
 # The base of each short exhaust cell is a triangle fan. flight_geometry.py
 # tags its centre and rim with two exact binary fractions of the flow length.
 # Reading it once from the imported mesh keeps the cinematic plumes in place

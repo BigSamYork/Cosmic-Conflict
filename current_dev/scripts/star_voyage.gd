@@ -10,6 +10,9 @@ const SHIFTS := Work.JOBS
 var work := Work.new()
 const LOST_APPROACH := " / Hull lost"
 const TANK := 42
+const INTERNAL_FUEL := {"": TANK, "emergency": TANK, "rook": TANK, "hawk": 60, "titan": 90, "bastion": 120}
+const POD_SIZE := 25
+const MAX_PODS := 4
 const CAPACITY := {"": 0, "emergency": 2, "rook": 4, "hawk": 7, "titan": 18, "bastion": 28}
 const GOODS := {
 	"grain": ["Grain", 22], "water": ["Ice water", 27], "alloy": ["Titanium", 49],
@@ -40,9 +43,13 @@ var defense_damage := 0
 var system_id := Atlas.HOME
 var orbit := 0
 var fuel := 20
+var fuel_pods := 0
+var stored_fuel := 0
+var chart_view := {}
 var drive := 0
 var jumps := 0
 var cargo: Dictionary = {}
+var cargo_prices: Dictionary = {}
 var confiscated: Dictionary = {}
 var wanted := 0
 var warrants: Dictionary = {}
@@ -73,6 +80,14 @@ func shift_seed() -> int:
 static func capacity(ship: String) -> int:
 	return CAPACITY.get(ship, 0)
 
+func tank_capacity(ship: String) -> int:
+	return INTERNAL_FUEL[ship] + fuel_pods * POD_SIZE
+
+func transfer_fuel(ship: String) -> void:
+	var total := fuel + stored_fuel
+	fuel = mini(total, tank_capacity(ship))
+	stored_fuel = total - fuel
+
 static func cabin_limit(ship: String) -> int:
 	return 2 if ship in ["titan", "bastion"] else 1 if ship in ["rook", "hawk"] else 0
 
@@ -82,11 +97,21 @@ func hold_used() -> int:
 		total += count
 	return total
 
-func add_cargo(ship: String, good: String, quantity: int) -> int:
+func add_cargo(ship: String, good: String, quantity: int, prices: Array[int] = []) -> int:
 	if not GOODS.has(good) or quantity <= 0:
 		return 0
 	var accepted := mini(quantity, capacity(ship) - hold_used())
 	if accepted > 0:
+		# Keep the execution price of each tonne in loading order. Zero
+		# denotes recovered cargo or stock from a save without receipts.
+		if not prices.is_empty() or cargo_prices.has(good):
+			var lots: Array[int] = []
+			if cargo_prices.has(good):
+				lots = cargo_prices[good]
+			lots.resize(cargo.get(good, 0))
+			lots.append_array(prices)
+			lots.resize(int(cargo.get(good, 0)) + accepted)
+			cargo_prices[good] = lots
 		cargo[good] = int(cargo.get(good, 0)) + accepted
 	return maxi(0, accepted)
 
@@ -94,6 +119,12 @@ func remove_cargo(good: String, quantity: int) -> bool:
 	if quantity <= 0 or quantity > int(cargo.get(good, 0)):
 		return false
 	cargo[good] -= quantity
+	if cargo_prices.has(good):
+		var remaining: Array = cargo_prices[good].slice(quantity)
+		if remaining.is_empty() or remaining.max() == 0:
+			cargo_prices.erase(good)
+		else:
+			cargo_prices[good] = remaining
 	if cargo[good] == 0:
 		cargo.erase(good)
 	if good == "ore" and contract.get("kind") == "mining":
@@ -320,6 +351,7 @@ func jump(pilot, id: int) -> String:
 		if jumps - pressure[key].at >= 6:
 			pressure.erase(key)
 	system_id = id
+	chart_view.clear()
 	orbit = 0
 	if not visited.has(id):
 		visited.append(id)
@@ -434,6 +466,8 @@ func lost_ship() -> void:
 	scoops = false
 	analyzer = false
 	cabins = 0
+	fuel_pods = 0
+	fuel = mini(fuel, TANK)
 	board.cancel(self, "Ship lost.")
 	# The station retains the drive license. Losing a hull beyond a rift
 	# must not strand the replacement skiff on the wrong side.
@@ -442,6 +476,7 @@ func lost_ship() -> void:
 	elif not contract.is_empty():
 		contract.mined = 0
 	cargo.clear()
+	cargo_prices.clear()
 	message = "Recovered at %s. Active hull, fittings and cargo lost." % here().port
 
 static func producer(id: int) -> String:
@@ -526,7 +561,7 @@ func customs(pilot, decision: String) -> String:
 			if banned(system_id, good):
 				if decision == "caught":
 					confiscated[good] = cargo[good]
-				cargo.erase(good)
+				remove_cargo(good, cargo[good])
 		if decision == "caught":
 			# The jail checkpoint includes the entire sentence. Reloading it
 			# never charges time again or settles a posting before docking.
@@ -549,7 +584,7 @@ func _orders(id: int, good: String) -> int:
 
 ## Positive quantity buys from the port. Quote each successive unit at the
 ## new depth, so splitting a large order never changes its execution price.
-func quote(id: int, good: String, quantity: int) -> int:
+func quote(id: int, good: String, quantity: int, prices: Array[int] = []) -> int:
 	if good == "freight" or not GOODS.has(good) or quantity == 0 or absi(quantity) > 28:
 		return 0
 	if quantity > 0 and (good in ["ore", "scrap", "capsule"] or banned(id, good)):
@@ -584,13 +619,17 @@ func quote(id: int, good: String, quantity: int) -> int:
 	var direction := signi(quantity)
 	for i in absi(quantity):
 		var shift := clampi(depth + direction * i, -12, 12)
-		cost += maxi(1, roundi(base * (local + shift + direction * spread) / 100.0))
+		var unit_price := maxi(1, roundi(base * (local + shift + direction * spread) / 100.0))
+		if quantity > 0:
+			prices.append(unit_price)
+		cost += unit_price
 	return cost
 
 func trade(pilot, good: String, quantity: int) -> String:
 	if not ready(pilot):
 		return "Trading requires a docked ship."
-	var cost := quote(system_id, good, quantity)
+	var prices: Array[int] = []
+	var cost := quote(system_id, good, quantity, prices)
 	if cost <= 0:
 		return "This item cannot be traded here."
 	if quantity > 0:
@@ -598,7 +637,7 @@ func trade(pilot, good: String, quantity: int) -> String:
 			return "Not enough credits for this order."
 		if quantity + hold_used() > capacity(pilot.ship):
 			return "Insufficient hold space."
-		add_cargo(pilot.ship, good, quantity)
+		add_cargo(pilot.ship, good, quantity, prices)
 		pilot.credits -= cost
 		pilot.spent += cost
 	elif remove_cargo(good, -quantity):
@@ -637,7 +676,7 @@ func resolve_pod(pilot, action: String) -> String:
 	return ""
 
 func refuel(pilot, units: int) -> String:
-	if not ready(pilot) or units < 1 or fuel + units > TANK:
+	if not ready(pilot) or units < 1 or fuel + units > tank_capacity(pilot.ship):
 		return "Check the fuel tank before ordering."
 	var cost := fuel_price(system_id) * units
 	if cost > pilot.credits:
@@ -727,7 +766,7 @@ func intel(pilot) -> String:
 # without recent trades and unvisited planets are reconstructed on demand.
 var surveys: Dictionary = {}
 const LIMITS := {
-	"system_id": Atlas.COUNT - 1, "orbit": 8, "fuel": TANK, "drive": 3,
+	"system_id": Atlas.COUNT - 1, "orbit": 8, "drive": 3,
 	"jumps": 1000000000, "wanted": 9, "escort_damage": 12, "jobs_done": 1000000000,
 	"departure": Atlas.COUNT * 10 - 1, "shift_count": 1000000000, "defense_damage": 100, "cabins": 2, "stored_cabins": 2
 }
@@ -741,6 +780,7 @@ func to_dict() -> Dictionary:
 	# Older builds require the field. Never arm the retired automatic
 	# siege hit, even if this checkpoint originally had one pending.
 	var data := {"run": run, "threat": threat, "shock": false, "belt_distance": belt_distance,
+		"fuel": fuel, "fuel_pods": fuel_pods, "stored_fuel": stored_fuel, "cargo_prices": cargo_prices.duplicate(true),
 		"waypoint": waypoint, "message": message, "board": board.to_dict(), "encounter": encounter,
 		"callsign": callsign, "loot": loot.duplicate(), "shift": shift.duplicate(true), "work": work.to_dict()}
 	for key in LIMITS.keys() + FLAGS:
@@ -749,6 +789,9 @@ func to_dict() -> Dictionary:
 		data[key] = get(key).duplicate(true)
 	if not confiscated.is_empty():
 		data.confiscated = confiscated.duplicate()
+	if chart_view.get("port") == system_id * 10 + orbit:
+		var center: Vector3 = chart_view.center
+		data.chart_view = [center.x, center.y, center.z, chart_view.yaw, chart_view.tilt, chart_view.extent]
 	if not flight_systems.is_empty():
 		data.flight_systems = flight_systems.duplicate()
 	if not canisters.is_empty():
@@ -785,6 +828,13 @@ func restore(data: Variant, pilot) -> String:
 			return "Missing station work record."
 		return ""
 	enabled = true
+	if not _whole(data.get("fuel_pods", 0), 0 if pilot.ship.is_empty() else MAX_PODS):
+		return "Invalid external fuel pods."
+	fuel_pods = int(data.get("fuel_pods", 0))
+	if not _whole(data.get("fuel"), tank_capacity(pilot.ship)) or not _whole(data.get("stored_fuel", 0), INTERNAL_FUEL.bastion - INTERNAL_FUEL[pilot.ship]):
+		return "Invalid fuel reserve."
+	fuel = int(data.fuel)
+	stored_fuel = int(data.get("stored_fuel", 0))
 	for key in FLAGS:
 		if not data.get(key) is bool or (data[key] and pilot.ship.is_empty()):
 			return "Invalid ship fitting."
@@ -803,6 +853,17 @@ func restore(data: Variant, pilot) -> String:
 		return "Invalid star chart log."
 	waypoint = int(data.waypoint)
 	message = data.message
+	if data.has("chart_view"):
+		var view: Variant = data.chart_view
+		if not view is Array or view.size() != 6:
+			return "Invalid chart view."
+		for value in view:
+			if not (value is int or value is float) or not is_finite(value) or absf(value) > 1000000:
+				return "Invalid chart coordinates."
+		if absf(view[4]) > 1.46 or view[5] < 4 or view[5] > 350:
+			return "Invalid chart angle or zoom."
+		chart_view = {"port": system_id * 10 + orbit, "center": Vector3(view[0], view[1], view[2]),
+			"yaw": float(view[3]), "tilt": float(view[4]), "extent": float(view[5])}
 	if not _unique_ids(data.visited, Atlas.COUNT, visited) or not _unique_ids(data.hints, Atlas.COUNT, hints):
 		return "Invalid chart coordinates."
 	var seen := {}
@@ -852,6 +913,18 @@ func restore(data: Variant, pilot) -> String:
 		cargo[good] = int(data.cargo[good])
 	if hold_used() > capacity(pilot.ship):
 		return "Cargo exceeds available space."
+	var receipts: Variant = data.get("cargo_prices", {})
+	if not receipts is Dictionary:
+		return "Invalid cargo receipts."
+	for good in receipts:
+		if not cargo.has(good) or not receipts[good] is Array or receipts[good].size() != cargo[good]:
+			return "Cargo receipt does not match the hold."
+		var prices: Array[int] = []
+		for price in receipts[good]:
+			if not _whole(price, 1000000):
+				return "Invalid cargo purchase price."
+			prices.append(int(price))
+		cargo_prices[good] = prices
 	if cabins > cabin_limit(pilot.ship) or cabins + stored_cabins > 2:
 		return "Cabins exceed life support capacity."
 	for hull in data.parked_damage:

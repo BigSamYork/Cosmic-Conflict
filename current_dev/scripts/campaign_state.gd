@@ -8,6 +8,7 @@ const DRIVE_COST := [6800, 62000, 415000]
 const HULL_PRICES := {"emergency": 0, "rook": 600, "hawk": 4200, "titan": 37500, "bastion": 95000}
 const REPAIR_RATE := 5
 const FIRST_RESCUE_MINIMUM := 200
+const RESCUE_PAY := 5000
 const EMPTY_DEBRIEF := {"completion": 0, "hull": 0, "accuracy": 0, "shots": 0, "hits": 0, "rescue": 0}
 const SKY_TIMES := ["Twilight", "Morning", "Day", "Midnight"]
 var sky_quarter := 2
@@ -181,6 +182,9 @@ func dock(completed: bool, progressive_repair: bool = false, landed_hull: float 
 			if sector == "xylo":
 				xylo_reeds = ""
 		elif completed:
+			if voyage.enabled:
+				debrief.rescue = RESCUE_PAY
+				reward(RESCUE_PAY)
 			if first_rescue() and rescue_method in METHODS[sector]:
 				home_manifest[sector] = rescue_method
 				# The first rescue guarantees a starter upgrade even if no hoop
@@ -208,7 +212,7 @@ func dock(completed: bool, progressive_repair: bool = false, landed_hull: float 
 		if failed:
 			voyage.message = "Convoy destroyed. The %s rescue failed. Return to the planet to try again." % SectorCatalog.name_for(sector)
 		else:
-			voyage.message = "%s evacuated. %s" % [SectorCatalog.name_for(sector), voyage.intel(self)]
+			voyage.message = "%s evacuated. +%d CR. %s" % [SectorCatalog.name_for(sector), RESCUE_PAY, voyage.intel(self)]
 		if not voyage.board.active.is_empty() and voyage.board.remaining() <= 0.:
 			var summary := voyage.message
 			voyage.board.cancel(voyage, "Deadline missed.")
@@ -365,6 +369,7 @@ func price(item: String) -> int:
 		"analyzer": return 6300
 		"camera": return 2700
 		"cabin": return 2200
+		"fuel_pod": return 750
 		"drive": return DRIVE_COST[mini(2, voyage.drive)]
 		"autopilot": return 1250
 		"repair": return REPAIR_RATE * ceili(maxf(0.0, hull_capacity() - hull))
@@ -417,6 +422,8 @@ func purchase(item: String) -> String:
 		return "This system is already fitted."
 	if item == "cabin" and voyage.cabins >= Voyage.cabin_limit(ship):
 		return "No cabin berths available on this hull."
+	if item == "fuel_pod" and (not voyage.enabled or voyage.fuel_pods >= Voyage.MAX_PODS):
+		return "No external pod mounts available."
 	if SHIPS.has(item) and voyage.board.active.get("cabins", 0) > Voyage.cabin_limit(item):
 		return "This hull cannot support your current passengers."
 	if item in ["patch", "repair", "amnesty"] and cost <= 0:
@@ -477,6 +484,8 @@ func purchase(item: String) -> String:
 		voyage.set(item, true)
 	elif item == "cabin":
 		voyage.cabins += 1
+	elif item == "fuel_pod":
+		voyage.fuel_pods += 1
 	elif item in ["patch", "repair"]:
 		hull = minf(hull_capacity(), hull + float(cost) / REPAIR_RATE)
 	elif item == "amnesty":
@@ -524,6 +533,7 @@ func _equip_hull(item: String) -> void:
 		if voyage.enabled:
 			voyage.parked_damage[ship] = maxf(0.0, hull_capacity() - hull)
 	ship = item
+	voyage.transfer_fuel(item)
 	var berths := voyage.cabins + voyage.stored_cabins
 	voyage.cabins = mini(berths, Voyage.cabin_limit(item))
 	voyage.stored_cabins = berths - voyage.cabins
@@ -738,7 +748,7 @@ func restore(source: Dictionary) -> String:
 	for key: String in debrief:
 		if not data["debrief"].has(key) or not _whole(data["debrief"][key]):
 			return "Invalid sortie debrief: " + key
-	if data["debrief"]["rescue"] > mini(FIRST_RESCUE_MINIMUM, data["earned"]):
+	if data.debrief.rescue > data.earned or (data.debrief.rescue > FIRST_RESCUE_MINIMUM and data.debrief.rescue != RESCUE_PAY):
 		return "Invalid first rescue award."
 	if int(data["debrief"]["completion"]) not in [0, 350] or data["debrief"]["hull"] > (150 if source_schema < 12 else 290) or data["debrief"]["accuracy"] > 200 or data["debrief"]["accuracy"] > data["accuracy_bonus_credits"]:
 		return "Invalid debrief rewards."

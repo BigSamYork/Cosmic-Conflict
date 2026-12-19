@@ -26,6 +26,8 @@ var velocity: Vector3
 # scripted flybys can leave the battlefield when their flight path ends.
 var encounter_id := -1
 var attack_frame := Basis.IDENTITY
+const TURN_RATE := 2.25
+var dodge_left := Vector3.ZERO
 var pursuing := false
 var merchant := false
 var assault_target: Node3D
@@ -55,6 +57,8 @@ static var shield_material: StandardMaterial3D
 const CURVED_SHIELD_SHADER := preload("res://shaders/enemy_shield.gdshader")
 
 func _ready() -> void:
+	if dogfight and not velocity.is_zero_approx():
+		global_basis = Basis.looking_at(velocity.normalized(), spawn_frame.basis.y)
 	super._ready()
 	if merchant:
 		var bounds := _hull_shield_bounds()
@@ -178,11 +182,17 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 				global_position += spawn_frame.basis.y * sin(motion_age * 0.45 + phase) * 5
 			elif sector == "kharon":
 				global_position += spawn_frame.basis.x * sin(motion_age * 0.65 + phase) * 3
+		if not dodge_left.is_zero_approx():
+			var step := dodge_left.limit_length(36.0 * moving_delta)
+			dodge_left -= step
+			spawn_position += step
+			global_position += step
 		var bombing := assault_target != null and assault_target.visible
 		var aim := assault_target.global_position if bombing else pilot
 		var bow := global_position.direction_to(aim) if anchored or bombing else self.velocity.normalized()
+		var attitude := global_basis
 		if not bow.is_zero_approx():
-			global_basis = Basis.looking_at(bow, Vector3.RIGHT if absf(bow.y) > 0.99 else Vector3.UP)
+			attitude = Basis.looking_at(bow, Vector3.RIGHT if absf(bow.y) > 0.99 else Vector3.UP)
 		if sector_tactic and not web_layer and not anchored and not bombing:
 			var pass_time := fposmod(motion_age + phase, 8.5)
 			var sight := global_position.direction_to(pilot)
@@ -192,13 +202,13 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 					# Shorter breaks between attack runs. The bow still has to
 					# come round, exposing the side of the directional shield.
 					track = smoothstep(0.5, 1.6, pass_time) * (1.0 - smoothstep(5.9, 7.4, pass_time))
-				global_basis = global_basis.slerp(Basis.looking_at(sight, Vector3.RIGHT if absf(sight.y) > 0.99 else Vector3.UP), track)
+				attitude = attitude.slerp(Basis.looking_at(sight, Vector3.RIGHT if absf(sight.y) > 0.99 else Vector3.UP), track)
 		var bank: float = sin(motion_age * 0.8 + phase) * 0.28
 		if has_directional_shield():
 			var cycle: float = fposmod(age + phase, SHIELD_CYCLE)
 			var opening: float = clampf((cycle - SHIELD_OPEN_START) / (SHIELD_OPEN_END - SHIELD_OPEN_START), 0.0, 1.0)
 			bank += sin(opening * PI) * 0.7
-		rotate_object_local(Vector3.FORWARD, bank)
+		_steer(attitude * Basis(Vector3.FORWARD, bank), moving_delta)
 	_update_shield()
 	if stun_remaining > 0.0:
 		return
@@ -243,6 +253,13 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 			var reload_time := (4.4 if heavy else 5.6) if dogfight else (3.2 if heavy else 4.5)
 			cooldown += reload_time * (pursuit.missile_reload if pursuit != null else 1.0)
 
+func _steer(attitude: Basis, delta: float) -> void:
+	var from := global_basis.get_rotation_quaternion()
+	var to := attitude.get_rotation_quaternion()
+	var angle := from.angle_to(to)
+	var rate := TURN_RATE * (0.76 if heavy else 1.0)
+	global_basis = Basis(from.slerp(to, minf(1.0, rate * delta / maxf(0.0001, angle))))
+
 func _flee(delta: float, pilot: Vector3) -> void:
 	if delta <= 0:
 		return
@@ -266,7 +283,7 @@ func _flee(delta: float, pilot: Vector3) -> void:
 	var bow := velocity.normalized()
 	if not bow.is_zero_approx():
 		var attitude := Basis.looking_at(bow, Vector3.RIGHT if absf(bow.y) > 0.99 else Vector3.UP)
-		global_basis = global_basis.slerp(attitude.rotated(bow, sin(motion_age * 1.1) * 0.31), minf(1, 4 * delta))
+		_steer(attitude.rotated(bow, sin(motion_age * 1.1) * 0.31), delta)
 
 func _intercept(delta: float, pilot: Vector3, anchored: bool, boosting: bool) -> void:
 	# Chase a moving firing lane rather than copying the pilot's transform.
@@ -362,9 +379,7 @@ func receive_hit(damage: int = 1) -> bool:
 	var killed: bool = super.receive_hit(damage)
 	if not killed and sector_tactic and sector == "vespera" and cloak != null and not skipped:
 		skipped = true
-		var skip := spawn_frame.basis.x * (18.0 if cos(phase) >= 0 else -18.0)
-		spawn_position += skip
-		global_position += skip
+		dodge_left = spawn_frame.basis.x * (18.0 if cos(phase) >= 0 else -18.0)
 		cloak.reveal(1.4)
 		guided_lockable = true
 	if killed and cloak != null:

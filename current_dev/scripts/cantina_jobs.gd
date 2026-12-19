@@ -45,6 +45,8 @@ static func offer(origin: int, serial: int, kind: String) -> Dictionary:
 		var risk := 2 if kind == "smuggling" else 1 if Atlas.law(id) == "Pirates" and origin != id else 0
 		var quantity := 2 if kind in ["delivery", "mining"] else 1 if kind == "smuggling" else 0
 		var pay := int([24, 52, 44, 65][role]) + ceili(distance * 6) + risk * 46
+		if kind == "surface":
+			pay *= 5
 		return {"kind": kind, "source": origin, "serial": serial, "target": id, "planet": planet,
 			"site": seed_value % 3 if kind == "surface" else -1, "quantity": quantity, "pay": pay,
 			"risk": risk, "mined": 0}
@@ -74,6 +76,9 @@ static func restore(data: Variant) -> Dictionary:
 	if expected.is_empty() or data.mined > (expected.quantity if data.kind == "mining" else 0):
 		return {}
 	expected.mined = int(data.mined)
+	# Retain the exact terms of pre-raise contracts, not arbitrary saved pay.
+	if data.kind == "surface" and data.get("pay") == expected.pay / 5:
+		expected.pay /= 5
 	# JSON parses counters as floats. Compare fields numerically but return
 	# the generated integers so terms remain stable through repeated saves.
 	if expected.size() != data.size():

@@ -17,12 +17,8 @@ func setup(row: Control, ids: Array[int], distances: Dictionary, id: int, rescue
 		var title := Atlas.name_for(key)
 		var text_for_search := "%s %04d" % [title, key]
 		var note := ""
-		if rescues and key in Atlas.RESCUES:
-			var sector: String = Atlas.RESCUES[key]
-			var planet := SectorCatalog.name_for(sector)
-			text_for_search += " " + planet
-			if sector not in cleared:
-				note = "   ·   Rescue"
+		if rescues and key in Atlas.RESCUES and Atlas.RESCUES[key] not in cleared:
+			note = "   ·   Rescue"
 		terms[key] = text_for_search.to_lower()
 		labels[key] = "%s    /    %.1f ly%s" % [title, distances[key], note]
 	if ids.size() > 9:

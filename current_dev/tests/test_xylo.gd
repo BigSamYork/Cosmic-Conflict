@@ -195,6 +195,12 @@ func verify_world() -> void:
 	check(game.boss.bio_legs.size() == 2 and game.boss.parts[0].biological, "Goliath has articulated limbs and organic weak-point organs")
 	game.campaign.phase = "orbit_boss"
 	await game._load_phase()
+	var wing_tip: Vector3 = game.boss.turrets[2].position
+	var heart: Vector3 = game.boss.core.position
+	game.boss.advance_visuals(0.8)
+	check(game.boss.turrets[2].position.distance_to(wing_tip) > 5.0 and game.boss.core.position == heart, "Wing sockets follow the beat without moving the heart")
+	game.boss.advance_visuals(1.7)
+	check(game.boss.turrets[2].position.y < wing_tip.y and game.boss.turrets[5].position.y < wing_tip.y, "Both wings reverse together")
 	for part in [game.boss.parts[0], game.boss.parts[1], game.boss.core]:
 		part.unlocked = true
 		part.receive_hit(part.armor)
@@ -342,7 +348,7 @@ func verify_world() -> void:
 	game._finish_phase()
 	var passed: bool = false
 	nearest = INF
-	for _i in range(36 * 30):
+	for _i in range(47 * 30):
 		if game.mode == game.Mode.MARKET:
 			break
 		game._physics_process(1.0 / 30)

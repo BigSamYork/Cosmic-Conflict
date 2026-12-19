@@ -67,59 +67,9 @@ static func project_contact(owner: int, sector: String, pose: Transform3D, age: 
 	RenderingServer.global_shader_parameter_set(&"pursuit_shadow", shadow_pose)
 	RenderingServer.global_shader_parameter_set(&"pursuit_shape", shadow_shape)
 
-# Each GLB is shaded as a single assembly. UV.y names the three rigid
-# links as 0.5, 0.625, 0.75 in pursuit_hulls.finish_link. Split them once
-# per asset, before building pilot collision, so its contact moves with
-# each shoe and the wheel and bearing faces stay circular on a slope.
-static func _links(mesh: Mesh) -> Array[ArrayMesh]:
-	if mesh.has_meta(&"rigid_links"):
-		return mesh.get_meta(&"rigid_links")
-	var source := mesh.surface_get_arrays(0)
-	var uv: PackedVector2Array = source[Mesh.ARRAY_TEX_UV]
-	var positions: PackedVector3Array = source[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = source[Mesh.ARRAY_NORMAL]
-	var colors: PackedColorArray = source[Mesh.ARRAY_COLOR]
-	var indices: PackedInt32Array = source[Mesh.ARRAY_INDEX]
-	var links: Array[ArrayMesh] = []
-	var remap := PackedInt32Array()
-	remap.resize(positions.size())
-	for link in 3:
-		var points := PackedVector3Array()
-		var directions := PackedVector3Array()
-		var tint := PackedColorArray()
-		var finish := PackedVector2Array()
-		var faces := PackedInt32Array()
-		remap.fill(-1)
-		for i in uv.size():
-			if roundi((uv[i].y - 0.5) * 8.0) == link:
-				remap[i] = points.size()
-				points.append(positions[i])
-				directions.append(normals[i])
-				tint.append(colors[i])
-				finish.append(uv[i])
-		for index in indices:
-			if remap[index] >= 0:
-				faces.append(remap[index])
-		assert(not faces.is_empty() and faces.size() % 3 == 0)
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = points
-		arrays[Mesh.ARRAY_NORMAL] = directions
-		arrays[Mesh.ARRAY_COLOR] = tint
-		arrays[Mesh.ARRAY_TEX_UV] = finish
-		arrays[Mesh.ARRAY_INDEX] = faces
-		var part := ArrayMesh.new()
-		part.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		part.set_meta(&"fragment_vertices", points)
-		part.set_meta(&"fragment_indices", faces)
-		part.set_meta(&"fragment_colors", tint)
-		links.append(part)
-	mesh.set_meta(&"rigid_links", links)
-	return links
-
 static func articulate(model: Node3D) -> void:
 	var hull := model.get_child(0) as MeshInstance3D
-	var links := _links(hull.mesh)
+	var links := FleetArt.rigid_links(hull.mesh, 3)
 	hull.mesh = links[0]
 	for index in [1, 2]:
 		var part := hull.duplicate() as MeshInstance3D

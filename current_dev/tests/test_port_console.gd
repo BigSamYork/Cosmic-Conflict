@@ -95,6 +95,12 @@ func _run() -> void:
 	if ui.map.points.has(Atlas.HOME):
 		check(ui.map._hit(ui.map.points[Atlas.HOME]) == Atlas.HOME, "Astra is selectable by its 3D projection")
 	await _gestures()
+	var pose := [ui.map.center, ui.map.yaw, ui.map.tilt, ui.map.extent]
+	ui.open("system")
+	ui.map.zoom(1.5)
+	ui.open("exchange")
+	ui.open("chart")
+	check(pose == [ui.map.center, ui.map.yaw, ui.map.tilt, ui.map.extent], "Planets and exchange preserve the star chart pose")
 	ui._show_detail("intel")
 	await settle("intel")
 	ui._choose_on_map(Atlas.HOME + 2)

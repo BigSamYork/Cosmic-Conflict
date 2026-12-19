@@ -70,6 +70,11 @@ func run_posting(kind: String) -> void:
 		return
 	var original := board.active.duplicate()
 	var fee := int(original.pay)
+	if kind in ["recon", "strike"]:
+		var prior := pilot.to_dict()
+		prior.voyage.board.erase("pay")
+		var old := CampaignState.new()
+		check(old.restore(prior).is_empty() and restore(old).voyage.board.active.pay * 5 == fee, "Preserve the original signed fee before the fivefold raise")
 	var wallet := pilot.credits
 	var goal := int(original.target)
 	check(v.accept(pilot, "mining") != "", "No double booking")

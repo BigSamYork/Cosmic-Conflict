@@ -170,7 +170,7 @@ func verify_arrival() -> void:
 		await verify_sector_arrival(game, destination)
 	game.campaign.phase = "docking"
 	await game._load_phase()
-	for _i in range(20 * 30):
+	for _i in range(27 * 30):
 		if game.mode == game.Mode.MARKET:
 			break
 		game._physics_process(1.0 / 30)

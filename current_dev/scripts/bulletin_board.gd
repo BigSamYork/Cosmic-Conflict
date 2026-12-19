@@ -127,6 +127,8 @@ static func terms(origin: int, number: int, kind: String) -> Dictionary:
 		var hunted := (kind == "passenger" and passengers == 2) or (kind in ["parcel", "dispatch"] and serial % 3 != 0)
 		var hazard := int(hunted) + int(Atlas.law(id) == "Pirates")
 		var pay := int([110, 65, 85, 180, 565, 90, 215, 260, 340, 610][index]) + 14 * tons + ceili(d * 9) + 110 * hazard
+		if kind in ["recon", "strike"]:
+			pay *= 5
 		var limit := int([440, 235, 400, 500, 480, 410, 540, 560, 1100, 1000][index]) + ceili(d * 5)
 		return {"kind": kind, "source": origin, "serial": number, "target": id, "planet": planet,
 			"site": (serial % 3) if kind in ["recon", "strike"] else -1, "pay": pay, "limit": limit,
@@ -296,7 +298,8 @@ func settle(pilot, cleared := "", site := -1) -> void:
 func to_dict() -> Dictionary:
 	return {"service": service.duplicate(), "navy": navy, "elapsed": elapsed, "started": started,
 		"observed": observed, "tracked": tracked, "returning": returning, "completed": completed, "failed": failed,
-		"traffic": traffic, "source": active.get("source", -1), "kind": active.get("kind", "")}
+		"traffic": traffic, "source": active.get("source", -1), "kind": active.get("kind", ""),
+		"pay": active.get("pay", 0)}
 
 static func _number(value: Variant, limit: int, whole := true) -> bool:
 	return (value is float or value is int) and is_finite(value) and value >= 0 and value <= limit and (not whole or value == floorf(value))
@@ -333,6 +336,11 @@ func restore(data: Variant, v) -> bool:
 		return false
 	active = terms(int(data.source), completed + failed, data.kind)
 	if active.is_empty() or not v.contract.is_empty() or active.cabins > v.cabins or (active.fleet >= 0 and active.fleet != navy):
+		return false
+	# Older boards only saved the source and serial, at the original rate.
+	if active.site >= 0 and (not data.has("pay") or data.pay == active.pay / 5):
+		active.pay /= 5
+	if data.get("pay", active.pay) != active.pay:
 		return false
 	if active.kind == "strike" and rank(navy) < 3:
 		return false

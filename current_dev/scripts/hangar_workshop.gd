@@ -10,19 +10,28 @@ const STEEL := IndustrialArt.STEEL
 const ALLOY := IndustrialArt.ALLOY
 const DARK := IndustrialArt.SEAL
 const AMBER := IndustrialArt.SAFETY
+const Nightbloom := preload("res://scripts/nightbloom.gd")
+const RescueYard := preload("res://scripts/rescue_yard.gd")
 
 var lamps: Array[SpotLight3D] = []
 var casters: Array[MeshInstance3D] = []
 var metal := ShaderMaterial.new()
 var runway_film: ShaderMaterial
+var bloom: Nightbloom
+var district: RescueYard
 
 func build(station: StationHangar) -> void:
 	name = "AstraWorkshop"
-	metal.shader = preload("res://shaders/workshop_metal.gdshader")
-	metal.set_shader_parameter("wear_map", FleetArt.HULL_GRIME)
+	bloom = station.bloom
+	district = station.architecture.district
+	if bloom != null:
+		metal = bloom.lining
+	else:
+		metal.shader = preload("res://shaders/workshop_metal.gdshader")
+		metal.set_shader_parameter("wear_map", FleetArt.HULL_GRIME)
 	runway_film = _surface(FILM)
 	for side: float in [-1, 1]:
-		var tint := Color("#b4e7ff") if side < 0 else Color("#ffdaac")
+		var tint := (station.architecture.port_light if side < 0 else station.architecture.starboard_light).lerp(Color.WHITE, 0.38)
 		for i in StationHangar.REPAIR_SLIPS.size():
 			var pad: Vector3 = StationHangar.REPAIR_SLIPS[i].pos
 			pad.x *= side
@@ -31,9 +40,7 @@ func build(station: StationHangar) -> void:
 			var mount := Vector3(68 * side, 13.87, ceiling_z) if i == 0 else Vector3(52 * side, 40.70, ceiling_z)
 			_flood(mount, pad, tint)
 			_gallery(side, pad.z, i + 1, tint)
-		for rack: Vector3 in [Vector3(21.12, -8.22, -45), Vector3(38.88, -8.22, -55),
-				Vector3(21.12, 2.78, -72), Vector3(38.88, 2.78, -72),
-				Vector3(56, -5.82, -98), Vector3(56, 7.18, -35)]:
+		for rack: Vector3 in StationHangar.AFT_RACKS:
 			_deck(Vector3(side * rack.x, rack.y, rack.z), Vector2(16.58, 26.5))
 		_flood(Vector3(52 * side, 40.70, -56), Vector3(29 * side, -6, -56), tint)
 		_gallery(side, -60.0, 5, tint)
@@ -46,7 +53,7 @@ func build(station: StationHangar) -> void:
 		if mi.material_override not in [FleetArt.scenery, FleetArt.hull_material, station.bay_clean, station.bay_worn]:
 			continue
 		# Avoid redrawing the whole ring and hundreds of tiny fasteners per shadow map.
-		if mi.name != &"astra_terminal" and mi.get_aabb().get_longest_axis_size() > 0.54:
+		if mi.name not in [&"astra_terminal", &"SteelPiers", &"PortSuperstructure"] and mi.get_aabb().get_longest_axis_size() > 0.54:
 			casters.append(mi)
 
 func set_active(active: bool, runway: ShaderMaterial) -> void:
@@ -73,6 +80,10 @@ func _deck(p: Vector3, size: Vector2) -> void:
 	plate.position = p + Vector3.UP * 0.005
 	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := _surface(DECK)
+	if bloom != null:
+		bloom.coat_deck(mat)
+	elif district != null:
+		district.coat_deck(mat)
 	mat.set_shader_parameter("center", p)
 	mat.set_shader_parameter("half_size", size * 0.5)
 	var film := _surface(FILM)

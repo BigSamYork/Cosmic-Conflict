@@ -6,13 +6,13 @@ const LAUNCH := "belt_launch"
 const NAVAL := "naval_launch"
 const CONTACT := "ambush"
 const RETURN := "port_return"
-const DURATIONS := {LAUNCH: 4.8, NAVAL: 7.35, CONTACT: 3.9, RETURN: 7.2}
+const DURATIONS := {LAUNCH: 4.8, NAVAL: 7.35, CONTACT: 3.9, RETURN: 15.45}
 const RAID_AT := DURATIONS[NAVAL] - DURATIONS[CONTACT]
 const CLEAR := 0.85
 const LEVEL := 3.55
-const BRAKE := 4.95
+const BRAKE := 5.85
 const THRESHOLD := 256.0
-const BAY_SPEED := 205.0
+const BAY_SPEED := 48.0
 const TURN_SPEED := 310.0
 const TURN_SPAN := (LEVEL - CLEAR) * TURN_SPEED / 3.0
 const PORT_OFFSET := 948.0
@@ -32,6 +32,8 @@ var wing: Array[EnemyFighter] = []
 var formation: Array[Transform3D] = []
 var reduced: bool
 var mining: bool
+var peaceful: bool
+var return_to_planets := false
 var encounter: String
 var callsign: String
 var hull: int
@@ -74,6 +76,7 @@ func _init(leg: String, pilot: CampaignState, low_motion: bool) -> void:
 	system = Atlas.name_for(v.system_id).to_upper()
 	port = v.here().port.to_upper()
 	mining = v.run == "mining"
+	peaceful = v.run.is_empty()
 	# The contract settles and its contact clears before the return starts.
 	encounter = v.encounter
 	callsign = v.callsign.to_upper()
@@ -157,7 +160,9 @@ func begin(director: FlightDirector, arena: MissionWorld, speed: float) -> void:
 				radio = "escorted" if tender != null else "lost"
 				speaker = callsign if tender != null else "STATION CONTROL"
 				radio_at = 1.05
-			cues = {0.46: "belt_exit", CLEAR: THRUST, 2.31: "station_approach", 5.92: "docking"}
+			cues = {CLEAR: THRUST, 2.31: "station_approach", BRAKE + 1.5: "docking"}
+			if not peaceful:
+				cues[0.46] = "belt_exit"
 
 func fly(director: FlightDirector, delta: float) -> void:
 	# Carry fractional ticks across each change in speed, including on
@@ -254,5 +259,7 @@ func objective() -> String:
 				# A late wing clear can still miss the contract deadline.
 				return "RAIDERS CLEARED / APPROACH SECURE"
 			if clock < CLEAR:
+				if peaceful:
+					return "PORT APPROACH / " + port
 				return ("BELT CLEAR / " if mining else "HOSTILES CLEARED / ") + clearance
 			return ("BEACON ACQUIRED / " if clock < BRAKE else "DOCKING / ") + port

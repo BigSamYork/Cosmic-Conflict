@@ -96,11 +96,14 @@ func complete_leg(fps: int) -> void:
 	var pose: Transform3D = game.camera.global_transform
 	var largest_turn := 0.0
 	var largest_step := 0.0
+	var bay_speed := 0.0
 	for n in ceili(leg.duration * fps) + 1:
 		game._physics_process(1.0 / fps)
 		if game.passage == null and finish:
 			break # The final change to the port camera is under black.
 		var next: Transform3D = game.camera.global_transform
+		if finish and leg.clock > Transit.BRAKE + 1.0 / fps:
+			bay_speed = maxf(bay_speed, next.origin.distance_to(pose.origin) * fps)
 		largest_step = maxf(largest_step, next.origin.distance_to(pose.origin))
 		largest_turn = maxf(largest_turn, pose.basis.get_rotation_quaternion().angle_to(next.basis.get_rotation_quaternion()))
 		pose = next
@@ -108,6 +111,9 @@ func complete_leg(fps: int) -> void:
 			break
 	check(absf(leg.clock - leg.duration) < 0.00001 and game.passage == null and game.sequence.is_empty() and not game.hud.in_transit, "Complete exactly once")
 	check(largest_turn < 1.0 / fps and largest_step < 360.0 / fps, "Continuous position and attitude through " + leg.kind)
+	if finish:
+		check(bay_speed > 0 and bay_speed < 49.0, "Return slows below 49 m/s by the bay threshold")
+		check(game.station.get_node("StationName").text == game.campaign.voyage.here().port.to_upper(), "Back wall matches the arriving port")
 	check(game.campaign.voyage.board.elapsed == elapsed and game.flight.elapsed == clock and game.flight.distance == distance,
 		"Cinematics spend no contract time or playable distance")
 	check(game.mode == (game.Mode.MARKET if finish else game.Mode.FLIGHT), "Controls handed over to the right screen")
@@ -264,6 +270,7 @@ func naval(posting: String, loss := false) -> void:
 	game._port_order("sign", posting, 0)
 	game._port_order("jump", game.campaign.voyage.board.target(), 0)
 	game.modal.get_child(0)._process(3)
+	complete_leg(30)
 	var port: StationHangar = game.station
 	var job: Dictionary = game.campaign.voyage.board.active
 	var wallet: int = game.campaign.credits
@@ -333,6 +340,7 @@ func interception(naval: bool) -> void:
 		game.campaign.voyage.board.service[0] = 4
 	game._port_order("jump", Atlas.HOME - 1, 0)
 	game.modal.get_child(0)._process(3)
+	complete_leg(30)
 	game.campaign.voyage.record_crime(1)
 	if naval:
 		game.campaign.voyage.add_cargo(game.campaign.ship, "narcotics", 1)
@@ -359,6 +367,7 @@ func siege_arrival() -> void:
 	pilot.hull_damage = 18
 	game._port_order("jump", Atlas.HOME - 1, 0)
 	game.modal.get_child(0)._process(3)
+	complete_leg(30)
 	game._port_order("jump", Atlas.HOME - 2, 0)
 	game.modal.get_child(0)._process(3)
 	if not await wait_for_leg(Transit.CONTACT):
@@ -406,6 +415,7 @@ func detention(reload: bool) -> void:
 	Pilot.load_into(game)
 	game._port_order("jump", Atlas.HOME - 1, 0)
 	game.modal.get_child(0)._process(3)
+	complete_leg(30)
 	game.campaign.voyage.add_cargo(game.campaign.ship, "narcotics", 2)
 	game.campaign.voyage.add_cargo(game.campaign.ship, "grain", 1)
 	game._port_order("jump", Atlas.HOME, 0)
@@ -443,6 +453,7 @@ func detention(reload: bool) -> void:
 	cell.advance(0.2)
 	cell.advance(1.0)
 	var freed := saved()
+	complete_leg(30)
 	check(game.mode == game.Mode.MARKET and game.modal == null and game.passage == null and freed.voyage.ready(freed), "Released at the intended port")
 	check(freed.voyage.board.elapsed == release and freed.voyage.fuel == arrival.voyage.fuel and freed.voyage.cargo == {"grain": 1}, "Resuming never doubles the sentence or the jump cost")
 
@@ -452,7 +463,8 @@ func inspection() -> void:
 	Pilot.load_into(game)
 	game._port_order("jump", Atlas.HOME - 1, 0)
 	game.modal.get_child(0)._process(3)
-	check(game.mode == game.Mode.MARKET and game.passage == null, "A safe jump still goes straight to port")
+	check(game.sequence == Transit.RETURN and game.passage.peaceful, "Safe jumps show the approach without inventing combat")
+	complete_leg(30)
 	game.campaign.voyage.add_cargo(game.campaign.ship, "narcotics", 1)
 	game._port_order("jump", Atlas.HOME, 0)
 	game.modal.get_child(0)._process(3)

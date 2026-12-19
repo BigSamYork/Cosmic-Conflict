@@ -107,10 +107,6 @@ func _run() -> void:
 	intro_stage.free()
 	await process_frame
 
-	# Verify 2x slower Astra Station docking schedule (8s approach + 8s docking = 16s)
-	check(is_equal_approx(FlightDirector.STATION_APPROACH_DURATION, 8.0) and is_equal_approx(FlightDirector.DOCK_DURATION, 8.0),
-		"Astra station docking approach and berth transition take 2x longer (8s + 8s = 16s)")
-
 	# Items 5, 6, 7: Off-screen dogfight spawns, more shielded ships (1/3 wide & transparent on High), 8 asteroid variants & wide sizes
 	var m_world := MissionWorld.new()
 	root.add_child(m_world)
@@ -128,8 +124,7 @@ func _run() -> void:
 			shielded_count += 1
 		var ref_frame := arbitrary_pilot if i < 3 else second_pilot
 		var rel: Vector3 = ref_frame.affine_inverse() * f.spawn_position
-		# Forward is -Z in camera space; rel.z > 0 means behind the camera plane (completely off-screen!)
-		if rel.z <= 0.0:
+		if rel.z < 50.0:
 			all_offscreen = false
 	check(all_offscreen, "Every dogfight wave spawns behind the pilot camera plane (never teleporting in front)")
 	check(shielded_count >= 5, "Majority of dogfight ships (%d of 6 across 2 waves) carry directional shields" % shielded_count)

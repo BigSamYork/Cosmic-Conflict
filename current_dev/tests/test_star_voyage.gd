@@ -46,6 +46,8 @@ func chart() -> void:
 	var sieges := 0
 	for id in Atlas.COUNT:
 		var label := Atlas.name_for(id)
+		if Atlas.RESCUES.has(id):
+			check(label == Atlas.planet(id, 0).name, "Rescue system carries its mission name")
 		check(not names.has(label), "Star names remain unique: " + label)
 		names[label] = true
 		var tier := Atlas.tier_between(HOME, id)
@@ -136,10 +138,17 @@ func freight() -> void:
 	var starting_cash := state.credits
 	var cost := v.quote(HOME, "grain", 4)
 	check(v.trade(state, "grain", 4) == "" and state.credits == starting_cash - cost, "Buy four tons")
+	var lot := round_trip(state)
+	var prices: Array = lot.voyage.cargo_prices.grain
+	check(prices.reduce(func(a, b): return a + b) == cost, "Recorded execution prices sum to the actual fill")
+	lot.voyage.trade(lot, "grain", -1)
+	lot.voyage.jettison("grain", 1)
+	check(round_trip(lot).voyage.cargo_prices.grain == prices.slice(2), "Sale and jettison remove the oldest receipts")
 	check(v.trade(state, "water", 1) != "" and v.add_cargo("rook", "scrap", 1) == 0 and v.hold_used() == 4, "One shared hold")
 	check(v.quote(HOME, "grain", -4) < cost, "No instant resale exploit")
 	check(v.jump(state, HOME - 1) == "" and v.fuel == 20 - Atlas.fuel_for(HOME, HOME - 1), "Pay once to jump")
 	check(v.trade(state, "grain", -4).is_empty() and state.credits > starting_cash, "Profitable interstellar trade")
+	check(v.cargo_prices.is_empty(), "Final sale clears purchase history")
 	check(v.add_cargo(state.ship, "scrap", 5) == 4 and v.jettison("scrap", 2) == "" and v.hold_used() == 2, "Jettison part of a load")
 	check(v.quote(v.system_id, "scrap", -1) < 12 and v.quote(v.system_id, "scrap", 1) == 0, "Scrap only sells at a discount")
 	v.fuel = 0
@@ -185,6 +194,11 @@ func contracts() -> void:
 		if v.contract.is_empty():
 			continue
 		var pay: int = v.contract.pay
+		if kind == "surface":
+			var prior := state.to_dict()
+			prior.voyage.contract.pay /= 5
+			var old := CampaignState.new()
+			check(old.restore(prior).is_empty() and round_trip(old).voyage.contract.pay * 5 == pay, "Honor pre-raise field work")
 		var target: int = v.contract.target
 		var expected := state.credits + pay
 		var saved := round_trip(state)
@@ -245,6 +259,16 @@ func shipyard() -> void:
 	check(state.switch_hull("rook") == "" and state.hull == 86.25, "Switching ships keeps existing hull damage")
 	check(v.cabins == 1 and round_trip(state).voyage.stored_cabins == 1, "Excess cabins go into storage")
 	check(state.switch_hull("titan") == "" and v.cabins == 2 and v.stored_cabins == 0, "Cabins refit on a larger ship")
+	var internal := v.tank_capacity("titan")
+	for i in 4:
+		check(state.purchase("fuel_pod").is_empty(), "Fit external pod")
+	var wallet := state.credits
+	check(not state.purchase("fuel_pod").is_empty() and state.credits == wallet, "Reject a fifth pod without billing")
+	check(v.refuel(state, internal + 100 - v.fuel).is_empty() and v.refuel(state, 1) != "", "Four pods add exactly 100 fuel capacity")
+	var small := round_trip(state)
+	check(small.switch_hull("rook") == "" and small.voyage.fuel == 142 and small.voyage.stored_fuel > 0, "Smaller hull stows excess fuel")
+	var large := round_trip(small)
+	check(large.switch_hull("titan") == "" and large.voyage.fuel == internal + 100 and large.voyage.stored_fuel == 0, "Recover parked fuel once")
 	check(state.switch_hull("rook") == "" and state.purchase("repair") == "" and state.hull == state.hull_capacity(), "Paid full repair")
 	round_trip(state)
 	check(state.depart("kharon") != "", "No mission teleportation")
@@ -256,6 +280,12 @@ func shipyard() -> void:
 	var loaded := round_trip(state)
 	check(loaded.last_result == "escort_lost" and loaded.home_manifest.is_empty() and loaded.cleared_sectors.is_empty(), "A destroyed convoy cannot count as a rescue")
 	check(loaded.voyage.wanted_here(HOME + 1) and loaded.hull == 75.0 and loaded.depart("ignis").is_empty() and not loaded.escort_lost(), "Survive an escort loss and retry with fines, warrants and damage intact")
+	var prior := loaded.credits
+	loaded.rescue_method = "mold"
+	loaded.dock(true)
+	loaded = round_trip(loaded)
+	loaded.dock(true)
+	check(loaded.credits == prior + 5000, "A successful rescue pays only once across a reload")
 
 func saves() -> void:
 	var state := fresh()

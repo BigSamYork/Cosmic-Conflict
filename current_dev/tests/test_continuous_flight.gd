@@ -151,7 +151,7 @@ func _test_game_sequences() -> void:
 	game.hangar_look_offset = Vector2(0.3, 0.1)
 	game.hangar_zoom_fov = 32.0
 	check(game.mode == game.Mode.TRANSITION and not game.docked, "Docking checkpoint starts an approach, not the market")
-	check(game.hud.transit_seconds == 16, "Docking checkpoint counts only approach and docking")
+	check(game.hud.transit_seconds == 26, "Docking checkpoint counts only approach and docking")
 	for _i in range(120):
 		game._physics_process(1.0 / 60.0)
 	game.pause_flight()
@@ -159,9 +159,9 @@ func _test_game_sequences() -> void:
 	var station_clock: float = game.station.age
 	game._physics_process(1.0)
 	check(game.camera.global_transform.is_equal_approx(camera_before), "Pause freezes automatic approach motion")
-	check(game.station.age == station_clock and game.hud.transit_seconds == 14, "Pause freezes docking countdown and station equipment")
+	check(game.station.age == station_clock and game.hud.transit_seconds == 24, "Pause freezes docking countdown and station equipment")
 	game.resume_flight()
-	for _i in range(1100):
+	for _i in range(1500):
 		if game.mode == game.Mode.MARKET:
 			break
 		game._physics_process(1.0 / 60.0)
@@ -198,14 +198,14 @@ func _test_game_sequences() -> void:
 	var rock_position: Vector3 = last_rock.global_position
 	var exit_position: Vector3 = game.camera.global_position
 	game._finish_phase()
-	check(game.hud.transit_seconds == 29, "Belt exit counts all four legs to market")
+	check(game.hud.transit_seconds == 39, "Belt exit counts all four legs to market")
 	check(game.world == retained_belt and game.station != null and is_instance_valid(last_rock), "Station appears in the existing belt scene without removing the last asteroids")
 	var station_frame: Transform3D = game.station.global_transform
 	var previous_frame: Transform3D = game.camera.global_transform
 	var maximum_step: float = 0.0
 	var maximum_turn: float = 0.0
 	var upward_pitch: float = 0.0
-	for _i in range(1100):
+	for _i in range(1250):
 		if game.mode == game.Mode.MARKET:
 			break
 		game._physics_process(1.0 / 30.0)
