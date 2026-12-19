@@ -48,6 +48,8 @@ func arrive() -> void:
 	if game.modal != null:
 		game.modal.get_child(0)._process(3.0)
 	await frames()
+	if game.campaign.voyage.ready(game.campaign):
+		await skip_passage("port_return")
 
 func skip_passage(leg: String) -> void:
 	# Physics is advanced manually in this suite. Let the real port fade
@@ -83,6 +85,19 @@ func run() -> void:
 	await frames(4, "new-operation")
 	check(game.mode == game.Mode.MARKET and game.hud.port_console.page == "work", "New Operation opens station work")
 	check(saved().voyage.system_id == HOME and saved().ship.is_empty() and game.campaign.credits == 0, "New arrival at Astra")
+	game._toggle_debug()
+	var plus := InputEventKey.new()
+	plus.pressed = true
+	plus.keycode = KEY_KP_ADD
+	for i in 5:
+		game._unhandled_input(plus)
+	check(saved().credits == 5000 and saved().earned == 0 and saved().assisted and saved().voyage.work.reputation == 24, "Worker grants save, cap at registration and never count as wages")
+	game._toggle_debug()
+	order("buy", "rook")
+	game._toggle_debug()
+	game._unhandled_input(plus)
+	check(saved().voyage.reputation(HOME) == 5 and saved().credits == 5940, "Pilot grant affects local standing after the crew sale")
+	game._toggle_debug()
 	preload("res://tests/pilot_fixture.gd").load_into(game)
 	await frames(4, "pilot")
 	game.campaign.voyage.add_cargo("rook", "capsule", 1)
@@ -104,9 +119,13 @@ func run() -> void:
 	order("fuel", 8)
 	order("jump", HOME)
 	await arrive()
+	game.hud.port_console.map.zoom(0.5)
+	var extent: float = game.hud.port_console.map.extent
 	game._open_named_games()
 	game._save_named_game("Trading")
 	check(game.store.slot_names().has("Trading"), "Named slot from the chart")
+	var trade_slot := CampaignStore.new(path).named_slot("Trading")
+	check(trade_slot.load_game() == OK and is_equal_approx(trade_slot.state.voyage.chart_view.extent, extent), "Named saves include unsent chart adjustments")
 	game._close_named_games()
 	game.show_title()
 	game.hud.mission_requested.emit()
@@ -127,7 +146,7 @@ func run() -> void:
 	await arrive()
 	press(game.hud.port_console, "Planets")
 	press(game.hud.port_console, "Launch rescue")
-	check(game.mode == game.Mode.TRANSITION and saved().phase == "launch" and game.campaign.sector == "ignis", "Aldebaran planet launches the original rescue")
+	check(game.mode == game.Mode.TRANSITION and saved().phase == "launch" and game.campaign.sector == "ignis", "Ignis Prime launches the original rescue")
 	game.queue_free()
 	await frames()
 	for file in [path, CampaignStore.new(path).named_slot("Trading").path, CampaignStore.new(path).named_slot("Belt").path]:
@@ -215,6 +234,7 @@ func port_jobs() -> void:
 func surface() -> void:
 	var orbit: int = game.campaign.voyage.contract.planet
 	order("visit", orbit)
+	await skip_passage("port_return")
 	order("surface")
 	await frames(4, "field-mission")
 	check(game.mode == game.Mode.EXPEDITION and game.expedition.target_site == game.campaign.voyage.contract.site, "Open a seeded world at the correct objective")
@@ -232,9 +252,11 @@ func surface() -> void:
 	game.expedition.command("orbit")
 	game.expedition.command("confirm")
 	await frames()
+	await skip_passage("port_return")
 	check(game.mode == game.Mode.MARKET and not game.campaign.voyage.contract.is_empty(), "No credit for leaving before field work")
 	order("abandon")
 	order("visit", 0)
+	await skip_passage("port_return")
 
 func mining() -> void:
 	order("mining")
@@ -284,6 +306,7 @@ func inspection() -> void:
 	await frames()
 	game.modal.get_child(0).finished.emit(true)
 	await frames()
+	await skip_passage("port_return")
 	check(game.mode == game.Mode.MARKET and game.campaign.voyage.cargo.has("narcotics"), "Slip past customs with goods intact")
 	order("trade", "narcotics", -1)
 	check(saved().voyage.wanted_here(HOME), "Black-market activity is on file")

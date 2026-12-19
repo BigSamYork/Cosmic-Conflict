@@ -8,7 +8,9 @@ const PAINT := Color("#bb792e")
 const SILVER := IndustrialArt.ALLOY
 const YELLOW := Color("#d99d43")
 
-static func rails() -> IndustrialArt:
+const SUPPORT_Z := [-16.0, 9.0, 59.0, 109.0, 161.0, 207.0]
+
+static func rails(steel_piers := true) -> IndustrialArt:
 	var kit := IndustrialArt.new()
 	for side: float in [-1, 1]:
 		# The pier is open above the last two spans. Columns transfer the loads
@@ -17,7 +19,9 @@ static func rails() -> IndustrialArt:
 		kit.box(rail, Vector3(1.55, 1.2, 232), IRON, 0.08)
 		kit.box(rail + Vector3.UP * 0.66, Vector3(0.38, 0.14, 232), SILVER, 0, Basis.IDENTITY, STEEL)
 		kit.box(rail - Vector3.UP * 0.64, Vector3(2.0, 0.17, 232), Color("#755235"))
-		for z: float in [-16, 9, 59, 109, 161, 207]:
+		if not steel_piers:
+			continue
+		for z: float in SUPPORT_Z:
 			var p := Vector3(40.5 * side, 21.90, z)
 			var foot := Vector3(48 * side, 21.9, z)
 			kit.box(foot - Vector3.UP * 23.6, Vector3(1.56, 47.2, 1.55), IRON, 0.10)

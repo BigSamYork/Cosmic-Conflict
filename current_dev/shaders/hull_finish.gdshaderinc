@@ -43,10 +43,37 @@ vec4 triplanar_sample(sampler2D tex, vec3 pos, vec3 weights, float scale, vec2 s
 }
 
 void vertex() {
+#ifdef FLEET_MOTION
+    vec3 rest = VERTEX;
+    if (leviathan_motion.y > 0.0) {
+        float side = sign(rest.x);
+        float wing = smoothstep(18.0, 22.0, abs(rest.x)) * smoothstep(-32.0, -24.0, rest.z);
+        float angle = side * leviathan_motion.x * wing;
+        vec2 root = vec2(side * 18.0, 10.0);
+        mat2 hinge = mat2(vec2(cos(angle), sin(angle)), vec2(-sin(angle), cos(angle)));
+        VERTEX.xy = root + hinge * (rest.xy - root);
+        NORMAL.xy = hinge * NORMAL.xy;
+        // A travelling wave down the six scutes. Differentiate the
+        // displacement so highlights bend with the abdomen.
+        float t = clamp((-rest.z - 26.0) / 80.0, 0.0, 1.0);
+        float phase = leviathan_motion.y * 0.84 - t * 3.6;
+        vec2 sweep = vec2(19.0 * sin(phase), 8.0 * cos(phase));
+        VERTEX.xy += sweep * t * t;
+        vec2 slope = (2.0 * t * sweep + t * t * vec2(-68.4 * cos(phase), 28.8 * sin(phase))) / 80.0;
+        NORMAL.z += dot(NORMAL.xy, slope);
+        NORMAL = normalize(NORMAL);
+    }
+#endif
     hull_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
     model_normal = NORMAL;
     local_position = VERTEX * abs(hull_detail_transform.w) + hull_detail_transform.xyz;
     mesh_position = VERTEX;
+#ifdef FLEET_MOTION
+    if (leviathan_motion.y > 0.0) {
+        local_position = rest;
+        mesh_position = rest;
+    }
+#endif
 #ifdef BERTH_FINISH
     fixture_point = (bay_from_world * MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #endif
@@ -151,6 +178,40 @@ void fragment() {
         polish = mix(0.36, 0.71, vascular) + 0.12 * fiber;
         relief = (0.009 * fiber - 0.004 * thin + 0.001 * pore) * visibility / scale;
     } else if (finish < 0.4) {
+#ifdef FLEET_MOTION
+        if (terminal && yard_finish.a > 0.0) {
+            float age = yard_finish.a;
+            float paint_band = 1.0 - smoothstep(1.1, 1.55, abs(mod(local_position.y + 3.0, 15.0) - 7.5));
+            paint *= mix(vec3(1.0), yard_finish.rgb * 1.65, 0.28 + 0.56 * paint_band);
+            float grime = age * 0.32;
+            if (graphics_tier > 1.5) {
+                vec3 coord = local_position * vec3(0.019, 0.006, 0.019);
+                vec3 weights = pow(abs(normalize(model_normal)), vec3(4.0));
+                weights /= max(0.001, dot(weights, vec3(1.0)));
+                vec4 streak = triplanar_sample(hull_grime_tex, coord, weights, 1.0, yard_finish.rg);
+                grime += age * smoothstep(0.21, 0.84, streak.r) * 0.52;
+                paint *= mix(vec3(1.0), vec3(1.0, 0.63, 0.37), grime * streak.a);
+                if (port_exterior) {
+                    // Resolve broad replacement plates at fly-by distance,
+                    // then the satin skin, recesses and fasteners up close.
+                    float satin;
+                    panel_response(mesh_position, normalize(model_normal), finish,
+                        0.0075, seam, satin, bevel);
+                    vec3 plate = triplanar_sample(port_plate_map, mesh_position, weights, 0.006, yard_finish.rg).rgb;
+                    float mottling = surface_grain(mesh_position * 0.055 + yard_finish.rgb);
+                    float edge = smoothstep(0.35, 0.84, streak.b);
+                    paint *= (0.29 + 1.38 * plate.r) * (0.84 + 0.29 * mottling + 0.51 * satin) * (1.0 - 0.64 * seam);
+                    paint *= mix(vec3(1.0), vec3(0.79, 0.56, 0.39), smoothstep(0.52, 0.78, plate.b));
+                    paint += vec3(0.053, 0.061, 0.067) * edge * seam;
+                    polish += 0.37 * satin - 0.28 * seam + edge * 0.08 + (plate.g - 0.51) * 0.62;
+                    relief = 0.022 * streak.b - 0.065 * seam + (plate.g - 0.5) * 0.68;
+                    bevel *= 0.84;
+                }
+            }
+            paint *= 1.12 - grime;
+            polish += 0.14 - grime * 0.54;
+        }
+#endif
         // Clean factory paint still has a skin. Sample before the wear pass,
         // independently of the per-instance dirt and damage coordinates.
         if (graphics_tier > 1.5 && panel_material(finish)) {
@@ -167,7 +228,7 @@ void fragment() {
             float brush = surface_grain(local_position * vec3(3.8, 39.0, 6.7)) - 0.5;
             polish += brush * detail * (0.10 + metal * 0.27);
             paint *= 1.0 + brush * detail * 0.08;
-            relief = brush * detail * 0.00048;
+            relief += brush * detail * 0.00048;
         }
         if (can_weather && weathered) {
             float wash = surface_grain(local_position * vec3(0.68, 0.24, 0.67));

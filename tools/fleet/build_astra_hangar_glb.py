@@ -300,6 +300,9 @@ def build_expanded_terminal(factory=SkinBuilder) -> SkinBuilder:
     s.palette.update(paint="566977", steel="758189", frame="283641", stripe="c38947",
                      glass="254158", light="a4c1cc", green="6dc6ac", copper="88654b")
     grand_orbital_ring(s)
+    # Tag the complete annulus, including the eight fan trusses, before
+    # adding the common hangar. FleetArt can then detach it after import.
+    s.pose_coordinates = dict.fromkeys(range(len(s.vertices)), 0.625)
     # Only one backing slab per surface. Deck plate tops remain at -25.325.
     plate(s, (0, -50, -29.0), (176.0, 404.0, 6.5), "frame", 0.009)
     plate(s, (0, -2, 45.1), (176.0, 304.0, 6.71), "frame", 0.011)
@@ -404,6 +407,7 @@ def build_expanded_terminal(factory=SkinBuilder) -> SkinBuilder:
                     6,
                 )
                 sx = side * bx + edge * (bw * 0.38)
+                support_start = len(s.vertices)
                 for dz_leg in (-bl * 0.34, bl * 0.34):
                     sy = by + dz_leg
                     girder(s, (sx, sy, -25.94), (sx, sy, bh - 0.39), 1.73, 1.76, "steel")
@@ -413,6 +417,7 @@ def build_expanded_terminal(factory=SkinBuilder) -> SkinBuilder:
                     girder(s, (sx, sy, bh-9.06), (sx, sy - dz_leg * 0.72, bh-0.48), 1.28, 1.16)
                     plate(s, (sx, sy, bh-4.4), (1.84, 1.87, 1.56), "stripe")
                 girder(s, (sx, by - 17.63, bh-1.03), (sx, by + 17.63, bh-1.03), 1.31, 1.09)
+                s.pose_coordinates.update(dict.fromkeys(range(support_start, len(s.vertices)), 0.75))
                 for k in range(5):
                     loc = (side * bx + edge * 14.18, by + (k - 2)*6.04, bh + 0.68)
                     plate(s, loc, (0.54, 3.18, 0.24), "light" if k % 2 else "stripe")
@@ -438,6 +443,7 @@ def build_expanded_terminal(factory=SkinBuilder) -> SkinBuilder:
             legs = (0.78, 10.77) if h_p == 2.1 else (-10.2, 10.2)
             for edge in (-1, 1):
                 xo = x + edge * 7.06
+                support_start = len(s.vertices)
                 girder(s, (xo, y_p - 13.91, h_p-0.93), (xo, y_p + 13.91, h_p-0.93),
                        0.92, 1.16, "frame")
                 for dy in legs:
@@ -449,6 +455,7 @@ def build_expanded_terminal(factory=SkinBuilder) -> SkinBuilder:
                     girder(s, (xo, y_p + 0.78, -2.81), (xo, y_p - 12.32, 1.35), 0.86, 0.77)
                 girder(s, (xo, y_p + legs[0], -21.84), (xo, y_p + legs[1], h_p-3.64),
                        0.69, 0.78, "frame")
+                s.pose_coordinates.update(dict.fromkeys(range(support_start, len(s.vertices)), 0.75))
                 for k in range(5):
                     plate(s, (x + edge * 8.17, y_p + (k - 2) * 5.27, h_p + 0.69),
                           (0.16, 3.72, 0.17), "light" if k == 2 else "stripe")
@@ -518,8 +525,8 @@ def export_glb(skin: SkinBuilder, out_path: Path) -> None:
         n_v = len(poly)
         pos_list.append(p_coords)
         nrm_list.append(np.broadcast_to(fn, (n_v, 3)).copy())
-        uv_val = np.array([FINISH[fin], 0.5], dtype=np.float32)
-        uv_list.append(np.broadcast_to(uv_val, (n_v, 2)).copy())
+        uv_list.append(np.array([(FINISH[fin], skin.pose_coordinates.get(i, 0.5))
+                                 for i in poly], dtype=np.float32))
         c_val = np.array(colors_lut[fin], dtype=np.float32)
         col_list.append(np.broadcast_to(c_val, (n_v, 3)).copy())
 

@@ -349,6 +349,11 @@ func _finish_task(game: Expedition) -> void:
 	_press(game, "surface_use")
 	check(game.mode == "landed" and game.has_stage(game.surveyed,game.selected), "Complete a survey and reboard")
 
+func _dock(main: Node) -> void:
+	check(main.sequence == "port_return", "Planet transfers and returns show the station approach")
+	main._physics_process(16.0)
+	check(main.mode == main.Mode.MARKET and main.hud.port_console.page == "system", "Dock at the selected orbit")
+
 func _campaign() -> void:
 	# The initial field assignment is always in the home system. Survey its
 	# pad first without a contract, then return on a paid job at that site.
@@ -367,6 +372,7 @@ func _campaign() -> void:
 	main._port_order("trade", "grain", 1)
 	var initial: int = main.campaign.credits
 	main._port_order("visit", job.planet, 0)
+	_dock(main)
 	main._port_order("surface", "", 0)
 	var game: Expedition = main.expedition
 	game.set_physics_process(false)
@@ -402,14 +408,17 @@ func _campaign() -> void:
 	_finish_task(game)
 	_press(game,"secondary")
 	_press(game,"ui_accept")
+	_dock(main)
 	check(main.mode == main.Mode.MARKET and main.campaign.credits == initial and main.campaign.voyage.surveys.get(key) == both,
 		"Returning to orbit records both surveys without paying a job")
 	await process_frame
 	main._port_order("accept","surface",0)
 	check(main.campaign.voyage.surface_target() == job.site,"Cantina assignment points to the selected planet")
 	main._port_order("visit",1 if job.planet == 0 else 0,0)
+	_dock(main)
 	check(main.campaign.voyage.surface_target() == -1,"A different planet never inherits the assignment")
 	main._port_order("visit",job.planet,0)
+	_dock(main)
 	main._port_order("surface","",0)
 	game = main.expedition
 	game.set_physics_process(false)
@@ -433,6 +442,7 @@ func _campaign() -> void:
 	check(game.completed_site == job.site and main.campaign.credits == initial, "On-foot completion defers payment to orbit")
 	_press(game,"secondary")
 	_press(game,"ui_accept")
+	_dock(main)
 	var loaded := CampaignStore.new(path)
 	check(loaded.load_game() == OK and loaded.state.credits == initial + job.pay and loaded.state.voyage.jobs_done == 1
 		and loaded.state.voyage.surveys.get(key) == both and loaded.state.voyage.expedition.is_empty()
@@ -499,6 +509,7 @@ func _campaign_strike(main) -> void:
 	check(game.can_leave() and game.completed_site == posting.site, "Detonate once and clear hostile airspace")
 	_press(game,"secondary")
 	_press(game,"ui_accept")
+	_dock(main)
 	var stored := CampaignStore.new(main.normal_save_path)
 	check(stored.load_game() == OK and stored.state.voyage.board.returning and stored.state.voyage.surface_target() == -1
 		and stored.state.credits == before and stored.state.voyage.surveys.get(key) == 7,

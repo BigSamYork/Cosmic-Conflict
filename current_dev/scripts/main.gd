@@ -843,23 +843,25 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _grant_test_credits() -> void:
-	if not campaign.voyage.work.registered:
-		hud.show_message("FINISH THE STATION APPRENTICESHIP FIRST")
-		return
 	if not campaign.tour_result.is_empty():
 		hud.show_message("CONTINUE THE TOUR BEFORE GRANTING TEST CREDITS")
 		return
-	if campaign.phase == "market":
-		var next := campaign.copy()
-		next.credits += 1000
-		next.assisted = true
-		if not _save_campaign(next, _grant_test_credits):
-			return
-		_show_market()
-	else:
-		campaign.credits += 1000
-		campaign.assisted = true
-	hud.show_message("DEVELOPER GRANT / +1,000 CR")
+	var next := campaign.copy() if campaign.phase == "market" else campaign
+	next.credits += 1000
+	next.assisted = true
+	var v := next.voyage
+	var note := "DEVELOPER GRANT / +1,000 CR"
+	if not v.work.registered:
+		var gain := mini(5, v.Work.SIGNATURE - v.work.reputation)
+		v.work.reputation += gain
+		note += " / +%d REP" % gain
+	elif v.enabled:
+		var prior := v.reputation(v.system_id)
+		v.change_standing(Atlas.faction(v.system_id), 5)
+		note += " / +%d LOCAL STANDING" % (v.reputation(v.system_id) - prior)
+	if campaign.phase == "market" and not _save_campaign(next, _grant_test_credits):
+		return
+	hud.show_message(note)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if mode in [Mode.EXPEDITION, Mode.HOLD, Mode.JUMP, Mode.SHIFT]:
@@ -3706,6 +3708,9 @@ func _resume_checkpoint(fresh := false) -> void:
 		_serve_sentence()
 		return
 	if campaign.phase == "market":
+		if fresh and campaign.voyage.ready(campaign):
+			_begin_port_arrival(false)
+			return
 		if not campaign.voyage.work.registered:
 			hud.station_tab = "sector"
 		elif not campaign.ship.is_empty() and campaign.tour_result.is_empty():
@@ -3797,6 +3802,9 @@ func _commit_port(next: CampaignState, action: String) -> void:
 	if action in ["surface", "mining", "intercept", "customs"]:
 		_resume_checkpoint(true)
 		return
+	if action == "visit":
+		_begin_port_arrival(true)
+		return
 	if retrying or not is_instance_valid(hud.port_console) or not hud.port_console.is_inside_tree():
 		hud.station_tab = "sector"
 		_show_market()
@@ -3816,8 +3824,6 @@ func _commit_port(next: CampaignState, action: String) -> void:
 		station.set_player_hull_damage(1.0 - campaign.hull / campaign.hull_capacity())
 	if action in ["buy", "fuel", "trade", "accept", "sign", "shift"]:
 		SynthAudio.play_ui(get_tree(), "market_purchase")
-	elif action == "visit":
-		sound.play_cue("docking_latch")
 
 func _overlay(content: Control) -> void:
 	modal = CanvasLayer.new()
@@ -4034,11 +4040,11 @@ func _finish_surface_save(next: CampaignState, destination: String) -> void:
 		return
 	if destination == "title":
 		show_title()
+	elif not next.ship.is_empty():
+		_begin_port_arrival(true)
 	else:
 		hud.station_tab = "sector"
 		_show_market()
-		if not next.ship.is_empty():
-			hud.port_console.open("system")
 
 func _open_hold() -> void:
 	if passage != null:
@@ -4140,6 +4146,8 @@ func _save_named_game(text: String, overwrite: bool = false) -> void:
 			_named_games_menu(checkpoint.message)
 			return
 		state = checkpoint.state
+		if named_games_origin == Mode.MARKET and state.operation_id == campaign.operation_id:
+			state.voyage.chart_view = campaign.voyage.chart_view.duplicate()
 	if slot.save_game(state) != OK:
 		_named_games_menu(slot.message)
 	else:
@@ -4259,14 +4267,14 @@ func _load_phase(fresh_encounter := false) -> void:
 		hud.show_notice("ENTERING " + campaign.phase.replace("_", " ").to_upper(), destination.to_upper() + " / CHECKPOINT SAVED", [])
 		await get_tree().process_frame
 	var dock: StationHangar
-	if EncounterTransit.applies(campaign):
+	if campaign.voyage.run in ["mining", "skirmish"]:
 		# Retain one port with the arena. Constructing its cranes, traffic
 		# and service deck on the final hit would stall the explosion.
-		if station is StationHangar:
+		if _at_current_port():
 			dock = station
 			dock.reparent(self)
 		else:
-			dock = StationHangar.new()
+			dock = _port_hangar()
 			add_child(dock)
 		dock.set_docked_view(false)
 		dock.hide()
@@ -4500,19 +4508,13 @@ func _finish_phase() -> void:
 	print("PHASE_FINISHED ", previous_phase, " active_seconds=", flight.elapsed)
 	var next: CampaignState = _snapshot()
 	if next.voyage.run in ["mining", "skirmish"]:
-		var departure := EncounterTransit.new(EncounterTransit.RETURN, next, settings.reduced_effects) if EncounterTransit.applies(next) else null
+		var departure := EncounterTransit.new(EncounterTransit.RETURN, next, settings.reduced_effects)
 		next.voyage.finish_run(next)
 		if not _save_campaign(next, _finish_phase):
 			return
 		_disarm_primary()
-		if departure != null:
-			passage = departure
-			_begin_passage()
-			return
-		_clear_stage()
-		hud.station_tab = "sector"
-		_show_market()
-		sound.play_cue("docking_latch")
+		passage = departure
+		_begin_passage()
 		return
 	next.voyage.reset_encounter()
 	var index: int = CampaignState.PHASES.find(previous_phase)
@@ -4546,6 +4548,26 @@ func _shade_passage(cover: bool) -> void:
 	tween.tween_property(passage_veil, "color:a", 1.0 if cover else 0.0, 0.24).set_trans(Tween.TRANS_SINE)
 	await tween.finished
 	passage_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _begin_port_arrival(planets: bool) -> void:
+	# Peaceful jumps and orbital transfers have no combat world to coast
+	# through. Their destination has already been paid for and saved.
+	_clear_stage()
+	docked = false
+	director = FlightDirector.new()
+	flight = FlightState.new()
+	flight.configure_campaign(campaign)
+	hud.flight = flight
+	_set_cockpit(campaign.ship, campaign.primary_level)
+	_set_ground_environment(false)
+	mission_world = MissionWorld.new()
+	world = mission_world
+	add_child(world)
+	mission_world.local_port = _port_hangar()
+	world.add_child(mission_world.local_port)
+	passage = EncounterTransit.new(EncounterTransit.RETURN, campaign, settings.reduced_effects)
+	passage.return_to_planets = planets
+	_begin_passage()
 
 func _begin_passage() -> void:
 	passage.begin(director, mission_world, flight.speed)
@@ -4660,6 +4682,8 @@ func _finish_passage() -> void:
 		flight.speed = 0
 		hud.station_tab = "sector"
 		_show_market()
+		if leg.return_to_planets:
+			hud.port_console.open("system")
 		sound.play_cue("docking_latch")
 		if not leg.skip_requested:
 			passage_veil.color.a = 1.0
@@ -4733,10 +4757,10 @@ func _begin_sequence(kind: String) -> void:
 		"station_departure":
 			end = station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, 180))
 			director.begin_transition(end, duration, 0, 36)
-			hud.objective = "UNDOCKING / CLEARING ASTRA'S OUTER RING"
+			hud.objective = "UNDOCKING / " + station.architecture.title
 		"warp_alignment":
 			director.begin_transition(launch_approach.alignment_frame, duration, 36, 180, false)
-			hud.objective = "CLIMBING CLEAR OF ASTRA / HYPERDRIVE CHARGING"
+			hud.objective = "CLEARING STATION / HYPERDRIVE CHARGING"
 		"hyperspace":
 			director.begin_transition(launch_approach.descent_frame, duration, 180, 180, false)
 			hud.objective = "HYPERSPACE / " + SectorCatalog.name_for(campaign.sector).to_upper() + " INBOUND"
@@ -4791,11 +4815,11 @@ func _begin_sequence(kind: String) -> void:
 			_clear_salvage()
 			_clear_torpedoes()
 			_prepare_station(true)
-			hud.objective = "CLEARING THE LAST EGG SHIPS / ASTRA BEACON ACQUIRED" if campaign.sector == "xylo" else "CLEARING THE LAST ROCKS / ASTRA BEACON ACQUIRED"
+			hud.objective = "CLEARING THE LAST EGG SHIPS / PORT BEACON ACQUIRED" if campaign.sector == "xylo" else "CLEARING THE LAST ROCKS / PORT BEACON ACQUIRED"
 		"belt_climb":
 			end = station.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, 430))
 			director.begin_transition(end, duration, FlightDirector.ASTEROID_SPEED, FlightDirector.ASTEROID_SPEED)
-			hud.objective = "PULLING UP OUT OF THE BELT / ASTRA STATION AHEAD"
+			hud.objective = "PULLING UP / " + station.architecture.title + " AHEAD"
 		"station_approach":
 			end = station.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0, 85))
 			director.begin_transition(end, duration, FlightDirector.ASTEROID_SPEED, 9.0)
@@ -4981,7 +5005,7 @@ func _prepare_launch(reuse_station: bool = false) -> void:
 		_clear_stage()
 		departure_world = Node3D.new()
 		add_child(departure_world)
-		departure_station = MissionWorld.station()
+		departure_station = _port_hangar()
 		departure_world.add_child(departure_station)
 		departure_station.global_transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, 2200, 11000))
 		start = departure_station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -12))
@@ -5057,7 +5081,7 @@ func _prepare_station(preserve_belt: bool = false) -> void:
 		_clear_stage()
 		world = Node3D.new()
 		add_child(world)
-	station = MissionWorld.station()
+	station = _port_hangar()
 	world.add_child(station)
 	station.global_transform = FlightDirector.asteroid_station(director.origin, flight.distance) if preserve_belt else entry * Transform3D(Basis.IDENTITY, Vector3(0, 0, -500))
 	docked = false
@@ -5166,6 +5190,10 @@ func _apply_hangar_camera() -> void:
 	var local_eye := Vector3(-23.0, 9.5, -24.0)
 	var local_target := Vector3(5.0, -4.0, 118.0)
 	match hangar_cam_preset:
+		0:
+			if mode == Mode.MARKET:
+				local_eye = Vector3(16, 7, 58)
+				local_target = Vector3(-5, -6, -80)
 		2:
 			local_eye = Vector3(0.0, 4.5, 22.0)
 			local_target = Vector3(0.0, -5.0, 195.0)
@@ -5182,11 +5210,19 @@ func _apply_hangar_camera() -> void:
 	base_xform.basis = base_xform.basis * Basis(Vector3.RIGHT, hangar_look_offset.y)
 	camera.global_transform = base_xform
 
-func _create_docked_station() -> void:
+func _port_hangar() -> StationHangar:
+	var v := campaign.voyage
+	return StationHangar.new(v.system_id, v.orbit)
+
+func _at_current_port() -> bool:
+	var v := campaign.voyage
+	return station is StationHangar and station.architecture.address == v.system_id * 10 + v.orbit
+
+func _create_docked_station(preview := true) -> void:
 	_clear_stage()
 	world = Node3D.new()
 	add_child(world)
-	station = MissionWorld.station()
+	station = MissionWorld.station() if preview else _port_hangar()
 	station.transform = DOCK_POSE
 	world.add_child(station)
 	director.frame = station.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, -12))
@@ -5198,8 +5234,8 @@ func _show_market(error: String = "") -> void:
 	if not error.is_empty():
 		hangar_observation = false
 	_set_cockpit(campaign.ship, campaign.primary_level)
-	if station == null:
-		_create_docked_station()
+	if not _at_current_port():
+		_create_docked_station(false)
 	docked = true
 	if station is StationHangar:
 		station.set_docked_view(true, campaign.ship, campaign.primary_level)
@@ -5568,7 +5604,7 @@ func _debug_action(action: String) -> void:
 		next.credits = 0
 	elif action in ["max", "refill"]:
 		if next.voyage.enabled:
-			next.voyage.fuel = next.voyage.TANK
+			next.voyage.fuel = next.voyage.tank_capacity(next.ship)
 		next.secondary = true
 		next.ammo = int(CampaignState.SHIPS[next.ship]["ammo"])
 		if action == "max":

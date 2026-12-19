@@ -684,6 +684,80 @@ func verify_equipment(station: StationHangar) -> void:
 	station.set_docked_view(false)
 	station.apply_graphics_quality(1)
 
+func verify_port_exteriors() -> void:
+	const Atlas := preload("res://scripts/star_atlas.gd")
+	const Port := preload("res://scripts/port_architecture.gd")
+	var examples := {Atlas.HOME - 1: Port.Shell.CRUISER, Atlas.HOME - Atlas.PLANE: Port.Shell.CITADEL,
+		Atlas.HOME - Atlas.WIDTH: Port.Shell.SPIRES, Atlas.HOME + Atlas.WIDTH: Port.Shell.SUNPETAL,
+		Atlas.RESCUES.find_key("ignis"): Port.Shell.CALDERA, Atlas.RESCUES.find_key("cryo"): Port.Shell.RIME,
+		Atlas.RESCUES.find_key("vespera"): Port.Shell.SKYLINE, Atlas.RESCUES.find_key("thalassa"): Port.Shell.TIDEGLASS,
+		Atlas.RESCUES.find_key("kharon"): Port.Shell.MERIDIAN,
+		Atlas.RESCUES.find_key("xylo"): Port.Shell.NIGHTBLOOM}
+	for system: int in examples:
+		var bay := StationHangar.new(system)
+		root.add_child(bay)
+		bay.apply_graphics_quality(2)
+		var title := bay.architecture.title
+		var deck: MeshInstance3D = bay.get_child(0).get_child(0)
+		check(bay.architecture.shell == examples[system] and deck.get_aabb().size.y < 90.0 and deck.get_aabb().size.z >= 400.0,
+			title + " has the full repair deck without Astra's ring or spokes")
+		var layers := ["PortSuperstructure", "ArrivalBrow"]
+		if bay.architecture.district != null:
+			layers.append("Habitat")
+		for layer in layers:
+			var outside := bay.find_child(layer, true, false) as MeshInstance3D
+			var geometry := outside.mesh.generate_triangle_mesh()
+			var inverse := outside.global_transform.affine_inverse()
+			var clear := true
+			for x: float in [-18, 0, 18]:
+				for y: float in [-5, 0, 10]:
+					clear = clear and geometry.intersect_segment(inverse * Vector3(x, y, 550), inverse * Vector3(x, y, -12)).is_empty()
+			check(clear, title + " leaves the docking and launch lanes clear of " + layer)
+		var active := bay.radar_domes + bay.marine_radars + bay.gun_heads
+		var poses: Array[Transform3D] = []
+		for unit in active:
+			poses.append(unit.global_transform)
+		bay.advance(1.25)
+		if examples[system] == Port.Shell.NIGHTBLOOM:
+			check(active.is_empty() and bay.bloom != null and bay.bloom.skin.get_shader_parameter("tide") > 1,
+				"Xylo-Mire breathes rather than using mechanical antenna and gun mounts")
+			check(bay.find_children("RootCradle", "MeshInstance3D", true, false).size() == 8 and bay.runway_material.get_shader_parameter("nursery"), "Living cradles and resin runway at the hive")
+			var roots := bay.bloom.get_node("MangrovePiers") as MeshInstance3D
+			var piers := roots.mesh.generate_triangle_mesh()
+			check(not bay.get_child(0).has_node("SteelPiers") and roots.material_override == bay.bloom.skin and roots.get_instance_shader_parameter("root_column") == true,
+				"Living supports replace rather than cover the steel legs")
+			check(deck.material_override == bay.bloom.lining and bay.workshop.metal == bay.bloom.lining and
+				bay.bloom.lining.get_shader_parameter("chitin_map") == bay.runway_material.get_shader_parameter("chitin_map"),
+				"The hive walls, ceiling louvres and runway share their resin texture")
+			for side: float in [-1, 1]:
+				for slip in StationHangar.REPAIR_SLIPS:
+					for x: float in [-11.02, 11.02]:
+						for z: float in [-12.24, 12.24]:
+							var foot := Vector3(slip.pos.x * side + x, StationHangar.APRON + 0.4, slip.pos.z + z)
+							check(not piers.intersect_segment(foot - Vector3.RIGHT * 4, foot + Vector3.RIGHT * 4).is_empty(),
+								"Repair leg has a rooted foot under " + str(slip.pos))
+				for rack: Vector3 in StationHangar.AFT_RACKS:
+					var rows := [-0.78, -10.77] if is_equal_approx(rack.y, 2.78) else [-10.2, 10.2]
+					for x: float in [-7.06, 7.06]:
+						for z: float in rows:
+							var crown := Vector3(side * (rack.x + x), rack.y - 1.05, rack.z + z)
+							check(not piers.intersect_segment(crown - Vector3.RIGHT * 3, crown + Vector3.RIGHT * 3).is_empty(),
+								"Living supports meet the aft shelf at " + str(crown))
+		else:
+			check(bay.get_child(0).has_node("SteelPiers"), title + " keeps the mechanical deck supports")
+			check(not bay.radar_domes.is_empty() and not bay.marine_radars.is_empty() and not bay.gun_heads.is_empty(),
+				title + " has dishes, rotating arrays and lasers")
+			if bay.architecture.district != null:
+				var drive := bay.architecture.district.moving.front() as Node3D
+				var prior := drive.transform
+				bay.advance(0.5)
+				check(not drive.transform.is_equal_approx(prior), title + " has a working local mechanism")
+		for i in active.size():
+			var pose: Transform3D = active[i].global_transform
+			check(pose.origin.is_equal_approx(poses[i].origin) and not pose.basis.is_equal_approx(poses[i].basis) and pose.origin.y > 30,
+				title + " deck equipment turns about a fixed raised mount")
+		bay.free()
+
 func run() -> void:
 	var radar := RadarDish.new()
 	root.add_child(radar)
@@ -796,6 +870,7 @@ func run() -> void:
 	verify_equipment(station)
 	station.queue_free()
 	await process_frame
+	verify_port_exteriors()
 	var scene: PackedScene = load("res://main.tscn")
 	var game: Node3D = scene.instantiate()
 	root.add_child(game)

@@ -115,7 +115,7 @@ func tour() -> void:
 	for goal: int in Atlas.RESCUES:
 		await rescue(goal)
 		if errors: return
-	check(pilot().earned == trade_income, "No cash income from six rescues or their encounters")
+	check(pilot().earned == trade_income + 30000, "Six rescues paid once each, with no extra combat income")
 	await debrief()
 
 func earn_ship() -> bool:
@@ -222,10 +222,10 @@ func jump(destination: int) -> void:
 	var from := v.system_id
 	var cost := Atlas.fuel_for(from, destination)
 	if v.fuel < cost:
-		var units := Voyage.TANK - v.fuel
+		var units := v.tank_capacity(pilot().ship) - v.fuel
 		var left := pilot().credits - Voyage.fuel_price(from) * units
 		order("fuel", units)
-		check(pilot().credits == left and pilot().voyage.fuel == Voyage.TANK, "Pay for fuel")
+		check(pilot().credits == left and pilot().voyage.fuel == v.tank_capacity(pilot().ship), "Pay for fuel")
 	var wallet := pilot().credits
 	var reserve := pilot().voyage.fuel - cost
 	var threat := v.danger(destination)
@@ -264,7 +264,7 @@ func rescue(goal: int) -> void:
 	if errors: return
 	var dock := pilot()
 	print("TOUR_DOCK ", sector, " result=", dock.last_result, " hull=", dock.hull, " cargo=", dock.voyage.cargo)
-	check(dock.credits == wallet and dock.voyage.wanted == 0, "No combat rewards or friendly fire")
+	check(dock.credits == wallet + 5000 and dock.voyage.wanted == 0, "Rescue fee only, no combat rewards or friendly fire")
 	check(sector in dock.cleared_sectors and sector in dock.home_manifest, "Rescue complete for " + sector)
 	verify_checkpoint()
 	if dock.tour_result.is_empty():

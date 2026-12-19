@@ -21,6 +21,37 @@ these identifiers. [SystemSky](../current_dev/scripts/system_sky.gd) puts up
 to twelve nearby catalogue stars into the sky by their relative direction
 and spectrum, then varies the distant background.
 
+Rescue names come from the sector catalogue without changing any addresses.
+[PortArchitecture](../current_dev/scripts/port_architecture.gd) uses the
+system and orbit to choose the exterior, mast array, hall, lighting, wear,
+crane cladding and pad markings. The runway, working slips and moving
+attachment points share Astra's coordinate system. First-orbit examples:
+
+| System | Exterior |
+| --- | --- |
+| Astra | Original ring with radial radar and gun mounts |
+| Caph | Cruiser with stepped armour and dorsal batteries |
+| Mizar | Citadel with external service trunks and armoured cells |
+| Altair | Twin Spires with overhead and underslung skybridges |
+| Menkar | Sunpetal with six segmented solar wings |
+| Ignis Prime | Caldera foundry with glowing casting drums |
+| Cryo-Vex | Rime observatory and glacial greenhouse |
+| Vespera-9 | Skyline exchange with two maglev lines |
+| Xylo-Mire | Nightbloom, a living dock with a bioluminescent nursery |
+| Thalassa Reach | Tideglass pressure globes and marine turbines |
+| Kharon Dunes | Meridian ziggurat with a levitating survey beacon |
+
+Only ring ports use the complete terminal mesh. Other mechanical ports
+use its deck section and place rotating dishes, sweeping arrays and twin
+laser mounts on the structure. These mounts are visual; they do not start
+encounters. The six rescue ports are selected by the first orbit's story
+ID, not a random roll. [RescueYard](../current_dev/scripts/rescue_yard.gd)
+builds the five mechanical habitats. [Nightbloom](../current_dev/scripts/nightbloom.gd)
+replaces the steel piers under all eight repair platforms and twelve aft
+racks with luminous green roots. The floor, walls and roof share the same
+resin texture. Both use station time so
+their mechanisms and limbs pause with the approach.
+
 The four drive ranges span regions of 100, 484, 1,156 and 4,096 systems
 before permits. A chart hint reveals coordinates. The pilot learns local
 conditions separately. Route planning respects naval permits and the
@@ -55,13 +86,20 @@ negative quantity sells. The exchange quotes a whole order one tonne at
 a time, including the changing local supply. Trade pressure decays as the
 pilot jumps. Equipment prices and hull changes live in
 [CampaignState](../current_dev/scripts/campaign_state.gd).
+`cargo_prices` stores per-tonne receipts in loading order; zero represents
+unpriced stock. `fuel_pods`, `stored_fuel`, `cargo_prices` and the docked
+`chart_view` are optional for older saves. A chart view is only reused at
+its original port. The ship's internal tank and fitted pods limit refuelling;
+changing hulls stores excess and refits as much as the new tank permits.
 
 The four contacts generate jobs from the originating port and the number
 of completed cantina jobs. The bulletin board generates civilian and naval
 postings separately. An active job keeps its original terms until it
 settles or is abandoned. Reconstructing board terms from a saved source,
 kind and serial protects the reward and objective from stale UI data.
-Changing the offer algorithm requires a migration for jobs in progress.
+New surface, recon and strike terms pay five times the original rate.
+The board records the signed fee and reconstructs older postings without
+that field at the original rate. Both loaders check against generated terms.
 
 The saved `navy` selects one active commission. Both fleets retain their
 service marks, including in older saves that earned rank with both.
@@ -73,7 +111,8 @@ A jump spends fuel and advances the contract clock once, before inspection
 or combat. Cargo and passenger jobs settle after a safe docking. Recon
 and strike missions require a return to the issuing system. Combat score
 does not add money to the wallet. A legal warrant, completed job or sale
-of recovered goods can pay the pilot.
+of recovered goods can pay the pilot. Successful rescues pay 5,000 CR
+once at sortie settlement, before the tour totals are frozen.
 
 During evasion, the scanner interpolates the instant a beam crosses
 the transponder. A single hit saves a `jail` checkpoint with the seized
@@ -93,7 +132,9 @@ visuals and radar contacts while leaving encounter time, attack clocks,
 ammunition and contract deadlines untouched. The actual supply ship
 joins the escort's formation outside the station. Its remaining hull
 determines the return flight and radio exchange. Merchant, fugitive
-and assassination encounters and the six rescue routes keep their own rules.
+and assassination encounters skip the departure but share the return.
+Peaceful arrivals, orbit changes and surface returns also use the return leg.
+The six rescue routes keep their continuous flight path.
 
 The encounter is saved before departure. Continue loads directly into
 flight. A successful run settles in the automatic slot before the ship

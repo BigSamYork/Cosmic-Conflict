@@ -46,18 +46,40 @@ hold. Buy a deflector and autopilot separately.
 3. At Caph, sell the grain. Compare the titanium bid at Astra with the local
    ask before you buy a return load. Price changes apply to each tonne in
    an order. Check your fuel before spending your last credits.
-4. For a rescue, head to Aldebaran. Open **Planets**, enter the orbit of
-   Ignis Prime and choose **Launch rescue**. Other stations offer contracts,
+4. For a rescue, head to **Ignis Prime**. Open **Planets**, enter the first
+   orbit and choose **Launch rescue**. Other stations offer contracts,
    local traffic, surface exploration or asteroid runs.
 
 Drag the chart to orbit the stars, right-drag to pan and scroll to zoom.
 On touchscreens, drag with one finger to rotate, drag with two to pan
 and pinch to zoom. Tap a star or planet to select it.
 **Here** selects your present location. **Center** resets the camera.
+The chart remembers your pan, rotation and zoom when you switch station
+screens. A named save keeps that view. Arriving at another port starts
+with the local area in view. All six rescue systems use their mission names.
 **Plot route** records a destination and **Next hop** selects a reachable
 step. Confirm each jump separately. Bring the target into range and have
-enough fuel on board. The tank holds 42 units. All stations sell fuel.
+enough fuel on board. All stations sell fuel.
 The local **Planets** display lets you move between ports in the same system.
+
+### Port spotting
+
+Look at the first orbit of each system. Astra keeps its docking ring.
+At Caph, radar dishes and elevated twin laser batteries line a cruiser.
+Mizar's cubic citadel has exposed service conduits and a rectangular
+entry. Altair's **Twin Spires** flank the approach with two skybridges.
+Menkar's **Sunpetal** has six blue solar wings on a brass frame. The
+runway lights mark the same safe approach through every design.
+
+Each rescue world has a unique port in its first orbit. Watch the casting
+drums at **Ignis Prime**, the icebound greenhouse at **Cryo-Vex** and the
+two trains crossing **Vespera-9**. At **Xylo-Mire**, the glowing fronds and
+roots move slowly around the approach. Inside, the same veined resin
+covers the floors, walls and ceiling. Bright green roots support every
+platform beneath the living cranes. **Thalassa Reach** has ocean reservoirs and marine turbines;
+**Kharon Dunes** has sandstone terraces and a floating golden beacon.
+
+### Following a mission
 
 With an active contract, look for the **green diamond**. **Mission** centers
 the destination. If you need several jumps, follow the green arrow to the
@@ -84,14 +106,23 @@ Each port buys and sells at its own rates. **Exchange** lists ordinary
 cargo, restricted goods and salvage. Compare what a port produces with
 what the next one needs. Buy in small lots when cash is tight. Repeating
 a trade moves the price against you until local supply recovers.
+**Paid/t** shows the average price paid for the purchased tonnes still
+aboard. Hover to see individual prices. Sales and jettison unload the
+oldest tonnes first. Salvage and old saves without receipts have no
+recorded purchase price and do not lower the average.
 
-| Hull | Hold | Cabin slots | New hull |
-| --- | ---: | ---: | ---: |
-| Rescue Skiff | 2 t | 0 | Emergency issue |
-| Rook Scout | 4 t | 1 | 600 CR |
-| Vector Hawk | 7 t | 1 | 4,200 CR |
-| Aegis Titan | 18 t | 2 | 37,500 CR |
-| Nova Bastion | 28 t | 2 | 95,000 CR |
+| Hull | Hold | Cabin slots | Internal fuel | New hull |
+| --- | ---: | ---: | ---: | ---: |
+| Rescue Skiff | 2 t | 0 | 42 | Emergency issue |
+| Rook Scout | 4 t | 1 | 42 | 600 CR |
+| Vector Hawk | 7 t | 1 | 60 | 4,200 CR |
+| Aegis Titan | 18 t | 2 | 90 | 37,500 CR |
+| Nova Bastion | 28 t | 2 | 120 | 95,000 CR |
+
+Fit up to four **external fuel pods** in **Ship services**. Each costs
+750 CR and adds 25 units of capacity, not fuel. Four add 100 units.
+They transfer between hulls. Excess fuel stays in storage when you
+switch to a smaller tank. Pods do not change single-jump drive range.
 
 Open **Ship services** for repairs, cabins, scanners, scoops and drive
 upgrades. The first deflector is 650 CR at the **Outfitter**. Autopilot
@@ -109,17 +140,33 @@ Mining starts with a flight out of the bay. If a wing ambushes you on
 arrival, watch the radar as the ships cross your bow. You take control
 when the gunsight appears. The approach leaves you the full belt to mine
 and enemies hold fire until you can respond. Clear every hostile to dock.
+New wings join from behind you. Track them on radar as they bank into
+their attack runs. In the Xylo-Mire blockade the Leviathan's spore guns
+move with its wings while its tail sweeps behind it.
 
 **Station escort** and **Combat patrol** also launch from the bay.
 Watch for the supply ship coming in from the right on an escort. Keep
 it alive through both waves. If it goes down, you still need to get
 past the surviving raiders, and the Navy won't pay for the lost ship.
 
-After each run your ship turns toward port and enters the hangar.
-Press **Space** (or your remapped secondary fire key) to skip these
-sequences. On touchscreens use **Skip**. The contract clock stands still
+Safe jumps, orbital transfers, surface returns and completed local fights
+all show the approach. Watch for the port name above the launch tunnel.
+The final 268 metres take 9.6 seconds. The six rescue routes have their
+own 12-second approach and 14-second turn into the berth.
+For local flights, press **Space** (or your remapped secondary fire key)
+to skip these sequences. On touchscreens use **Skip**. The contract clock stands still
 during the approach and return. Quit on the way out and **Continue**
 starts the encounter. Quit on the way back and you'll resume in port.
+
+A successful planetary rescue pays **5,000 CR** at docking. Losing the
+convoy forfeits that payment. New cantina field assignments and naval
+recon and strike orders pay five times the old rate. Previously signed
+jobs keep the agreed fee.
+
+**Debug:** Open the developer panel with backtick and press **+** or
+keypad **+** for 1,000 CR and 5 station REP (up to 24). Registered pilots
+gain 5 local faction standing instead (up to +10; neutral ports have no
+faction). This marks the operation assisted. Grants do not count as earnings.
 
 ### Cantina
 

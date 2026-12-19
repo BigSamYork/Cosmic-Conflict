@@ -15,5 +15,10 @@ const float hull_damage_level = 0.0;
 instance uniform vec4 hull_detail_transform = vec4(0.0, 0.0, 0.0, 1.0);
 instance uniform vec4 nav_tint : source_color = vec4(0.0);
 instance uniform vec2 unveil = vec2(0.0);
+instance uniform vec2 leviathan_motion = vec2(0.0);
+instance uniform vec4 yard_finish = vec4(0.0);
+instance uniform bool port_exterior = false;
+uniform sampler2D port_plate_map : repeat_enable, filter_linear_mipmap;
 
+#define FLEET_MOTION
 #include "hull_finish.gdshaderinc"

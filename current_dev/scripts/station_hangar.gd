@@ -4,10 +4,17 @@ extends Node3D
 const Fittings := preload("res://scripts/hangar_fittings.gd")
 const SideGantry := preload("res://scripts/side_gantry.gd")
 const Workshop := preload("res://scripts/hangar_workshop.gd")
+const Architecture := preload("res://scripts/port_architecture.gd")
+const Nightbloom := preload("res://scripts/nightbloom.gd")
+var architecture: Architecture
+var bloom: Nightbloom
 const Service := preload("res://scripts/service_tools.gd")
 const RepairHull := preload("res://scripts/repair_hull.gd")
 const RUNWAY := -25.12
 const APRON := -25.325
+const AFT_RACKS := [Vector3(21.12, -8.22, -45), Vector3(38.88, -8.22, -55),
+	Vector3(21.12, 2.78, -72), Vector3(38.88, 2.78, -72),
+	Vector3(56, -5.82, -98), Vector3(56, 7.18, -35)]
 const BERTH_Z := 4.0
 # Mating faces in tools/fleet/hangar_crane.py, relative to each part's origin.
 const TROLLEY_RAIL_TOP := 0.87
@@ -125,6 +132,9 @@ func _update_reflections() -> void:
 	bay_pilot_equip.set_shader_parameter("bay_from_world", from_world)
 	traffic_finish.set_shader_parameter("bay_from_world", from_world)
 
+func _init(system := Architecture.Atlas.HOME, orbit := 0) -> void:
+	architecture = Architecture.new(system, orbit)
+
 func _ready() -> void:
 	bay_clean = berth_finish(true)
 	bay_worn = berth_finish(false)
@@ -145,7 +155,7 @@ func _ready() -> void:
 	berth_light.position = Vector3(26.0, 40.5, 10.0)
 	berth_light.basis = Basis.looking_at(Vector3(0, RUNWAY, BERTH_Z) - berth_light.position)
 	berth_light.light_energy = 1.65 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 4.25
-	berth_light.light_color = Color("#ffebd5")
+	berth_light.light_color = Color("#ffebd5").lerp(architecture.starboard_light, 0.38)
 	berth_light.spot_range = 112
 	berth_light.spot_angle = 23
 	berth_light.spot_angle_attenuation = 1.7
@@ -154,7 +164,22 @@ func _ready() -> void:
 	berth_light.shadow_blur = 2.0
 	berth_light.shadow_bias = 0.05
 	berth_light.hide()
-	add_child(EncounterArt.station())
+	var terminal := EncounterArt.station()
+	if architecture.shell != Architecture.Shell.RING:
+		var hull: MeshInstance3D = terminal.get_child(0)
+		var sections := FleetArt.rigid_links(hull.mesh, 3)
+		hull.mesh = sections[0]
+		if architecture.shell != Architecture.Shell.NIGHTBLOOM:
+			var steel := hull.duplicate() as MeshInstance3D
+			steel.name = "SteelPiers"
+			steel.mesh = sections[2]
+			terminal.add_child(steel)
+	add_child(terminal)
+	architecture.build(self, terminal)
+	if architecture.shell == Architecture.Shell.NIGHTBLOOM:
+		bloom = Nightbloom.new()
+		add_child(bloom)
+		bloom.grow(self, terminal)
 	var strip := IndustrialArt.new()
 	strip.box(Vector3(0, RUNWAY - 0.44, 50), Vector3(23.6, 0.88, 400), Color("#47515a"), 0.08, Basis.IDENTITY, IndustrialArt.FRAME)
 	for z in range(-146, 249, 8):
@@ -166,6 +191,10 @@ func _ready() -> void:
 	runway_material.shader = preload("res://shaders/hangar_runway.gdshader")
 	runway_material.set_shader_parameter("wear_map", FleetArt.HULL_GRIME)
 	runway_material.set_shader_parameter("apron", Workshop.APRON)
+	if bloom != null:
+		bloom.coat_deck(runway_material)
+	elif architecture.district != null:
+		architecture.district.coat_deck(runway_material)
 	add_child(strip.instance(runway_material))
 	var factories: Array[Callable] = [EncounterArt.light_fighter, EncounterArt.strike_fighter, EncounterArt.delta_fighter, EncounterArt.escort_gunship]
 	for side in [-1.0, 1.0]:
@@ -194,9 +223,9 @@ func _ready() -> void:
 		# Multi-bay overhead concourse OmniLight3D point lights + glowing lamp pods
 		for z_bay: float in [192.0, 136.0, 80.0, 24.0, -38.0, -102.0]:
 			var warm_side: bool = side > 0.0
-			var tint := Color("#ffae5c") if warm_side else Color("#72dcff")
+			var tint := architecture.starboard_light if warm_side else architecture.port_light
 			var y_lamp := 12.5 if z_bay > 154.0 else 25.5
-			_add_point_light(Vector3(side * 42.0, y_lamp, z_bay), tint, 3.2, 68.0, true)
+			_add_point_light(Vector3(side * 42.0, y_lamp, z_bay), tint, 3.2 - architecture.wear, 68.0, true)
 
 		# Overhead animated cargo gantries spanning both the forward repair bays and aft overhaul hall
 		# Original hanger Z, clear deck strip Z, floor elevation.
@@ -205,6 +234,8 @@ func _ready() -> void:
 			hoist.name = "SideGantry_%d" % lifts.size()
 			hoist.build(side, bay.x + (8.0 if side < 0.0 else 0.0), bay.y, bay.z, 26.0 + lifts.size() * 11.0)
 			add_child(hoist)
+			if bloom != null:
+				bloom.graft_hoist(hoist)
 			lifts.append(hoist)
 			var crane_spot := _add_point_light(Vector3(side * 35.0, 17.5, bay.y), Color("#ffe0a6"), 2.35, 38.0, false)
 			high_accent_lights.append(crane_spot)
@@ -219,8 +250,27 @@ func _ready() -> void:
 			high_accent_lights.append(beacon)
 			runway_beacons.append(beacon)
 
-	# Radial bases sit on the outside of the ring casing, clear of the
-	# leading edge of the docking aperture and the moving faces.
+	if architecture.shell == Architecture.Shell.RING:
+		_build_ring_equipment()
+	_build_bridge_cranes()
+	if humanoid_crew != null and supply_crate != null:
+		humanoid_crew.setup_resupply(self, supply_crate)
+	# Cranes 0 and 2 shuttle an engine and two freight boxes between the pads facing each other.
+	var box_ids: Array[String] = ["hangar_cargo_box_a", "hangar_cargo_box_b"]
+	for spec: Array in [[0, "RepairBay_Port_2", "RepairBay_Stbd_2", 0.0], [2, "RepairBay_Port_0", "RepairBay_Stbd_0", 0.5]]:
+		var shuttle := CraneShuttle.new()
+		shuttle.setup(self, spec[0], get_node(spec[1]), get_node(spec[2]), box_ids, 0.0)
+		shuttle.phase = shuttle.period * float(spec[3])
+		crane_shuttles.append(shuttle)
+		box_ids.reverse()
+	_build_floor_oil_pools()
+	_build_flight_traffic()
+	_build_berth_repair_crew()
+	add_child(berth_light)
+	apply_graphics_quality(graphics_quality)
+	advance(0.0)
+
+func _build_ring_equipment() -> void:
 	for i in 6:
 		var mount := _radial_mount(i * TAU / 6 + PI / 12, 231, 0.93)
 		radar_domes.append(_scanner(mount, "survey_dish", Vector3(0, 10.84, 0), 1.0))
@@ -240,23 +290,6 @@ func _ready() -> void:
 		head.position.y = 2
 		mount.add_child(head)
 		gun_heads.append(head)
-	_build_bridge_cranes()
-	if humanoid_crew != null and supply_crate != null:
-		humanoid_crew.setup_resupply(self, supply_crate)
-	# Cranes 0 and 2 shuttle an engine and two freight boxes between the pads facing each other.
-	var box_ids: Array[String] = ["hangar_cargo_box_a", "hangar_cargo_box_b"]
-	for spec: Array in [[0, "RepairBay_Port_2", "RepairBay_Stbd_2", 0.0], [2, "RepairBay_Port_0", "RepairBay_Stbd_0", 0.5]]:
-		var shuttle := CraneShuttle.new()
-		shuttle.setup(self, spec[0], get_node(spec[1]), get_node(spec[2]), box_ids, 0.0)
-		shuttle.phase = shuttle.period * float(spec[3])
-		crane_shuttles.append(shuttle)
-		box_ids.reverse()
-	_build_floor_oil_pools()
-	_build_flight_traffic()
-	_build_berth_repair_crew()
-	add_child(berth_light)
-	apply_graphics_quality(graphics_quality)
-	advance(0.0)
 
 func _radial_mount(angle: float, z: float, rise: float) -> Node3D:
 	var mount := Node3D.new()
@@ -433,6 +466,9 @@ func _build_repair_slip(side: float, idx: int, spec: Dictionary) -> void:
 	slip.name = "RepairBay_%s_%d" % ["Port" if side < 0 else "Stbd", idx]
 	slip.position = Vector3(side * bay_pos.x, bay_pos.y, bay_pos.z)
 	add_child(slip)
+	architecture.mark_pad(slip, side)
+	if bloom != null:
+		bloom.graft_slip(slip)
 	if side > 0.0 and idx == 3:
 		_build_supply_bay(slip)
 		return
@@ -707,7 +743,12 @@ func _advance_oil(leak: Dictionary, bridges: Vector3) -> void:
 	drop.material_override.set_shader_parameter(&"station_drop", Vector4(point.x, point.y, point.z, tension))
 
 func _build_bridge_cranes() -> void:
-	StageArt.fitting(self, "rails", Fittings.rails).name = "CraneRunways"
+	if bloom != null:
+		var tracks := StageArt.fitting(self, "hive_rails", Fittings.rails.bind(false))
+		tracks.name = "CraneRunways"
+		tracks.material_override = bloom.lining
+	else:
+		StageArt.fitting(self, "rails", Fittings.rails).name = "CraneRunways"
 	var tread := FleetArt.mesh_for("hangar_crane_trolley", "ground").get_aabb().position.y
 	var crane_bases: Array[float] = [96.0, 14.0, 174.0]
 	for i in crane_bases.size():
@@ -718,6 +759,7 @@ func _build_bridge_cranes() -> void:
 		var girder := FleetArt.model("hangar_bridge_girder", "ground")
 		girder.name = "BridgeGirder"
 		bridge.add_child(girder)
+		architecture.dress_bridge(bridge)
 		var trolley := FleetArt.model("hangar_crane_trolley", "ground")
 		trolley.name = "CraneTrolley"
 		trolley.position.y = TROLLEY_RAIL_TOP - tread
@@ -730,6 +772,8 @@ func _build_bridge_cranes() -> void:
 		hook.add_child(payload)
 		var ropes := StageArt.fitting(trolley, "wire rope", Fittings.ropes)
 		ropes.name = "HoistCables"
+		if bloom != null:
+			bloom.graft_bridge(bridge, trolley, hook)
 		if i == 0:
 			crane_cam_mount = Node3D.new()
 			crane_cam_mount.name = "CraneLoadCamMount"
@@ -843,6 +887,10 @@ func _build_flight_traffic() -> void:
 	launch_portal = LaunchPortal.new()
 	launch_portal.build()
 	add_child(launch_portal)
+	if bloom != null:
+		for panel: MeshInstance3D in launch_portal.find_children("*", "MeshInstance3D", true, false):
+			panel.material_override = bloom.lining
+		launch_portal.tunnel_light.light_color = architecture.port_light
 	var specs: Array[Dictionary] = []
 	for i in LAUNCH_ROSTER.size():
 		specs.append({"mode": "launch", "hull": LAUNCH_ROSTER[i], "lane_x": LaunchPortal.LANE_X, "pad_z": 0.0, "period": LAUNCH_SLOT * LAUNCH_ROSTER.size(), "offset": LAUNCH_SLOT * i})
@@ -1484,6 +1532,11 @@ func check_motion_clearances() -> Dictionary:
 
 func advance(delta: float) -> void:
 	age += delta
+	if architecture.district != null:
+		architecture.district.advance(age, reduced_effects)
+	if bloom != null:
+		bloom.skin.set_shader_parameter(&"tide", age)
+		bloom.skin.set_shader_parameter(&"flex", 0.32 if reduced_effects else 1.0)
 	repair_session_age += delta
 	for lift in lifts:
 		lift.apply(age)
@@ -1523,7 +1576,11 @@ func advance(delta: float) -> void:
 	for i in range(marine_radars.size()):
 		marine_radars[i].rotation.y = age * (1.0 if i % 2 == 0 else -0.7) + i
 	for i in range(gun_heads.size()):
-		gun_heads[i].rotation = Vector3(0.85 + sin(age * 0.35 + i) * 0.25, sin(age * 0.25 + i) * 0.8, 0)
+		if architecture.shell == Architecture.Shell.RING:
+			gun_heads[i].rotation = Vector3(0.85 + sin(age * 0.35 + i) * 0.25, sin(age * 0.25 + i) * 0.8, 0)
+		else:
+			var flank := signf(gun_heads[i].position.x)
+			gun_heads[i].rotation = Vector3(-0.23 + 0.11 * sin(age * 0.31 + i), flank * (0.52 + 0.42 * sin(age * 0.2 + i)), 0)
 	for arc in weld_arcs:
 		Service.advance_weld(arc["sparks"], arc["light"], age + float(arc["phase"]), reduced_effects)
 	if humanoid_crew != null:

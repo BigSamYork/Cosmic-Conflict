@@ -19,11 +19,8 @@ const RESCUES := {
 }
 const BEACONS := {
 	SOL: "Sol", ACHENAR: "Achenar",
-	HOME: "Astra", HOME + 1: "Aldebaran", HOME - 1: "Caph", HOME - WIDTH: "Altair",
+	HOME: "Astra", HOME - 1: "Caph", HOME - WIDTH: "Altair",
 	HOME + WIDTH: "Menkar", HOME - PLANE: "Mizar", HOME + PLANE: "Alcor",
-	HOME - 2 * WIDTH - 1: "Alhena", HOME + 3 * WIDTH + 3 - PLANE: "Rigel",
-	HOME + 5 * WIDTH - 5: "Antares", HOME - 6 * WIDTH + 7 + PLANE: "Fomalhaut",
-	HOME - 8 * WIDTH - 9 - PLANE: "Arcturus"
 }
 const BAYER := ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta",
 	"Iota", "Kappa", "Lambda", "Mu", "Nu", "Xi", "Omicron", "Pi", "Rho", "Sigma", "Tau",
@@ -56,6 +53,8 @@ static func roll(id: int, stream: int, bound: int) -> int:
 	return (n ^ (n >> 16)) % bound
 
 static func name_for(id: int) -> String:
+	if RESCUES.has(id):
+		return SectorCatalog.name_for(RESCUES[id])
 	if BEACONS.has(id):
 		return BEACONS[id]
 	# Odd multiplier permutes all 4096 pairs without a catalogue or collisions.
@@ -166,8 +165,11 @@ static func star_type(id: int) -> int:
 	var t := roll(id, 9, 100)
 	return 2 if id == HOME else 0 if t < 39 else 1 if t < 63 else 2 if t < 81 else 3 if t < 92 else 4 if t < 98 else 5
 
+static func _procedural(id: int) -> bool:
+	return not BEACONS.has(id) and not RESCUES.has(id)
+
 static func binary(id: int) -> bool:
-	return id == HOME - PLANE or (not BEACONS.has(id) and roll(id, 11, 47) == 0)
+	return id == HOME - PLANE or (_procedural(id) and roll(id, 11, 47) == 0)
 
 static func faction(id: int) -> int:
 	if id in [HOME, SOL]:
@@ -210,10 +212,10 @@ static func has_belt(id: int) -> bool:
 	return id in [HOME, HOME - 1] or roll(id, 14, 100) < 33
 
 static func siege(id: int) -> bool:
-	return id == HOME - 2 or (not BEACONS.has(id) and roll(id, 73, 23) == 0)
+	return id == HOME - 2 or (_procedural(id) and roll(id, 73, 23) == 0)
 
 static func restricted(id: int) -> bool:
-	return id in [SOL, ACHENAR] or (not BEACONS.has(id) and faction(id) < 2 and roll(id, 74, 19) == 0)
+	return id in [SOL, ACHENAR] or (_procedural(id) and faction(id) < 2 and roll(id, 74, 19) == 0)
 
 static func tech(id: int) -> int:
 	return 12 if restricted(id) else 1 + roll(id, 75, 11)

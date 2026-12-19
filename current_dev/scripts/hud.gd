@@ -732,7 +732,8 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 		status = "PILOT RECOVERED"
 	var credit := int(state.debrief.get("rescue", 0))
 	if credit > 0:
-		status += "    ·    FIRST RESCUE / +%d CR" % credit
+		var award := "RESCUE" if state.voyage.enabled else "FIRST RESCUE"
+		status += "    ·    %s / +%d CR" % [award, credit]
 	if state.assisted:
 		status += "    ·    DEVELOPER-ASSISTED"
 	_add_label(arrival, status, 15, AMBER)
@@ -883,7 +884,7 @@ func _market_catalogue(parent: HBoxContainer, state: CampaignState) -> void:
 	if state.voyage.enabled:
 		for hull_id in ["rook", "hawk", "titan", "bastion"]:
 			var hull_info: Dictionary = CampaignState.SHIPS[hull_id]
-			descriptions[hull_id][1] = "%d t hold / %d hull / %d ammo. Optional deflector rated for %d." % [state.voyage.capacity(hull_id), hull_info.hull, hull_info.ammo, hull_info.shield]
+			descriptions[hull_id][1] = "%d t hold / %d fuel / %d hull / %d ammo / %d deflector." % [state.voyage.capacity(hull_id), state.voyage.INTERNAL_FUEL[hull_id], hull_info.hull, hull_info.ammo, hull_info.shield]
 		descriptions.shield[1] = "Adds a recharging shield generator. Second tier adds 25 shield."
 		descriptions.tractor[1] = "Pulls wreckage and mineral cores within 32 m into the hold."
 
@@ -1153,7 +1154,7 @@ func show_station_settings(state: CampaignState, current_settings: Dictionary) -
 	mode = "market"
 	_show_persistent_station_nav(state)
 	var stack := _menu_stack(920, 104, 84, 24, 12, true)
-	_add_label(stack, "ASTRA STATION    /    SHIP & DISPLAY SYSTEMS", 15, CYAN)
+	_add_label(stack, state.voyage.here().port.to_upper() + "    /    SHIP & DISPLAY SYSTEMS", 15, CYAN)
 	_add_label(stack, "Station & flight settings", 32, WHITE)
 	_add_settings(stack)
 	_control_reference(stack)
@@ -1458,7 +1459,7 @@ func show_debug(god_mode: bool, zero_heat: bool = false, infinite_ammo: bool = f
 	var heading := _row(stack)
 	_add_label(heading, "Developer testing", 30, WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_add_label(heading, "ASSISTED RUN", 16, AMBER).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_add_label(stack, "Training jumps use a separate test save. Campaign cheats mark the current operation as assisted.  [+] Grant 1,000 CR.", 17, MUTED)
+	_add_label(stack, "Training uses a test save. Cheats mark the operation assisted.  [+] Grant 1,000 CR and 5 REP (local standing for pilots).", 17, MUTED)
 
 	var craft := _inset(stack, 6, 10)
 	_add_label(craft, "FLYABLE SHIPS", 16, CYAN)

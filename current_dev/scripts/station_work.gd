@@ -78,17 +78,21 @@ func restore(data: Variant, pilot, voyage) -> String:
 		if pilot.ship.is_empty() and pilot.stats.ejections == 0:
 			return "A recovery pod requires a prior ejection."
 		return "" if reputation == SIGNATURE else "Incomplete pilot registration."
+	var bonus: int = pilot.credits - pilot.earned
+	if bonus < 0 or bonus % 1000 != 0 or (bonus > 0 and not pilot.assisted):
+		return "Invalid station grant."
+	var work_rep := maxi(0, reputation - 5 * (bonus / 1000))
 	if not pilot.ship.is_empty() or not pilot.parked_ships.is_empty() or not pilot.purchase_counts.is_empty() \
 			or pilot.last_result != "new" or pilot.phase != "market" or pilot.tour != 1 or not pilot.cleared_sectors.is_empty() \
-			or pilot.stats.ejections or pilot.stats.sorties or pilot.spent or pilot.credits != pilot.earned:
+			or pilot.stats.ejections or pilot.stats.sorties or pilot.spent:
 		return "Invalid station worker."
 	if voyage.system_id != Atlas.HOME or voyage.orbit != 0 or voyage.jumps or voyage.drive or voyage.fuel \
 			or voyage.jobs_done or not voyage.contract.is_empty() or not voyage.board.active.is_empty() \
-			or reputation > voyage.shift_count * 3 or pilot.earned > voyage.shift_count * (RATES.max() * 3):
+			or work_rep > voyage.shift_count * 3 or pilot.earned > voyage.shift_count * (RATES.max() * 3):
 		return "Invalid station work history."
 	var wages_due := 0
 	for i in JOBS.size():
-		wages_due += clampi(reputation - i * STEP, 0, STEP) * int(RATES[i])
+		wages_due += clampi(work_rep - i * STEP, 0, STEP) * int(RATES[i])
 	if pilot.earned < wages_due:
 		return "Missing wages for station work."
 	return ""

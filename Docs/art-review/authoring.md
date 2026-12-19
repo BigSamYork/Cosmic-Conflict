@@ -36,6 +36,24 @@ For a small change, pass just the required GLB stems. This example updates the b
 
 After changing a player ship, check the parked cockpit alignment in `StationHangar.CABIN_FIT` and its gear through compression and lift-off. The saddles are fitted to the underside of each ship. Check the stowed pose and the deck contact at full weight on both the hangar and return stages.
 
+When rebuilding `astra_terminal`, keep the annulus, its feet and fan trusses
+in `grand_orbital_ring`. They carry a UV.y tag of 0.625; metal platform
+legs and braces use 0.75 and the reusable deck uses 0.5. Nightbloom
+replaces the steel supports with fluted mangrove roots. `FleetArt.rigid_links` splits the baked assembly once after import
+without depending on face order. Run `test_radar_rocks_hangar.gd` to check
+deck bounds, approach clearance and moving equipment for all eleven designs.
+
+The [port hardware](../../tools/fleet/build_port_fittings.py) exports five
+FreeCAD assemblies in metres. The [port materials](../../tools/fleet/build_port_textures.py)
+batch generates the tiled shipyard, citadel, collector, chitin and strata
+maps plus the worn lettering atlas. Rebuild from the checkout root:
+
+```powershell
+& "$env:LOCALAPPDATA\Programs\FreeCAD 26.3\bin\python.exe" .\tools\fleet\build_port_fittings.py
+& "$env:LOCALAPPDATA\Programs\GIMP 3\bin\gimp-console-3.2.exe" -n -i -d --batch-interpreter=python-fu-eval -b "import runpy; runpy.run_path(r'tools\fleet\build_port_textures.py')" --quit
+& $godot --headless --path .\current_dev --editor --import --quit
+```
+
 The other editable galleries use `build_astra_station.py`, `build_astra_equipment.py`, `build_siege.py`, `build_world_gardens.py`, `build_surface_life.py -- --gallery` and `build_walkers.py -- --gallery` in the same folder. The [FreeCAD layout studies](../../tools/fleet/build_freecad_assets.py) export to `Art/freecad-previews`. The standalone [terminal study](../../tools/fleet/build_astra_hangar_glb.py) writes a preview. Use the ground catalog for the game meshes.
 
 ## Material maps

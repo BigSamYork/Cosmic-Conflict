@@ -629,17 +629,18 @@ def build_weld_seam_bead():
     )
 
 
-if not (WORK_TEX / "cockpit_grime.png").exists():
-    build_cockpit_base_maps()
-if not (RUNTIME_TEX / "hull_blaster_scars.png").exists():
-    build_hull_grime_and_blasters()
-if not (RUNTIME_TEX / "hangar_oil_pool.png").exists():
-    build_oil_and_completion_maps()
-if not (RUNTIME_TEX / "intro_orbit_panorama.png").exists():
-    build_intro_photoreal_maps()
-if not (RUNTIME_TEX / "hull_high_detail.png").exists():
-    build_high_ship_detail_map()
-if not (RUNTIME_TEX / "hull_repair_weld_mask.png").exists():
-    build_repair_weld_mask()
-build_weld_seam_bead()
-print("ALL GIMP 3.2.8 TEXTURES GENERATED SUCCESSFULLY!")
+if __name__ in ("__main__", "<run_path>"):
+    if not (WORK_TEX / "cockpit_grime.png").exists():
+        build_cockpit_base_maps()
+    if not (RUNTIME_TEX / "hull_blaster_scars.png").exists():
+        build_hull_grime_and_blasters()
+    if not (RUNTIME_TEX / "hangar_oil_pool.png").exists():
+        build_oil_and_completion_maps()
+    if not (RUNTIME_TEX / "intro_orbit_panorama.png").exists():
+        build_intro_photoreal_maps()
+    if not (RUNTIME_TEX / "hull_high_detail.png").exists():
+        build_high_ship_detail_map()
+    if not (RUNTIME_TEX / "hull_repair_weld_mask.png").exists():
+        build_repair_weld_mask()
+    build_weld_seam_bead()
+    print("ALL GIMP 3.2.8 TEXTURES GENERATED SUCCESSFULLY!")

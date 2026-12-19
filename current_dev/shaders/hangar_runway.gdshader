@@ -19,9 +19,12 @@ void fragment() {
     vec3 paint = COLOR.rgb;
     float polish = 0.40;
     float relief = 0.0;
+    vec3 sap = vec3(0.0);
     vec2 edge = abs(p);
     bool marking = edge.x < 0.12 && paint.r > 0.21;
-    if (graphics_tier > 0.5) {
+    if (nursery && !marking) {
+        sap = resin_deck(p, 11.8 - edge.x, paint, polish, relief);
+    } else if (graphics_tier > 0.5) {
         // Long scuffs follow the traffic lane. Separate the occasional
         // dark seal mark from the lighter, fine abrasive grain.
         vec4 worn = texture(wear_map, p * vec2(0.057, 0.012));
@@ -65,7 +68,8 @@ void fragment() {
         float stripe = 1.0 - smoothstep(0.1, 0.15 + pixel.x, shoulder);
         float chip = smoothstep(0.19, 0.36, film.a);
         paint = mix(paint, vec3(0.74, 0.45, 0.10), stripe * chip * 0.87);
-        work_tracks(p, film, paint, polish, relief);
+        if (!nursery) { work_tracks(p, film, paint, polish, relief); }
+        if (yard >= 0 && !marking) { sap = local_deck(p, 11.8 - edge.x, paint, polish, relief); }
         vec2 slope = (dFdx(p) * dFdx(relief) + dFdy(p) * dFdy(relief))
                         / max(0.00001, dot(pixel, pixel));
         n = normalize(n - vec3(slope.x, 0.0, slope.y));
@@ -86,6 +90,7 @@ void fragment() {
         color += shine * (0.7 + polish);
         color *= 0.79;
     }
+    color += sap;
     EMISSION = OUTPUT_IS_SRGB ? pow(color, vec3(1.0 / 2.2)) : color;
     ALBEDO = OUTPUT_IS_SRGB ? pow(max(paint, vec3(0.0)), vec3(1.0 / 2.2)) * 0.56 : paint;
     SPECULAR = graphics_tier > 1.5 ? 0.43 : 0.24;

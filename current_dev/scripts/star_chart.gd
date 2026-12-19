@@ -92,7 +92,13 @@ func setup(state: CampaignState, local_view: bool, selection: int) -> void:
 		center = Atlas.position_of(home)
 		extent = v.jump_range() * 2.55
 		_catalog()
-		_expose_route()
+		if v.chart_view.get("port") == home * 10 + v.orbit:
+			center = v.chart_view.center
+			yaw = v.chart_view.yaw
+			tilt = v.chart_view.tilt
+			extent = v.chart_view.extent
+		else:
+			_expose_route()
 	resized.connect(_refresh)
 	mouse_exited.connect(func() -> void:
 		focus_id = -1
@@ -224,7 +230,7 @@ func _orrery() -> void:
 
 func zoom(amount: float) -> void:
 	extent = clampf(extent * amount, 4.0, 48.0 if local else 245.0)
-	_refresh()
+	_camera_changed()
 
 func _expose_route() -> void:
 	# Some jumps point almost straight at the camera. Turn the chart
@@ -242,7 +248,7 @@ func reset_camera() -> void:
 	center = Vector3.ZERO if local else Atlas.position_of(home)
 	extent = 7.6 + locations.size() * 1.94 if local else campaign.voyage.jump_range() * 2.55
 	_expose_route()
-	_refresh()
+	_camera_changed()
 
 func select(id: int, fit := false) -> void:
 	if not locations.has(id):
@@ -252,10 +258,17 @@ func select(id: int, fit := false) -> void:
 		var a: Vector3 = locations[home]
 		var b: Vector3 = locations[id]
 		center = (a + b) * .5
-		extent = maxf(10, a.distance_to(b) * 1.35)
-		_refresh()
+		extent = clampf(a.distance_to(b) * 1.35, 10, 350)
+		_camera_changed()
 	else:
 		overlay.queue_redraw()
+
+func _camera_changed() -> void:
+	# Merely opening or resizing a chart must not mutate the checkpoint.
+	if not local:
+		campaign.voyage.chart_view = {"port": home * 10 + campaign.voyage.orbit,
+			"center": center, "yaw": yaw, "tilt": tilt, "extent": extent}
+	_refresh()
 
 func _refresh() -> void:
 	if size.x < 20 or size.y < 20:
@@ -334,12 +347,12 @@ func _drag(event: InputEventScreenDrag) -> void:
 		var ratio := maxf(30., other.distance_to(old)) / maxf(30., other.distance_to(at))
 		extent = clampf(extent * ratio, 4., 48. if local else 245.)
 		center += before - _screen_offset((other + at) * .5)
-		_refresh()
+		_camera_changed()
 	elif not two_fingers and (dragging or at.distance_to(press) > 8.):
 		dragging = true
 		yaw -= (at.x - old.x) * .006
 		tilt = clampf(tilt + (at.y - old.y) * .005, -1.46, 1.46)
-		_refresh()
+		_camera_changed()
 	accept_event()
 
 func _gui_input(event: InputEvent) -> void:
@@ -372,7 +385,7 @@ func _gui_input(event: InputEvent) -> void:
 			else:
 				yaw -= event.relative.x * .006
 				tilt = clampf(tilt + event.relative.y * .005, -1.46, 1.46)
-			_refresh()
+			_camera_changed()
 		else:
 			var id := _hit(event.position)
 			if id != focus_id:
@@ -384,9 +397,12 @@ func _gui_input(event: InputEvent) -> void:
 			KEY_RIGHT: yaw += .12
 			KEY_UP: tilt = minf(tilt + .1, 1.46)
 			KEY_DOWN: tilt = maxf(tilt - .1, -1.46)
-			KEY_HOME: reset_camera()
+			KEY_HOME:
+				reset_camera()
+				accept_event()
+				return
 			_: return
-		_refresh()
+		_camera_changed()
 		accept_event()
 
 func _hit(pos: Vector2) -> int:

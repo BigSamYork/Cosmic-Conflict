@@ -34,7 +34,12 @@ func verify_sector_tactics() -> void:
 			"vespera":
 				var before := light.global_position
 				light.receive_hit(1)
-				check(light.global_position.distance_to(before) >= 17.0 and light.guided_lockable, "A surviving scout skips sideways but can be reacquired")
+				check(light.global_position == before and light.guided_lockable, "Reacquiring a damaged scout does not teleport it")
+				for step in 30:
+					var previous := light.global_transform
+					light.advance(1.0 / 60, Vector3.ZERO, Vector3.ZERO)
+					check(previous.origin.distance_to(light.global_position) < 1.2 and previous.basis.get_rotation_quaternion().angle_to(light.global_basis.get_rotation_quaternion()) < 0.04, "Scout banks through its dodge without snapping")
+				check(light.dodge_left.is_zero_approx(), "Scout completes its evasive roll")
 			"thalassa":
 				var tips := PackedVector3Array()
 				light.missile_requested.connect(func(at: Vector3, _dir: Vector3) -> void: tips.append(at))

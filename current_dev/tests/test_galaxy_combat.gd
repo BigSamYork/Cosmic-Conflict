@@ -617,6 +617,7 @@ func verify_merchant_emp() -> void:
 		game._physics_process(1.0 / 30)
 		await process_frame
 		var docked: CampaignState = game.campaign
+		check(game.sequence == "port_return" and game.passage.terminal == game.mission_world.local_port, "Interceptions without a launch cinematic still fly back to port")
 		var expected := {"grain": 1, "alloy": 1, "meds": 1} if scoops else {}
 		check(docked.phase == "market" and docked.voyage.cargo == expected and docked.credits == wallet and docked.stats.enemies == 0,
 			"Only fitted scoops recover the goods, with no cash or kill credit")

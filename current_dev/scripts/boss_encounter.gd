@@ -24,6 +24,8 @@ var turrets: Array[BossTurret] = []
 var core: BossPart
 var age: float = 0.0
 var visual_age: float = 0.0
+var leviathan_phase := 0.0
+var wing_sockets: Array[Vector3] = []
 var drive_phase := 0.0
 var attack_brace := 0.0
 var firing_side := 0.0
@@ -201,7 +203,11 @@ func _ready() -> void:
 			add_child(turret)
 			turret.missile_requested.connect(func(at: Vector3, direction: Vector3) -> void: missile_requested.emit(at, direction))
 			turrets.append(turret)
+			if orbital and sector == "xylo":
+				wing_sockets.append(turret.position)
 			parts.append(turret)
+	if not wing_sockets.is_empty():
+		hull.extra_cull_margin = 22.0
 	if orbital and sector == "cryo":
 		drone_bay = DroneBay.new()
 		drone_bay.position = Vector3(0, 10, 43)
@@ -303,6 +309,10 @@ func _subsystem_disabled(part: BossPart) -> void:
 
 func advance_visuals(delta: float) -> void:
 	visual_age += delta
+	if not wing_sockets.is_empty() and death_time < 0:
+		leviathan_phase += delta * (1.85 + aggression * 0.4)
+		var stroke := 0.21 * sin(leviathan_phase) + 0.035 * sin(leviathan_phase * 2.0)
+		_animate_leviathan(stroke)
 	for reactor in [parts[0], parts[1], core]:
 		reactor.animate_reactor(visual_age)
 	for part in parts:
@@ -315,6 +325,18 @@ func advance_visuals(delta: float) -> void:
 		_update_guidance()
 	for radar in radars:
 		radar.advance_scanner(drive_phase)
+
+func _animate_leviathan(stroke: float) -> void:
+	var hull: MeshInstance3D = model.get_child(0)
+	hull.set_instance_shader_parameter(&"leviathan_motion", Vector2(stroke, leviathan_phase))
+	# Use the same hinge as the skinned carapace so the gun colliders,
+	# muzzles and aim markers stay attached, even at the top of a stroke.
+	for i in wing_sockets.size():
+		var seat := wing_sockets[i]
+		var side := signf(seat.x)
+		var pivot := Vector3(side * 18.0, 10, 0)
+		var swing := Basis(Vector3.BACK, side * stroke)
+		turrets[i].transform = Transform3D(swing, pivot + swing * (seat - pivot))
 
 func _update_breach(part: BossPart) -> void:
 	var live_heart := part.biological and part.core and not part.destroyed
