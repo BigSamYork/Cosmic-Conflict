@@ -339,7 +339,7 @@ func verify_selection() -> void:
 	game._finish_phase()
 	nearest = INF
 	var passed_before_climb: bool = false
-	for _i in range(36 * 30):
+	for _i in range((game.hud.transit_seconds + 1) * 30):
 		if game.mode == game.Mode.MARKET:
 			break
 		game._physics_process(1.0 / 30)

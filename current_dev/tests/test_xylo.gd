@@ -348,7 +348,7 @@ func verify_world() -> void:
 	game._finish_phase()
 	var passed: bool = false
 	nearest = INF
-	for _i in range(47 * 30):
+	for _i in range((game.hud.transit_seconds + 1) * 30):
 		if game.mode == game.Mode.MARKET:
 			break
 		game._physics_process(1.0 / 30)
