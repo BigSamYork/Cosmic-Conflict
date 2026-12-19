@@ -7,7 +7,6 @@ signal checkpoint(state: Dictionary)
 
 const Job := preload("res://scripts/cantina_shift_rules.gd")
 const Audio := preload("res://scripts/cantina_floor_audio.gd")
-const Jobs := preload("res://scripts/cantina_jobs.gd")
 const Room := preload("res://scripts/cantina_room.gd")
 const Keys := preload("res://scripts/pilot_bindings.gd")
 const Touch := preload("res://scripts/android_flight_controls.gd")
@@ -54,7 +53,7 @@ var _next_checkpoint := 5.0
 var _leave_after := 2.1
 var _arrows := Vector4.ONE
 
-func setup(_kind: String, seed_value: int, reduced_effects := false, state := {}) -> void:
+func setup(_kind: String, seed_value: int, reduced_effects := false, state := {}, sector := "", seating_draw := 0) -> void:
 	reduce = reduce or reduced_effects
 	job = Job.new(seed_value, state)
 	_next_checkpoint = job.elapsed + 5.0
@@ -80,7 +79,7 @@ func setup(_kind: String, seed_value: int, reduced_effects := false, state := {}
 	room = Room.new()
 	room.reduce = reduce
 	world.add_child(room)
-	room.setup(job)
+	room.setup(job, sector, seating_draw)
 	sound.room = room
 	add_child(sound)
 	sound.open_floor(job)
@@ -150,10 +149,10 @@ func _collision(previous: int) -> void:
 	if _talking_table >= 0:
 		room.patrons[_talking_table].listen()
 		_talking_table = -1
-	var event := sound.collision(job, index == previous)
-	room.speak(index, Audio.mouth(event, index, sound.reaction_delay))
+	sound.collision(job, index == previous)
+	room.speak(index, sound.last_mouth)
 	_speaker = Audio.GUESTS[index]
-	_quote = Audio.caption(event, index)
+	_quote = sound.last_caption
 	_quote_time = maxf(1.65, sound.duration + 0.26)
 	_quote_tint = HOT if job.contact_load else GOLD
 
@@ -167,11 +166,11 @@ func _table_reply(event: String, table: int, gesture: String) -> void:
 	room.speak(-1, PackedByteArray())
 	_talking_table = table
 	var length := sound.at_table(event, table)
-	_speaker = Jobs.NAMES[table]
-	_quote = Audio.caption(event, table)
+	_speaker = room.house.names[table]
+	_quote = sound.last_caption
 	_quote_time = maxf(1.65, length + 0.26)
 	_quote_tint = GOLD if event == "late" else ICE
-	room.patrons[table].react(gesture, length, _quote, Audio.mouth(event, table))
+	room.patrons[table].react(gesture, length, _quote, sound.last_mouth, sound.last_shape)
 
 func _act() -> void:
 	var action := job.task

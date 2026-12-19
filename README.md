@@ -22,7 +22,7 @@ After the intro, choose **Training** for a non-lethal 75-second proving range, *
 - Rotate the 3D chart, inspect a system’s **Intel** and buy fuel for each jump. There are 4,096 fixed systems, with local economies, binary stars, orbital ports and planetary destinations. Trade for the upgrades needed to cross the gaps between regions.
 - Buy a deflector, autopilot, tractor beam and larger hulls. Collect wreckage and ore in flight and sell them at port. Clear every hostile in a dogfight, and watch where you fire around escorts.
 - Wash dishes, bus tables, clean the concourse and work the freight crane to qualify for a crew sale. Come back for paid shifts whenever you’re short of cash.
-- Meet four rigged contacts in the cantina. Hear the band trade solos over the crowd, carry a shipment, work a mining claim or land at a survey site and finish the job on foot.
+- Meet four rigged contacts at Astra and a different local crew in each of the [six rescue cantinas](Docs/FLIGHT_LAB.md#cantina). Watch for Ilex-7, the traveling android conductor, on any rescue dock. Carry a shipment, work a mining claim or land at a survey site and finish the job on foot.
 - Sign freight, passenger, bounty or assassination contracts on the bulletin board. Serve one navy at a time. Resign at a Naval office before switching between the Astra Union and Vanguard Command. Only your current commission grants permits.
 - Outrun the law and you may face a warrant patrol. Serious charges bring tactical police. A hostile navy can send gunships and interceptors to cut off your approach.
 - Follow the green mission diamond to your next jump, assigned world or return port. If you try to slip contraband past customs, a single scan hit means jail and confiscation.

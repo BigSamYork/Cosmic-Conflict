@@ -83,7 +83,7 @@ func _process(delta: float) -> void:
 func at_table(event: String, index: int) -> float:
 	walker = -1
 	_position(Job.TABLES[index], 1.30)
-	return say(event, index, 1.5 if event == "late" else 0.0)
+	return say(event, index, 1.5 if event == "late" else 0.0, 0., room.house.voice_bank(index))
 
 func _position(at: Vector2, height: float) -> void:
 	if speaker:

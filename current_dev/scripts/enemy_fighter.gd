@@ -177,11 +177,13 @@ func advance(delta: float, pilot: Vector3, velocity: Vector3) -> void:
 			_intercept(moving_delta, pilot, anchored, boosting)
 		else:
 			drive_clock += moving_delta * (0.08 if anchored else 2.8 if boosting else 1.0)
-			global_position = spawn_position + self.velocity * drive_clock + spawn_frame.basis * Vector3(sin(motion_age * 0.9 + phase) * 5, sin(motion_age * 0.7 + phase) * 3, 0)
+			var weave := Vector3(sin(motion_age * 0.9 + phase) * 5, sin(motion_age * 0.7 + phase) * 3, 0)
 			if sector == "thalassa":
-				global_position += spawn_frame.basis.y * sin(motion_age * 0.45 + phase) * 5
+				weave.y += sin(motion_age * 0.45 + phase) * 5
 			elif sector == "kharon":
-				global_position += spawn_frame.basis.x * sin(motion_age * 0.65 + phase) * 3
+				weave.x += sin(motion_age * 0.65 + phase) * 3
+			# Spawn and breakaway both start at the last visible formation pose.
+			global_position = spawn_position + self.velocity * drive_clock + spawn_frame.basis * weave * smoothstep(0.0, 1.0, motion_age)
 		if not dodge_left.is_zero_approx():
 			var step := dodge_left.limit_length(36.0 * moving_delta)
 			dodge_left -= step

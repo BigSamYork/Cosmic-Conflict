@@ -64,6 +64,40 @@ func catalog() -> void:
 		var loop := Audio.loop_stream(cue)
 		check(loop != cached and loop.loop and loop.get_length() > 1.0 and cached.loop == old_loop,"Private ambience loop " + cue)
 	print("Checked ",count," captioned cantina recordings")
+	var spoken := Audio.new()
+	root.add_child(spoken)
+	spoken.set_level(0, true)
+	var voices := {}
+	var locals: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/generated-cantina-locals.json"))
+	for sector in SectorCatalog.AVAILABLE:
+		for role in 4:
+			var voice_id: String = locals[sector + "/" + Audio.recording("greet", role)].voice
+			check(not voices.has(voice_id), "Distinct speaker: " + voice_id)
+			voices[voice_id] = true
+			for event: String in Audio.lines:
+				if event in cases:
+					continue
+				var seconds := spoken.say(event, role, 0., 0., sector)
+				var key := spoken.last_line
+				check(locals[key].voice == voice_id and not spoken.last_caption.is_empty()
+					and absi(ceili(seconds * 25) - spoken.last_mouth.size()) <= 1
+					and spoken.last_shape.size() == spoken.last_mouth.size(), "Consistent performance: " + key)
+	for event in ["greet", "inspect", "details"]:
+		var seconds := spoken.say(event, 4, 0., 0., "vespera")
+		var take: Dictionary = locals[spoken.last_line]
+		check(not voices.has(take.voice) and absi(ceili(seconds * 25) - spoken.last_mouth.size()) <= 1,
+			"The conductor uses a distinct voice with a synchronized jaw: " + event)
+	var conductor: String = locals["vespera/greet_4"].voice
+	voices[conductor] = true
+	for role in 4:
+		for event: String in Audio.lines:
+			if event in cases:
+				continue
+			var length := spoken.say(event, role, 0., 0., "ilex")
+			check(locals[spoken.last_line].voice == conductor and absi(ceili(length * 25.) - spoken.last_mouth.size()) <= 1,
+				"Ilex can voice every job and service slot: " + spoken.last_line)
+	spoken.free()
+	print("Checked ", locals.size(), " mission takes and ", voices.size(), " voice identities")
 
 func floor_mix() -> void:
 	var scene := Tables.new()
@@ -173,4 +207,15 @@ func galley() -> void:
 		and scene.job.patron != patron,"Credit the guest whose plate was actually washed")
 	scene._finish()
 	scene.free()
+	await process_frame
+	var local := Dishes.new()
+	root.add_child(local)
+	local.setup("dishes", 2305, {}, "ignis", patron + 1)
+	local.set_process(false)
+	await process_frame
+	local.advance(.5)
+	check(local.sound.last_line == "ilex/request_%d" % local.job.patron
+		and local.conductor_portrait.resource_path.ends_with("ignis/ilex.webp"), "The sink uses the visiting conductor's world-specific look and voice")
+	local._finish()
+	local.free()
 	await process_frame

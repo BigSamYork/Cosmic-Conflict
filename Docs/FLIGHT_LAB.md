@@ -53,6 +53,12 @@ hold. Buy a deflector and autopilot separately.
 Drag the chart to orbit the stars, right-drag to pan and scroll to zoom.
 On touchscreens, drag with one finger to rotate, drag with two to pan
 and pinch to zoom. Tap a star or planet to select it.
+On the star chart, a cyan upward chevron means **above** the plane
+through your departure port; a pink downward chevron means **below**.
+Hover or select a system to read its height in light-years at the top
+right. A dashed line leads to its foot on the plane. Panning and
+rotating never change the reference height. Local planetary orbits
+share a plane and read **ON PLANE**.
 **Here** selects your present location. **Center** resets the camera.
 The chart remembers your pan, rotation and zoom when you switch station
 screens. A named save keeps that view. Arriving at another port starts
@@ -178,6 +184,30 @@ a particular belt. Dr. Sable sends you to a specific landing site.
 A successful job pays credits and can reveal coordinates. The four regulars
 speak their replies. Adjust **Crew, patrons and bosses** to change voice
 volume. Captions and facial animation still work with voices turned off.
+
+Each rescue world's first orbit draws **four patrons** from its four
+local contacts and the visiting android, Ilex-7. The seats change on
+docking, not when you switch menus, work a shift or reload your save.
+The same crew appears on the work board, at the tables and at the sink.
+Turning voices off keeps captions and facial expressions synchronized.
+At rescue bars, tap a vaccine carrier, transponder token, assay tool
+or medical scanner to inspect it. Whiteout and Mirage speak from deep
+inside their hoods. At The Reed Bed, only Moth's blinking eyes are visible.
+Moss Ivo uses a prehensile trunk and Dr. Sorrel's large fan ears swivel
+as she listens. Both animations follow the reduced-effects setting.
+
+**Ilex-7** wears equipment suited to the local climate and handles the
+absent contact's job. Tap the conductor's brass token or ask about the
+last train. **Ask for details** still explains the available contract.
+
+| Rescue world | Cantina | Quartermaster / fence / prospector / surgeon |
+| --- | --- | --- |
+| Ignis Prime | The Ladle | Ada Slag / Flashpoint / Kiln Ro / Dr. Ember |
+| Cryo-Vex | Blue Hour | Iris Rime / Whiteout / Pax Berg / Dr. Neve |
+| Vespera-9 | Night Line | Juno Lux / Crosswire / Volt Hsu / Dr. Lumen |
+| Xylo-Mire | The Reed Bed | Nia Reed / Moth / Moss Ivo / Dr. Sorrel |
+| Thalassa Reach | Lee Shore | Ola Keel / Undertow / Tarn Pike / Dr. Brine |
+| Kharon Dunes | Sun Dial | Reva Sol / Mirage / Orr Flint / Dr. Sirocco |
 
 The house band plays twelve originals in a changing order. Listen for
 the players swapping solos and the table that erupts in laughter. Tap
@@ -340,6 +370,11 @@ removes projected names, ranges, module prompts, salvage,
 hoop and objective lettering without losing the brackets, incoming bearings,
 transfer progress arcs, radio captions or radar. These switches are saved
 independently of the graphics detail level.
+Boss hit counters stay on with either setting. The top display counts
+damaging impacts across the whole encounter, even on parts already
+destroyed. Each visible exposed module shows how many primary hits it
+still needs. Plasma bolts count separately; each beam tick does three
+damage. Blocked shots do not count.
 Completed sectors carry a checkmark on the current tour’s map.
 
 In Astra Market, **On Board** shows the current hull's fittings and ammunition.
@@ -1613,6 +1648,11 @@ Commit the updated Ogg files under `current_dev/audio/cantina` and the
 `generated-cantina.json` index together. The index ties each caption to
 its audio and stores mouth and helmet movement at 25 samples per second.
 Verification uses only the Python standard library.
+
+The 24 rescue contacts and Ilex-7 use a [separate offline voice bank](STAGE_TWO.md#the-last-orbit)
+with a folder per mission world, an `ilex` folder for substitute job and
+service dialogue, and `generated-cantina-locals.json`.
+Use `python tools/build_local_cast.py` to verify these recordings.
 
 The generator replaces only the named generated clips and validates their audio
 format. The build checks each recording's text fingerprint, independently of

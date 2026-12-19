@@ -18,6 +18,7 @@ func run() -> void:
 	await process_frame
 	game.set_process(false)
 	game.set_physics_process(false)
+	game.automation = "" # The fixture supplies its own shots, not the automatic test pilot.
 	game._clear_stage()
 	game.world = Node3D.new()
 	game.add_child(game.world)
@@ -47,6 +48,8 @@ func run() -> void:
 		game.targets.assign(boss.parts)
 		game.camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 7, 140 if orbital else 105))
 		game.hud.phase_title = SectorCatalog.ORBITAL_BOSSES[boss.sector] if orbital else SectorCatalog.GROUND_BOSSES[boss.sector]
+		game.hud.show_target_text = false
+		game.hud.show_target_ranges = false
 		boss.advance(0.3, game.camera.global_position, Vector3.ZERO)
 		await physics_frame
 		await physics_frame
@@ -60,10 +63,16 @@ func run() -> void:
 		boss.advance(0.8, game.camera.global_position, Vector3.ZERO)
 		check(not game.missiles.is_empty(), "Visible boss weaponry launches real incoming missiles")
 		game._update_contacts()
+		game._process(0.)
+		var counters: Array = game.hud.contacts.filter(func(c: Dictionary) -> bool: return c.has("hits_left"))
+		check(game.hud.boss_hits == boss.turrets.size() and counters.size() >= boss.turrets.size(),
+			"%s counts actual strikes with both optional label switches off" % game.hud.phase_title)
 		var label: String = "orbital" if orbital else "ground"
 		if boss.sector != "ignis":
 			label = boss.sector + "-" + label
+		await RenderingServer.frame_post_draw
 		await game._capture(label + "-boss-intact.png")
+		check(game.hud.flight_labels.tags.size() >= counters.size(), "Every visible exposed module has a hit counter")
 		game._clear_missiles()
 		var sections: Array = [boss.turrets[0], boss.parts[0], boss.radars[0]]
 		if boss.sector == "thalassa" and orbital:
@@ -80,6 +89,8 @@ func run() -> void:
 		game._advance_explosions(0.8)
 		game._advance_debris(0.3)
 		game._update_contacts()
+		game._process(0.)
+		check(game.hud.boss_hits > boss.turrets.size(), "Broken modules still contribute their confirmed hits")
 		await game._capture(label + "-boss-section-explosion.png")
 		game._advance_explosions(4.0)
 		game._advance_debris(3.0)

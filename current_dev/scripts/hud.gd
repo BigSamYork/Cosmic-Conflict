@@ -114,6 +114,7 @@ var objective: String = "DISABLE TURRETS / SHOOT OR EVADE MISSILES"
 var fork_notice := ""
 var release_fire_hint := false
 var boss_fraction: float = -1.0
+var boss_hits := 0
 var boss_warning := ""
 var instrument_viewport: SubViewport
 var instrument_canvas: CockpitInstruments
@@ -281,6 +282,7 @@ func _process(_delta: float) -> void:
 			instrument_canvas.transit_seconds = transit_seconds
 			instrument_canvas.reduced_effects = settings.get("reduced_effects", false)
 			instrument_canvas.boss_fraction = boss_fraction
+			instrument_canvas.boss_hits = boss_hits
 			instrument_canvas.boss_warning = boss_warning
 			instrument_canvas.show_target_ranges = show_target_ranges
 			instrument_canvas.radar_contacts = radar_contacts
@@ -2105,6 +2107,12 @@ func _draw_contact_labels() -> void:
 		if flight_labels.free_at(Rect2(at - Vector2.ONE * 16, Vector2.ONE * 32)):
 			_cue_arc(at, 14.5, 0, TAU, CYAN)
 		flight_labels.reserve(at, 16)
+	# Required combat information, independent of optional names and ranges.
+	for contact in contacts:
+		if contact.has("hits_left"):
+			var hits: int = contact.hits_left
+			_contact_label(flight_labels.project(contact.screen), "%d HIT%s" % [hits, "" if hits == 1 else "S"],
+				contact.color, 27 if show_target_ranges else 12, true)
 	if not show_target_text:
 		return
 	for urgent in [true, false]:

@@ -26,6 +26,7 @@ var previous_eye := Vector3.ZERO
 var flight_id := 0
 var last_range_index := -1
 var previous_targets: Dictionary[int, Vector3] = {}
+var lead_time := -1.0
 
 func cycle_range() -> void:
 	range_index = (range_index + 1) % RANGES.size()
@@ -48,11 +49,15 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 	below_horizon = clampf(up.z, -1, 1)
 	var now := state.elapsed
 	var fresh := flight_id != state.get_instance_id() or now < previous_time
+	if fresh or state.primary_level != 1:
+		previous_targets.clear()
+		lead_target = null
+	if state.primary_level == 1 and (fresh or now != lead_time):
+		_update_lead(pilot, view, targets, cursor, now - lead_time)
+		lead_time = now
 	var dt := now - previous_time
 	if not fresh and dt >= 0.0 and dt < UPDATE_INTERVAL and last_range_index == range_index:
 		return
-	if fresh:
-		previous_targets.clear()
 	var velocity := -pilot.global_basis.z * state.speed
 	if not fresh and dt >= 0.001 and dt < 0.5:
 		velocity = (pilot.global_position - previous_eye) / dt
@@ -65,15 +70,12 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 	collision_seconds = INF
 	escape_side = 0.0
 	var obstacles: Array[RangeTarget] = []
-	lead_target = null
-	var next_positions: Dictionary[int, Vector3] = {}
-	var best_aim_error := INF
 	for target in targets:
-		if target.destroyed or not target.visible or not target.guided_lockable:
+		if target.destroyed or not target.is_visible_in_tree() or not target.guided_lockable:
 			continue
 		if (target is EnemyFighter or target is PirateSkirmisher or target is FallingIce) and target.expired:
 			continue
-		var relative := target.global_position - pilot.global_position
+		var relative := target.aim_point() - pilot.global_position
 		if relative.length_squared() > maxf(range_m, GUN_RANGE) ** 2:
 			continue
 		var local := pilot.global_basis.inverse() * relative
@@ -91,18 +93,6 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 					if (relative - closing * closest_time).length() < target.collision_radius() + state.collision_radius:
 						collision_seconds = closest_time
 						escape_side = -1.0 if local.x > 0 else 1.0
-		if state.primary_level == 1 and target is EnemyFighter and local.z < -1 and relative.length() < GUN_RANGE:
-			var id := target.get_instance_id()
-			next_positions[id] = target.global_position
-			var aim_error := view.unproject_position(target.global_position).distance_squared_to(cursor)
-			if aim_error < best_aim_error and previous_targets.has(id) and dt > 0.001 and dt < 0.5:
-				var target_velocity := (target.global_position - previous_targets[id]) / dt
-				var intercept := plasma_intercept(relative, target_velocity)
-				if intercept > 0.0:
-					lead_target = target
-					lead_world = target.global_position + target_velocity * intercept
-					best_aim_error = aim_error
-	previous_targets = next_positions
 	if not obstacles.is_empty():
 		_scan_belt(state, pilot.global_position, obstacles)
 	for missile in missiles:
@@ -121,6 +111,36 @@ func scan(pilot: Camera3D, state: FlightState, targets: Array[RangeTarget], miss
 		if supply.active and supply.is_visible_in_tree():
 			_add_return(pilot.to_local(supply.global_position), &"salvage")
 	_sort_returns()
+
+func _update_lead(pilot: Camera3D, view: Camera3D, targets: Array[RangeTarget], cursor: Vector2, dt: float) -> void:
+	# The sight follows the rendered target between 10 Hz radar sweeps.
+	var incumbent := lead_target if is_instance_valid(lead_target) else null
+	lead_target = null
+	var positions: Dictionary[int, Vector3] = {}
+	var best := INF
+	var margin := 0.012 * view.get_viewport().get_visible_rect().size.y
+	for target in targets:
+		if not target is EnemyFighter or target.destroyed or target.expired or not target.guided_lockable or not target.is_visible_in_tree():
+			continue
+		var at := target.aim_point()
+		var relative := at - pilot.global_position
+		if relative.length_squared() >= GUN_RANGE ** 2 or pilot.global_basis.z.dot(relative) >= -1 or view.is_position_behind(at):
+			continue
+		var id := target.get_instance_id()
+		positions[id] = at
+		if not previous_targets.has(id) or dt <= 0.001 or dt >= 0.5:
+			continue
+		# Crossing silhouettes should not swap the lead on a one-pixel tie.
+		var error := view.unproject_position(at).distance_to(cursor) - (margin if target == incumbent else 0.0)
+		if error >= best:
+			continue
+		var velocity := (at - previous_targets[id]) / dt
+		var intercept := plasma_intercept(relative, velocity)
+		if intercept > 0.0:
+			lead_target = target
+			lead_world = at + velocity * intercept
+			best = error
+	previous_targets = positions
 
 func _sort_returns() -> void:
 	returns.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.priority < b.priority)

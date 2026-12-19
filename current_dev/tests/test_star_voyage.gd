@@ -7,6 +7,7 @@ var failures := 0
 
 func _initialize() -> void:
 	chart()
+	cantina_visits()
 	detours()
 	mission_route()
 	freight()
@@ -32,6 +33,31 @@ func round_trip(source: CampaignState) -> CampaignState:
 	var error := loaded.restore(JSON.parse_string(text))
 	check(error.is_empty(), "Round-trip: " + error)
 	return loaded
+
+func cantina_visits() -> void:
+	var house := preload("res://scripts/cantina_house.gd")
+	var pilot := fresh()
+	var v := pilot.voyage
+	v.system_id = Atlas.HOME + 1
+	v.visited.append(v.system_id)
+	v.hints.erase(v.system_id)
+	check(v.visit(pilot, 0).is_empty(), "A rescue dock seats the regulars")
+	var draw := v.cantina_draw
+	check(round_trip(pilot).voyage.cantina_draw == draw, "Reloading does not reroll the visit")
+	var legacy := pilot.to_dict()
+	legacy.voyage.erase("cantina_draw")
+	var restored := CampaignState.new()
+	check(restored.restore(legacy).is_empty() and restored.voyage.cantina_draw == 0, "Pre-seating saves retain the local crew")
+	for sector in SectorCatalog.AVAILABLE:
+		var lineups := {}
+		for choice in 120:
+			var bar := house.new(sector, choice)
+			var seats := PackedStringArray()
+			for role: int in bar.seating:
+				seats.append(bar.names[role])
+			lineups["|".join(seats)] = true
+		check(lineups.size() == 120, "Exactly four out of five with all seating orders: " + sector)
+	check(house.new("", 19).names == Jobs.NAMES, "Astra's original cast stays fixed")
 
 func chart() -> void:
 	var names := {}

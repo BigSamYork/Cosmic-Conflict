@@ -4,10 +4,11 @@ extends TextureRect
 ## sleeves and hands, so the mug, ore and slate can be lifted clear of it.
 signal chosen(index: int, inspect_prop: bool)
 const Actor := preload("res://scripts/cantina_patron.gd")
-const ROOM := preload("res://assets/frontier/last_orbit.png")
+const House := preload("res://scripts/cantina_house.gd")
 const COUNTER := preload("res://assets/frontier/cantina.png")
 const DIMENSIONS := Vector2(2022, 778)
 const TABLE := 620.
+const EDGES := [0, 488, 976, 1536, 2022]
 const PROPS := ["Tankard", "Case", "Geode", "Slate"]
 const HIT_RADII := [Vector2(68, 100), Vector2(132, 56), Vector2(66, 75), Vector2(109, 118)]
 var stage: SubViewport
@@ -20,8 +21,11 @@ var opened := false
 var speaking := 0.
 var low := false
 var sightline := 0.
+var house: House
+var seat_offsets := PackedFloat32Array([0., 0., 0., 0.])
 
-func setup(pub: bool, reduced: bool) -> void:
+func setup(pub: bool, reduced: bool, sector := "", seating_draw := 0) -> void:
+	house = House.new(sector, seating_draw)
 	opened = pub
 	low = reduced
 	name = "LastOrbit"
@@ -30,7 +34,7 @@ func setup(pub: bool, reduced: bool) -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	custom_minimum_size.y = 355
 	if not opened:
-		texture = ROOM
+		texture = house.room
 		modulate = Color("#8791a4")
 		mouse_filter = MOUSE_FILTER_IGNORE
 		set_process(false)
@@ -48,7 +52,7 @@ func setup(pub: bool, reduced: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		texture = stage.get_texture()
 	else:
-		texture = COUNTER
+		texture = COUNTER if sector.is_empty() else house.room
 		stage.render_target_update_mode = SubViewport.UPDATE_ONCE
 		RenderingServer.frame_post_draw.connect(_show_cast, CONNECT_ONE_SHOT)
 	camera = Camera3D.new()
@@ -58,13 +62,18 @@ func setup(pub: bool, reduced: bool) -> void:
 	camera.rotation.y = PI
 	stage.add_child(camera)
 	camera.make_current()
+	# Only the seating changes. Animation, voices and contracts stay indexed by role.
+	var left := 0.
+	for role: int in house.seating:
+		seat_offsets[role] = left - EDGES[role]
+		left += EDGES[role + 1] - EDGES[role]
 	_environment()
 	for i in 4:
 		var patron := Actor.new()
 		stage.add_child(patron)
 		patron.reduce = low
-		patron.setup(i)
-		patron.position.x = (DIMENSIONS.x * .5 - Actor.CENTRES[i]) / Actor.PX
+		patron.setup(i, house)
+		patron.position.x = (DIMENSIONS.x * .5 - Actor.CENTRES[i] - seat_offsets[i]) / Actor.PX
 		actors.append(patron)
 
 func _show_cast() -> void:
@@ -76,7 +85,9 @@ func _environment() -> void:
 	_scenery(TABLE, -.395)
 	# Place the tumblers on the near lip. Project the original brass finish
 	# onto their curved walls, preserving the warm reflections of the shelf.
-	for glass: Array in [[43, 590, 80], [573, 558, 69], [1499, 564, 72], [1717, 553, 71]]:
+	const GLASSES := [[43, 590, 80], [573, 558, 69], [1499, 564, 72], [1717, 553, 71]]
+	for role in GLASSES.size():
+		var glass: Array = GLASSES[role]
 		var cup := MeshInstance3D.new()
 		var cylinder := CylinderMesh.new()
 		var h: float = 636. - glass[1]
@@ -86,11 +97,11 @@ func _environment() -> void:
 		cylinder.bottom_radius = .46 * w / Actor.PX
 		var brass := ShaderMaterial.new()
 		brass.shader = preload("res://shaders/bar_brass.gdshader")
-		brass.set_shader_parameter("paint", COUNTER)
+		brass.set_shader_parameter("paint", house.counter)
 		brass.set_shader_parameter("centre", Vector2(glass[0], 636. - h * .5))
 		cup.mesh = cylinder
 		cup.material_override = brass
-		cup.position = Vector3((DIMENSIONS.x * .5 - glass[0]) / Actor.PX, .83 + (h * .5 - 16.) / Actor.PX, -.57)
+		cup.position = Vector3((DIMENSIONS.x * .5 - glass[0] - seat_offsets[role]) / Actor.PX, .83 + (h * .5 - 16.) / Actor.PX, -.57)
 		stage.add_child(cup)
 
 func _scenery(top: float, z: float) -> void:
@@ -100,8 +111,9 @@ func _scenery(top: float, z: float) -> void:
 	quad.size = Vector2(DIMENSIONS.x * 1.6, height) / Actor.PX
 	var surface := ShaderMaterial.new()
 	surface.shader = preload("res://shaders/cantina_backdrop.gdshader")
-	surface.set_shader_parameter("paint", ROOM)
+	surface.set_shader_parameter("paint", house.room)
 	surface.set_shader_parameter("still", low)
+	surface.set_shader_parameter("sector", SectorCatalog.AVAILABLE.find(house.story))
 	surface.set_shader_parameter("top", top / DIMENSIONS.y)
 	quad.material = surface
 	wall.mesh = quad
@@ -109,14 +121,14 @@ func _scenery(top: float, z: float) -> void:
 	wall.position = Vector3(0., camera.position.y - top * .5 / Actor.PX, z)
 	stage.add_child(wall)
 
-func converse(index: int, gesture := "greet", duration := 3.8, line := "", articulation := PackedByteArray()) -> void:
+func converse(index: int, gesture := "greet", duration := 3.8, line := "", articulation := PackedByteArray(), shape := PackedByteArray()) -> void:
 	if not opened or index < 0 or index >= actors.size():
 		return
 	if current >= 0 and current != index:
 		actors[current].listen()
 	current = index
 	speaking = duration
-	actors[index].react(gesture, duration, line, articulation)
+	actors[index].react(gesture, duration, line, articulation, shape)
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or not opened:
@@ -126,7 +138,7 @@ func _process(delta: float) -> void:
 		# Lean a few centimetres to follow the conversation. The nearer
 		# tumblers and props move against the shelf and distant window.
 		var subject := hovered if hovered >= 0 else current
-		var lean := (1.5 - subject) * .033 if subject >= 0 else 0.
+		var lean := (1.5 - house.seating.find(subject)) * .033 if subject >= 0 else 0.
 		sightline = lerpf(sightline, lean, 1. - exp(-delta * 4.2))
 		camera.position.x = sightline
 		camera.look_at(Vector3(0, camera.position.y, 0))
@@ -135,8 +147,9 @@ func _process(delta: float) -> void:
 		var key := i == current
 		patron.engage(1. if key else .65 if hovered == i else .0)
 		patron.pointed_at = pointing == i
-		var listen := signi(current - i) * .55 if speaking > 0. and not key else 0.
-		patron.face_toward(listen if hovered < 0 else clampf((hovered - i) * .57, -1., 1.))
+		var seat := house.seating.find(i)
+		var listen := signi(house.seating.find(current) - seat) * .55 if speaking > 0. and not key else 0.
+		patron.face_toward(listen if hovered < 0 else clampf((house.seating.find(hovered) - seat) * .57, -1., 1.))
 
 func _leave_counter() -> void:
 	hovered = -1
@@ -152,20 +165,42 @@ func _pick(at: Vector2) -> int:
 	var pt := _counter_point(at)
 	if pt.x < 0 or pt.x > DIMENSIONS.x or pt.y < 96 or pt.y > 646:
 		return -1
-	return 0 if pt.x < 488 else 1 if pt.x < 976 else 2 if pt.x < 1536 else 3
+	for role: int in house.seating:
+		if pt.x < EDGES[role + 1] + seat_offsets[role]:
+			return role
+	return house.seating.back()
 
 func _prop_center(index: int) -> Vector2:
 	# Follow the bone, including a raised cup or a tilted tablet.
+	if actors[index].android != null:
+		return camera.unproject_position(actors[index].android.token.global_position) * DIMENSIONS / Vector2(stage.size)
+	return _joint_point(index, PROPS[index])
+
+func _joint_point(index: int, bone: String, offset := Vector3.ZERO) -> Vector2:
 	var actor := actors[index]
-	var joint: int = actor.joints[PROPS[index]]
-	var point := actor.rig.to_global(actor.rig.get_bone_global_pose(joint).origin)
+	var joint: int = actor.joints[bone]
+	var point := actor.rig.to_global(actor.rig.get_bone_global_pose(joint) * offset)
 	return camera.unproject_position(point) * DIMENSIONS / Vector2(stage.size)
 
 func _on_prop(at: Vector2, index: int) -> bool:
 	if index < 0:
 		return false
-	var offset := _counter_point(at) - _prop_center(index)
-	return (offset / HIT_RADII[index]).length_squared() <= 1.
+	var point := _counter_point(at)
+	if actors[index].android != null:
+		return point.distance_to(_prop_center(index)) <= 48.
+	if actors[index].item != null:
+		if index == 1:
+			var chip := preload("res://scripts/cantina_props.gd").CHIP / Actor.PX
+			if point.distance_to(_joint_point(index, "Hand.L", chip)) < 38.:
+				return true
+		elif index == 2:
+			var lens := _joint_point(index, "Probe", Vector3(52, 44, -6) / Actor.PX)
+			var tip := _joint_point(index, "Probe", Vector3(-57, -47, 6) / Actor.PX)
+			if point.distance_to(lens) < 34. or point.distance_to(Geometry2D.get_closest_point_to_segment(point, lens, tip)) < 16.:
+				return true
+		elif index == 0 and point.distance_to(_joint_point(index, "Tankard", Vector3.UP * 93. / Actor.PX)) < 35.:
+			return true
+	return ((point - _prop_center(index)) / HIT_RADII[index]).length_squared() <= 1.
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:

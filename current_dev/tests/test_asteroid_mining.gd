@@ -132,6 +132,11 @@ func run() -> void:
 		game.targets.append(rock)
 	game._strike({"collider": rocks[0], "position": rocks[0].global_position}, 2)
 	check(game.volatile_blasts.size() == 1 and game.campaign.stats["asteroids"] == 1, "Destroying a volatile rock starts one telegraphed blast")
+	var chunk: Asteroid = game.rock_fragments[1]
+	var before := chunk.appearance.basis.orthonormalized().get_rotation_quaternion()
+	game._advance_rock_fragments(.016, game.camera.position, game.camera.position)
+	var after := chunk.appearance.basis.orthonormalized().get_rotation_quaternion()
+	check(absf(before.angle_to(after) - .016 * chunk.spin_rate) < .001, "Fresh shards tumble from their birth pose, not the age of the belt")
 	var shield: float = game.flight.shields
 	var clock: float = game.volatile_blasts[0].age
 	game._physics_process(1.0)

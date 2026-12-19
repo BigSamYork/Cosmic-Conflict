@@ -10,9 +10,10 @@ const Room := preload("res://scripts/dish_room.gd")
 const Sound := preload("res://scripts/dish_audio.gd")
 const Keys := preload("res://scripts/pilot_bindings.gd")
 const Touch := preload("res://scripts/android_flight_controls.gd")
-const Cantina := preload("res://scripts/cantina_jobs.gd")
+const House := preload("res://scripts/cantina_house.gd")
 const ThemeKit := preload("res://scripts/flight_console_theme.gd")
-const BAR := preload("res://assets/frontier/cantina.png")
+var house: House
+var conductor_portrait: Texture2D
 const PORTRAITS := [Rect2(94,111,260,211),Rect2(603,110,256,211),Rect2(1102,161,260,211),Rect2(1620,133,258,211)]
 const GOLD := Color("#ffcb7c")
 const ICE := Color("#82e5df")
@@ -51,7 +52,10 @@ var _saved_at := 0.0
 var _waiting := false
 var _suspended := false
 
-func setup(_kind: String, seed_value: int, state := {}) -> void:
+func setup(_kind: String, seed_value: int, state := {}, sector := "", seating_draw := 0) -> void:
+	house = House.new(sector, seating_draw)
+	if house.android_slot >= 0:
+		conductor_portrait = load("res://assets/frontier/%s/ilex.webp" % sector)
 	job = Wash.new(seed_value,state)
 	_waiting = not state.is_empty() and job.stage != Wash.DONE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -125,8 +129,8 @@ func _notice_guest(line: String, duration := 1.7) -> void:
 	_notice = duration
 
 func _remark(event: String, role: int) -> void:
-	var duration := sound.say(event,role)
-	_notice_guest(Sound.caption(event,role), maxf(1.6,duration + 0.18))
+	var duration := sound.say(event, role, 0., 0., house.voice_bank(role))
+	_notice_guest(sound.last_caption, maxf(1.6,duration + 0.18))
 	_feedback_role = role
 	if event == "clean":
 		_feedback += "   +2 CR"
@@ -397,8 +401,14 @@ func _draw() -> void:
 func _guest() -> void:
 	_card(Rect2(570,36,780,102))
 	var role := _feedback_role if _notice > 0 else job.patron
-	draw_texture_rect_region(BAR,Rect2(573,39,115,94),PORTRAITS[role])
-	var guest: String = Cantina.NAMES[role]
+	var frame := Rect2(573,39,115,94)
+	if house.story.is_empty():
+		draw_texture_rect_region(house.counter, frame, PORTRAITS[role])
+	elif role == house.android_slot:
+		draw_texture_rect(conductor_portrait, frame, false)
+	else:
+		draw_texture_rect_region(house.speech, frame, Rect2(296 * role, 0, 296, 242))
+	var guest: String = house.names[role]
 	_label(guest.to_upper(),Vector2(709,66),19,GOLD,599,false,true)
 	var event := "request"
 	if job.stage == Wash.SCRUB and job.stage_time > 14.0:

@@ -7,6 +7,7 @@ const VOICES := "res://audio/cantina/"
 const Crowd := preload("res://scripts/cantina_crowd.gd")
 static var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/cantina.json"))
 static var _takes: Dictionary = {}
+static var _locals: Dictionary = {}
 
 var voice_level := 70
 var crowd_level := Crowd.DEFAULT_VOLUME
@@ -14,6 +15,9 @@ var suppressed := false
 var paused := false
 var speaking := false
 var last_line := ""
+var last_caption := ""
+var last_mouth := PackedByteArray()
+var last_shape := PackedByteArray()
 var duration := 0.0
 var ambience: AudioStreamPlayer
 var _crowd: Crowd
@@ -118,8 +122,23 @@ func set_level(percent: int, suppress: bool, room_percent := Crowd.DEFAULT_VOLUM
 	else:
 		speaker.volume_db = linear_to_db(voice_level * 0.01) - 6.0 + _voice_db
 
-func say(event: String, role: int, gain := 0.0, delay := 0.0) -> float:
+func say(event: String, role: int, gain := 0.0, delay := 0.0, sector := "") -> float:
 	last_line = recording(event, role)
+	if sector.is_empty():
+		last_caption = caption(event, role)
+		last_mouth = mouth(event, role, delay)
+		last_shape = PackedByteArray()
+	else:
+		if _locals.is_empty():
+			_locals = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/generated-cantina-locals.json"))
+		if sector == "ilex" and event in ["greet", "inspect", "train"]:
+			last_line = "vespera/" + recording("details" if event == "train" else event, 4)
+		else:
+			last_line = sector + "/" + last_line
+		var take: Dictionary = _locals[last_line]
+		last_caption = take.text
+		last_mouth = Marshalls.base64_to_raw(take.mouth)
+		last_shape = Marshalls.base64_to_raw(take.shape)
 	var stream := load(VOICES + last_line + ".ogg") as AudioStreamOggVorbis
 	duration = stream.get_length() + delay
 	if speaker and not paused and voice_level > 0 and not suppressed:

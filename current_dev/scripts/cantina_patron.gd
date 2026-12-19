@@ -4,6 +4,12 @@ extends Node3D
 const MODELS := [preload("res://assets/frontier/mara.scn"), preload("res://assets/frontier/knives.scn"),
 	preload("res://assets/frontier/fen.scn"), preload("res://assets/frontier/sable.scn")]
 const Marks := preload("res://scripts/cantina_landmarks.gd")
+const House := preload("res://scripts/cantina_house.gd")
+const Face := preload("res://scripts/cantina_face.gd")
+const Headgear := preload("res://scripts/cantina_headgear.gd")
+const Props := preload("res://scripts/cantina_props.gd")
+const Trunk := preload("res://scripts/cantina_trunk.gd")
+const Android := preload("res://scripts/cantina_android.gd")
 const CENTRES := Marks.CENTRES
 const PX := Marks.PX
 const FACES := Marks.FACES
@@ -30,25 +36,76 @@ var _blend := 1.
 var _voice := 0.
 var _cadence := PackedFloat32Array()
 var _mouth := 0.
+var _tempo := 1.0
+var face: Face
+var trunk: Trunk
+var android: Android
+var shadow_eyes: ShaderMaterial
+var hood_fabric: ShaderMaterial
+var item: MeshInstance3D
+var _vowels := PackedFloat32Array()
 
-func setup(index: int) -> void:
+func setup(index: int, house: House = House.new()) -> void:
 	role = index
+	if role == house.android_slot:
+		android = Android.new()
+		add_child(android)
+		android.scale = Vector3.ONE / PX
+		android.position.y = .83
+		android.setup(house.room, reduce, house.story)
+		return
+	if not house.story.is_empty():
+		var world := SectorCatalog.AVAILABLE.find(house.story)
+		_tempo = .87 + .045 * ((world * 3 + role) % 7)
+		clock = world * .83 + role * .41
 	name = "Patron_%d" % index
-	rig = MODELS[role].instantiate()
+	var model: PackedScene = MODELS[role]
+	if not house.story.is_empty():
+		var folder := "xylo/" if house.story == "xylo" and role in [2, 3] else ""
+		model = load("res://assets/frontier/%sbody_%d.scn" % [folder, role])
+	rig = model.instantiate()
 	add_child(rig)
 	for i in rig.get_bone_count():
 		var joint := rig.get_bone_name(i)
 		rest[joint] = rig.get_bone_rest(i).origin
 		joints[joint] = i
 	costume.shader = preload("res://shaders/patron.gdshader")
-	costume.set_shader_parameter("costume", preload("res://assets/frontier/cantina.png"))
-	costume.set_shader_parameter("uniforms", preload("res://assets/frontier/uniforms.png"))
-	costume.set_shader_parameter("profiles", preload("res://assets/frontier/profiles.png"))
-	costume.set_shader_parameter("faces", preload("res://assets/frontier/cantina_dialogue.png"))
+	costume.set_shader_parameter("local_cast", not house.story.is_empty())
+	if house.story == "xylo" and role in [2, 3]:
+		costume.set_shader_parameter("fine_grain", preload("res://assets/frontier/millinery.webp"))
+	costume.set_shader_parameter("costume", house.counter)
+	costume.set_shader_parameter("uniforms", house.jackets)
+	costume.set_shader_parameter("profiles", house.profiles)
+	costume.set_shader_parameter("faces", house.speech)
 	costume.set_shader_parameter("eye_a", FACES[index][0])
 	costume.set_shader_parameter("eye_b", FACES[index][1])
 	costume.set_shader_parameter("mouth", FACES[index][2])
 	rig.get_node("Costume").material_override = costume
+	if not house.story.is_empty():
+		var mount := BoneAttachment3D.new()
+		mount.bone_name = "Head"
+		rig.add_child(mount)
+		face = Face.new()
+		face.fit(house.story, role, rig, joints)
+		costume.set_shader_parameter("skin_atlas", face.face_material.get_shader_parameter("paint"))
+		if house.story == "xylo" and role == 2:
+			trunk = Trunk.new()
+			mount.add_child(trunk)
+			trunk.fit(face)
+		else:
+			mount.add_child(face)
+		var gear := Headgear.fit(mount, role, house.story, house.jackets)
+		if Headgear.cover(role, house.story) != Headgear.Cover.OPEN:
+			hood_fabric = gear
+		else:
+			Props.collar(rig, role, house.story, house.jackets)
+		match Headgear.cover(role, house.story):
+			Headgear.Cover.SHADED:
+				face.face_material.set_shader_parameter("hood", true)
+			Headgear.Cover.EYES:
+				face.hide()
+				shadow_eyes = gear
+		item = Props.fit(rig, role, house.story)
 	_pose()
 
 func engage(strength: float) -> void:
@@ -56,6 +113,8 @@ func engage(strength: float) -> void:
 
 func face_toward(direction: float) -> void:
 	looking = clampf(direction, -1., 1.)
+	if android != null:
+		android.look = looking
 
 # A guest can approach the table from either side of the aisle. Split
 # the turn between the neck and skull and keep the shoulders at the table.
@@ -66,11 +125,17 @@ func follow_guest(offset: Vector3) -> void:
 	_guest = Vector2(clampf(bearing * .74, -42., 42.), clampf(elevation * .63, -6., 13.)) * near
 	face_toward(bearing * near / 55.)
 
-func react(gesture: String, duration := 1.95, line := "", articulation := PackedByteArray()) -> void:
+func react(gesture: String, duration := 1.95, line := "", articulation := PackedByteArray(), shape := PackedByteArray()) -> void:
 	event_time = 0.
 	speech_seconds = duration
 	action = gesture
+	if android != null:
+		android.reply(duration, articulation, gesture == "inspect")
+		return
 	_cadence.clear()
+	_vowels.clear()
+	for value in shape:
+		_vowels.append(value / 127.5 - 1.)
 	# Recorded speech drives the jaw even with voice playback muted. Keep
 	# the letter-based fallback for text-only reactions and previews.
 	if not articulation.is_empty():
@@ -93,23 +158,34 @@ func react(gesture: String, duration := 1.95, line := "", articulation := Packed
 
 func listen() -> void:
 	# A new speaker can take over in the middle of a gesture.
+	if android != null:
+		android.duration = 0.
 	speech_seconds = minf(speech_seconds, event_time + .12)
 	_cadence.clear()
+	_vowels.clear()
 
 func _articulation() -> float:
 	if _cadence.is_empty():
 		return clampf(.75 * sin(23. * event_time) + .24 * cos(33. * event_time) + .21 * sin(8. * event_time), 0., 1.)
-	var frame := event_time * _cadence.size() / maxf(.01, speech_seconds)
+	return _sample(_cadence)
+
+func _sample(track: PackedFloat32Array) -> float:
+	var frame := event_time * track.size() / maxf(.01, speech_seconds)
 	var i := floori(frame)
-	if i >= _cadence.size():
+	if i >= track.size():
 		return .0
-	var next := _cadence[i + 1] if i + 1 < _cadence.size() else .0
-	return lerpf(_cadence[i], next, smoothstep(.2, 1., frame - i))
+	var next := track[i + 1] if i + 1 < track.size() else .0
+	return lerpf(track[i], next, smoothstep(.2, 1., frame - i))
 
 func _process(delta: float) -> void:
-	if rig == null or not is_visible_in_tree():
+	if not is_visible_in_tree():
 		return
-	clock += delta
+	if android != null:
+		android.advance(delta)
+		return
+	if rig == null:
+		return
+	clock += delta * _tempo
 	event_time += delta
 	var follow := clampf(1. - exp(-delta * 7.), 0., 1.)
 	attention = lerpf(attention, target, follow)
@@ -156,10 +232,31 @@ func _pose() -> void:
 	var glance := sin(.67 * t) * 2.3 * (1. - attention)
 	var look_down := _prop_focus * (9. if role < 2 else 6.)
 	var look_right := _prop_focus * (5. if role >= 2 else 1.5)
-	_rotate("Head", (nod - (1. - attention) * (1. if role < 2 else 5.2) + _turn.y * .65 - look_down) * strength,
-		(gaze * 7. + glance + no + _turn.x * .72 + look_right) * strength, (idle * .93 + beat * (3.3 if down else -1.4)) * strength)
+	var stance := Vector3.ZERO
+	if face != null:
+		stance = face.stance * (1. - .68 * attention)
+		nod += _voice * face.expression * (sin(event_time * 5.6) * 1.45 + sin(t * 2.9) * .65)
+	_rotate("Head", (stance.x + nod - (1. - attention) * (1. if role < 2 else 5.2) + _turn.y * .65 - look_down) * strength,
+		(stance.y + gaze * 7. + glance + no + _turn.x * .72 + look_right) * strength,
+		(stance.z + idle * .93 + beat * (3.3 if down else -1.4)) * strength)
 	_rotate("Jaw", -phoneme * 4.2, 0., 0.)
-	if role != 1:
+	if face != null:
+		var collar := face.seat_neck(rig, joints)
+		if hood_fabric != null:
+			collar.origin *= PX
+			hood_fabric.set_shader_parameter("shoulders", collar)
+		var mood := answer * (.64 if emphasis else -.68 if down else .16) + .12 * idle + face.brow_bias * .38
+		var lift := beat * (-.5 if down else .73 if action == "explain" else .38) + phoneme * .18
+		var eye_turn := clampf(gaze - stance.y * .046 + sin(t * 1.3) * .075, -1., 1.)
+		face.animate(phoneme, _sample(_vowels), eyes, eye_turn, _prop_focus, lift, mood, _blend)
+		if face.has_fans:
+			face.waggle(t, attention, gaze, strength)
+		if trunk != null:
+			trunk.animate(t, breath, _voice, _prop_focus, gaze, strength, _blend)
+		if shadow_eyes != null:
+			shadow_eyes.set_shader_parameter("blink", eyes)
+			shadow_eyes.set_shader_parameter("look", eye_turn)
+	elif role != 1:
 		var frown := -1. if down else 1.
 		var lift := beat * frown * (5. if action == "explain" else 3.)
 		var smile := answer * (3.2 if emphasis else -2.8 if down else .8)

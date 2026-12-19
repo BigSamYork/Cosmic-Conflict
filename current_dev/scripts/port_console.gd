@@ -237,7 +237,8 @@ func _pause_dialogue(active: bool) -> void:
 func _render() -> void:
 	_update_audio()
 	# Preserve the active skeletons when an order updates the ledger.
-	if page in ["work", "cantina"] and is_instance_valid(bar) and not (page == "work" and _viewing_rook):
+	if page in ["work", "cantina"] and is_instance_valid(bar) and bar.house.story == v.here().story \
+			and bar.house.draw == v.cantina_draw and bar.opened == Atlas.has_pub(v.system_id) and not (page == "work" and _viewing_rook):
 		bar.get_parent().remove_child(bar)
 	else:
 		bar = null
@@ -705,14 +706,17 @@ func _services(base: Control) -> void:
 
 func _talk(i: int, inspect_prop := false) -> void:
 	contact = i
-	for n in 4:
-		patrons.get_child(n).theme_type_variation = "SelectedKey" if n == i else ""
+	for n in patrons.get_child_count():
+		patrons.get_child(n).theme_type_variation = "SelectedKey" if bar.house.seating[n] == i else ""
 	if page == "work":
-		_reply("explain" if inspect_prop else "greet", Work.BRIEFINGS[v.work.grade()] if not v.work.registered else "server")
+		if i == bar.house.android_slot and inspect_prop:
+			_reply("inspect", "inspect")
+		else:
+			_reply("explain" if inspect_prop else "greet", Work.BRIEFINGS[v.work.grade()] if not v.work.registered else "server")
 		return
 	_clear(job_panel)
 	_cantina_job(job_panel, true)
-	if inspect_prop and v.contract.is_empty() and v.board.active.is_empty() and not Jobs.offer(v.system_id, v.jobs_done, Jobs.KINDS[i]).is_empty():
+	if inspect_prop and (i == bar.house.android_slot or (v.contract.is_empty() and v.board.active.is_empty() and not Jobs.offer(v.system_id, v.jobs_done, Jobs.KINDS[i]).is_empty())):
 		_reply("inspect", "inspect")
 	else:
 		_greeting()
@@ -726,16 +730,17 @@ func _greeting() -> void:
 		_reply("greet", "greet")
 
 func _reply(gesture: String, event: String) -> void:
-	_reply_text = Audio.caption(event, contact)
+	var length := sound.say(event, contact, 0., 0., bar.house.voice_bank(contact))
+	_reply_text = sound.last_caption
 	conversation.text = "“%s”" % _reply_text
-	var length := sound.say(event, contact)
-	bar.converse(contact, gesture, length, _reply_text, Audio.mouth(event, contact))
+	bar.converse(contact, gesture, length, _reply_text, sound.last_mouth, sound.last_shape)
 
 func _cantina(base: Control) -> void:
 	var pub := Atlas.has_pub(v.system_id)
+	var story: String = v.here().story
 	var clients := _well(base, 0, 9, 14)
 	var title := _row(clients)
-	_label(title, "The Last Orbit" if pub else "Service entrance", 27, INK).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(title, Bar.House.TITLES[story] if pub else "Service entrance", 27, INK).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if pub:
 		_jukebox(title)
 	_label(title, "CANTINA    /    PORT %04d" % v.system_id if pub else "KITCHEN ONLY", 16, GOLD)
@@ -744,12 +749,12 @@ func _cantina(base: Control) -> void:
 		bar = Bar.new()
 	clients.add_child(bar)
 	if entering:
-		bar.setup(pub, reduced_effects)
+		bar.setup(pub, reduced_effects, story, v.cantina_draw)
 		bar.chosen.connect(_talk)
 	if pub:
 		patrons = _row(clients, 8)
-		for i in 4:
-			_button(patrons, Jobs.NAMES[i], _talk.bind(i), 0, 46, "SelectedKey" if contact == i else "")
+		for i: int in bar.house.seating:
+			_button(patrons, bar.house.names[i], _talk.bind(i), 0, 46, "SelectedKey" if contact == i else "")
 		conversation = _body(clients, "“%s”" % _reply_text, INK, 20)
 		conversation.custom_minimum_size.y = 75
 		if entering or _reply_text.is_empty():
@@ -784,6 +789,10 @@ func _cantina_job(side: VBoxContainer, pub: bool) -> void:
 			_button(side, "Take the job", _order("accept", job.kind), 0, 49, "CommandKey")
 		else:
 			_body(side, "No leads in this region.")
+	if pub and contact == bar.house.android_slot:
+		var token := _row(side)
+		_button(token, "Inspect token", _reply.bind("inspect", "inspect"))
+		_button(token, "Last train", _reply.bind("explain", "train"))
 	_grow(side)
 	_rule(side)
 	_label(side, "Station work", 23)
@@ -886,8 +895,9 @@ func introduce_post() -> void:
 
 func _work_counter(left: VBoxContainer) -> void:
 	var pub := Atlas.has_pub(v.system_id)
+	var story: String = v.here().story
 	var title := _row(left)
-	_label(title, "The Last Orbit" if pub else "Service entrance", 29).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(title, Bar.House.TITLES[story] if pub else "Service entrance", 29).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if pub:
 		_jukebox(title)
 	_label(title, "CANTINA" if pub else "KITCHEN", 18, GOLD)
@@ -896,14 +906,14 @@ func _work_counter(left: VBoxContainer) -> void:
 		bar = Bar.new()
 	left.add_child(bar)
 	if entering:
-		bar.setup(pub, reduced_effects)
+		bar.setup(pub, reduced_effects, story, v.cantina_draw)
 		bar.chosen.connect(_talk)
 	if not pub:
 		_body(left, "The bar is closed. Report for your shift at the service door.", INK, 21)
 		return
 	patrons = _row(left, 10)
-	for i in 4:
-		_button(patrons, Jobs.NAMES[i], _talk.bind(i), 0, 55, "SelectedKey" if contact == i else "")
+	for i: int in bar.house.seating:
+		_button(patrons, bar.house.names[i], _talk.bind(i), 0, 55, "SelectedKey" if contact == i else "")
 	conversation = _body(left, "", INK, 23)
 	conversation.custom_minimum_size.y = 89
 	if _introduce_post:

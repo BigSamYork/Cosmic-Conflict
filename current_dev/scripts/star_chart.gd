@@ -13,6 +13,8 @@ const LAND := ["#ff7a2d", "#ccf6ff", "#f3ac64", "#60e3d0", "#a8bd62", "#b58bdc",
 const CYAN := Color("#87e4f5")
 const GOLD := Color("#ffc277")
 const MISSION := Color("#b4ff91")
+const ABOVE := Color("#5eeaff")
+const BELOW := Color("#ff9dc4")
 const WHITE := Color("#e4f3ff")
 const FOG := Color("#6e8495")
 const DARK := Color("#04111de6")
@@ -149,13 +151,16 @@ func _catalog() -> void:
 	_ring(center, r * .5, Color("#31566c"), 0.42)
 	_ring(center, r, Color("#31566c"), .27, true)
 	# Droplines resolve positions above or below the current galactic plane.
-	var lines := PackedVector3Array()
+	var up := PackedVector3Array()
+	var down := PackedVector3Array()
 	for id in Atlas.nearby(home, reach):
 		in_range[id] = true
 		var at: Vector3 = locations[id]
+		var lines := up if at.y > center.y else down
 		lines.append(at)
 		lines.append(Vector3(at.x, center.y, at.z))
-	_lines(lines, Color("#4d8da3"), .39)
+	_lines(up, ABOVE, .54)
+	_lines(down, BELOW, .54)
 
 func _lines(ends: PackedVector3Array, tint: Color, alpha: float) -> void:
 	if ends.is_empty():
@@ -421,6 +426,42 @@ func _hit(pos: Vector2) -> int:
 func _text(point: Vector2, value: String, ink: Color, px := 16) -> void:
 	overlay.draw_string(short_font, point, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, ink)
 
+func _height(id: int) -> float:
+	# Panning moves the camera pivot, not the departure plane.
+	return snappedf(locations[id].y - locations[home].y, .01)
+
+func _elevation_pin(id: int, radius: float) -> void:
+	var height := _height(id)
+	if is_zero_approx(height):
+		return
+	var at: Vector2 = points[id]
+	var ink := ABOVE if height > 0 else BELOW
+	var axis := Vector2.UP if height > 0 else Vector2.DOWN
+	var tip := at + axis * (radius + 9)
+	var base := tip - axis * 6
+	var mark := PackedVector2Array([base + Vector2.LEFT * 6, tip, base + Vector2.RIGHT * 6])
+	overlay.draw_polyline(mark, DARK, 5.5, true)
+	overlay.draw_polyline(mark, ink, 2.6, true)
+	if id == selected_id or id == focus_id:
+		var foot: Vector3 = locations[id]
+		foot.y = locations[home].y
+		var end := camera.unproject_position(foot)
+		if end.distance_to(at) > radius + 16:
+			overlay.draw_dashed_line(at + at.direction_to(end) * (radius + 12), end, ink, 2., 5.)
+			overlay.draw_arc(end, 5., 0, TAU, 20, ink, 2., true)
+
+func _elevation_readout() -> void:
+	var id := focus_id if locations.has(focus_id) else selected_id
+	var height := _height(id)
+	var text := "ON PLANE"
+	if not is_zero_approx(height):
+		text = ("ABOVE" if height > 0 else "BELOW") + "  %.2f LY" % absf(height)
+	var ink := ABOVE if height > 0 else BELOW if height < 0 else WHITE
+	var width := short_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var at := Vector2(size.x - width - 18, 28)
+	overlay.draw_rect(Rect2(at - Vector2(8, 20), Vector2(width + 16, 27)), DARK)
+	_text(at, text, ink)
+
 func _caption(id: int, title: String, ink: Color, marker: String, priority: bool) -> void:
 	var pt: Vector2 = points[id]
 	var w := ceilf(maxf(short_font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x,
@@ -538,8 +579,15 @@ func _draw_labels() -> void:
 	# Paint anonymous echoes underneath the text, never over the letters.
 	if not local and extent < 31:
 		for id in in_range:
-			if points.has(id) and not known_ids.has(id) and id not in priority:
+			if not points.has(id) or id in priority:
+				continue
+			_elevation_pin(id, 10)
+			if not known_ids.has(id):
 				overlay.draw_arc(points[id], 9.5, 0, TAU, 18, Color("#649bb39a"), 1., true)
+	if not local:
+		for id in points:
+			if id in priority:
+				_elevation_pin(id, 34 if id == mission or id == mission_hop else 23)
 	# Thousands of overlapping labels would obscure the overview. Keep
 	# hover, navigation and distress marks until the pilot zooms closer.
 	var overview := named_points.size() > 90
@@ -592,6 +640,7 @@ func _draw_labels() -> void:
 		_caption(id, text, ink, note, important or overview)
 	var legend := "SYSTEM   /   %s     ·     %s" % [Atlas.name_for(v.system_id).to_upper(), "BINARY" if Atlas.binary(v.system_id) else "CLASS " + Atlas.STARS[Atlas.star_type(v.system_id)]] if local else "CHART   /   %d VISITED     ·     %d SIGNALS" % [v.visited.size(), v.hints.size()]
 	_text(Vector2(18, 28), legend, CYAN)
+	_elevation_readout()
 	var gestures := "DRAG   Rotate      /      TWO FINGERS   Pan      /      PINCH   Zoom" if touch_ui else "DRAG   Rotate      /      RIGHT DRAG   Pan      /      WHEEL   Zoom"
 	_text(Vector2(18, size.y - 15), gestures, Color("#99b9ca"))
 	var length := 1.0 if extent <= 18 else 5.0 if extent <= 80 else 20.0

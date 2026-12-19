@@ -17,6 +17,9 @@ uniform float gaze;
 uniform float prop_focus;
 uniform float accent;
 uniform float phase;
+uniform bool local_cast = false;
+uniform sampler2D skin_atlas : source_color, filter_linear, repeat_disable;
+uniform sampler2D fine_grain : repeat_enable, filter_linear_mipmap;
 varying vec3 side_uv;
 
 void vertex() {
@@ -40,11 +43,21 @@ void fragment() {
 			inside = max(inside, smoothstep(344.,377.,p.y) * oval(p, vec2(1262.,375.), vec2(138.,74.)));
 		}
 		painted = mix(painted, texture(uniforms, UV).rgb, inside);
+		if (local_cast) {
+			// Register the front of the clean work coat below the old neck
+			// painting. The prospector's original beard extends down to 408.
+			float seam = role < .5 ? 366. : role < 1.5 ? 365. : role < 2.5 ? 416. : 345.;
+			float centre = role < .5 ? 258. : role < 1.5 ? 764. : role < 2.5 ? 1259. : 1766.;
+			float inset = 1. - smoothstep(70., 116., abs(p.x - centre));
+			float row = seam + abs(p.y - seam) * .69;
+			vec3 jacket = texture(uniforms, vec2(p.x, row) / vec2(2022.,778.)).rgb;
+			painted = mix(painted, jacket, inset * (1. - smoothstep(seam - 4., seam + 20., p.y)));
+		}
 	}
 	if (mask && part > .5 && part < 1.5 && p.y > 285.) {
 		painted = texture(uniforms, UV).rgb;
 	}
-	if (part > 5.5 && part < 6.5) {
+	if ((part > 5.5 && part < 6.5) || part > 12.5) {
 		vec2 arm = p;
 		if (role < .5 && p.x < 112. && p.y > 580.) {
 			arm.y = mix(580. - (p.y - 580.) * .65, p.y, smoothstep(87.,112.,p.x));
@@ -112,7 +125,7 @@ void fragment() {
 	if (!OUTPUT_IS_SRGB) { shade = pow(shade, vec3(2.2)); }
 	float fill = .53 + .33 * dot(n, normalize(vec3(-.45, .65, .54)));
 	vec3 side = shade * fill;
-	if (side_uv.z > .0) {
+	if (side_uv.z > .0 && part < 11.5) {
 		side = mix(side, texture(profiles, side_uv.xy).rgb, side_uv.z);
 	}
 	if (part > 6.5 && part < 7.5) {
@@ -124,6 +137,67 @@ void fragment() {
 		side += mix(vec3(.27,.142,.042), vec3(.18,.26,.33), smoothstep(-.2,.6,n.x)) * streak;
 	}
 	vec3 col = mix(side, painted, COLOR.a);
+	if (local_cast && part > 4.5 && part < 5.5) {
+		vec2 socket = role < .5 ? vec2(260.,302.) : role < 1.5 ? vec2(764.,317.) :
+			role < 2.5 ? vec2(1250.,347.) : vec2(1766.,310.);
+		col *= 1. - .63 * oval(p, socket, vec2(128., 99.));
+	} else if (part > 11.5) {
+		bool sleeve = part > 12.5;
+		float axis = sleeve ? side_uv.x : side_uv.z;
+		float along = side_uv.x;
+		float digit = sleeve ? 0. : side_uv.y;
+		float tip = smoothstep(.62, .91, along) * digit;
+		vec3 detail = texture(fine_grain, p * .004).rgb;
+		vec2 skin_uv = vec2(334., 439.) + 5. * vec2(sin(dot(p, vec2(.061, .013))), cos(dot(p, vec2(.021, .057))));
+		vec3 skin = texture(skin_atlas, skin_uv / 1024.).rgb;
+		if (OUTPUT_IS_SRGB) { skin = pow(skin, vec3(2.2)); }
+		float diffuse = max(0., dot(n, normalize(vec3(-.59,.68,.64))));
+		float bounce = max(0., dot(n, vec3(.85,.32,.18)));
+		if (role > 2.5) {
+			// Fine directional pelage thins into warm, rounded digital pads.
+			float fibre = texture(fine_grain, vec2(p.x * .0016, (p.y + .19 * p.x + detail.r) * .012)).r;
+			vec3 fur = mix(skin, vec3(.245, .193, .148), .84) * (.38 + fibre * .87 + detail.b * .22);
+			vec3 pad = skin * vec3(.92,.62,.62);
+			skin = mix(fur, pad, smoothstep(.11, .87, digit) * .59 + .4 * tip);
+			skin += vec3(.085,.064,.043) * rim * (1. - digit);
+			skin = mix(skin, vec3(.77,.54,.38), smoothstep(.94, 1., along) * digit * .72);
+		} else {
+			float forearm = 1. - smoothstep(44., 133., axis);
+			float crease_axis = dot(p, p.x < 1300. ? vec2(-.061, .055) : vec2(.067, .036));
+			float folds = pow(max(0., cos(crease_axis * 6.2 + detail.r)), 5.);
+			vec3 brown = vec3(.233, .088, .048);
+			skin = mix(skin, brown, .26 + .28 * forearm);
+			skin *= 1. - forearm * (.17 * folds + .27 * detail.g);
+			float crease = exp(-pow(abs(fract(along * 9. + .09 * detail.r) - .52) * 6., 2.));
+			skin *= (.69 + .43 * detail.b) * (1. - .58 * digit * crease);
+			skin *= mix(vec3(1.), vec3(1.19, .88, .8), tip);
+		}
+		vec3 tissue = skin * (vec3(.18,.14,.13) + diffuse * vec3(1.02,.92,.79) + bounce * vec3(.12,.26,.20));
+		tissue += vec3(.052,.033,.021) * pow(max(0., dot(n, normalize(vec3(-.34,.48,.82)))), 22.) * (.37 + tip);
+		// Match the actual jacket dye on both sides of the opening, then
+		// fade its reflected colour out along the exposed arm, not the fingers.
+		vec2 swatch = role < 2.5 ? (p.x < 1300. ? vec2(1085.,524.) : vec2(1452.,533.))
+			: (p.x < 1900. ? vec2(1713.,575.) : vec2(1982.,559.));
+		vec3 fabric = texture(costume, (swatch + 3. * (detail.rg - .5)) / vec2(2022.,778.)).rgb;
+		if (OUTPUT_IS_SRGB) { fabric = pow(fabric, vec3(2.2)); col = pow(col, vec3(2.2)); }
+		vec3 reflected = mix(skin, fabric, role < 2.5 ? .30 : .39) * (.36 + .27 * detail.r);
+		if (sleeve) {
+			float thread = smoothstep(.20, .32, side_uv.z) * (1. - smoothstep(.32, .46, side_uv.z));
+			col = mix(col, reflected, smoothstep(-50., 13., axis));
+			col += vec3(.066,.042,.021) * thread * smoothstep(-.74,.01,side_uv.y);
+			col *= 1. - .25 * smoothstep(.60, .95, side_uv.z);
+		} else {
+			float feather = smoothstep(9., role < 2.5 ? 67. : 51., axis + 5. * (detail.r - .5));
+			col = mix(reflected, tissue, max(feather, digit));
+		}
+		if (OUTPUT_IS_SRGB) { col = pow(col, vec3(.455)); }
+	} else if (local_cast && part > 10.5) {
+		// Retain the painted knuckle detail under each character's skin tone.
+		vec3 skin = texture(skin_atlas, vec2(342., 440.) / 1024.).rgb;
+		float value = dot(col, vec3(.26, .61, .13));
+		float base = OUTPUT_IS_SRGB ? .48 : .2;
+		col = mix(col, skin * clamp(value / base, .15, 1.42), .68);
+	}
 	col *= .92 + .10 * n.z + .10 * attention;
 	col += vec3(.08,.22,.33) * (.05 + attention * .25) * rim * max(-n.x,0.);
 	if ((part > 1.5 && part < 4.5) || (part > 6.5 && part < 7.5)) {

@@ -325,11 +325,23 @@ func can_work(pilot, kind: String) -> bool:
 
 var departure := Atlas.HOME * 10
 var visits: Dictionary = {}
+var cantina_draw := 0
+
+func seat_cantina() -> void:
+	if orbit != 0 or not Atlas.RESCUES.has(system_id):
+		cantina_draw = 0
+		return
+	# One of 24 seat permutations and one of five absentees.
+	# A private draw never advances the encounter or trade random stream.
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	cantina_draw = rng.randi_range(0, 119)
 
 func visit(pilot, index: int) -> String:
 	if not ready(pilot) or index < 0 or index >= Atlas.planet_count(system_id):
 		return "Orbital transfer unavailable."
 	orbit = index
+	seat_cantina()
 	visits[str(system_id)] = int(visits.get(str(system_id), 0)) | (1 << orbit)
 	message = "Docked at %s." % here().port
 	settle(pilot)
@@ -423,6 +435,8 @@ func finish_run(pilot, site := -1) -> void:
 	pilot.break_combo()
 	pilot.last_result = "new"
 	expedition.clear()
+	if previous != "skirmish" or not encounter.is_empty():
+		seat_cantina()
 	if previous == "skirmish":
 		if not encounter.is_empty():
 			threat = ""
@@ -798,6 +812,8 @@ func to_dict() -> Dictionary:
 		data.canisters = canisters.duplicate(true)
 	if merchant_disabled:
 		data.merchant_disabled = true
+	if cantina_draw != 0:
+		data.cantina_draw = cantina_draw
 	return data
 
 static func _number(value: Variant, maximum: float) -> bool:
@@ -828,6 +844,9 @@ func restore(data: Variant, pilot) -> String:
 			return "Missing station work record."
 		return ""
 	enabled = true
+	if not _whole(data.get("cantina_draw", 0), 119):
+		return "Invalid cantina seating."
+	cantina_draw = int(data.get("cantina_draw", 0))
 	if not _whole(data.get("fuel_pods", 0), 0 if pilot.ship.is_empty() else MAX_PODS):
 		return "Invalid external fuel pods."
 	fuel_pods = int(data.get("fuel_pods", 0))

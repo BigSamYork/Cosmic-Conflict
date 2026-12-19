@@ -2217,6 +2217,7 @@ func _advance_rock_fragments(delta: float, previous_pilot: Vector3, pilot: Vecto
 		var before: Vector3 = chunk.global_position
 		chunk.fragment_age += delta
 		if not chunk.destroyed:
+			chunk.animate(chunk.fragment_age)
 			chunk.global_position += chunk.fragment_velocity * delta
 			var nearest: Vector3 = Geometry3D.get_closest_point_to_segment(Vector3.ZERO, previous_pilot - before, pilot - chunk.global_position)
 			if mode == Mode.FLIGHT and nearest.length() <= flight.collision_radius + chunk.collision_radius():
@@ -2823,14 +2824,17 @@ func _update_contacts() -> void:
 			if not web.disabled and camera.global_position.distance_to(web.global_position) < 120.0 and not view.is_position_behind(web.global_position):
 				hud.web_warning = true
 	for target in targets:
-		var distance: float = camera.position.distance_to(target.global_position)
+		if target.destroyed or not target.is_visible_in_tree():
+			continue
+		var anchor := target.aim_point()
+		var distance := camera.global_position.distance_to(anchor)
 		if target is Asteroid and (target.indestructible or distance > 140.0):
 			continue
 		if target is EggShip and distance > (200.0 if target.protected_brood else 140.0):
 			continue
-		if target.destroyed or distance < 8.0 or distance > 450.0 or view.is_position_behind(target.global_position):
+		if distance < 8.0 or distance > 450.0 or view.is_position_behind(anchor):
 			continue
-		if target is FallingIce and target.expired:
+		if (target is FallingIce or target is EnemyFighter or target is PirateSkirmisher) and target.expired:
 			continue
 		var tint: Color = VectorArt.HOSTILE if target is GroundTurret else VectorArt.AMBER if target is BossPart and not target.core else VectorArt.CYAN
 		if target is BossTurret:
@@ -2877,7 +2881,7 @@ func _update_contacts() -> void:
 			label = "BROOD / HOLD FIRE" if target.infested else "NUTRIENT CARGO" if target.cargo else ""
 			if flight.elapsed > 12:
 				_voice_event("xylo_egg")
-		var contact := {"screen": view.unproject_position(target.aim_point()), "distance": distance, "color": tint, "label": label}
+		var contact := {"screen": view.unproject_position(anchor), "distance": distance, "color": tint, "label": label}
 		if target is EnemyFighter and (target.assault_target != null or (target.encounter_id == 0 and mission_world != null and mission_world.encounter in ["assassin", "fugitive", "trader", "patrol"])):
 			contact["urgent"] = true
 			contact["priority_target"] = true
@@ -2888,6 +2892,8 @@ func _update_contacts() -> void:
 		if target is BossPart:
 			contact["boss_part"] = true
 			contact["shielded"] = not target.unlocked
+			if target.unlocked:
+				contact["hits_left"] = 1 if one_hit_kill else ceili(float(target.armor) / flight.weapon_damage)
 			var offset_sq := cursor.distance_squared_to(contact.screen)
 			if boss != null and offset_sq < focus_radius_squared:
 				closest_module = contact
@@ -3025,6 +3031,9 @@ func _process(delta: float) -> void:
 	if boss != null and mode == Mode.FLIGHT:
 		hud.objective = boss.objective()
 		hud.boss_fraction = boss.health_fraction()
+		hud.boss_hits = 0
+		for part in boss.parts:
+			hud.boss_hits += part.hits_taken
 		if boss.rage_stage > 0 and not (is_campaign and campaign.escort_lost()):
 			var title: String = SectorCatalog.ORBITAL_BOSSES[boss.sector] if boss.orbital else SectorCatalog.GROUND_BOSSES[boss.sector]
 			hud.phase_title = title.to_upper() + (" / ENRAGED" if boss.rage_stage == 2 else " / RETALIATING")
@@ -3866,7 +3875,9 @@ func _begin_shift(kind: String) -> void:
 	shift.finished.connect(_shift_paid)
 	shift.checkpoint.connect(_shift_checkpoint.bind(kind))
 	if kind == "dishes":
-		shift.setup(kind, v.shift_seed(), v.shift)
+		shift.setup(kind, v.shift_seed(), v.shift, v.here().story, v.cantina_draw)
+	elif kind == "tables":
+		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift, v.here().story, v.cantina_draw)
 	else:
 		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift)
 

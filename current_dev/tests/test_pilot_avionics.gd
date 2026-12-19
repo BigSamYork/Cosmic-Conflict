@@ -109,6 +109,41 @@ func check_sensor_picture() -> void:
 	var rel := Vector3(0, 0, -300)
 	var t := FlightDeckSensors.plasma_intercept(rel, motion)
 	check(t > 0 and is_equal_approx((rel + t * motion).length(), PlasmaBolt.SPEED * t), "Gunsight lead matches the actual plasma velocity")
+	state.primary_level = 1
+	var fighter := EnemyFighter.new()
+	fighter.dogfight = true
+	root.add_child(fighter)
+	fighter.position = Vector3(0, 0, -90)
+	targets.append(fighter)
+	var sight := pilot.unproject_position(fighter.position)
+	for i in 3:
+		state.elapsed += .016
+		fighter.position.x += .16
+		sensors.scan(pilot, state, targets, missiles, pickups, [], null, sight)
+		if i > 0:
+			var intercept := FlightDeckSensors.plasma_intercept(fighter.position, Vector3.RIGHT * 10.)
+			check(sensors.lead_target == fighter and absf(sensors.lead_world.x - fighter.position.x - 10. * intercept) < .001,
+				"Plasma sight follows the moving fighter between radar sweeps")
+	var crossing := EnemyFighter.new()
+	crossing.dogfight = true
+	root.add_child(crossing)
+	crossing.position = pilot.project_position(sight, 90.)
+	targets.append(crossing)
+	for i in 2:
+		state.elapsed += .016
+		sensors.scan(pilot, state, targets, missiles, pickups, [], null, sight)
+	check(sensors.lead_target == fighter, "A near tie retains the current fighter instead of jumping between silhouettes")
+	fighter.position.x += 5.
+	state.elapsed += .016
+	sensors.scan(pilot, state, targets, missiles, pickups, [], null, sight)
+	check(sensors.lead_target == crossing, "A clearly better target takes over the sight")
+	crossing.hide()
+	fighter.hide()
+	state.elapsed += .016
+	sensors.scan(pilot, state, targets, missiles, pickups, [], null, sight)
+	check(sensors.lead_target == null, "A vanished fighter leaves no stale aim point")
+	fighter.queue_free()
+	crossing.queue_free()
 	for node in [rock, pickup, missile, pilot]:
 		node.queue_free()
 	await process_frame

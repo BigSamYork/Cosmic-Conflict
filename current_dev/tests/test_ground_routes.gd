@@ -284,6 +284,8 @@ func verify_game() -> void:
 	check(game.ground_branch.route.selected and game.flight.shots == 0, "Being right at the fork selects hazard without firing, even with the reticle left")
 	var branch: GroundBranch = game.ground_branch
 	check(branch.engages(branch.turrets[0], 1800) and not branch.engages(game.turrets[7], 1800), "Selected hazard weapons engage while the alternate central-route sector is inactive")
+	var gun: GroundTurret = branch.turrets[0]
+	check(gun.aim_point().is_equal_approx(gun.head.global_position), "The hazard route sight tracks the gun rather than the base of its mount")
 	branch.route.selected = false
 	check(not branch.engages(branch.turrets[0], 1800) and branch.engages(game.turrets[7], 1800), "The safe route stays free of hazard-turret fire")
 	branch.route.selected = true

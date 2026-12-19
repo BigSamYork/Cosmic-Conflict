@@ -25,6 +25,12 @@ const PLAIT := 9
 const PPM := Marks.PX
 const ELEVATION := Vector2(2022, 778)
 const PROFILE := Vector2(2023, 777)
+const CUFF_AXES := {
+	"2R": [Vector3(1102,526,279), Vector3(1115,517,289)],
+	"2L": [Vector3(1422,549,244), Vector3(1416,548,258)],
+	"3R": [Vector3(1739,582,279), Vector3(1759,580,302)],
+	"3L": [Vector3(1972,567,223), Vector3(1969,566,247)]
+}
 
 var verts: PackedVector3Array
 var tex: PackedVector2Array
@@ -43,9 +49,17 @@ var anchors: Dictionary
 var skin: String
 var coat: String
 var hair: String
+var local_cast := false
+var grip_directory := ""
 
 func _initialize() -> void:
+	local_cast = "--local-cast" in OS.get_cmdline_user_args()
+	if "--xylo-grips" in OS.get_cmdline_user_args():
+		grip_directory = OS.get_cmdline_user_args()[-1]
+		local_cast = true
 	for i in 4:
+		if not grip_directory.is_empty() and i < 2:
+			continue
 		actor = i
 		centre = CENTRES[i]
 		skin = SKIN[i]
@@ -73,6 +87,9 @@ func _initialize() -> void:
 			1: _fence()
 			2: _miner()
 			3: _medic()
+		if not grip_directory.is_empty():
+			_grip("L")
+			_grip("R")
 		_pack()
 		skeleton.free()
 	quit()
@@ -125,7 +142,9 @@ func _pack() -> void:
 	surface.extra_cull_margin = .3
 	var scene := PackedScene.new()
 	assert(scene.pack(skeleton) == OK)
-	var file := "res://assets/frontier/%s.scn" % FILES[actor]
+	var file := "res://assets/frontier/%s.scn" % ("body_%d" % actor if local_cast else FILES[actor])
+	if not grip_directory.is_empty():
+		file = "res://assets/frontier/xylo/body_%d.scn" % actor
 	var result := ResourceSaver.save(scene, file, ResourceSaver.FLAG_COMPRESS)
 	if result != OK:
 		push_error("Cannot bake " + file)
@@ -139,7 +158,9 @@ func _point(p: Vector3, primary: String, tint: String, weight: float, part: int,
 	profile_uv.append(side.y / PROFILE.y)
 	profile_uv.append(1. if side.x > 0. else 0.)
 	var layer := part
-	if primary in ["Chest", "Neck"] or (primary == "Head" and actor == 1):
+	if local_cast and (primary.begins_with("Hand.") or primary.begins_with("Finger") or primary.begins_with("Tip") or primary == "Thumb"):
+		layer = 11
+	elif primary in ["Chest", "Neck"] or (primary == "Head" and actor == 1):
 		layer = 5 if part == 0 else 1
 	elif primary.begins_with("Arm") or primary.begins_with("Elbow"):
 		layer = 6
@@ -264,7 +285,9 @@ func _side_band(label: String, part: int, y: float) -> Vector3:
 	if label == "Head":
 		return _profile_band(HEAD_SIDES[actor] if part == FACE else HAIR_SIDES[actor], y)
 	if label == "Chest":
-		return _profile_band(BACKS[actor], 612. - absf(y - 612.))
+		var row := 612. - absf(y - 612.)
+		# The upper profile swatch of the original miner includes his beard.
+		return _profile_band(BACKS[actor], maxf(383., row) if local_cast and actor == 2 else row)
 	if label == "Neck":
 		return [Vector3(clampf(y - 60., 211., 312.), 179., 248.), Vector3.ZERO,
 			Vector3(clampf(y - 89., 158., 281.), 1172., 1251.), Vector3(clampf(y - 46., 263., 340.), 1676., 1749.)][actor]
@@ -273,6 +296,10 @@ func _side_band(label: String, part: int, y: float) -> Vector3:
 ## Custom superellipse sections, each [height, left, right, depth, sagittal radius].
 ## Front and rear are continuous around the shoulders, hair, ears and chin.
 func _loft(label: String, sections: Array, tint: String, part := 0, power := 1., detail := 40, painted := true) -> void:
+	if local_cast and label in ["Head", "Loupe", "Neck", "Tankard", "Slate"]:
+		return
+	if local_cast and label == "Chest" and actor == 2:
+		sections = [[306,1190,1270,5,61],[321,1125,1315,22,103]] + sections.slice(4)
 	var y0: float = sections[0][0]
 	var first := verts.size()
 	var facial := label == "Head" and part == FACE and actor != 1
@@ -316,7 +343,15 @@ func _loft(label: String, sections: Array, tint: String, part := 0, power := 1.,
 				mix = smoothstep(y0, 395., y)
 			elif label == "Head" and actor in [0, 2] and part == 0:
 				mask *= smoothstep(-12., 80., depth) if actor == 0 else smoothstep(130., 190., depth)
-			_point(Vector3(px, y, depth), label, tint, mask, part, other, mix, side)
+			var at := Vector3(px, y, depth)
+			if local_cast and label == "Chest":
+				# Open the front of the jacket around the actual throat rather than
+				# laying the old painted collar flat across the underside of the jaw.
+				var dx: float = absf(px - (centre - anchors.Head.x * PPM))
+				var dip: float = [65., 78., 75., 45.][actor]
+				var cut := (1. - smoothstep(30., 94., dx)) * smoothstep(-.28, .25, front)
+				at.y += dip * cut * exp(-(y - y0) / (dip + 16.))
+			_point(at, label, tint, mask, part, other, mix, side)
 		if first != verts.size() - detail:
 			_stitch(verts.size() - 2 * detail, detail)
 	_cap_ends(first, detail)
@@ -348,6 +383,28 @@ func _hand(t: float, radial: Vector3, finger: int) -> Vector2:
 ## Tube follows a limb, cable, strand or finger. Each knot gives x, y,
 ## z and transverse radius. The bend is shared across the elbow or wrist.
 func _tube(label: String, path: Array, tint: String, part := 0, taper := 1., detail := 16, end := "", painted := true) -> void:
+	if not grip_directory.is_empty() and (label.begins_with("Hand.") or label == "Thumb"):
+		return
+	var cuff := not grip_directory.is_empty() and label.begins_with("Elbow.")
+	if cuff:
+		# The cuff axis follows the first two knots of the corresponding
+		# forearm so that the wrist emerges through the centre of the sleeve.
+		if actor == 2:
+			if label == "Elbow.R":
+				path = path.slice(0, 2) + [[1081,542,261,57]]
+			else:
+				path = path.slice(0, 2) + [[1440,551,212,48]]
+		elif label == "Elbow.R":
+			path = path.slice(0, 4)
+		else:
+			path = path.slice(0, 3)
+		var ends: Array = CUFF_AXES[str(actor) + label.right(1)]
+		var radius := (46. if label == "Elbow.R" else 39.) if actor == 2 else 33.
+		for i in 2:
+			var at: Vector3 = ends[i]
+			path.append([at.x, at.y, at.z, radius + (4. if i == 0 else 0.)])
+	if local_cast and label in ["Head", "Loupe", "Tankard", "Probe"]:
+		return
 	var pts: Array[Vector3] = []
 	for k: Array in path:
 		pts.append(Vector3(k[0], k[1], k[2]))
@@ -356,8 +413,18 @@ func _tube(label: String, path: Array, tint: String, part := 0, taper := 1., det
 	if hand and path[0][3] < 7:
 		finger = posmod(roundi(pts[0].y / 11.), 4)
 	var first := verts.size()
+	if cuff:
+		var k := pts.size() - 1
+		var direction := pts[k-1].direction_to(pts[k])
+		var radius: float = path[k][3]
+		for knot: Vector2 in [Vector2(2,1.02), Vector2(5,1.04), Vector2(10,1.04), Vector2(14,1.0),
+				Vector2(16,.96), Vector2(15,.80), Vector2(10,.65), Vector2(3,.48)]:
+			pts.append(pts[k] + direction * knot.x)
+			path.append([0, 0, 0, radius * knot.y])
 	for i in pts.size():
 		var axis := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		if cuff and i >= pts.size() - 9:
+			axis = pts[-10].direction_to(pts[-9])
 		var side := Vector3(-axis.y, axis.x, 0).normalized()
 		if side.is_zero_approx():
 			side = Vector3.RIGHT
@@ -382,9 +449,43 @@ func _tube(label: String, path: Array, tint: String, part := 0, taper := 1., det
 			if point.y >= 642 or point.x <= 0 or point.x >= 2022:
 				mask = 0.
 			_point(point, label, tint, mask, part, end, mix, reverse)
+			if cuff:
+				attrs[-1].x = 13.
+				profile_uv[-3] = (point - pts[-9]).dot(pts[-10].direction_to(pts[-9]))
+				profile_uv[-2] = cos(12. * TAU * j / detail)
+				profile_uv[-1] = maxf(0., float(i - (pts.size() - 9)) / 8.)
 		if first != verts.size() - detail:
 			_stitch(verts.size() - 2 * detail, detail)
-	_cap_ends(first, detail)
+	if not cuff:
+		_cap_ends(first, detail)
+	else:
+		# Only close the elbow end. The rolled opening surrounds the wrist.
+		for i in range(1, detail - 1):
+			triangles.append_array(PackedInt32Array([first, first + i + 1, first + i]))
+
+func _grip(side: String) -> void:
+	var file := FileAccess.open(grip_directory.path_join("hand_%d_%s.bin" % [actor, side]), FileAccess.READ)
+	if file == null:
+		push_error("Missing Xylo hand surface for %d %s" % [actor, side])
+		quit(1)
+		return
+	var first := verts.size()
+	var count := file.get_32()
+	var size := file.get_32()
+	var points := file.get_buffer(count * 24).to_float32_array()
+	var ends: Array = CUFF_AXES[str(actor) + side]
+	var axis: Vector3 = ends[0].direction_to(ends[1])
+	for i in range(0, points.size(), 6):
+		var p := Vector3(points[i], points[i+1], points[i+2])
+		_point(p, "Hand." + side, skin, 1., 0, "Thumb" if actor == 3 else "Elbow." + side, points[i+5])
+		attrs[-1].x = 12.
+		profile_uv[-3] = points[i+3]
+		profile_uv[-2] = points[i+4]
+		# Signed distance to the fabric opening in bind space. The same
+		# coordinate drives colour on the sleeve, forearm and moving palm.
+		profile_uv[-1] = (p - ends[1]).dot(axis)
+	for index in file.get_buffer(size * 4).to_int32_array():
+		triangles.append(first + index)
 
 func _body_bones(neck: Array, skull: Array, lip: Array, right: Array, left: Array) -> void:
 	_bone("Neck", "Chest", neck[0], neck[1], neck[2])
@@ -472,7 +573,7 @@ func _courier() -> void:
 			[x,255,-135,12],[x+4,295,-146,11],[x-4,341,-151,11],[x-5,392,-153,11],
 			[x+2,443,-145,10],[x+7,end,-144,8],[x+5,end+8,-142,1]]
 		_tube("Head", braid, hair, PLAIT, 1., 12, "Chest")
-		if i % 2 == 0:
+		if i % 2 == 0 and not local_cast:
 			_tube("Chest", [[x-5,380,-153,12],[x-5,388,-153,12]], BRASS, METAL, 1., 12, "", false)
 	_tube("Head", [[204,242,100,1],[198,252,106,2.1],[197,260,108,2.4],[202,269,106,2.5],[209,267,103,2.2],[208,252,103,1]], BRASS, METAL, 1., 10)
 	_tube("Arm.R", [[135,359,11,20],[93,388,35,65],[73,432,62,74],[52,468,92,66],

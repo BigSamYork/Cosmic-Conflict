@@ -523,7 +523,7 @@ func animate_belt(delta: float, pilot: Transform3D) -> void:
 	visual_time += delta
 	backdrop.animate(visual_time, pilot.origin)
 	for target in targets:
-		if (target is Asteroid or target is EggShip) and pilot.origin.distance_squared_to(target.global_position) <= pow(VectorArt.VIEW_DISTANCE + 30.0, 2):
+		if (target is EggShip or (target is Asteroid and not target.fragment)) and pilot.origin.distance_squared_to(target.global_position) <= pow(VectorArt.VIEW_DISTANCE + 30.0, 2):
 			target.animate(visual_time)
 
 func _request_web() -> void:
