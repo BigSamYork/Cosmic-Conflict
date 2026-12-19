@@ -62,6 +62,9 @@ void fragment() {
     vec3 view_ray = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
     vec3 eye = normalize(transpose(mat3(MODEL_MATRIX)) * view_ray);
     vec3 n = normalize(surface_normal);
+    if (yard >= 0 && graphics_tier <= 1.5 && !marking && n.y > 0.5) {
+        sap = local_deck(p, 11.8 - edge.x, paint, polish, relief);
+    }
     if (graphics_tier > 1.5 && n.y > 0.5) {
         vec4 film = deck_film(p);
         float shoulder = abs(edge.x - 10.4);

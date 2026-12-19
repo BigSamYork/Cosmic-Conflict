@@ -28,19 +28,24 @@ var vents := PackedVector3Array()
 var throttle := 0.0
 var starboard := 0.0
 
-func build(joined: Transform3D, seam: Dictionary, hatches: Array[Dictionary]) -> void:
+func build(joined: Transform3D, seam: Dictionary, hatches: Array[Dictionary], hull_id: String) -> void:
 	name = "RepairedShipPlumes"
 	pad = joined
-	var ports := FleetArt.engine_ports("escort")
-	var radii := FleetArt.engine_radii("escort")
+	var ports := FleetArt.engine_ports(hull_id)
+	var radii := FleetArt.engine_radii(hull_id)
 	for side: float in [-1, 1]:
-		var idx := 0 if signf(ports[0].x) == side else 1
-		var jet := StationHangar.create_mach_plume_cluster([ports[idx]], Vector3.BACK, 9.2, radii[idx] * 2.04)
+		var nozzles: Array[Vector3] = []
+		for outlet in ports:
+			if signf(outlet.x) == side:
+				nozzles.append(outlet)
+		var idx := ports.find(nozzles[0])
+		var jet := StationHangar.create_mach_plume_cluster(nozzles, Vector3.BACK, 9.2, radii[idx] * 2.04)
 		var gas: ShaderMaterial = jet.get_meta("gas")
 		gas.set_shader_parameter("resolve_cells", true)
 		gas.set_shader_parameter("plume_color", Color("#156cff"))
 		gas.set_shader_parameter("diamond_color", Color("#65dfff"))
-		jet.get_child(0).get_child(1).scale.z = 9.2
+		for nozzle in jet.get_children():
+			nozzle.get_child(1).scale.z = 9.2
 		jet.name = "Port" if side < 0 else "Starboard"
 		add_child(jet)
 		jets.append(jet)
@@ -67,18 +72,19 @@ func build(joined: Transform3D, seam: Dictionary, hatches: Array[Dictionary]) ->
 	add_child(smoke)
 	hide()
 
-func fit_thrusters(body: Node3D, wing: MeshInstance3D) -> void:
+func fit_thrusters(body: Node3D, wing: MeshInstance3D, escort: bool) -> void:
 	# Each collar travels with the actual half during disassembly and restocking.
 	# These two stations sit clear of the intake, access covers and upper deck.
-	for z: float in [-5.28, 4.78]:
+	var stations := [-5.28, 4.78] if escort else [-1.2, 1.4]
+	for z: float in stations:
 		for side: float in [-1, 1]:
 			var parent: Node3D = wing if side < 0 else body
 			var panel := wing if side < 0 else body.get_child(0) as MeshInstance3D
 			var axis := Vector3.RIGHT * side
-			var start := Vector3(6.0 * side, -0.26, z)
+			var start := Vector3(8.0 * side, -0.26 if escort else 0.0, z)
 			var skin := preload("res://scripts/repair_hull.gd").sample(panel.mesh, start, -axis)
 			if not skin.is_finite():
-				push_error("Missing escort thruster seat at %s" % start)
+				push_error("Missing thruster seat on %s at %s" % [body.name, start])
 				continue
 			var collar := StageArt.fitting(parent, "escort_rcs", _collar)
 			collar.name = "BowThruster" if z < 0 else "SternThruster"
@@ -186,7 +192,8 @@ func apply(t: float, ship: Transform3D, quality: int, reduced: bool) -> void:
 		var power := throttle if i == 0 else starboard
 		var jet := jets[i]
 		jet.visible = power > 0.015
-		jet.get_child(0).get_child(1).visible = quality >= 2
+		for nozzle in jet.get_children():
+			nozzle.get_child(1).visible = quality >= 2
 		StationHangar.set_exhaust(jet, power, 0.0 if reduced else t + i * 0.17)
 		lights[i].visible = quality >= 2 and not reduced and jet.visible
 		lights[i].light_energy = 2.45 * power

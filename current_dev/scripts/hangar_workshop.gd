@@ -12,6 +12,7 @@ const DARK := IndustrialArt.SEAL
 const AMBER := IndustrialArt.SAFETY
 const Nightbloom := preload("res://scripts/nightbloom.gd")
 const RescueYard := preload("res://scripts/rescue_yard.gd")
+const Interior := preload("res://scripts/port_interior.gd")
 
 var lamps: Array[SpotLight3D] = []
 var casters: Array[MeshInstance3D] = []
@@ -19,17 +20,22 @@ var metal := ShaderMaterial.new()
 var runway_film: ShaderMaterial
 var bloom: Nightbloom
 var district: RescueYard
+var interior: Interior
 
 func build(station: StationHangar) -> void:
 	name = "AstraWorkshop"
 	bloom = station.bloom
 	district = station.architecture.district
+	interior = station.architecture.interior
 	if bloom != null:
 		metal = bloom.lining
+	elif interior != null:
+		metal = interior.lining
 	else:
 		metal.shader = preload("res://shaders/workshop_metal.gdshader")
 		metal.set_shader_parameter("wear_map", FleetArt.HULL_GRIME)
 	runway_film = _surface(FILM)
+	var lamp_y := 32.53 if interior != null else 40.70
 	for side: float in [-1, 1]:
 		var tint := (station.architecture.port_light if side < 0 else station.architecture.starboard_light).lerp(Color.WHITE, 0.38)
 		for i in StationHangar.REPAIR_SLIPS.size():
@@ -37,16 +43,17 @@ func build(station: StationHangar) -> void:
 			pad.x *= side
 			_deck(pad, Vector2(26.96, 33.94))
 			var ceiling_z: float = [190.5, 125.5, 76.0, 26.5][i]
-			var mount := Vector3(68 * side, 13.87, ceiling_z) if i == 0 else Vector3(52 * side, 40.70, ceiling_z)
+			var mount := Vector3(68 * side, 13.87, ceiling_z) if i == 0 else Vector3(52 * side, lamp_y, ceiling_z)
 			_flood(mount, pad, tint)
 			_gallery(side, pad.z, i + 1, tint)
 		for rack: Vector3 in StationHangar.AFT_RACKS:
 			_deck(Vector3(side * rack.x, rack.y, rack.z), Vector2(16.58, 26.5))
-		_flood(Vector3(52 * side, 40.70, -56), Vector3(29 * side, -6, -56), tint)
+		_flood(Vector3(52 * side, lamp_y, -56), Vector3(29 * side, -6, -56), tint)
 		_gallery(side, -60.0, 5, tint)
 		_gallery(side, -111.0, 6, tint)
 		_pipe_runs(side)
-	_ceiling()
+	if interior == null:
+		_ceiling()
 	for mi: MeshInstance3D in station.find_children("*", "MeshInstance3D", true, false):
 		if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or mi.mesh == null:
 			continue
@@ -84,6 +91,10 @@ func _deck(p: Vector3, size: Vector2) -> void:
 		bloom.coat_deck(mat)
 	elif district != null:
 		district.coat_deck(mat)
+	elif interior != null:
+		interior.coat_deck(mat)
+	if interior != null:
+		mat.set_shader_parameter("hall_lights", interior.hall_lights)
 	mat.set_shader_parameter("center", p)
 	mat.set_shader_parameter("half_size", size * 0.5)
 	var film := _surface(FILM)

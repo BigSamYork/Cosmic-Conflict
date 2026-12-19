@@ -9,6 +9,7 @@ const SILVER := IndustrialArt.ALLOY
 const YELLOW := Color("#d99d43")
 
 const SUPPORT_Z := [-16.0, 9.0, 59.0, 109.0, 161.0, 207.0]
+const LANCE_LENGTH := 1.8
 
 static func rails(steel_piers := true) -> IndustrialArt:
 	var kit := IndustrialArt.new()
@@ -233,9 +234,21 @@ static func linkage(length: float, torch: bool) -> IndustrialArt:
 	kit.cable([Vector3.LEFT * 0.11, Vector3(-0.15, -0.18, 0.23),
 			end * 0.77 + Vector3(-0.135, -0.21, 0.0), end + Vector3.LEFT * 0.075], 0.031)
 	if torch:
-		kit.rod(end - Vector3.BACK * 0.11, end + Vector3.BACK * 0.16, 0.135, DARK, FRAME, 14)
-		kit.rod(end + Vector3.BACK * 0.15, end + Vector3.BACK * 0.34, 0.095, SILVER, STEEL, 12, 0.063)
-		kit.rod(end + Vector3.BACK * 0.32, Vector3.BACK * length, 0.061, Color("#b57953"), STEEL, 12, 0.018)
+		_nozzle(kit, length)
+	return kit
+
+static func _nozzle(kit: IndustrialArt, length: float) -> void:
+	var end := Vector3.BACK * (length - 0.51)
+	kit.rod(end - Vector3.BACK * 0.11, end + Vector3.BACK * 0.16, 0.135, DARK, FRAME, 14)
+	kit.rod(end + Vector3.BACK * 0.15, end + Vector3.BACK * 0.34, 0.095, SILVER, STEEL, 12, 0.063)
+	kit.rod(end + Vector3.BACK * 0.32, Vector3.BACK * length, 0.061, Color("#b57953"), STEEL, 12, 0.018)
+
+static func drone_lance() -> IndustrialArt:
+	var kit := IndustrialArt.new()
+	kit.rod(Vector3.ZERO, Vector3.BACK * 0.58, 0.105, PAINT)
+	kit.rod(Vector3.BACK * 0.52, Vector3.BACK * 0.64, 0.13, DARK)
+	kit.rod(Vector3.BACK * 0.62, Vector3.BACK * (LANCE_LENGTH - 0.51), 0.074, SILVER)
+	_nozzle(kit, LANCE_LENGTH)
 	return kit
 
 static func drone() -> IndustrialArt:

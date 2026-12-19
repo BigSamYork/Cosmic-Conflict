@@ -4,6 +4,7 @@ uniform sampler2D wear_map : repeat_enable, filter_linear_mipmap_anisotropic;
 #include "resin_skin.gdshaderinc"
 uniform bool nursery = false;
 uniform int yard = -1;
+uniform vec3 port_enamel : source_color;
 
 vec3 local_deck(vec2 p, float border, inout vec3 paint, inout float polish, inout float relief) {
     vec3 stone = texture(chitin_map, p * vec2(0.043, 0.018)).rgb;
@@ -30,6 +31,10 @@ vec3 local_deck(vec2 p, float border, inout vec3 paint, inout float polish, inou
         paint = mix(paint, vec3(0.38, 0.19, 0.057), stone.r);
         relief += stone.b * 0.03;
         light = vec3(0.79, 0.47, 0.085) * trim * step(0.48, fract(p.y * 0.4));
+    } else if (yard == 6) {
+        paint = mix(paint, port_enamel, 0.42) * (0.48 + stone.r);
+        relief += stone.g * 0.036;
+        polish = clamp(polish + 0.29 - stone.b * 0.37, 0.16, 0.89);
     }
     return light;
 }
