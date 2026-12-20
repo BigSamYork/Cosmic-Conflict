@@ -52,7 +52,12 @@ func run() -> void:
 	game.campaign.phase = "launch"
 	await game._load_phase()
 	game.show_title()
-	check(game.launch_approach == null and not game.launch_prepared and game.camera.far == VectorArt.VIEW_DISTANCE, "Returning to title removes hyperspace/planet effects and restores normal view distance")
+	var harbour := game.station.get_node("AstraHarbour") as MeshInstance3D
+	var bounds: AABB = (game.camera.global_transform.affine_inverse() * harbour.global_transform) * harbour.get_aabb()
+	check(game.launch_approach == null and not game.launch_prepared and -bounds.position.z < game.camera.far
+		and game.camera.far < LaunchApproach.VIEW_DISTANCE, "Returning to title clears transit effects and fits Astra within the title camera range")
+	game.start_flight()
+	check(game.camera.far == VectorArt.VIEW_DISTANCE, "Leaving Astra for training restores the normal flight distance")
 	DirAccess.remove_absolute(path)
 	game.sound.stop_all()
 	game.queue_free()
