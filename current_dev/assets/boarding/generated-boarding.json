@@ -2,7 +2,7 @@
   "model": "ResembleAI/chatterbox-turbo",
   "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
   "voice": "Vespera boarding cast",
-  "catalog_sha256": "1d6af557baf3e761cab882215e4189d6433b1b00314452688e06363710289f01",
+  "catalog_sha256": "3c1ac46a063c8f490773e89cc03e3c017db6c9f967f99b648fec04319ee4100c",
   "rate": 24000,
   "channels": 1,
   "clips": [
@@ -11,9 +11,11 @@
       "speaker": "lark",
       "event": "",
       "text_sha256": "15b167c28a4a01203336e78f255d8edbae4e651bc844af7415225b83f027723e",
-      "audio_sha256": "ed0f2f55744be3fc4d633cc82000e9afdbfa654b7b22b589fb3899dee9865633",
-      "seconds": 3.189,
-      "bytes": 153124
+      "audio_sha256": "66227495a16de461d16e7f75af5338afd8f211dde5fd61ad26399ed41d291548",
+      "seconds": 3.087,
+      "bytes": 148214,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "refusal",
@@ -29,9 +31,11 @@
       "speaker": "lark",
       "event": "",
       "text_sha256": "944a30591aed350e08347aa9274aed313d00307c2b340290acef21959009f1d1",
-      "audio_sha256": "0dd557c0a1b88ead29e1d670dec2c1106ee9cd91647c00a01e514e16b17aa23a",
-      "seconds": 2.742,
-      "bytes": 131638
+      "audio_sha256": "cc49bbbb79dcfeae711f236466be16ea33e9389c2210e7d7e5c434cce1f07edc",
+      "seconds": 2.53,
+      "bytes": 121482,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "crossing",

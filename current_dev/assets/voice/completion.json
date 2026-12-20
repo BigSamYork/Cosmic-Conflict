@@ -1,0 +1,14 @@
+{
+  "voice": "Dawn Over Astra cast",
+  "cast": {
+    "vale": {"name": "Captain Tomas Vale", "voice": "Captain Tomas Vale"},
+    "lark": {"name": "Lark", "voice": "Lark / Australian English"}
+  },
+  "cues": [
+    {"id":"convoy_lock","shot":"armada","speaker":"lark","text":"All six convoys are inside Astra's harbour ring, Captain. We brought every transport home."},
+    {"id":"open_sky","shot":"armada","speaker":"vale","text":"Open the fleet channel, Lark. Let every deck hear the all clear."},
+    {"id":"honor_pass","shot":"flyby","speaker":"lark","text":"Ignis, Cryo and Vespera. Xylo, Thalassa and Kharon. Six green lights. Even the greenhouses have power again."},
+    {"id":"reunion_bay","shot":"touchdown","speaker":"lark","knocks":[0.22,0.58],"text":"No transponder this time, Tomas. Look down the ladder. Your sister's waiting for you."},
+    {"id":"dawn_home","shot":"promenade","speaker":"vale","text":"Two knocks. And this time, I can answer in person. Welcome home, everyone."}
+  ]
+}

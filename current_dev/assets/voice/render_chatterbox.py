@@ -21,6 +21,7 @@ MODEL = "ResembleAI/chatterbox-turbo"
 REVISION = "749d1c1a46eb10492095d68fbcf55691ccf137cd"
 LARK = "Chatterbox-Turbo / Lark"
 VALE = "Chatterbox-Turbo / Captain Tomas Vale"
+FLIGHT_CAST = {"lark": "Lark / Australian English", "vale": "Captain Tomas Vale"}
 
 # Synthetic reference, pitch in semitones, pace, and final signal treatment.
 # Shifting pitch and resonances together gives each hull a different throat.
@@ -137,10 +138,10 @@ def main():
     elif opening:
         lines = data["cues"]
         cast = {role: (LARK if role == "lark" else VALE if role == "vale" else "Chatterbox-Turbo / stock") for role in data["cast"]}
-        if any(data["cast"][role]["voice"] != name for role, name in cast.items()):
+        if any(data["cast"][role]["voice"] not in (name, FLIGHT_CAST.get(role, name)) for role, name in cast.items()):
             raise ValueError("Dialogue cast does not match the Turbo profiles")
     else:
-        if data["voice"] != LARK:
+        if data["voice"] not in (LARK, FLIGHT_CAST["lark"]):
             raise ValueError("This generator requires the Chatterbox-Turbo Lark voice")
         lines = [line for section in data["sections"] for line in section["lines"]]
     if args.only:

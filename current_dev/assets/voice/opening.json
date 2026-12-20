@@ -1,8 +1,8 @@
 {
   "title": "Two Knocks Home",
   "cast": {
-    "vale": {"name": "Captain Tomas Vale", "voice": "Chatterbox-Turbo / Captain Tomas Vale"},
-    "lark": {"name": "Lark", "voice": "Chatterbox-Turbo / Lark"}
+    "vale": {"name": "Captain Tomas Vale", "voice": "Captain Tomas Vale"},
+    "lark": {"name": "Lark", "voice": "Lark / Australian English"}
   },
   "cues": [
     {"id":"knock","shot":"aegis","speaker":"vale","text":"Three carrier-wave pings on the maintenance hull. My sister used to tap that exact cadence on the bulkhead pipes when the station power tripped."},

@@ -2,7 +2,7 @@
 
 Cosmic Conflict is a single-player 3D space trading and combat game built with Godot 4. You arrive at **Astra Station** with no money, no ship and one job offer at the sink. Earn the crew’s trust, buy your first scout and trade your way across a persistent star chart to reach the six evacuations of *Two Knocks Home* and their twelve voiced bosses.
 
-**[Download the latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest)** · **[Player Guide](Docs/FLIGHT_LAB.md)** · **[Visual Realism Review](Docs/ART_REVIEW.md)** · **[Illustrated Manual (DOCX)](Docs/Cosmic_Conflict_Player_Manual_v2.0.1.docx)** · **[The Second Manifest](Docs/HORROR_PASS.md)** · **[Development Outline](Docs/Cosmic_Conflict_Development_Outline.md)**
+**[Download the latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest)** · **[Player Guide](Docs/FLIGHT_LAB.md)** · **[Visual Realism Review](Docs/ART_REVIEW.md)** · **[Illustrated Manual (DOCX)](Docs/Cosmic_Conflict_Player_Manual_v3.0.2.docx)** · **[The Second Manifest](Docs/HORROR_PASS.md)** · **[Development Outline](Docs/Cosmic_Conflict_Development_Outline.md)**
 
 ![A Thalassa Reach flyover recorded from the v1.0.26 release build](Art/Thalassa%20flyover.gif)
 
@@ -13,7 +13,7 @@ Cosmic Conflict is a single-player 3D space trading and combat game built with G
 - **macOS (Universal — Apple Silicon & Intel):** Download `CosmicConflict-<version>-macOS-universal.zip` from the [latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest), extract `Cosmic Conflict.app`, and launch it (the bundle is ad-hoc signed; use Finder **Open** on first launch if Gatekeeper prompts).
 - **Android (ARM64 & x86_64):** Touch thumbstick + multi-touch canopy aiming are built in; see [Android build & install notes](Docs/FLIGHT_LAB.md#android).
 
-**Version 3.0.0** brings the Stage Two galaxy, six rescue ports, local crews and a traveling android to the campaign. The [Player Guide](Docs/FLIGHT_LAB.md) covers 3.0. The illustrated manual covers the earlier 2.0.1 release.
+**Version 3.0.2** opens on Astra Station’s 2.29 km harbour. Look for **Distress Signal** at an uncleared rescue system. The first five evacuations pay 5,000 CR each and the sixth pays 20,000 CR. Boss armor meters appear briefly only on modules you damage. Listen for Lark’s Australian delivery, the newly voiced finale and two distinctive residents of the Reed Bed.
 
 After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** for the first shift at Astra, **Continue** for the automatic checkpoint, or **Load Game** for named saves. Existing pilots keep their ships and registration. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for the jobs, your first trade and a rescue route.
 
@@ -69,7 +69,7 @@ Remap the keyboard in **Settings**. See the [Player Guide](Docs/FLIGHT_LAB.md#co
 
 - **[Player Guide (`Docs/FLIGHT_LAB.md`)](Docs/FLIGHT_LAB.md)** — Complete controls, six-world rescue table, hazard & dogfight tactics, market economy, voice authoring, and build/benchmark commands.
 - **[Artwork & Visual Realism Review (`Docs/ART_REVIEW.md`)](Docs/ART_REVIEW.md)** — 658 completed fleet, surface, atmosphere, hangar, cockpit, and combat-effect improvements across five review rounds and 216 comparison sheets ([runtime asset index](Docs/art-review/sources.md) · [authoring & rebuild guide](Docs/art-review/authoring.md)).
-- **[Illustrated Player Manual (2.0.1)](Docs/Cosmic_Conflict_Player_Manual_v2.0.1.docx)** — First flight, Windows and Android controls, an annotated cockpit, six rescue routes, target guides for all twelve bosses, Astra Market, saves and a printable flight card.
+- **[Illustrated Player Manual (3.0.2)](Docs/Cosmic_Conflict_Player_Manual_v3.0.2.docx)** — Station navigation, first flight, controls, six rescue routes, all twelve bosses, saves and a printable flight card.
 - **[The Second Manifest (`Docs/HORROR_PASS.md`)](Docs/HORROR_PASS.md)** — Atmospheric world lighting, boss radio recast, and cockpit intrusion reference.
 - **[Game Design & Development Outline (`Docs/Cosmic_Conflict_Development_Outline.md`)](Docs/Cosmic_Conflict_Development_Outline.md)** — Current architectural specification and verified release baselines.
 - **[Investigation & Development Roadmap (`Docs/INVESTIGATION_AND_ROADMAP.md`)](Docs/INVESTIGATION_AND_ROADMAP.md)** — Engineering history, benchmarks, and validation records.
@@ -86,7 +86,7 @@ See the [Stage Two development notes](Docs/STAGE_TWO.md) for the save format, un
 2. Run the automated headless test suite or compile a full Windows release installer (requires Inno Setup 6):
    ```powershell
    .\tools\build.ps1 -TestOnly
-   .\tools\build.ps1 -Version 3.0.0
+   .\tools\build.ps1 -Version 3.0.2
    ```
 
 The [game scripts](current_dev/scripts), [shaders](current_dev/shaders), and [automated test suites](current_dev/tests) live under [`current_dev/`](current_dev).

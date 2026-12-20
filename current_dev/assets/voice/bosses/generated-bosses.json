@@ -2,7 +2,7 @@
   "model": "ResembleAI/chatterbox-turbo",
   "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
   "voice": "Boss cast",
-  "catalog_sha256": "81c5f0b4ed21d9d4739b4a691914dbd754b68c444fe311a283f99fadacc1401b",
+  "catalog_sha256": "a5a3be4e4fc5034b2c8d5c2436b8991902e7b34084fd3b0e25f0815ab2ec9d23",
   "rate": 24000,
   "channels": 1,
   "clips": [
@@ -10,22 +10,24 @@
       "id": "ignis_ground_arrival",
       "speaker": "ignis_ground",
       "event": "arrival",
-      "text_sha256": "4cc0c40a094603e2c74eab96609bf1bd15d181be5c822ac2e9e0c01293780bea",
-      "audio_sha256": "b6d6801b45aa84a5cd25211ee2e13d508d98ad42cfa5f3b5a6e8e3b09c75aae7",
-      "seconds": 7.083,
-      "bytes": 340030,
+      "text_sha256": "6daf55b02f00472e3c5b291298b3b3ff5708aa21cbe71dda9248fd9d20f17aa8",
+      "audio_sha256": "7ce7c60b0bb42a8b7ae793920f3a74024ffc7b5743bc7b05a138f8a97268229d",
+      "seconds": 6.849,
+      "bytes": 328806,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
       "captions": [
         {
           "start": 0.0,
-          "text": "I saved the night shift before the first siren."
+          "text": "One foundry."
         },
         {
-          "start": 2.705,
-          "text": "I took a cast of every mind in the foundry."
+          "start": 1.387,
+          "text": "One last night shift."
         },
         {
-          "start": 5.305,
-          "text": "Then why do they keep banging on the gate?"
+          "start": 3.164,
+          "text": "And one pilot who still thinks everybody gets to go home."
         }
       ]
     },
@@ -33,14 +35,16 @@
       "id": "ignis_ground_hurt_1",
       "speaker": "ignis_ground",
       "event": "hurt_1",
-      "text_sha256": "54d6fa0b4e837601709a04cb8931b66665343c5bf86697ebf3204006849a640b",
-      "audio_sha256": "f3357f30804de40491241c88591762a704cf786b5cf9dc21f9e912a3d0f57d05",
-      "seconds": 1.064,
-      "bytes": 51134,
+      "text_sha256": "f107bcb417089c0a1d1aa4661a714a263f6f684ca749514cf7f0bbdb2f2f88d4",
+      "audio_sha256": "8e8cfb42e0ad0582145ae8f63b3527115dd5ca2ac8f507fa02a369bb55d9a391",
+      "seconds": 1.693,
+      "bytes": 81310,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
       "captions": [
         {
           "start": 0.0,
-          "text": "You've cracked the mold."
+          "text": "Now the sparks really fly!"
         }
       ]
     },
@@ -48,14 +52,16 @@
       "id": "ignis_ground_hurt_2",
       "speaker": "ignis_ground",
       "event": "hurt_2",
-      "text_sha256": "a624858a8f06f779bfd0a9f048e1100454502b91e61df33f11adeca908f538cf",
-      "audio_sha256": "d1a4860d2e815c50949744b7b3548a2b32fa2d03ee46f4df1f18a57806d188b5",
-      "seconds": 1.548,
-      "bytes": 74362,
+      "text_sha256": "29ee24df5d42fb284c83713971cbf10d7727b473a659ed599f5e3343635d57a0",
+      "audio_sha256": "5c80fcf2bc80912fee2ec87f04d67d7123d79b35b11549befd97ca1c8386738e",
+      "seconds": 1.279,
+      "bytes": 61432,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
       "captions": [
         {
           "start": 0.0,
-          "text": "I can smell my gloves burning."
+          "text": "You wanted a showdown?"
         }
       ]
     },
@@ -63,14 +69,16 @@
       "id": "ignis_ground_hurt_3",
       "speaker": "ignis_ground",
       "event": "hurt_3",
-      "text_sha256": "dfd89c4c2e4d5de9cce2c3d1aa653e4345797f790971d57dcf478ad52e9ec603",
-      "audio_sha256": "9799b4dfd46ec2db686bbd25277708d0e0490eaa2fae63832252a1fcfe522dcc",
-      "seconds": 1.136,
-      "bytes": 54572,
+      "text_sha256": "732b2c323201cee9139a076dd374badc79a156c1ee278e18d0ea0345635e303b",
+      "audio_sha256": "88095fa520887f11c93cd09ad6f8b372d7c924d42ee15a2004e836c4c4518742",
+      "seconds": 1.883,
+      "bytes": 90410,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
       "captions": [
         {
           "start": 0.0,
-          "text": "Somebody clock me out."
+          "text": "Nobody said there'd be a sequel!"
         }
       ]
     },
@@ -759,20 +767,22 @@
       "speaker": "kharon_orbit",
       "event": "arrival",
       "text_sha256": "b7d113e0988b2dab2c978d12e98cc0eddd477a66821e55639c1c37a2842af795",
-      "audio_sha256": "f130d1d13a1e6bf291ae091f8bfa136948b2226243987a2052a1c3647a5c76bc",
-      "seconds": 7.708,
-      "bytes": 370022,
+      "audio_sha256": "e04c8828024c3eaf6e1763d126ae0baeef3b436504e2134d4228028d63fd340c",
+      "seconds": 9.292,
+      "bytes": 446074,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
       "captions": [
         {
           "start": 0.0,
           "text": "My orders were to bring every human mind home."
         },
         {
-          "start": 2.939,
+          "start": 3.657,
           "text": "I have done so."
         },
         {
-          "start": 4.536,
+          "start": 5.433,
           "text": "What am I to do with all these people who remember dying?"
         }
       ]
@@ -782,9 +792,11 @@
       "speaker": "kharon_orbit",
       "event": "hurt_1",
       "text_sha256": "b025e0c77cabdd4c7ddf7a75cb7dbf805c64f7360fd0d640663d07340df0409d",
-      "audio_sha256": "60627481bea904aeb672e1ff2306bb2193bcb3075ee9686a73c77b24728a76f1",
-      "seconds": 1.559,
-      "bytes": 74860,
+      "audio_sha256": "982cc423722f5e65ba084f26a0bdd8fb5c4087daf2937162081b400aba97c591",
+      "seconds": 1.921,
+      "bytes": 92238,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
       "captions": [
         {
           "start": 0.0,
@@ -797,9 +809,11 @@
       "speaker": "kharon_orbit",
       "event": "hurt_2",
       "text_sha256": "0504a0ea1d7212ed14fcccc1c8ce543c52c72c8642421156ccbe052e9b267c97",
-      "audio_sha256": "dff0526e35289eed3cdce8de32f2eb3f74bde65e597c8787505fd4f365b74e95",
-      "seconds": 1.55,
-      "bytes": 74438,
+      "audio_sha256": "418f85c256863e6dde13f4902dcf2a2e3196e42ac30f3b76b635b20386449cd1",
+      "seconds": 1.87,
+      "bytes": 89820,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
       "captions": [
         {
           "start": 0.0,
@@ -812,9 +826,11 @@
       "speaker": "kharon_orbit",
       "event": "hurt_3",
       "text_sha256": "9fe021321f94c0d2b254127dc6e4be49a9b27b478c8918f3d81caa682ad2ad57",
-      "audio_sha256": "79c43f1955b8a436520be43d672d155e006e03e28626369b45b802b16c2e87f9",
-      "seconds": 1.789,
-      "bytes": 85902,
+      "audio_sha256": "f0a13cff0eff703c1727ff5e4570f78b7b23bc1a6323a4b19ccd083463a69491",
+      "seconds": 1.921,
+      "bytes": 92246,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
       "captions": [
         {
           "start": 0.0,

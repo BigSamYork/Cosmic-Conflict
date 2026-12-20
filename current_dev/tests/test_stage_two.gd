@@ -146,7 +146,17 @@ func run() -> void:
 	await commission()
 	order("jump", HOME + 1)
 	await arrive()
-	press(game.hud.port_console, "Local planets")
+	order("visit", 1)
+	await skip_passage("port_return")
+	press(game.hud, "DISTRESS SIGNAL")
+	check(game.campaign.voyage.orbit == 1 and game.hud.port_console.selection == 0, "Distress selects the rescue world without skipping the local transfer")
+	press(game.hud, "Transfer to orbit")
+	await skip_passage("port_return")
+	var arrival: Dictionary = game.campaign.to_dict()
+	press(game.hud, "DISTRESS SIGNAL")
+	await frames(3, "distress")
+	check(game.mode == game.Mode.MARKET and game.hud.port_console.page == "system" and game.hud.port_console.selection == 0
+		and game.campaign.to_dict() == arrival, "Distress opens the local rescue without launching or spending")
 	press(game.hud.port_console, "Launch rescue")
 	check(game.mode == game.Mode.TRANSITION and saved().phase == "launch" and game.campaign.sector == "ignis", "Ignis Prime launches the original rescue")
 	game.queue_free()
@@ -186,6 +196,7 @@ func mouse_press(caption: String) -> void:
 
 func station_navigation() -> void:
 	var hud: FlightHUD = game.hud
+	check(hud.station_nav.find_child("Station_distress", true, false) == null, "Astra has no local rescue beacon")
 	var slot := CampaignStore.new(path).named_slot("ReturnCheck")
 	check(slot.save_game(game.campaign) == OK, "Create an isolated named checkpoint")
 	game.campaign.hull = 78

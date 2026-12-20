@@ -15,11 +15,14 @@ import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = Path("current_dev/assets")
-CATALOGS = {"lines": ("voice", "voice"), "opening": ("opening", "opening"),
+CATALOGS = {"lines": ("voice", "voice"), "opening": ("opening", "opening"), "completion": ("completion", "completion"),
             "arrival": ("arrival", "arrival"), "boarding": ("boarding", "boarding"),
             "rescues": ("rescues", "rescues"), "bosses": ("voice/bosses", "bosses")}
 MODEL = "ResembleAI/chatterbox-turbo"
 REVISION = "749d1c1a46eb10492095d68fbcf55691ccf137cd"
+FLIGHT_MODEL = "hexgrad/Kokoro-82M"
+FLIGHT_REVISION = "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
+FLIGHT_CAST = {"lark": "Lark / Australian English", "vale": "Captain Tomas Vale"}
 STOCK = "Chatterbox-Turbo / stock"
 CASTS = {"lines": {"lark": "Chatterbox-Turbo / Lark"},
          "boarding": {"lark": "Chatterbox-Turbo / Lark", "attendant": STOCK}}
@@ -85,11 +88,12 @@ class Catalog:
             self.lines = [dict(id=f"{role}_{event}", speaker=role, event=event, text=text)
                           for role, events in self.data.items() for event, text in events.items()]
         elif name == "lines":
-            if self.expected_voice != cast["lark"]:
+            if self.expected_voice not in (cast["lark"], FLIGHT_CAST["lark"]):
                 raise ValueError(f"{self.source}: unexpected voice")
             self.lines = [line for section in self.data["sections"] for line in section["lines"]]
         else:
-            if {role: value["voice"] for role, value in self.data["cast"].items()} != cast:
+            actual = {role: value["voice"] for role, value in self.data["cast"].items()}
+            if actual.keys() != cast.keys() or any(actual[k] not in (cast[k], FLIGHT_CAST.get(k, cast[k])) for k in cast):
                 raise ValueError(f"{self.source}: unexpected cast")
             self.lines = self.data["cues"]
         if name == "rescues" and not self.index.exists():
@@ -98,7 +102,8 @@ class Catalog:
                                  rate=24000, channels=1, clips=[])
         else:
             self.manifest = read_json(self.index)
-        if (self.manifest["model"] != MODEL or self.manifest["revision"] != REVISION
+        engines = {MODEL: REVISION, FLIGHT_MODEL: FLIGHT_REVISION}
+        if (engines.get(self.manifest["model"]) != self.manifest["revision"]
                 or self.manifest["voice"] != self.expected_voice
                 or self.manifest["rate"] != 24000 or self.manifest["channels"] != 1):
             reject(self.index, "unexpected model, voice or format")
@@ -115,6 +120,8 @@ class Catalog:
             ids.add(key)
             wav = self.folder / f"{key}.wav"
             clip = self.existing.get(key)
+            if clip and "model" in clip and engines.get(clip["model"]) != clip["revision"]:
+                reject(self.index, f"unexpected renderer for {key}")
             if not clip and not wav.exists():
                 self.missing.append(line)
             elif not clip or not wav.is_file() or not matches(clip, line, wav):
@@ -180,6 +187,8 @@ class Catalog:
                 entry = self.cache_entry(cache, line)
                 entry.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(stage / "out" / f"{key}.wav", entry / "clip.wav")
+                if self.manifest["model"] != MODEL:
+                    records[key].update(model=MODEL, revision=REVISION)
                 write_json(entry / "clip.json", records[key])
                 if not self.cached(cache, line):
                     raise ValueError(f"Renderer produced an invalid WAV for {self.name}/{key}")

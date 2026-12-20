@@ -1,7 +1,7 @@
 {
   "cast": {
-    "vale": {"name":"Captain Tomas Vale","voice":"Chatterbox-Turbo / Captain Tomas Vale"},
-    "lark": {"name":"Lark","voice":"Chatterbox-Turbo / Lark"}
+    "vale": {"name":"Captain Tomas Vale","voice":"Captain Tomas Vale"},
+    "lark": {"name":"Lark","voice":"Lark / Australian English"}
   },
   "cues": [
     {"id":"twilight_vale","speaker":"vale","text":"Look at that sunset, Lark. Almost makes me glad we took the long way."},

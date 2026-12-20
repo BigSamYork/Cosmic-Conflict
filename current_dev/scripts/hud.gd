@@ -128,7 +128,6 @@ var objective: String = "DISABLE TURRETS / SHOOT OR EVADE MISSILES"
 var fork_notice := ""
 var release_fire_hint := false
 var boss_fraction: float = -1.0
-var boss_hits := 0
 var boss_warning := ""
 var instrument_viewport: SubViewport
 var instrument_canvas: CockpitInstruments
@@ -188,7 +187,7 @@ func _fit_menu() -> void:
 		menu.reset_size()
 		if mode == "title" or (mode == "market" and station_tab == "hangar"):
 			var hud_w := size.x if size.x > 0.0 else 1920.0
-			menu.position.x = maxf(856.0, hud_w - menu.size.x - 24.0)
+			menu.position.x = maxf(24.0, hud_w - menu.size.x - 24.0)
 		queue_redraw()
 	_fit_station_nav()
 
@@ -197,7 +196,7 @@ func _ready() -> void:
 	resized.connect(func() -> void:
 		if mode == "market" and station_tab == "hangar" and menu != null:
 			var hud_w := size.x if size.x > 0.0 else 1920.0
-			menu.position.x = maxf(856.0, hud_w - menu.size.x - 24.0)
+			menu.position.x = maxf(24.0, hud_w - menu.size.x - 24.0)
 		_fit_station_nav()
 		queue_redraw())
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -299,7 +298,6 @@ func _process(_delta: float) -> void:
 			instrument_canvas.transit_seconds = transit_seconds
 			instrument_canvas.reduced_effects = settings.get("reduced_effects", false)
 			instrument_canvas.boss_fraction = boss_fraction
-			instrument_canvas.boss_hits = boss_hits
 			instrument_canvas.boss_warning = boss_warning
 			instrument_canvas.show_target_ranges = show_target_ranges
 			instrument_canvas.radar_contacts = radar_contacts
@@ -468,7 +466,7 @@ func _primary(button: Button) -> void:
 	button.grab_focus()
 
 func _title_tabs(nav: HBoxContainer) -> void:
-	var heading := _add_label(nav, "ASTRA HANGAR", 14, CYAN)
+	var heading := _add_label(nav, "ASTRA STATION", 14, CYAN)
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heading.custom_minimum_size.x = 118
 	var resume: Button
@@ -754,11 +752,17 @@ func _station_tabs(nav: HBoxContainer, state: CampaignState) -> void:
 		_nav_key(nav, "JOBS", "jobs", page in PortConsole.JOBS).disabled = not ready
 		_nav_key(nav, "HANGAR", "hangar", page == "hangar").disabled = not ready
 		var v := state.voyage
+		var distress := state.has_distress_signal()
 		if ready and station_tab != "hangar":
 			for child: Control in nav.get_children():
 				if child is Button:
 					child.size_flags_horizontal = Control.SIZE_FILL
-					child.custom_minimum_size.x = 145
+					child.custom_minimum_size.x = 109 if distress else 145
+		if distress:
+			var beacon := _nav_key(nav, "DISTRESS SIGNAL", "distress", false)
+			beacon.theme_type_variation = &"CommandKey"
+			beacon.add_theme_color_override("font_color", Color("#ffca78"))
+		if ready and station_tab != "hangar":
 			_nav_key(nav, "Hull %d/%d" % [state.hull, state.hull_capacity()], "hull", false)
 			_nav_key(nav, "Fuel %d/%d" % [v.fuel, v.tank_capacity(state.ship)], "fuel", false)
 			_add_label(nav, "  Hold %d/%d t  " % [v.hold_used(), v.capacity(state.ship)], 17, CYAN).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -1512,6 +1516,8 @@ func show_campaign_result(record: Dictionary, actions: Array[Dictionary], final_
 	var stack := _menu_stack(1500, 148, 210, 26, 14)
 	var worlds := CampaignHonors.record_sectors(record).size()
 	_record_header(stack, record, worlds)
+	if not final_sector.is_empty() and campaign != null and campaign.debrief.rescue == CampaignState.FINAL_RESCUE_PAY:
+		_add_label(stack, "ALL SIX WORLDS SECURED    /    FINAL RESCUE   +%d CR" % campaign.debrief.rescue, 20, AMBER)
 	if worlds == SectorCatalog.AVAILABLE.size() and record.tour == 1:
 		var arrival := ""
 		if campaign != null and not final_sector.is_empty():
@@ -2160,19 +2166,12 @@ func _draw_cursor_prompts(sight: Vector2) -> void:
 		if not contact.has("focused_module"):
 			continue
 		var label: String = contact.focused_module
-		var health: float = contact.get("module_health", -1.0)
 		var tint: Color = FLIGHT_PALE if contact.shielded else contact.color.lightened(0.37)
-		var extent := Vector2(_flight_width(label, 17) + 24, 39 if health >= 0 else 31)
+		var extent := Vector2(_flight_width(label, 17) + 24, 31)
 		var box := flight_labels.panel(&"module", extent, _cursor_slots(sight, extent, false))
 		if box.has_area():
 			_flight_backing(box, tint)
 			_text(box.position + Vector2(12, 22), label, 17, tint)
-			if health >= 0:
-				var rail := Rect2(box.position + Vector2(12, 28), Vector2(extent.x - 24, 4))
-				draw_rect(rail.grow(1), Color("#01080e"))
-				draw_rect(rail, Color("#394b54"))
-				rail.size.x *= clampf(health, 0.0, 1.0)
-				draw_rect(rail, tint)
 		break
 
 func _draw_impact(center: Vector2) -> void:
@@ -2311,12 +2310,25 @@ func _draw_contact_labels() -> void:
 		if flight_labels.free_at(Rect2(at - Vector2.ONE * 16, Vector2.ONE * 32)):
 			_cue_arc(at, 14.5, 0, TAU, CYAN)
 		flight_labels.reserve(at, 16)
-	# Required combat information, independent of optional names and ranges.
 	for contact in contacts:
-		if contact.has("hits_left"):
-			var hits: int = contact.hits_left
-			_contact_label(flight_labels.project(contact.screen), "%d HIT%s" % [hits, "" if hits == 1 else "S"],
-				contact.color, 27 if show_target_ranges else 12, true)
+		if not contact.has("impact_armor"):
+			continue
+		var point := flight_labels.project(contact.screen)
+		if not flight_labels.glass.has_point(point):
+			continue
+		var prior := flight_labels.leaders.size()
+		var box := flight_labels.tag(point, Vector2(66, 10), 27 if show_target_ranges else 14, false, false)
+		if box.has_area():
+			var alpha: float = contact.impact_alpha
+			if flight_labels.leaders.size() > prior:
+				_cue_line(flight_labels.leaders[prior], flight_labels.leaders[prior + 1], Color(FLIGHT_AMBER, alpha), 1.2)
+			draw_rect(box, Color(GLASS_INK, alpha))
+			var rail := box.grow(-2)
+			draw_rect(rail, Color(Color("#485960"), alpha))
+			rail.size.x *= contact.impact_armor
+			draw_rect(rail, Color(FLIGHT_AMBER, alpha))
+			for i in range(1, 5):
+				draw_rect(Rect2(rail.position + Vector2(12.4 * i, 0), Vector2(1, 6)), Color(GLASS_INK, alpha))
 	if not show_target_text:
 		return
 	for urgent in [true, false]:

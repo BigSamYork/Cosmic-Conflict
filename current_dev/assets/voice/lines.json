@@ -1,6 +1,6 @@
 {
-  "voice": "Chatterbox-Turbo / Lark",
-  "language": "en-US",
+  "voice": "Lark / Australian English",
+  "language": "en-AU",
   "recon_version": 1,
   "sections": [
     {
@@ -105,15 +105,15 @@
       "id": "recovery",
       "title": "Ejection, Recovery, & Astra Market",
       "lines": [
-        {"id":"recovery_01","event":"ejection","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Ejection sequence active! See you at Astra Market! Your upgrades will not be joining us."},
+        {"id":"recovery_01","event":"ejection","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Ejecting! See you back at the station. Your upgrades won't be joining us."},
         {"id":"recovery_02","event":"recovery","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Ejection successful. Pilot recovered. Upgrades vaporized. Wallet remains intact, thankfully."},
         {"id":"recovery_03","event":"rescue_purchased","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Welcome to the Rescue Skiff. It has room for three ordnance units, weak plating, and smells like desperation."},
         {"id":"recovery_04","event":"rescue_launch","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Launching in the Rescue Skiff. This is what happens when you spend your last credit on cockpit decals."},
         {"id":"recovery_05","event":"upgrade","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"New hardware installed. Let us see how quickly you can destroy this upgrade."},
-        {"id":"recovery_06","event":"docking","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Autodocking complete. Welcome back to Astra Market. Repairs are free; counseling is extra."},
+        {"id":"recovery_06","event":"docking","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"We're in. I'll get the crew to check the hull. You can explain the dents."},
         {"id":"recovery_07","event":"ejection","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Emergency extraction authorized. We are keeping the pilot and editing the ship out."},
         {"id":"recovery_08","event":"upgrade","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Upgrade installed. Your survival odds have improved on paper."},
-        {"id":"recovery_09","event":"docking","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Docking complete. Complimentary repairs. Complimentary judgment."}
+        {"id":"recovery_09","event":"docking","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Docking complete. My judgment, as always, is complimentary."}
       ]
     },
     {
@@ -146,7 +146,7 @@
         {"id":"recon_vespera_orbit","event":"recon_vespera_orbit","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Stealth Dreadnought Nyx. Smash both radar dishes to kill its cloak and expose the core. Lovely disappearing act. Shame about the antennas."},
         {"id":"recon_xylo_ground","event":"recon_xylo_ground","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Bio-Titan Goliath. Rupture both amber organs, then shoot the heart. My medical license remains entirely theoretical."},
         {"id":"recon_xylo_orbit","event":"recon_xylo_orbit","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Hive Mother Leviathan. Silence any three spitters, then strike the heart. Apparently three counts as a second opinion."},
-        {"id":"recon_thalassa_ground","event":"recon_thalassa_ground","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Tempest Walker. Breach both amber ballast pods and the sea will finish the job. Finally, a subcontractor I trust."},
+        {"id":"recon_thalassa_ground","event":"recon_thalassa_ground","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Tempest Gunship. Breach both amber ballast pods and the sea will finish the job. Finally, a subcontractor I trust."},
         {"id":"recon_thalassa_orbit","event":"recon_thalassa_orbit","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Storm Ark. Knock out two launchers and either amber generator, then hit the core. Expect a strongly worded missile."},
         {"id":"recon_kharon_ground","event":"recon_kharon_ground","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Sunforge Colossus. Break the left generator first, then the right, then the core. Yes, their ancient lock has three buttons."},
         {"id":"recon_kharon_orbit","event":"recon_kharon_orbit","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Obelisk Sovereign. Destroy all six launchers to ignite the magazines. Or break both generators and hit the core. Your choice of fireworks."}

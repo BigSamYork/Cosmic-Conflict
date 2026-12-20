@@ -115,7 +115,7 @@ func tour() -> void:
 	for goal: int in Atlas.RESCUES:
 		await rescue(goal)
 		if errors: return
-	check(pilot().earned == trade_income + 30000, "Six rescues paid once each, with no extra combat income")
+	check(pilot().earned == trade_income + 45000, "Five regular rescues plus the final 20,000 CR award")
 	await debrief()
 
 func earn_ship() -> bool:
@@ -258,13 +258,14 @@ func rescue(goal: int) -> void:
 		repair()
 	if not check(pilot().voyage.here().story == sector, "Reach " + sector): return
 	var wallet := pilot().credits
-	game.hud.port_console.open("system")
+	var fee := 20000 if pilot().cleared_sectors.size() == 5 else 5000
+	if not press("DISTRESS SIGNAL"): return
 	if not press("Launch rescue"): return
 	await fly(RESCUE_LEGS)
 	if errors: return
 	var dock := pilot()
 	print("TOUR_DOCK ", sector, " result=", dock.last_result, " hull=", dock.hull, " cargo=", dock.voyage.cargo)
-	check(dock.credits == wallet + 5000 and dock.voyage.wanted == 0, "Rescue fee only, no combat rewards or friendly fire")
+	check(dock.credits == wallet + fee and dock.debrief.rescue == fee and dock.voyage.wanted == 0, "Pay the correct fee once for " + sector)
 	check(sector in dock.cleared_sectors and sector in dock.home_manifest, "Rescue complete for " + sector)
 	verify_checkpoint()
 	if dock.tour_result.is_empty():

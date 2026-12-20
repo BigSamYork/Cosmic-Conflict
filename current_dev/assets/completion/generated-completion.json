@@ -1,0 +1,55 @@
+{
+  "model": "hexgrad/Kokoro-82M",
+  "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
+  "voice": "Dawn Over Astra cast",
+  "rate": 24000,
+  "channels": 1,
+  "catalog_sha256": "618ed95c45e556fc1c8de210a91be9c20434db86a6d769e2e7ad76c2834b49d4",
+  "clips": [
+    {
+      "id": "convoy_lock",
+      "speaker": "lark",
+      "event": "",
+      "text_sha256": "69a9f777fa5c00c8863032db95cce2fbca873fa593c5456f5fa40c41a1c14cc7",
+      "audio_sha256": "a5b940ae9b4b3f79742ba30b368301e436fb172364f6b1dcf979331bb60044be",
+      "seconds": 5.439,
+      "bytes": 261124
+    },
+    {
+      "id": "open_sky",
+      "speaker": "vale",
+      "event": "",
+      "text_sha256": "a6368714add4f69ffb8a5c0a6b60d28c9bde77bc69e83dc78e8ddb00cef71994",
+      "audio_sha256": "b607d85a7d47197b3341492712ce65071969aae8871423be9f6932a2faaf13a1",
+      "seconds": 3.926,
+      "bytes": 188510
+    },
+    {
+      "id": "honor_pass",
+      "speaker": "lark",
+      "event": "",
+      "text_sha256": "3494ab15b0eec271d379f18407a2fd4dabd2c6ba537333e82519ab9ebf000f24",
+      "audio_sha256": "b15792224cd8736407ffab64753fe1dee7a010b401097c1cf9ae864bae418b51",
+      "seconds": 7.218,
+      "bytes": 346524
+    },
+    {
+      "id": "reunion_bay",
+      "speaker": "lark",
+      "event": "",
+      "text_sha256": "0da9bc43956d0a9f195d83dc5faea124bcd18047fb92b0a60efb7e445b7b2bb7",
+      "audio_sha256": "47857432d22487ccabf7377a8f4deb7eae8e50ba0e6f81e69a1018f25932d0bc",
+      "seconds": 4.834,
+      "bytes": 232058
+    },
+    {
+      "id": "dawn_home",
+      "speaker": "vale",
+      "event": "",
+      "text_sha256": "effdbe402d28f874d93be082dbfeaab88537f0bd5ee48a9537471ce738950a14",
+      "audio_sha256": "fa947e4d178f64fb6b6dd449c970d0167359f20889a4faee3b732e9f53e45d8a",
+      "seconds": 4.712,
+      "bytes": 226220
+    }
+  ]
+}

@@ -7,6 +7,7 @@ const Console := preload("res://scripts/flight_console_theme.gd")
 const Art := preload("res://scripts/industrial_art.gd")
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-./'"
 const PLATING := preload("res://assets/textures/port_shipyard.png")
+const ASTRA_RADIUS := 1040.0
 const ARMOUR := preload("res://assets/textures/port_citadel.png")
 const CELLS := preload("res://assets/textures/port_collector.png")
 const RescueYard := preload("res://scripts/rescue_yard.gd")
@@ -133,6 +134,8 @@ func build(bay: StationHangar, terminal: Node3D) -> void:
 	if interior != null:
 		interior.build(bay, terminal)
 	_registry(bay)
+	if address == Atlas.HOME * 10:
+		bay.add_child(astra_harbour())
 	var exterior := Art.new()
 	if district != null:
 		district.build(bay, exterior)
@@ -164,6 +167,70 @@ func build(bay: StationHangar, terminal: Node3D) -> void:
 	var deck := fittings.instance(interior.lining if interior != null else null)
 	deck.name = "YardFittings"
 	bay.add_child(deck)
+
+static func astra_model() -> Node3D:
+	var terminal := EncounterArt.station()
+	terminal.name = "AstraStation"
+	FleetArt.set_pristine(terminal)
+	terminal.add_child(astra_harbour())
+	return terminal
+
+static func astra_harbour() -> MeshInstance3D:
+	# Build out from the existing 192 m annulus. The runway, lifts and berth
+	# stay at ship scale, with an unobstructed approach along the Z axis.
+	var art := Art.new()
+	var hub := Vector3(0, 6, 219)
+	var ice := Color("#84e5ff")
+	var gold := Color("#ffb563")
+	var blue := Color("#365574")
+	for ring: float in [545.0, ASTRA_RADIUS]:
+		var spine := hub + Vector3.FORWARD * (118 if ring == 545.0 else 250)
+		art.hoop(spine, Vector3.BACK, ring, 35, Art.ALLOY, Art.STEEL, 96, 10)
+		for side: float in [-1, 1]:
+			var lip := spine + Vector3.BACK * side * 37
+			art.hoop(lip, Vector3.BACK, ring, 10, blue, Art.PAINT, 96)
+			art.hoop(lip + Vector3.BACK * side * 10, Vector3.BACK, ring, 2.4, ice, Art.LIGHT, 96, 4)
+		for i in 48:
+			var frame := Basis(Vector3.BACK, TAU * i / 48)
+			var at := spine + frame.x * ring
+			var district := i % 4 == 0
+			var depth := 136.0 if district else 76.0
+			art.box(at, Vector3(106 if district else 65, ring * .112, depth), blue if district else Art.IRON, 6, frame)
+			for row in 3:
+				var sill := at + frame.x * (row - 1) * 15 + Vector3.BACK * (depth * .5 + 1)
+				for pane in 3:
+					art.box(sill + frame.y * (pane - 1) * ring * .03, Vector3(4, ring * .022, 2),
+						gold if (i + row + pane) % 4 == 0 else ice, 0, frame, Art.LIGHT)
+			if not district:
+				continue
+			var root := hub + frame.x * 188 if ring == 545.0 else hub + Vector3.FORWARD * 118 + frame.x * 545
+			art.rail(root, at, Vector2(26, 26), Art.ALLOY, Art.FRAME)
+			for side: float in [-1, 1]:
+				var offset := frame.y * 31 * side
+				art.rod(root, at + offset, 6, blue, Art.STEEL, 6)
+				art.rod(root.lerp(at, .13) + Vector3.BACK * 16, at + offset + Vector3.BACK * 16, 1.8, gold, Art.LIGHT, 5)
+				for j in 5:
+					var joint := root.lerp(at, .18 + j * .16)
+					art.rail(joint, joint + offset * (.25 + j * .15) + Vector3.BACK * 16, Vector2(4, 4), Art.IRON)
+			if ring == 545.0:
+				var dock := at + Vector3.BACK * 97
+				art.rod(at, dock, 35, Art.ALLOY, Art.STEEL, 12)
+				art.hoop(dock, Vector3.BACK, 33, 4, gold, Art.LIGHT, 16, 4)
+				for side: float in [-1, 1]:
+					var arm := dock + frame.y * side * 85
+					art.rail(dock, arm, Vector2(14, 15), blue)
+					art.box(arm, Vector3(50, 32, 65), Art.IRON, 5, frame)
+					art.box(arm + Vector3.BACK * 33, Vector3(38, 19, 3), ice, 0, frame, Art.LIGHT)
+			if ring == ASTRA_RADIUS:
+				art.rod(at, at + frame.x * 96, 28, Art.ALLOY, Art.STEEL, 12, 17)
+				art.rod(at + frame.x * 96, at + frame.x * 104, 18, gold, Art.LIGHT)
+	var plating := FleetArt.hull_material.duplicate()
+	plating.set_shader_parameter("port_plate_map", PLATING)
+	var shell := art.instance(plating)
+	shell.name = "AstraHarbour"
+	shell.set_instance_shader_parameter(&"terminal", true)
+	shell.set_instance_shader_parameter(&"port_exterior", true)
+	return shell
 
 func _fixture(bay: StationHangar, id: String, at: Vector3, orientation := Basis.IDENTITY) -> MeshInstance3D:
 	var part := MeshInstance3D.new()

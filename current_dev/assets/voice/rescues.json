@@ -1,8 +1,8 @@
 {
   "voice":"Two Knocks Home cast",
   "cast":{
-    "lark":{"name":"Lark","voice":"Chatterbox-Turbo / Lark"},
-    "vale":{"name":"Captain Vale","voice":"Chatterbox-Turbo / Captain Tomas Vale"},
+    "lark":{"name":"Lark","voice":"Lark / Australian English"},
+    "vale":{"name":"Captain Vale","voice":"Captain Tomas Vale"},
     "forewoman":{"name":"Foundry forewoman","voice":"Chatterbox-Turbo / stock"},
     "apprentice":{"name":"Foundry apprentice","voice":"Chatterbox-Turbo / stock"},
     "nurse":{"name":"Ward nurse","voice":"Chatterbox-Turbo / stock"},

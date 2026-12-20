@@ -3675,16 +3675,16 @@
     "voice": "am_fenrir"
   },
   "xylo/agreed_2": {
-    "audio": "b7c11de605f63265f5e4b0d589bec5a2b64e14ae28ff98c44514462219078e93",
-    "mouth": "AAAAw////5n///21AFgwqdm2lX92dFsaAAAVYsJKlv//oZp+gjxsOCRem4c1kp5nT6HIl0c9Iw5KRRcRNAAACQAAAAAAAAAAAAAAAAA=",
-    "shape": "f39wSEZdlFIpYIRgfdHKc29pTUUzGjiFlH9XKVWGqdrGSQ8JFyo6cbx9HSJyb3eEmrmwZneppI5tQUaHyL6Of39/f39/f39/f39/gIA=",
+    "audio": "21bb7c277e474e88faa61fb8b7a87f7dc061992969e2d30640cb2db855ffd4c4",
+    "mouth": "AACk///41dX/////8X8BWCyxxqelpIljYmdHAAAAAAAXnbw/pv//qdfUerGuLziJZyFmwMWWS6y+n0DA072hQj9bQj1bRRYQSQgAAAAAAAAAAAAAAAAA",
+    "shape": "f206NENdfykIFkKCbz2DxpY/W354dm4qGDlcdn1/f3ZdXllWuOPjtEQRBgwlSZByXreSLhE7qYVvc6OroVcgTKZnV1Y3Ji6J1tKghH9/f39/f4CAgICA",
     "text": "There's my claim. Let's see what you can get out of it.",
     "voice": "bm_fable"
   },
   "xylo/agreed_3": {
-    "audio": "0727ab32ad962b838ad5c1237ba86bf0e99aa344208ef3e5a21bf13d218bb804",
-    "mouth": "AGz7///r8fvk8fzuh6qiiD01pZKs/v/zaWWMhE8Ayv9idnBqt8uZcHNfAAAAAAAAAAAI0vn//8GO/6xyAEEAX3lgoigAJiq9q3VWOgBL21oAAAAA",
-    "shape": "hXwyHzUnIWixmlc4eF0ZNr/CPwgCAQpEkk4oXYOQucB/cW56aGpnKyp6rLDW5tzCnZWpfXc3DS+cy+Xfxt7MqF9NTFmApXoeAwQLOZrI3ebIkoKA",
+    "audio": "e14c9594188555604ac4cf2fe23d4e0d597aba0aa26a1850b66f668d26cd1aa9",
+    "mouth": "J9P//9H92cfV/73Dmn09cr6Rordxe5F/Ph+sanFvR57VflQ2NwAAAAAAAAAA9P///7bVxH4LNACZYplQEBFRiVtQKQCTXgAA",
+    "shape": "a1g0JBMwmZ9kL0crDC6npisGHD9GGRlDWoeiaHBxeGdXSCo+nqGor56PhIB4ZFgaAxlry+vm4KBFPVJjladgY4iXpZe5y56D",
     "text": "Your landing coordinates are in. Bring back the report.",
     "voice": "bf_isabella"
   },
@@ -3703,16 +3703,16 @@
     "voice": "am_fenrir"
   },
   "xylo/busy_2": {
-    "audio": "a56cfcb08f3aee81c221797f523334ebbb16c6d60bd09af7b50c4737a8a725c3",
-    "mouth": "AAABKP////L//yuNjR6jzfX4bxxRhHgeAG6hsZQvAFhKAAkGAARv8f+mADD/5Z+cfUgAWJCXi5CTfH+hkINtZVJWVScAAAAAAAAAAAAAAAAAAAAAAAA=",
-    "shape": "h6fLvE8fQXXZ34YqMK3Te0wrN3c6GEGqtLpaKjxxjbne3rCHeFMdIiw0dL7i1rqdXjFmn4VPWj0xfHUmGAsdbZabmLajhn9/f39/f39/f39/f3+AgIA=",
+    "audio": "f5a2fab2b3a3f6231535414a1124b1a33ec773caff902b225737c460bdd944db",
+    "mouth": "AAAj//////7d7n8Ax8xTaqrg+//LYUyFs6EzAEmy5tOWcwAAfjYAAAAAAAB8////SQBb98Cltr2mXDM6ts+/t77DkhdOuej304hzeW5YWl4zAAAAAAAAAAAAAAAAAA==",
+    "shape": "l83KXyI1Y5vn88mJMw1Bz+KCPRsLN6B2Vl+lq75yIxARIVCHx+DWq4d/fmMgFxkRH3LJ58BbP1ldIUKjdWY1P2ZAHzydllk8NRASSnmBl8fRnYJ/f39/f39/f4CAgA==",
     "text": "Finish the job you\u2019ve got. Rocks aren't going anywhere.",
     "voice": "bm_fable"
   },
   "xylo/busy_3": {
-    "audio": "32c58fbafd2c2884a562c3deabd6341514cfc98803c1b27f2452833741f2952d",
-    "mouth": "AIKh//////7j8P/vqFB9p6GnAFxqvOv7/1h+l3iQkI2jiG1pbFUAAAAAAAAXbaLc7IiJwlrf795AACPX5NKbbD1KfCBqGwAAAAAA",
-    "shape": "rNXHd0ccImWCko1JPZu2S0Gkqczo16M7NqrBViQmTl8eDS0+KSRkxOrq0rHH3NqrkI6WNRkmJD6JubpzVlplaYrCzqmyrpOgrpuK",
+    "audio": "c6d3f853a5abe7763d8741a416fb6d7d2683dc16f3039e57850f714c715485ba",
+    "mouth": "Nmz////////3xVtUx3lIRV212OmPgZaQiIaPdmNZXSwAAAAAAAAAU2je8puezM/X0lkAbtC3gVk5SFQFQAAA",
+    "shape": "nKppZFhsWHlrSZalOEK24OnJilBkd0MpY2EeETE0R5ecsLWeioOVyr5NEzl8NyAjPY++m2pfXXGz08Wqt5GA",
     "text": "Someone else is counting on you. See to them first.",
     "voice": "bf_isabella"
   },
@@ -3731,16 +3731,16 @@
     "voice": "am_fenrir"
   },
   "xylo/clean_2": {
-    "audio": "ed944d866e7e0acc68d2120f33715c1646a6d3ca1ade7c7c10e0c811d78df364",
-    "mouth": "AAAJqP//OsX/a/7YwK2mtK2nmm8AIUtUGAAXAAADAAAAAAA=",
-    "shape": "f35zcrLBr8HGcxwGBAQDInyYZEiCs2Y/RoTGuox/f39/gIA=",
+    "audio": "5f1c631edd717f2d23c21d2e8b1ef30bbedb4723363a57555397a3036cc38745",
+    "mouth": "AAB2//+rFeLfy//0//rT0tzk5tjHVS9Bk31IAE41CQcKAAAAAAAAAA==",
+    "shape": "f3t9ob6ldbyxRA4HCAsLBw47gXZTYsq5VUNAX7nlzo19f39/f3+AgA==",
     "text": "That's more like it.",
     "voice": "bm_fable"
   },
   "xylo/clean_3": {
-    "audio": "67d3a7e62d0594d0bd1339c70dcbbe8a7b16a9c07a5fdf6ee478d0e7f5b72cb7",
-    "mouth": "AGClYAD///+FUcD048dvkGKFbFYuAAAAAAAA",
-    "shape": "iYuhS047Nld4h08mJzh8walUPk+Eoq/GvqaJ",
+    "audio": "c7dd16fb23cb34f5612a719b0effca3be7fd39c91b35991f032ba16be6e00bb5",
+    "mouth": "ANKCQ4D//7Nw3rmLSlI0PSAAAAAA",
+    "shape": "bVOBTmJaamMmHjBqssCekLu8kYaF",
     "text": "Spotless.",
     "voice": "bf_isabella"
   },
@@ -3759,16 +3759,16 @@
     "voice": "am_fenrir"
   },
   "xylo/clear_2": {
-    "audio": "a8d4d0c67cf3a2cf25aa11bae27f3dc0f4f43d6525db0dfb66a12565c10b53db",
-    "mouth": "AAdFmP///2g4luPgp6rgbQ8c8/65EhBUTbOk//91PnxvcGo3IBYaExcbHRUZGRsXFBMAAAA=",
-    "shape": "f4qyv454dL7IVQ4BAQYTMGh8mL6tbW/O24RjuN/NpmEbBRE9bHt8fHx8fn18fX59fn+AgIA=",
+    "audio": "a1f3adb353aae43cdc4f5b70724e30d5ec31edea978e61d082d10b4fbd1e49cc",
+    "mouth": "AB5I4f////9qNWjg/9S2pOHlNgBZ+vnVIR0AXIXzwM7aiw5+hnx8gGEMAAAAAAAAAAAAAAAAAAA=",
+    "shape": "ltbftn9sXX++0ZAkAwICBA0ZMGp8iqajXkeJyc1zXrTf5bpaGgYDEDhfeH5/f39/f39/f4CAgIA=",
     "text": "Careful with that crystal.",
     "voice": "bm_fable"
   },
   "xylo/clear_3": {
-    "audio": "632615dd8fbc5504c5b0492364ba5509d4456485e60cf40eff7664cc3f6598c6",
-    "mouth": "AB4dyv///5VDTUKXy+CvhV1MORMAAAAAAAA=",
-    "shape": "n8vFjpuGNgoqm7ReNiQYEx0uWaGmsLOsl4Y=",
+    "audio": "459b259200d76b747d6e715f2e5cc8043d629278c50bc9c8a5def65598f1e055",
+    "mouth": "AEUQ+/f//6ZIPLiPbVVKMwAAAAA=",
+    "shape": "lbasbIlTFzOqoDcpIi9VsNO6joE=",
     "text": "Thank you.",
     "voice": "bf_isabella"
   },
@@ -3787,16 +3787,16 @@
     "voice": "am_fenrir"
   },
   "xylo/dealer_2": {
-    "audio": "47fe49040c70807ce09377db14fe186ba4e39e09cdac0c56948e1b9847f51934",
-    "mouth": "AABfqbnp///j/8tRga+fqOH//7JRRy5ui4pDFTCYkgAAZHpxLgAlAAAAAAAAYf//5v7/loT//8/ExsTO1O66no6QTQAEWnqXknIUFgqlpX+emwA2KIWnpWoiS1JXQgAAAAAAAAAAAAAAAAAAAAAAAA==",
-    "shape": "f5jj12BCdUcbL1mtjiMCAyaDlGpZrch+TEtJZ3ZuY25qQjoZIne1q4l/f3+Fo9TKfHZQVMXnyHtUIQsKM496MC9Pwu3ISBMQCDK428J4Wnm5t6zb1YxogJi4el04O2F6f39/f39/f39/f39/f3+AgA==",
+    "audio": "32815faa1f9eb7bbbbf33a525d288253b834185d850ab943cf85a711e160ab24",
+    "mouth": "AGuN///x/8PX/79OgOy9wsj0///Vt3hIVIKNjn89ADY9/4YWAHGZjVwOMxoAAAAAAAAAYOrZ///wt2nn/9Lt1NnAsOf+/tjRgoFkGBlEnH6szMR5JRkSxM+sdsVFKABDdMDN0Y5VK3JiRlcdAAAAAAAAAAAAAAAAAA==",
+    "shape": "x/TabllwQxYXPFmzliYCAgIMO4GDU1C0xF5BUGdSWzdFRCwuW1RPNRo7osqxin9/f4CTz+XFe2+SjK3e5c2FQkU0GBlMiVVGb4jH7equVFApCQtKx+XCYj9Xh8nU2LPBsUspMzdIn2o+IxtCcX9/f39/f39/f3+AgA==",
     "text": "She's a little light on equipment. Save some money for your first cargo.",
     "voice": "bm_fable"
   },
   "xylo/dealer_3": {
-    "audio": "75c4226943af22c89b3a89a4b89ef3b0285b4a5521c8b0504c9a3571f99e344a",
-    "mouth": "AIX/r0t8qer////64PFyGafj+se+uNlqJS+InnIqR5RHpbaed1cAADoAAAAAAAAAAAAACf//rgC1/0CWo+j7/+BYO0+Y3P/53ce+fVzUxYNgtMkkIbd7AEo8///teXeCAEJdrYoAAKRWeWB3SAAA",
-    "shape": "akZ0dMfUsmQzKi1jRjijvXo4JDQoFDik4dB1LGDAqi4FE0Vlb3d6j7y5tNLe1sqvm42CZjd1nIrL16zJzJo2HlCJ1dnEmFJTXEciS6WqgZzXxKG5x61MVIJzHQUaNi8kVbjg3cOf0K1TKhcjWYKD",
+    "audio": "0e02625c555afb792e2b08c2b01c97ff26f6a4208753b267ab6e4aaa5cec3765",
+    "mouth": "Yf//KnDD7/z//+behCFQ3v/Vp4OuaDFxlIYrW5lYdZdwVy8ANQAAAAAAAAAAAABI//9ZcKdIks/x///8kzRJzdnUhOHzwZ2NVwCr8qp34rQng5sAR2DYy9J0lmssSpR4AAt2VT9KNgAA",
+    "shape": "JCFBbKqYRBcPGh4bVodSFAwgLB06krpQGDakky8HEkVsgo2Z1cqjsrWpmYyGgnA3Kn3K69q2y6J5ORESQMXgpnE6Oy0kJRwdO4bLq4HN4NfJnExvuYkqDwwUIUG/79/Em5hpRSs8i5eE",
     "text": "You came in here looking for work. Next time you come in, I'll have to call you Captain.",
     "voice": "bf_isabella"
   },
@@ -3815,16 +3815,16 @@
     "voice": "am_fenrir"
   },
   "xylo/declined_2": {
-    "audio": "9a61effdb6a866d0dd3f79df7f19813743478e2691ab0191d9f9d2aef114eeb3",
-    "mouth": "AAAAEP/////fsqJzGQAAAKTc0f+CBKTUyYbDsYv///99rKCgioaaayw2eqyxc0R1gHSMfnU3AAxaQExkiHEAF0EIWamUbzUAAFhCDQAAAAAAAAAAAAAAAAAAAA==",
-    "shape": "g5rHwHqgw6yJXh0jYnx/bT0wSZVrUBcBAQstRGDK7Ml9czEODRtGuerqrkANIWxlV1ZLjsDZ2cjHpzEMKFahxpGCjYNzPiFTgazY0pV/f39/f39/f39/f3+AgA==",
+    "audio": "8c244e988e9f7c87bc9205b7fa52fd3bbdfba1475d2ad28fd3c0901ab56e52ab",
+    "mouth": "AAAKQ//////Zt6WcfRMAAACM///R/1cYs//CqMzQu6j///WkvMfEnX6dsWs4RIK4uMKMdKWkon18eopNHg9ZNYN3qJJ5Fih4Sw/Cy5ZmPAAAaGIjAAAAAAAAAAAAAAAA",
+    "shape": "jbzeuEo0ZpWskkkqLE91f28+NUVhmVMbCAMDBBA4crzp7ctvPi0TDCRIdcvt5K5oJhs/cmtyYGqEnZeyz8TetTAEEDdOfK9sUHRyYjQNCCt7xungs4l/f39/f39/gICA",
     "text": "Fine. There's always someone hungry enough to work a belt.",
     "voice": "bm_fable"
   },
   "xylo/declined_3": {
-    "audio": "ca5628b79009a81b494c56e9ffac13df2c0553962ce326bbe8e0292a03157098",
-    "mouth": "ALn1/2NBYb3/zxsfgD4pvnEo6KxYJbdUbGFbIAAAAAAAAAAAFdzXIwDLbc////9ZQ6X66GZiIlD4/91XAB/a1oAEkZ9Nx9vr/+ZcfGRUSzgAAAA=",
-    "shape": "z7tjRqXZyGcaCDzF6OrFTDBqaX6wwK9kRVNvmKbW6ePXw5+QpJuWbl271Yg7DSqev8LFmF2st0AuNTI5ZGBHm6l+1vnETTgcCC+NT0VVeL7DloI=",
+    "audio": "6079190715d6ecf7f8ccbbae693549b6c75de6d10d36616881b1090e23488c31",
+    "mouth": "dP3/cEaG/8oWGF4pnZsovYxBa0hbTlkcAAAAAAAAAACx+oAAnnD/////S1fP1Gs/ZN72szsmw8N9FpxmkbTL5rBbUkdLMgAA",
+    "shape": "vp5iqeTBSxM+xOW6UThTTYqspJBpbJaznayuno+Ggm9NbXd6to8iBQw6vuXBnl4zHzYdEigcLHimq9ivQVt7KAwpVXedxbaM",
     "text": "I'd hoped for better. That team can't wait much longer.",
     "voice": "bf_isabella"
   },
@@ -3843,16 +3843,16 @@
     "voice": "am_fenrir"
   },
   "xylo/details_2": {
-    "audio": "15c5bb94d607a7d37fc482fb514011f57d86602e58dd68a8d4dd20272f4769c8",
-    "mouth": "AACV0/+xAADFuyf///tmADCQy9GooJGDIwAAAAAAf////9D/1ADBhdv/5XUAACT//8QAfLbSuRUjD7TZ2MVfJSiFkjKRAGDIvb+wpK+YIUERk42CcGle38VLAAAAAAAAAAAAAI8A/6b//zYAAI2uz82ueADHy3KDeDsvuMChoJOYsJYLAABxopLjnmBWUSwAAAAAAAAAAAAAAAAAAAA=",
-    "shape": "gJTBqnlUcYpAKF9jTBgRLyMpbaOQTipAhoV+f39+bGC35evgxZNMICQ2OD5rks/o48WDVE4tO7bpvVeGk3qv2M1YLk0/e51LQjwvMhgqlsqcJwICBhhUq8q9j39/f39/f3+EgmKR5Oa70MeQlK1IGi1ffY/Wx1tetN2oLQMBAQIFCyh6mXIxFzemumFVhMO5jH9/f39/f39/f39/f4A=",
+    "audio": "49ede5f6f87b09156788d408def27d42c6faccdc0e7fe3b357411ce706df18aa",
+    "mouth": "AH1m///TDgAA/68j////3GIAVZ7v4dTNpY6TkUgAAAAAAAAAAPX///K0/9MAxre+////v3EAADPC/fqzKQAAD87j3e7FVDMl1eDOvrl2OD667nTMgj3I+vb0rJyNosJZQD8k0dO5opaCZoC9qUYAAAAAAAAAAAAAAACUwxXOj///qwAAcbnu9v/lwlUq0JGWqaBSPr7l79PRqYW1zpY9AABPv9nMkuBod2xXYx4AAAAAAAAAAAAAAA==",
+    "shape": "irG6fGNSP3ygRiRTXEcnCxEvGhdBeIqdjmJNUmh3fn+AgIB/clV5tMva5s+PTyARGx0ZExo9hdXx7+7qy5F8Z0xUVDFOxO3CQEB6Z1KK192HTDcyQ5VBIzUpHUJgMhdGtZMzCAEBAQMIJnnQ6M+UiJmhrq+mk4SAgHVadMDy46y8r3aEuZo/Izx2e3jJ5qVOW42+lDAJBAICBwkMEiNnq5SXlWFnoM+mdGGBxsSPf4CAgICAgICAgA==",
     "text": "Take the belt run. Blast the rocks, then fly through the glowing cores. A tractor makes it a whole lot easier.",
     "voice": "bm_fable"
   },
   "xylo/details_3": {
-    "audio": "002f190c0e66b7e2af5b0b74bd5a33bba2f2658e3721320ed97134e1d4884ec3",
-    "mouth": "H8mh/m8AMwi6AFOY1fV+PT5UpNXo3GC2dkjIu5VIwJlxk5OH6v/64U+Cblei+sAAAAAAAAAAAAAAAAAApP////////r/z04AAAAAh9x/n+X//9d+G5OI9tF828xEk/D//5AYJzaE6fL1doC5dyCzlhKX2v/ZxEEAAJqJIyCfspeWljEsbrWhoKmGALW0eGAAACcsAAAA",
-    "shape": "2e3EopN0ubJNSa7Xt31hveHDkEMcEyY4T6VxUSkzoNHJUhYHAgEKRpJKITqh2d/GwNrf1MWynI+Hg4BoIRtfqsStjjoQNKm7spaSq4eFm7vSrWlQhK5LDSuDShsmUEUeHWSsy9KzmJiGbqKhRSsiP7nTaTEeDB5fbERqyLw3Hz09V8neo5CuhUc0S2yhxM3AqsjYxJKA",
+    "audio": "2a866afa91dac2e600ac1ceb04c310c69a4692fb14d4a5d2c81a30fe96089d46",
+    "mouth": "CaPJ5icrAMkTVbXb6n8UQHfcx6lgvyKusZN6ZHGhjJG9rbBFWUs2bpNuAAAAAAAAAAAAAAAAy///+v/5srDLpR8AAAAAAADu/8z/9v/kZLL//6P/71/D//+zLxUjI9bX8H+DmU905Txah//HsJpXGWykJSjEm6mVKh6xkJifaGClek8vAAAsAAA=",
+    "shape": "uLtkgMnapUtlxcW3hF2y17pPGiZMMSMmLSdftMRZMBkGCz9/RiY2iL63mKGom4+Hg4GAgIBnHyBhZGhuWCMbXaauvLach247LD2CqpNhUykJFT0cCBQuMRkzm8Tk5Mm5nWprKzFiJju6xEMxSTEYL1FPtbxMHyBEubFfkX0xIkR1tsnX0qnIv44=",
     "text": "Check the pad code against your orders. Land, get out and do both halves of the job before you fly back.",
     "voice": "bf_isabella"
   },
@@ -3871,16 +3871,16 @@
     "voice": "am_fenrir"
   },
   "xylo/glaze_2": {
-    "audio": "1afe4c7f786a009abb46950fb076b893b755489842e84b2d872b7bbcc9c51072",
-    "mouth": "AAAA//+G//50FYlE5P//8JIUNkIAhcHTwVmXqHg9Y6nNwLiUTze5qWcfAGlPKhUAAAgAAAAAAAAAAAAAAAA=",
-    "shape": "f3t+nKGbqlQ1bpOGQWJgU0ZUs8lrHCZQT5l7LEHJ2ohuSRIIMnNrUkJQeaDLzKCEf39/f39/f39/f3+AgIA=",
+    "audio": "6d8cbef05971ec4d7e88adb93051ef65e77eaba7df80c2a9665648fbc90b4c40",
+    "mouth": "AABz/9he///NER98Keb///zBTgBEAQAFn+X0/4Bv6OekSVys/P7029qIP0bIln1DAABiRxsAAAAAAAAAAAAAAAAA",
+    "shape": "f3hymI54nlAmZa60hTxjaFdNZIfU2JRlOj8oObHLZjlGttVzLi8iDAMIM39iVkExQ4PF1sWehH9/f39/f39/gICA",
     "text": "That's a plate, not a drill bit!",
     "voice": "bm_fable"
   },
   "xylo/glaze_3": {
-    "audio": "463044401f88657e75a4739a1c77fbef6b28959a90808afce123176c843af223",
-    "mouth": "ALH///+ksFQAS8zTZ4uBio93XTlFv///+TMbAIWyuKoVfe/u18Cvn3RdPTkAAAAAAAAAAA==",
-    "shape": "XBsNI0iTnlF2qZKEtO3VZUdNVUojERwmPpCmfkxKsbBwiY+3pjgLFWPTzpWnoLbOya6Tgw==",
+    "audio": "c79b3e70ed4b6d6bf3c987dfe5e18301346d069dbea44abe5a599c6681c1cb80",
+    "mouth": "Cdn//8lqOhV2vJBbU3hpWEQAAAAArv//ihIAn4FhLD28r5GCb2dRUC8AAA==",
+    "shape": "XB8hUXeRWZOgocTmyl9VfrTGs5puJxs2l6t7PWGMTG+ZkGAgCiON4NyYgA==",
     "text": "Less pressure. Lift the sponge.",
     "voice": "bf_isabella"
   },
@@ -3899,16 +3899,16 @@
     "voice": "am_fenrir"
   },
   "xylo/greet_2": {
-    "audio": "7083d38defbf91c53b00d121cc5103da1c9bd4a99c8b7a87feb625b71113b697",
-    "mouth": "AAAAln6b/////9JNACus///o2cXnv4NLuwBUy8I0c6JPBQqAd39WAAAAuv//mlgAACAZGw7Xojy2u055ZXCznDV9b2laYFIAAAAAAAAAAB3R1v7/2Cn//1jq5e/jyk4eRDynp6mN/3MTZpSZikUBqKqPXCMAQmoGAAAAAAAAAAAAAAAAAAA=",
-    "shape": "f4KLpOLv1693Sk+XoaNXZ285HEKISyhfiYaTenioj2mioIlmUCIqcaeeyOfNjYWMtujs5Nu+qsTw5ZJSJh4xQGs7KDxLW3F+f39/f39/i6ByNRMOImWz6MhLFgsWIjqTnkAJAQY4suvMZCofLjphbXI+FSxpi8PFkn9/f39/f39/f39/gIA=",
+    "audio": "a6bc00d8fb7a34af5c963ae93cdab9cc15caafab82fd56b5cc1a57243aaa9900",
+    "mouth": "AACzoIGR//////+0aQASif/////SxcvOn3POgwCG4LJBaqyrIwloioF2UB0wEx/C/5zLZw8AKigiInP0xGaSoWuJmneR8txym21kZ2FkUAAAAAAAAAAAAABP/+L/2LxuHf+soeG0uLurehwvSmjO0sOqjqPHTR9ziIyciUtAzMCAcjgAAHdWEQAAAAAAAAAAAAA=",
+    "shape": "gX6AyeXAhIR4VCk4goFpWDtKMRwnPlwuI150U0xzWVV5dFVpn6haVlQsS6arfMrw47WHYle+8PLs2aehn8r1/tZaHgwQIzdbSkVFUTs/aHp+f3+AgICAgH5wTDdDLTM4dM3ekEdLN2ptOU53SxgFAgMHFFHO+MxSHiI/QUVybF8xCwcqdbLf0piBf4CAf4CAgIA=",
     "text": "The hive grows over everything except fresh iridium. Bring me two new cores from the belt.",
     "voice": "bm_fable"
   },
   "xylo/greet_3": {
-    "audio": "7b957baddeda51e9c64127a379b37180d20f8d2ba5bd20e1766875f353aa7820",
-    "mouth": "E43A3///////znUMe7jQs8Ta250zt5pfAEFlem5mYBg6bnzIfUZLXIlFADuPfoSDmaiqMAC//9dEDFGkrWaHjDiSlZF2WVFYKAAAAAAAAAAAAAAAa93//////2Sby6ykoYt0huJzjppxewVFiLK9SxcGO/WmaA4Ab3cNAAA=",
-    "shape": "q9PIfXAtDSZ6ej8bN57dvEUwOVuZWS4ubcTPvruaYUJGN0Ort9bt69WxjX5LK0FmRUFCl4dKFQknfZU0CTvM9NnMy5pPXysbSIO/2tnRvqyYioNpIimQxqVFFCphR0FTW2aAbyI/zeivp8a6PxYym9TVtjwfMD9sud/Mk4A=",
+    "audio": "0edca705aa35a4805b15e5152ceaa4e329b598aec9158c42a3b014ad9667d346",
+    "mouth": "AGhv///////+jySlhHa63+h9qKBsBTVubWRqS0KDhn8XVFKaaQCbkJGZq8egAI7/7zwmp7WGdm1phYhrUjo7IQAAAAAAAAAAAAAJ8v//+vr/+mnpt5WRdSMAFs/JcoiVlwBzoKtbFwGIsWMYAG45AAA=",
+    "shape": "kLy4g1gaHltLU4Ncp543JztGMiIwhNbSwqx2NSwmOZim1ebOoW4wKzFbNyUtVmEoDS5mKwcyvezSt5NigHNYnZeeqJ6RiIOBgX9kJDV8gGUeH103MUVdkKmioUIrl8aHi4d6UjeIy6pFJDM/apm3k4A=",
     "text": "Someone at the survey pad is tapping on an open channel. Land there and check on foot.",
     "voice": "bf_isabella"
   },
@@ -3927,16 +3927,16 @@
     "voice": "am_fenrir"
   },
   "xylo/inspect_2": {
-    "audio": "aa6193aaf8ee832590f5c4b7f91f46f24124c3e3e15bad5ca435c0e39155cbc1",
-    "mouth": "AABW//8fuv+Ghso/vfj//qBHo//ruK6qr5mRk5aWhACgR5lyAH6ZWFYnACcAAAkGCQAFMP/vH8//hYp5u9RXiYaAaXBzMwAACAAAAAAAyNT//+lj08W+xjc7if+gk7EJVT6JvrCrpKXuXJBjEAAbiq7/ZTlbaWtZFwMAAAAADgAABgQOAAAA",
-    "shape": "f2gjGE+J4O6yTysyHxYSFD+Idmx4clo9GRIqeKabdojH06ORm+LVZUpKeqqniX9/f398g7HDy8WvUzwmPkYvIjJZVS5Hg4R/f39/f4OKeUcXDhQ6qMlfTsfjwbes5Oe62LQuAQEED0WNTmhqap2UZLXjwkEYKzVThYN+f39+fn5+fn9/f3+A",
+    "audio": "8738f326e6c63d0091cf4b5bff8899a58cc066f1267043371117d50c9c51faf6",
+    "mouth": "AACX//9Gm/+kAPTgT+H//+X2p2n0/9OwuLy+h5CBkra0tZUAlVDGqxUen2p7WikANQAAAAAAAAAAAFj//Uwx/5+1r7XP/9yJuayNYWZnZkAAAAAAAAAAAMvp8//1x0HkvJP//3dCOzP1/6mBp2sAQkd009K9x7qPyTubqn85AACLvr3oSjp7e3BcVQ8AAAAAAAAAAAAAAA==",
+    "shape": "f2YcDSdl2fjalTUbOSwnLjs/Uo9wTWB4hXExKi1DWae3gEN7zMqGXVDF+9pqOTl1sLiNf3+AgICAeXipoXWf0a9MNRUcWIFvUF1MTjIubol+fn+AgICAenR2S1FYSFa257tMMo/b7ticiITY/OWsr28jBgIDBAg6tKlEWmVIZG1ATLnkvkANGT1CTWp8f4CAgIB/f4CAgA==",
     "text": "Watch the blue vein when I touch it. That's iridium. Bring me two fresh cores like this one.",
     "voice": "bm_fable"
   },
   "xylo/inspect_3": {
-    "audio": "59e768e0558f52f5b4851f1bc9e502e5caae42a6aceb38ff47a7e97dabdee807",
-    "mouth": "AEulxPiL/8RBzfbx/9tzs04AL2fT0ppUe2eKnpB2e6k9O7LGqoh6eoZYAAAAAAAAAAA4926Upc61n62p0HkgGgCW0agSMjNrW2p6OQAAAAAAAAAAAAAszP//////wc0Mkf3//////2wiAFgAP3ivtKGSUW+Bsl+OdYd+ADmKSIKVuXUMD2rnsGM7ADNzGAAA",
-    "shape": "lMjNhVU0OGReHCKCvcrQy6SKlnoyCyWWwnxBHRZDqOjyxVQ6TFg6FiyNn8bk4cuqkX1jQlGZbUer38t5aU98t5N0R0ad3rZiSyI1jJrC4N/SvaWPhnNAH1C50ZdLcV40QCkdMWBtpLSWtMaco8LCvKJySDwvE0TO3ZWfvbZ2llwnL3TAzIQvKUtDasPj0ZqC",
+    "audio": "ed59a8ac2e9d44aee544305d8bb0b9f05687a89cd06eb631fffac67a2eaf9e78",
+    "mouth": "F260/7f/wX336OThm3cJFyTHv5RTVaKmnYtmexuXyMSUeHN2ZwAAAAAAAAAAav8tjuKPcWmk15IFAEfduTcpVlhKTzwAAAAAAAAAAAAAif////7/+fE+wP////v/nRcwQwAwi62pm4legJ++aYlktUBrkZSao1EXAJ6wbh4AaiMAAA==",
+    "shape": "oKpgLSI+ZikrmcXExrV3m7BxHCiWrWgnEzyy8MxYSCoNChY7maCstKeXiYJ+ZTZZhlaaxqVGFA0cVZY8F1y3qXhBNHOalZ6ek4qEgYBoICV4hGs7FB8xLx0wf7bO1dfLzbTZzsK+tXYxHBUpk9q+krSnTU9XPpHTuVEtPlN3qsCTgA==",
     "text": "See that last pulse on the screen? It's a suit beacon. Land at the marked pad and check it on foot.",
     "voice": "bf_isabella"
   },
@@ -3955,16 +3955,16 @@
     "voice": "am_fenrir"
   },
   "xylo/late_2": {
-    "audio": "2b8bc02f31de88883f24c78bb96807e8e262ae40aaadce01fcd4ef09cc163361",
-    "mouth": "ABYslv/////ku2xptXyIWJlOYvS8b/98OtLbtH0laYJ4dVMNABMTFRQGDgAQDg4NBQ0AAAA=",
-    "shape": "j7/LpGVFNSwZDBU3WK7oykc4kneLrKBRXai1aSEhIjQoIU5uen1+fn5+fn9/fn5+f39/gIA=",
+    "audio": "1cafbdfe3152d88e2d8359db76b870a5e53cf59eac34a5da1ad200c723fd9f57",
+    "mouth": "AAAt1f///////sOETp/Ab3FZxI9Q7fGg58GbRe3PvbN6G02FhIyBXQoAAAAAAAAAAAAAAAAAAA==",
+    "shape": "kcCvbVM/PiQQDB1Uj46DsuDEQjmbZGuLpGMlSJmtdSUJChYlOzM0UGF3f39/f39/f39/f4CAgA==",
     "text": "Hey! You forget about me?",
     "voice": "bm_fable"
   },
   "xylo/late_3": {
-    "audio": "c45acd0ae1e2f6f333caa36d4128b37f6abb944c83050d1a1bbb4292feae30e2",
-    "mouth": "AKn8////04WXztJkW//TeDUAO4GyzqnAw5O9xMkzhW97c3tiVD8HAAAAAAAAAA==",
-    "shape": "kLesbDEnfrGjjEMze3mu4dm1sXsuG17FvE44NyJEq20zLTYtKEmVsqmgv8Wojw==",
+    "audio": "46d33f0bca23e7f3c1923b612dfa9dde47ba51ef47ff5a38e1b10eb6383fe866",
+    "mouth": "kf////iDutyoOPW2eC0lgaaPf3OKtsiPXm5sVktBSgAAAAAA",
+    "shape": "zKpBG1KAPxYrXGq63uzFTBUxoKJBIxo4q7pmVl08YJmOio6I",
     "text": "I'm due back in surgery.",
     "voice": "bf_isabella"
   },
@@ -3983,16 +3983,16 @@
     "voice": "am_fenrir"
   },
   "xylo/porter_2": {
-    "audio": "1e94c1ddcce95043d2c65bd20b1bcbe911704ed899e5137f42173a1df7abb904",
-    "mouth": "AA9N/1oQ6f/////VE/93bAxMPIaSfX5xLxxtcU57oqIwTWSsXuD/pVNQTO7ysRkECAAIBwAAAPL//v/yarT/+eGaUAAmAHOijpZgJoxcLF+Xh3x1dHt3iJWHdW9YLQBVOQcKBQAAAAAFAAsABwAA",
-    "shape": "f29JTlZxUiEmTDMseM3CX3zBqSsBAQEQU4dmxM1WLh9WwOnp69zhukMZQbrd07KKf39+fn9/ck5HSjVccn+40aI6MXqzjzgPEg80j2OexXhBUGpHFQQEEjZupY9tZoKv1MaQf39/f39/f39/f4CA",
+    "audio": "466c881d4f4fa99cf86a779075efb4b954bbedb3309165f4c11a7d7ca91df5af",
+    "mouth": "AACR/1wI2er/////yzjzcpsiO1BAtpWcnKRFG4NZgDSavLlrTWy1u4HK7ZZVZVxbprWOKwAAAAAAAAAAADr//////7CC5P7a0pxNADQkAGTTyMGyc2mvnTB5wcGwn3ZGVo2mpY+Eg31+Zz0ABF8YAAAAAAAAAAAAAAA=",
+    "shape": "gHFWYk95UR8iU1YkHF/SyFFTmH89DQECAgMdUThByNBmVzAyh8jJz9re6MVYLiZLueXnzZmDgYB/f3+AhodaY3RUcWB7j7OzbCMjaMXXoF8fGiMSLpieodTEdEhGPDARBAQDCBcnXYOTi31ijc3Vr4l/f3+AgICAgIA=",
     "text": "Let the motor cool between passes. Burn it out and you'll be here all night.",
     "voice": "bm_fable"
   },
   "xylo/porter_3": {
-    "audio": "c1c034e4f72070d7e80bbc2d0fdd3bf3de0cadbe55e4222147963a1137440650",
-    "mouth": "AFX////KxwBmk////3J72rEJTkqrsYiAGwDmj0tF0fevS5z/kpm0UBp9pbGfatqaAEApFial+diqlI5xPQAAAAAAAAAAAABI/vhpKgf/9///48SWevf186OMjUIis8OwimVqV00LAAAA",
-    "shape": "hYZLISVXurS9va+KWVOJPxI7vtajk5WZipDR8vXq18B5TqXbzKJhYY9QQmAmGFiTo93y7M1WFQUCAQEaY5PS6+ndzbSUg5XCkW2YzKZaRSQXKTwyM2eii5+3fW6PQVd2dVlDRGmwxqiI",
+    "audio": "d8d48501e9180aa455b5da549f62cb16e96171aa71f9efd2ec637e724449153f",
+    "mouth": "J/n//8F/Q0nD9v+Zrdh4MDSNhmljAHZ6OTnV3m5Yj12sqS5mo7afjcpkESAZP7uhlmpNRVIPAAAAAAAAAAAAANH/rUub/////+yVm93O6Zq1OC6mpHZRPTkwAAA=",
+    "shape": "YzEWEkjG9duemXYzKR5AxuK3pZujobHb8+Oocz5otJVLR01ZQD8gGlSZ0+jkrTouNFyBjpK0pbWzoZGHg4CAbDlBSGtlLQ8NGiYhLXeMTy8+d4VZXGpoRzBqlYg=",
     "text": "Those cargo carts can't stop on a wet floor. Give them the right of way.",
     "voice": "bf_isabella"
   },
@@ -4011,16 +4011,16 @@
     "voice": "am_fenrir"
   },
   "xylo/refused_2": {
-    "audio": "6d674b6db5a8ee962c878a1c00a531a2923eab871c6cbe7836641264af52110d",
-    "mouth": "AABt0v//Myrr/6/2+N+cQSsvL///06V8qv+IMB0PDFBzysKslZCCdjYQPxkQHx0bFQ0FEgcRFBMWFQ4AAAA=",
-    "shape": "f5Tb0HKMoatJQGElBQIgi9nhuYKBgnR/ttO4oqWGg6XNyqNeMBs7QUFwnbuYf3x9fX19fn5/fn5+f3+AgIA=",
+    "audio": "899c4b46ea6b6c7807bb2a2e56d60960516e709e6750d46e6f6fb5e0fe710706",
+    "mouth": "AAB/jf//gRst////kvP/2MrSai8sJ5Tz67yllnuttgAoCQAAAENEt+vPybyOe3VmCwAYAwAGAAAAAAAAAAAAAAA=",
+    "shape": "i7zw1np/VWyWOA4sWSQHBAIoo97mw252bWlwe7ja0Zqatox+d3OOT2iQcjwXHC0jJ3O9wI5+f39/f39/f4CAgIA=",
     "text": "Check your hold first, pilot.",
     "voice": "bm_fable"
   },
   "xylo/refused_3": {
-    "audio": "46710fb24593c14e5f65404994e83f949da99e191f5bc53576e53a465a5dd020",
-    "mouth": "W0y3/8YOWaPl////tHHWsrzZ/5gVAEqJRzR459bH6vfo7NzJVhghcF9JTsXUAHoAAAAAAAAAAA==",
-    "shape": "tcqCPUJXnm05LHKhd3NCJR0gH06nm5pfUGNhIQUIJHbDtVV2yufLemyGpdPNqcKlpszNuqONgg==",
+    "audio": "41e7219ad40a48dd4b2b8590fab85dea6c57cdf13fc707eea60ceec0bfdf8f30",
+    "mouth": "Q2Pg/6omev7///+A0sqLkO/KLwAtWXgukr+xxdasy9zKHglWUTs5V35lWgAAAAAA",
+    "shape": "rr1XGS11YTgkW4dQMiYQCRNAj6HHmE8jISYXIEiinkhwzM2SlKm/ysexp56Oj4uC",
     "text": "Take another look at your manifest.",
     "voice": "bf_isabella"
   },
@@ -4039,16 +4039,16 @@
     "voice": "am_fenrir"
   },
   "xylo/reminder_2": {
-    "audio": "7aab851d8ecd820c2e1a6dfeae5c8831f145bac785cffd6d2891dad2ba3e98e1",
-    "mouth": "AADegP//s0o9///juv90CE9e4drRqvBvHXOpq541OhiEn4yFe3doMAAAAgAAEgAAELD/QRnNSv//rABV//8Wl7a8not869xSeIWwp7asikhZoq2ZSACcyWo0VXuJe29qYFAaAAELAAcADAAFAAICBAAAAA==",
-    "shape": "f4aru1Q7it3jt5+Y4P3lp55WEQEGNbPt03AjG0Byyr9qWlhOQBglcIJ/fn9/f399ZTlTWGIzJDY2NHnT7tyUYltRSSQxpcqywa6BJxAye8zpyX0hMn49ES2gwEcOFU+Go7/LnoJ+fn9/f39/f39/f3+AgA==",
+    "audio": "0429dd626e3dd0b4471bb7d91e89575f81ab877c16a868f28139122a3496b515",
+    "mouth": "AL+D////okBBX///26/MmgAtTTn/6r/s2cXIlDAiteXQvF8qNJPf4quEg3Z1UQAAAAAAAAAAAHj/30AA6ITP//9xAGf//zwx5+HNwbOnpM4Rj2vlz7u+w7RsXLDXzceID6Xy1IJUYZJ/fIOBe2BQJAAAAAAAAAAAAAAAAAA=",
+    "shape": "kMfEVSEyjtzjwamTouX+7byrhT0NAwMCBy+a6vK7QSZFV1C0rFZec3N7bi4nSneBf39/f3+AaDZZWT1hOTJ8UR4YYM3x7+jMfFdCNRMcdbihrbN5Kg8hU3rJ3cCXMQcfY2ouGD/M4YAjBw0jQFx9mYqAf3+AgH9/f3+AgIA=",
     "text": "Two fresh cores from the claim. Let the dock scales tell me how good you are.",
     "voice": "bm_fable"
   },
   "xylo/reminder_3": {
-    "audio": "447c6464ec2246af0726b66d3e6594dc00fef03471e3e27614ce0a90493799db",
-    "mouth": "AAAv//////+vAHWO4/jBj6/jybWEfP//+tZehnRaV6CFAAAAAAAAAAAAAABz5ypY2+puTMjO/un1t167iOpfd8iLdakAQSnFvJ6PiHE0AHj///FOa9V/npymNnyy36EuaMHWon2re3Nre2EAAAA=",
-    "shape": "ttHOqah5KSlFbMro169zTzAiWFUbBAEBCUKVTCcrY8Tk08Td5d3PuqGNg4R7Xq7lunivunZePDVPfZ1kotvm2ZmovdfO1KktAwICBB5ik9HfwnE9bsWtWURahbheFSN0jGlkgLLYw2QgF0KLiYA=",
+    "audio": "500cf3d12c8a86d37756c4b0fdddb1f473ff5f3aa44a052f49a56f3c46fa74b7",
+    "mouth": "AAD//////2coS1iwztSCu8u0qX+Zs6WlQF5JN2RxIwAAAAAAAAAAAAD/50rd/JGJztXr/8t6zXB8Pau5fm83MFqzjntxdiwAAADJ///LVn2jqKeFhL3FYSFcrKBtZFFdTk06AAA=",
+    "shape": "t76kl0YTFyV33fHfzJpSIxtRgYQ1DxxLhUgkNJTBvpymqJqPh4KAgG88UKpiOnZDNFA9Nk52T57Uy2duscrS05YtCQoRLHWFgJfMpFcqV5JGMDM4QyUPKYK4dmOpwaVWKyhpmoo=",
     "text": "Find the pad in your orders. If you hear a distress call, answer it in person.",
     "voice": "bf_isabella"
   },
@@ -4067,16 +4067,16 @@
     "voice": "am_fenrir"
   },
   "xylo/request_2": {
-    "audio": "3384dd78b1dc139c55a44f1535d9b1a74b5e4bae698d0e6d3d00b24af99182fc",
-    "mouth": "AAAr/+hIKlT7////59w6iOfJv5JFidrupBiQ//+zWcF+AGfefbTPpJU9BhYSEyEFAAwACAUAEwsWEQoAAAAA",
-    "shape": "f3VqmJU+Tp9TLy9MxvTCMxY8KBk6mMji36eagXBWakAxZp3GuY6IVyJTt9bAmoN/fn5+f35/fn5+fn9+f4CA",
+    "audio": "e587ec40a8aa9c687ac504b026eef7fde115702a1c9a29ba3bde1c6be2b87a55",
+    "mouth": "AACS/6BAbEFy/////8zRoJUkW9rVyLd7LVCTqJMXMcn/9Zln0ZRCBYCPc7TGiH1qKgoFAAMAAAAAAAAAAAAAAAA=",
+    "shape": "f3dvjnEsGmGaNSRUUlGh4fPBNwkVHh0UNLDj7/TQgzYxQxwWKRcedczLloR6OQ0ro9HTvIl9f39/f39/f39/gIA=",
     "text": "That grease won't scrub itself.",
     "voice": "bm_fable"
   },
   "xylo/request_3": {
-    "audio": "97fe7b9c43027888a84ca9f592958149231c6d5ef2f03204932c8ea18bfe69c2",
-    "mouth": "AILp/1+Y/f/QT08R/+7V1uTu///1U2GubACgaC11w1m34fi+RQBv0lAdltWUfGk9JAwAAAAAAAAAAA==",
-    "shape": "krOBQi8xMWZTab2HUqWYXR8XSlwpNLby2YdMhrJcJBwjGkaYrYjJ2rXezmhwSyk8dZORh6jNyraYhg==",
+    "audio": "e6a3eafbdf6bad1778dc68f5325c38261e3e9943d5bb9105b4d341b6e70a2a74",
+    "mouth": "hP//fPv/qje9/9TdzMvp/+FMdoQraZcfdbN50+O+XSJpcQBVos+NalIAGQAAAAAAAA==",
+    "shape": "xqhdcTwyUZNMXHJEEhdVZSgpk9q+YEygekI7HRhWpNXgvp6hVFySYi9BdaSUlJKJgQ==",
     "text": "I'd like my lunch before the next jump.",
     "voice": "bf_isabella"
   },
@@ -4095,16 +4095,16 @@
     "voice": "am_fenrir"
   },
   "xylo/rigger_2": {
-    "audio": "acd27c6c4ea2e23b54c01a819678aa00364c17dc62be07334cf3e5338681f513",
-    "mouth": "AAAGnv//////6wAIZKo6Teq+GgAAEwBojaChanxDKP///7+bGT1FZDkAWi0aN35zbnZuZIqAUwAMDQAsAAAAAAAAAABC+v++49TZ36IwnqaMgotyb3aanI+f/652Rw1GXxdydYFwYFRTSjcAAAAAAAAAAAAAAAgAAAAA",
-    "shape": "f3tcJEykik12koB6Z1+xr05JdoKRpYhdLClXPiUzfs/lw3SMwrdFDSdSVsXKVxIOGCMVFi47ccvp15SMr5B/f39/f4Wl0r9jbGEqKlOOZG10TSAVFSMNDUzE5MSYncakTFhmn87atkofOYKQgn9/f39/f39/f39/f4CA",
+    "audio": "9481bce516e554906c77011f3a3ca2b4f8420581006dc3620164f51cbb2e8508",
+    "mouth": "AACP/v////////Q+AAC2s2eU++dtAAAaAABIrdPU27SnjBC5///E5a9MOEyWbkQXgXEtHDmmr6WYjYGEt86SZx4YFgA3AAAAAAAAAAAAQtHv29rh////hUfW2LOHnqaWUgAAfM7bvIHPyZGkVDB7fkV8x7+njm1nVU9AAAAAAAAAAAAAAAAAAAA=",
+    "shape": "f2MeGEWMmGY/eGIzbIhqfZhgIQ4ZVoq1pIqHYSw2Z1IyGzi35uPCf4C5u1MOBytSN3XW1HkaE0JMXUopIy1Kn9zs26zHv46AgICAgICRy+jJcnWGQzpOUaNvbIiIRyk3YHJiLQwWWs/xyHFoc7J1MzZbcarCuY8yFzNplod/f39/f3+Af3+AgIA=",
     "text": "Line up the hook and let it settle before you lift. Same again when you set her down.",
     "voice": "bm_fable"
   },
   "xylo/rigger_3": {
-    "audio": "124f2f53520fa4f6d01f81baff41a4943c1f185d1eadba4bf471d063eeb1ff08",
-    "mouth": "AAqZ////nv+Z9cZMUo6eiEeqxMuHDScNd4GZloajj4FoXWBUAAAAAAAAAAAAAAD//zr//4cAFwOijKrJt1QNJ5V3dyuOnKOOs9nv/v/yx4QVEIm23c3IuIcaABG8xbKBWzo5aTtSLQAA",
-    "shape": "ja2YX0RGcURmhJF6bVW07N6qp38vQrvHWE+5v1Q3ODg6NRsyc67X3NbIsJiHgWssEhs7W4ah0Mvs6aZzaLbcvVtHobtmSq6+ia+xk3t9aFO2uTwWCxcwGjiv0MNzVFdXYI28zLa+xZSB",
+    "audio": "7f8fe698ffa07ead76a27f55914820fa566c7a18f5011444981811a4815e122f",
+    "mouth": "ABv////5//TteSm7e2A6uMzIaw4MgYloVaiVeGBTQ2QYAAAAAAAAAAAAPP/zvf/FAA9TlaLY0oAMOrCPSFq/h2N46vD///3GeQqAstbP1bBMCwCjsYRYQjFQQ0UAAA==",
+    "shape": "l7RjOSstKVqSf3xYr9zFiptuVa+5SDuin0Y6QE9bX1+Sk56il4uEgoBvNRIkXE6IrtfmzVMQG3bS1HVCg4lIiaiCr6t2RFeQe6RnJAgGDC2j18CBbltWi7fBoJidiA==",
     "text": "Heard about the scout for sale? The deck chief has to sign off on you first.",
     "voice": "bf_isabella"
   },
@@ -4123,16 +4123,16 @@
     "voice": "am_fenrir"
   },
   "xylo/rinse_2": {
-    "audio": "5f05c66f729de0fda1d4397e779c992bb46350f7f140705cf266c22ceaca2724",
-    "mouth": "ABAAzf///7XfZJahAP+7g8/Bm14AACI4IQUCAAAAAAA=",
-    "shape": "f3lyd0YTCxsaFxciZbvT0MbN18iPe3qOhX9/f39/f38=",
+    "audio": "36a9db84359a5f5d81f5671d7aa0f2b5f34484d6ed85cefb02f9a6b9e6938cf0",
+    "mouth": "AAC39f///6T+mU6oiiDspo28wLWJaAgAGzAeIwIAAAAAAAAAAA==",
+    "shape": "fms/KhgRFjIySjsiFUaeu7Wasbuve0Nwkod5fHx9fn9/f3+AgA==",
     "text": "Under the tap.",
     "voice": "bm_fable"
   },
   "xylo/rinse_3": {
-    "audio": "5022a446f1565e777f5b4b66f125ae3feb4987ff1f1b51c50b6a5ba97a7d9873",
-    "mouth": "Ooz5////fU6AcAkS0NHk+8eMj15ntqaLYBsARBUXDQAAAAAAAA==",
-    "shape": "MBMmMCkOCDq206WXUDguFjis2tame67HxbOb0cu+ucTU2Maojg==",
+    "audio": "0827ef7bce862f312c5a35023411e3a2e5bec8fc6c774843e9006c45ba330680",
+    "mouth": "HLnE////mFBmFifOvMWcZE1LonlVOAA1HwAAAAAA",
+    "shape": "ViAlOSMOFVO1wIxAJBEyqsu5o7rR29zS1sOUi42G",
     "text": "Rinse, then stack.",
     "voice": "bf_isabella"
   },
@@ -4151,16 +4151,16 @@
     "voice": "am_fenrir"
   },
   "xylo/scratch_2": {
-    "audio": "ef7a225f3ddf2f0014f670434d30afbf8d1f057e71b7d01f1e79688afb6013fe",
-    "mouth": "ABQd9//OILW1/P///8CCvHzb4XMtm8W7nGUUDhpAPC8aExkOFxAWEgAAAA==",
-    "shape": "fnFWb6WQdqmNMA4mRjAfNHK939+dSHadpqOEjMby+uCbgH5/fn17fX9/gA==",
+    "audio": "1ebe51ba359720b379ca59eaa4f45622c17f6e7dd4f1106389fcf9438fef3fb8",
+    "mouth": "AABo//7ENXWw//////jWgNWpjKGZIjC69M2lhkoHADNALBsIDwAAAAAAAAAAAAAA",
+    "shape": "fm9YbolpSp2QLQgWNSYRFBg3n9XlqjkaSYGWgl1PrPD8+uq9hHt+f39/f39/f4CA",
     "text": "That's another scratch!",
     "voice": "bm_fable"
   },
   "xylo/scratch_3": {
-    "audio": "e985ef2cfa63a7cb5c8a7589aef51bc1e032d45ec4be8e8f12ce7cb68e68a7c1",
-    "mouth": "AL////+4S0edg//Afi5NHsr6vBetp8DHs3QwvuHqw4tiFwBPWDhBAAAAAAAAAA==",
-    "shape": "Zh0GCiE2PJjfrkEnPWZNLkh5jXyYQDGa4vHAX2+VpaCXeInc88eJl5i4zcKkiA==",
+    "audio": "9d1259d51e4effab1a2943441248d7ebcdc014f643c4877d03b1ff92e5239355",
+    "mouth": "Sv////0WcG/9tl4KCAAX7PoXcNSGbCmK5M6Nay8AUllMAAAAAAA=",
+    "shape": "LAoOMkxouLI+JEGQw4hBSWBbgFCJztCKhLDDupaNye3kto6KiYI=",
     "text": "Watch it! That's a scratch.",
     "voice": "bf_isabella"
   },
@@ -4179,16 +4179,16 @@
     "voice": "am_fenrir"
   },
   "xylo/serve_2": {
-    "audio": "5b2d7034d9536952f558f993462f3820acf19071d58bb21246fe6ceadf88d27a",
-    "mouth": "AAUPkP///+X/zTE2oPzXcd7AtsvQxM6lOYx/WDASBw4SEA8PBBMeFRUQAAAA",
-    "shape": "gIGewX2Hn73c4MVeEiFxjaabTxIHDhIzcUIcJ3u+sYl/f39+fn5+fn5/gICA",
+    "audio": "49c15769b3703d83f841b2d34efd7caae34cfa7cd837852c963f3465c1c82a06",
+    "mouth": "AABozP///6j75yQuW7z/v2nj6dTq5uSv27qyUKSZhDotAgAKAAAAAAAAAAAAAAAA",
+    "shape": "gZ7ZtXJbUpTT3sWdNAcLQZN8fmszExw+LjM8WTEYHUiRn5SCfn9/f39/f39/gICA",
     "text": "Just what I needed.",
     "voice": "bm_fable"
   },
   "xylo/serve_3": {
-    "audio": "12125c4be21fbed380dc14a52217d33f8b84899772b33c0cfcfa1949cae8c0e8",
-    "mouth": "AO3///+0P7aC/2cAM1mV6/SToXCp/dbasQmAY6etcjdtUiQAAAAAAAAA",
-    "shape": "aSUaU5mbquLKXjdKrNO0gIPN889OJD08L0KWiDcaM2o8OG2fuMLCspyG",
+    "audio": "f0d3c92b88675f76af2f275642415f152ad9a287c2b677db301135177df5a8b2",
+    "mouth": "Q////8spj6KKAB4qsLuFc12gkHprMDxqVEg0MwAAAAA=",
+    "shape": "RTVeorO5tFZIbq/Jb1Cn5L43GB4weZ9BHzuOtqKMjYo=",
     "text": "Much appreciated.",
     "voice": "bf_isabella"
   },
@@ -4207,16 +4207,16 @@
     "voice": "am_fenrir"
   },
   "xylo/server_2": {
-    "audio": "e6e2a3115624751c49a48eca0c6620f7dc59ce82894c2aa5996f0de9c4275be6",
-    "mouth": "AABz///u//8A////xwD//46koJSktNv/03QAAB9TAABEV30yAAlOS0QGAAAAAAAVXMDDACW0tVFKvqsXAHiiqWV5maaZggMAK0tLThAAAAAAAABXtioLcZSgkX9wdWBfX0oAAAAAAAAAAAAAAAAAAAAAAA==",
-    "shape": "f351WjVDsrmIakonPn61tmMqLDkuTaLe7daVip6KfJe+aSo0eIopBxxMbHt/f4Gct0kwcJArL7GyOSxvcDYSIIHJm3QmM7XGiWstMHKDf39/f46gbYuZXTkaFDyIkWw9MFOKh39/f39/f39/f39/f3+AgA==",
+    "audio": "17085ceb341b2882403725a844dd22547fa6087b559cd98bea3c11384b26d5e7",
+    "mouth": "AACs///+//4AAP////9nAP//s8XIsaivwtL//7lTAAA2ZkQAQzeUp2AAGlhiV1UAAAAAAAAAAGCu9pUdTdLQiYvE0adOAIC7yLybcXrCt768XDQiZlVUXjoAAAAAAAArvbBLKXOopcXFrayodXFVSEgLAAAAAAAAAAAAAAAAAA==",
+    "shape": "gHdeW0hgttKYfVkzGBEib8m0ZUkxNSQcO26119SZcXFVKyt919+pdkR0hykEBhc4X3mAgICAmceEPTJsbh8XZYo4GyJNgqFvLxM9yt6ljzobXsXIpoE5M2aDgX+AgJe6ZU+XmWxAKxgQJ2V+bUwuOmiXkIJ/gICAgH9/gICAgA==",
     "text": "Those dots on your map are people. People who've been drinking. Give them room.",
     "voice": "bm_fable"
   },
   "xylo/server_3": {
-    "audio": "3c6cd61bf8ff95f4227b18d2c2b90afe83c98dcfa5ceb35abb3c7b22cd412f70",
-    "mouth": "AGrBuv///1ADqrqb/////8CEn35LCs7j//+TSURe0+TDmzbAfFK//vZFEDRlXFVSTW+sVwAAAAAAAAAAAAAAUKL/lwA2AMPm6P6xdnxip2dw79sqAHCLAHNZeULS1LqeJEhkrdTk8fU/c0tlYVFcm5BCAAA=",
-    "shape": "kMTCZk5dYWZiTlIhBgEBEEp1QCw/c1Q+IRRCv9aUNyAuSXdATJ2QWCU7uuDHUiQiO6Pb1q/L4d/Vw6iShIKYv5dbX1mmk1tVSz2QrlhRidvv6dvBq+TnnWNlwcphIiVhdsTk08ibPzh4vJFEIyl4x9/TmoI=",
+    "audio": "b1009ec9abad2da80cf7ac43b38cbcfb55098008d728a5d25912ccedaa7ea5ed",
+    "mouth": "DmmA////d3Dsvcbi1vNtl3RVIQqU////u1ITzff7zJzQY5T2+2QAVldKQENfhScAAAAAAAAAAAAAVLr/nDgVtf/1/8Ocbc9uWuHsuQBMhwuFYWS/5MimMzh5q87n61VZW1NJQHFyCAA=",
+    "shape": "kL6qSkBYgnowFiQOG2eDREBYWUlaMRgQOL+7PA8VIyMOLIFoJje0ozgLDDOPxcOepaqej4aCgYCDjntCXczBWlFFKT4wKGvW8eLf2L/S5rRRRphFFhxOcqXZyZ9MKGKiRxwXOqXIt40=",
     "text": "Serve the order, then clear the empties. Take them to the hatch between the counters.",
     "voice": "bf_isabella"
   },
@@ -4235,16 +4235,16 @@
     "voice": "am_fenrir"
   },
   "xylo/slow_2": {
-    "audio": "18ef1a8a8c1d80abc0b7a2460c0a154cad3b6e66d64f6e7ccfe274451444c5b0",
-    "mouth": "AABHkf+zN6vH//+fMP//+4IdJ2WXrp7Ju157dU9GFiQpEw8TAA4RAAkAAAA=",
-    "shape": "f4urjlJwlbxdHQcNOHa11+DnyFkrEiWKvHIvJS8+V4zDwY5+f39/f39/gIA=",
+    "audio": "4eb0f68ec147068ac98fa146c1c238d31888479d6b5a7180cd5273b8a584e179",
+    "mouth": "AABAmP+ZIWi7//botUP///7AWQArmsDDvIHDWNK3j4pvRABTTjEAAAAAAAAAAAAAAAA=",
+    "shape": "gIWDQyNWndabJwQEDS9il7vHxaOrXUEmIWG3mzsNEC03NVCq0tGlhX9/f39/f3+AgIA=",
     "text": "Put your back into it!",
     "voice": "bm_fable"
   },
   "xylo/slow_3": {
-    "audio": "2d08f5a31aad693cbcd59eb22e96455523fb34c5758afb47e42de403e54e411b",
-    "mouth": "AGm72///z3lT///f//vUrXRivcemH9N+MCKhcledl4pnY2lmNAgAAAAAAAAA",
-    "shape": "ZiEkRCcbGRAVM3hzNlpxRIvP0ad0t7tgntPW3NG7u66IUiAvl8TMuau+u6WN",
+    "audio": "cc17d156dc7aad9fbb2a8ce9e7e60ed7f971f6ebbb84a9494d4c41dae4f8a7c2",
+    "mouth": "a+bw//+IZP/f/Pu6k45+THAqG505h5SEWEdBQS8AAAAAAA==",
+    "shape": "JB0cGyEcLkJKIyQeTZ2oj1yltbvZuqafkXtKOZS0ko2Kgw==",
     "text": "We're running out of time.",
     "voice": "bf_isabella"
   },
@@ -4263,16 +4263,16 @@
     "voice": "am_fenrir"
   },
   "xylo/unknown_2": {
-    "audio": "7b841c94a07ed3dd5029e6bbe40103a318bc8e46d7afd00c92e3e48bfa39ba8b",
-    "mouth": "AAAAxv//+dz////V5v+EAAB1vdu/oHtzZlVnaQwAAAAAAGv//ywhAJn6/04A9f/FwqNQAApsNTOIqaia5YFsyLOYi42ChnZiPw9Tgnt9Sb2aC4LahgA/cwBCAC5XinhcEQAOdXBIAAAAAAAAAAAAAAAAAAAAAA==",
-    "shape": "f39oJQ8xcUMoOVE+bLy/gYNtNFFMMzEvH0G529CkhX9+ZCcrTr/QiXO+xIRqVYFZGjezq5xtvsZDESmX1L2VdXJjSjQWDSeAmlQVDhEphdDfpY+ut7Xn34RIcHtSWUU2RHGOtr+yoYd/f39/f39/f39/f3+AgA==",
+    "audio": "566de0fab1afd15676faaff310cc56a8c3851ffba30ce5fba68ad09a8d93865a",
+    "mouth": "AACs///ou/////3////8gg8ARsfXxL2pmXRzdFhePAAAAAAAAAAAj///sSUAC77i4TcA6f/HpKSxgicAZIo5OZa5wLWIlZkAx8mqna6VfoiXeGY6AABEn6qohFiSmgUp2t53AFZfAF1NAD6arIZ2OQAAUmFQKwAAAAAAAAAAAAAAAA==",
+    "shape": "gIR/UkNFYDwyMRwhRpGyiFqDoTciQ0k/My8uN5LZ59Oagn+AgH9mKS9AebaReWW4z51tLzdmSR5EzeCjkGvH0Wc5GjKs3dGMV1Bhdm5KLiMkS7SzZVUcChIRHGXP672UnbOhmOLjgy0kc49IS0FAY3aXzd7e28OQf39/f39/f4CAgA==",
     "text": "Easy on that glaze. Lift the sponge between stains or you'll scratch the plates.",
     "voice": "bm_fable"
   },
   "xylo/unknown_3": {
-    "audio": "093f7e40067780d2775d3e6de7a8c71bd52f9b99438cbeba09b4f71bc6f5d226",
-    "mouth": "IcLm////2Twidd8Af0S43P///eCwnqyzw67xlY+wl3pSh8OaeV5NFwCuNQAAAAAAAAAAACTs//+JAD6zqcKG1+XTiH//8fjx35eFZS0yhSg/NqJ9GnZKeZieg2gAACYAAAA=",
-    "shape": "WikvSV9ZYra9qUxQwMl0UEQ+GQ4NI1YzFT2WWDAdKU5DS4u7qH5be5HT27TW7OjeyrWkm8fTpU4eTIZZY59fLkwcBxAmUWVXSkBnm9/Te5PbtT9ChGRZpZilro5ofJ+jhn8=",
+    "audio": "e1e5eec4fd50327841953b943208217ca49d90e5e6f568b387e5f3e84021a0a0",
+    "mouth": "Gt/////tcjtGygBIJ3jr///qrZp0h42dpJuQnpN6S5SAalVCAHSPAAAAAAAAAAAAAP///0IiT9SK4f/jhaTj09bPiX5BNHdXPUOpP2BwfodcTgAAEgAA",
+    "shape": "XSEfGg8sjcywVnHMv0UOBgcSHhg/Zy0TJURmMSZDOXK8x6iAf6bHqK29sJ+QiIOBl8KQPkiwuVYxKUIbBg4rOUpIQUu2xldeupgrMGNGZ7nLwYx+jqSM",
     "text": "Leave the clean ones on the right. I'll put in a word if you keep it up.",
     "voice": "bf_isabella"
   }

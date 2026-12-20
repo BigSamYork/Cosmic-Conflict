@@ -455,7 +455,7 @@ func _details() -> void:
 		_pair(panel, "Location", "Docked", GREEN)
 	if known and id in Atlas.RESCUES:
 		var sector: String = Atlas.RESCUES[id]
-		_label(panel, "Rescue   /   %d CR" % CampaignState.RESCUE_PAY, 23, GOLD)
+		_label(panel, "Rescue   /   %d CR" % pilot.rescue_pay(sector) if pilot.can_visit(sector) else "Cleared this tour", 23, GOLD)
 		_body(panel, SectorCatalog.DISTRESS[sector], INK)
 	elif not known:
 		_body(panel, "No transmission on file. A visit will add the system to your chart.")
@@ -548,6 +548,8 @@ func _planet() -> void:
 	_pair(panel, "Station", "Docked" if is_here else "Visited" if stamped & (1 << selection) else "Unvisited")
 	if spec.story != "":
 		_body(panel, SectorCatalog.DISTRESS[spec.story], GOLD)
+		if pilot.can_visit(spec.story):
+			_pair(panel, "On successful docking", "%d CR" % pilot.rescue_pay(spec.story), GOLD)
 	elif spec.landable:
 		_label(panel, "LANDING SITES", 16, CYAN)
 		var survey := int(v.surveys.get(str(v.system_id * 10 + selection), 0))

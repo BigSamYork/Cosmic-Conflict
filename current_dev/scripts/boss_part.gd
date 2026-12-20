@@ -18,7 +18,8 @@ var unlocked: bool = true:
 			cardiac_lid.disabled = value
 			target_face.visible = value
 var maximum_armor: int = 14
-var hits_taken := 0
+const IMPACT_SECONDS := 0.38
+var impact_remaining := 0.0
 var nacelle_radius: float = 0.0
 var nacelle_length: float = 0.0
 var face_offset: Vector3 = Vector3.ZERO
@@ -158,8 +159,8 @@ func aim_point() -> Vector3:
 func receive_hit(damage: int = 1) -> bool:
 	if not unlocked or destroyed or damage <= 0:
 		return false
-	hits_taken += 1
 	var killed := super.receive_hit(damage)
+	impact_remaining = 0.0 if killed else IMPACT_SECONDS
 	if killed:
 		disabled_in_combat.emit(self)
 	return killed

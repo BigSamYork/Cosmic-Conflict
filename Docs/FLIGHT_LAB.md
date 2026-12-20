@@ -1,6 +1,6 @@
 # Cosmic Conflict - Player Guide (Stage Two)
 
-Watch or skip the opening to enter **Astra Hangar / Overview**. Choose
+Watch or skip the opening to enter **Astra Station / Overview**. Choose
 **Training**, **New Operation** or **Continue** on the upper-right bar.
 **Continue** resumes the automatic checkpoint. **Load Game** appears
 when you have named saves, even without an automatic checkpoint. Loading
@@ -73,8 +73,10 @@ buy a replacement or claim the free skiff if eligible.
 3. At Caph, sell the grain. Compare the titanium bid at Astra with the local
    ask before you buy a return load. Price changes apply to each tonne in
    an order. Check your fuel before spending your last credits.
-4. For a rescue, head to **Ignis Prime**. Open **Local planets**, enter the first
-   orbit and choose **Launch rescue**. Other stations offer contracts,
+4. For a rescue, head to **Ignis Prime**. Press **Distress Signal** on
+   the station bar. It selects the rescue world without spending fuel or
+   launching. Transfer to its orbit if needed, then choose **Launch rescue**.
+   You can also use **Travel → Local planets**. Other stations offer contracts,
    local traffic, surface exploration or asteroid runs.
 
 Drag the chart to orbit the stars, right-drag to pan and scroll to zoom.
@@ -202,7 +204,10 @@ to skip these sequences. On touchscreens use **Skip**. The contract clock stands
 during the approach and return. Quit on the way out and **Continue**
 starts the encounter. Quit on the way back and you'll resume in port.
 
-A successful planetary rescue pays **5,000 CR** at docking. Losing the
+A successful voyage rescue pays **5,000 CR** at docking. The sixth distinct
+world in each tour pays **20,000 CR** instead, for **45,000 CR** across
+the six rescues. Replaying a cleared world cannot earn the final fee.
+The distress shortcut disappears once that world is secure. Losing the
 convoy forfeits that payment. New cantina field assignments and naval
 recon and strike orders pay five times the old rate. Previously signed
 jobs keep the agreed fee.
@@ -411,11 +416,10 @@ removes projected names, ranges, module prompts, salvage,
 hoop and objective lettering without losing the brackets, incoming bearings,
 transfer progress arcs, radio captions or radar. These switches are saved
 independently of the graphics detail level.
-Boss hit counters stay on with either setting. The top display counts
-damaging impacts across the whole encounter, even on parts already
-destroyed. Each visible exposed module shows how many primary hits it
-still needs. Plasma bolts count separately; each beam tick does three
-damage. Blocked shots do not count.
+When a shot penetrates a boss module, a small segmented bar shows the
+armor remaining on that target. It fades within 0.38 seconds of the last
+hit. Aiming alone and blocked shots show no meter. There is no numerical
+hit tally. Press **I** to repeat the briefing if you need a target hint.
 Completed sectors carry a checkmark on the current tour’s map.
 
 In Astra Market, **On Board** shows the current hull's fittings and ammunition.
@@ -490,11 +494,8 @@ cue, review the take before explicitly adding its WAV and updated receipt.
 Local package builds use the same incremental checks before importing
 resources. Set `COSMIC_TTS_MODEL` for an offline model or `COSMIC_TTS_PYTHON`
 for a preconfigured interpreter. Test-only runs can use captions without weights.
-To render the bundled WAVs with the established Lark profile and the stock
-attendant, run `.\tools\generate-voice.ps1 -Boarding` from the project root.
-Use `-Overwrite` to replace existing takes. The same pinned Chatterbox-Turbo
-checkpoint used for the opening is required (`COSMIC_TTS_MODEL` can point
-at an approved local copy). No online service is used during gameplay.
+The current flight cast is recorded separately (see the voice notes below).
+No online service is used during gameplay.
 
 ### Space encounters
 
@@ -1626,15 +1627,41 @@ old timing: ordinary sayings have 100% chance, route quips 25%, and all extra
 per-saying cooldowns start at zero. Disabling a warning also disables that warning's
 spoken line, so take care with hull and ejection messages.
 
-The game plays bundled Chatterbox-Turbo recordings offline. The opening casts
-Captain Tomas Vale and Lark separately. The spoofed beacon uses Lark's voice.
+The game plays bundled recordings offline. The opening and *Dawn Over Astra*
+cast Captain Tomas Vale and Lark separately. The spoofed beacon uses Lark's
+voice. Both films time subtitles from the recorded takes, even when muted.
 Each boss has a recorded arrival speech, three injury reactions and a
 final cry. A fatal hit cuts off any taunt or tactical briefing still
 playing. The rescue crew and ground victory chime wait for the explosion
 and the cry to subside.
 Muting voices keeps a timed subtitle for the last transmission.
 
-To change arrival and damage dialogue, edit the
+**Pronunciation check — complementary and complimentary.** The first means
+that things go well together. The second can mean free of charge, which is
+the joke in the docking line about Lark’s judgment. Cambridge gives
+[complementary](https://dictionary.cambridge.org/pronunciation/english/complementary)
+and [complimentary](https://dictionary.cambridge.org/pronunciation/english/complimentary)
+the same UK pronunciation, /ˌkɒm.plɪˈmen.tər.i/. Give **MEN** the main
+stress, a lighter beat to **com**, and keep the last two syllables light:
+*kom-plih-MEN-tuh-ree*. In connected speech avoid a pause before “mentary”.
+The studio phonemes use /ɛ/ for that stressed vowel and /ɹ/ before the final
+vowel. The cockpit take is `recovery_09`; keep the written caption intact.
+
+**Reproducing 3.0.2 dialogue.** Use Python 3.13 with `kokoro-onnx==0.6.1`,
+`onnxruntime==1.32.0`, `phonemizer==3.6.0`, `soundfile==0.14.0`, NumPy
+and SciPy. Download `kokoro-v1.0.int8.onnx` and `voices-v1.0.bin` from
+[the v1.0 model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0)
+to `.tools\kokoro-301`. Run `python tools\build_flight_voices.py .tools\kokoro-301`
+to replace the flight and film takes, story lines by Vale and Lark, ambush calls,
+Siege Runner and Obelisk Sovereign dialogue. Use `--only recovery_09` for a
+specific retake. The Australian delivery uses a blended synthetic voice with
+non-rhotic phrasing and explicit vowel and name direction, not an actor recording.
+The Reed Bed’s two performances use `tools\build_local_cast.py --render .tools\kokoro-301`
+with `--only` and the `xylo/…_2` and `xylo/…_3` IDs. That renderer rebuilds
+the mouth tracks from decoded sound. Check `python tools\prepare-build-voices.py verify`,
+`python tools\build_local_cast.py` and `python tools\build_approach_voice.py verify`.
+
+For the original Chatterbox boss performances, edit the
 transcripts in `current_dev/assets/voice/bosses.json` and render the cast with
 `.\tools\generate-voice.ps1 -Bosses -Overwrite`. This render uses FFmpeg for
 the individual voices' pitch, pace, and transmission effects. The generator
@@ -1669,8 +1696,7 @@ from the same environment to use Turbo for newly edited text.
 py -3.11 -m venv .tools\chatterbox
 $env:COSMIC_TTS_PYTHON = (Resolve-Path .tools\chatterbox\Scripts\python.exe).Path
 & $env:COSMIC_TTS_PYTHON -m pip install -r tools\chatterbox-requirements.txt
-.\tools\generate-voice.ps1 -Overwrite
-.\tools\generate-opening.ps1
+.\tools\generate-voice.ps1 -OutputDirectory .tools\alternate-takes
 .\tools\build.ps1
 ```
 

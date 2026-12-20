@@ -215,7 +215,7 @@ func verify_events() -> void:
 	game.campaign.sector = "thalassa"
 	game.campaign.phase = "ground_boss"
 	await game._load_phase()
-	check(recorder.requests.count("recon_thalassa_ground") == 1, "Encounter entry identifies the Tempest Walker and briefs its ballast failure")
+	check(recorder.requests.count("recon_thalassa_ground") == 1, "Encounter entry identifies the Tempest Gunship and briefs its ballast failure")
 	game.campaign.phase = "orbit_boss"
 	await game._load_phase()
 	check(recorder.requests.count("recon_thalassa_orbit") == 1, "Orbital entry briefs the Storm Ark instead of the surface walker")
@@ -307,6 +307,10 @@ func verify_editable_catalog() -> void:
 	VoiceCatalog.write_text(path, JSON.stringify(legacy))
 	error = catalog.load_catalog(path, ComputerVoice.RULES, cache)
 	check(error.is_empty() and catalog.recording_paths.size() == catalog.lines.size() and not DirAccess.dir_exists_absolute(cache), "Existing pilot catalogs reuse the new recordings")
+	legacy.voice = VoiceCatalog.TURBO
+	VoiceCatalog.write_text(path, JSON.stringify(legacy))
+	error = catalog.load_catalog(path, ComputerVoice.RULES, cache)
+	check(error.is_empty() and catalog.recording_paths.size() == catalog.lines.size() and not DirAccess.dir_exists_absolute(cache), "Previous Lark catalogs reuse the Australian takes")
 	for invalid in [
 		["chance_percent", -1], ["chance_percent", 101], ["chance_percent", 0.5], ["chance_percent", "25"],
 		["chance_percent", true], ["cooldown_seconds", -0.01], ["cooldown_seconds", 86401],

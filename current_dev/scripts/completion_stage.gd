@@ -138,7 +138,10 @@ func _stage_armada(selected: String) -> void:
 func _stage_flyby(selected: String) -> void:
 	# Stay outside the terminal's complete swept silhouette, including the
 	# approach tubes projecting over 250 metres beyond the ring origin.
-	_model("astra_terminal", "ground", Vector3(-382, -96, -690), 175, 0.59)
+	var station := preload("res://scripts/port_architecture.gd").astra_model()
+	station.position = Vector3(-1170, -475, -2400)
+	station.rotation.y = 0.59
+	set_pieces.add_child(station)
 	Cine.planet(set_pieces, "thalassa", Vector3(50, -905, -790), 642, sun_light.basis.z)
 	hero_ship = _model(selected, "fleet", Vector3(0, 2.1, -10), 13.5, 0, player_primary)
 	_attach_plume(hero_ship, selected, 7.2)

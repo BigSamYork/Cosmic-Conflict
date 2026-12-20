@@ -188,7 +188,7 @@ func check_warnings() -> void:
 	hud.flight.hit_flash = 0.06
 	hud.contacts.assign([
 		{"screen": Vector2(960, 500), "distance": 74, "color": Color.RED, "boss_part": true,
-			"focused_module": "LEFT RADAR / DISRUPT GUIDANCE", "shielded": false, "module_health": 0.42},
+			"focused_module": "LEFT RADAR / DISRUPT GUIDANCE", "shielded": false},
 		{"screen": Vector2(932, 487), "distance": 82, "color": Color.RED, "boss_part": true, "shielded": true},
 		{"screen": Vector2(811, 452), "distance": 56, "label_screen": Vector2(811, 411),
 			"label": "BROOD / HOLD FIRE", "urgent": true, "color": Color.RED},
@@ -225,13 +225,15 @@ func check_warnings() -> void:
 	check(layout.panels.has(&"release") and layout.panels.has(&"story") and layout.blocked.any(func(b: Rect2) -> bool: return b.size == Vector2.ONE * 54),
 		"Target brackets, pilot prompts and transmissions survive decluttering")
 	hud.show_target_ranges = false
-	hud.contacts[0].hits_left = 3
-	hud.boss_hits = 12
+	hud.contacts[0].impact_armor = .42
+	hud.contacts[0].impact_alpha = 1.
 	hud.boss_fraction = .42
 	await frame("boss_hits")
-	check(layout.tags.size() == 1 and not layout.panels.has(&"module") and clear_layout(),
-		"Boss hit counter survives both text and range suppression without showing tactical hints")
-	hud.contacts[0].erase("hits_left")
+	check(layout.tags.size() == 1 and layout.tags[0].size.y < 16 and not layout.panels.has(&"module") and clear_layout(),
+		"A hit gives a compact graphical meter with both optional overlays hidden")
+	hud.contacts[0].erase("impact_armor")
+	await frame()
+	check(layout.tags.is_empty(), "No meter on an unstruck or merely focused module")
 	hud.boss_fraction = -1
 	hud.show_target_ranges = true
 	hud.show_target_text = true

@@ -102,10 +102,7 @@ func _next_cue() -> void:
 	spoken = false
 	dialogue.bus = radio_bus if cue.speaker == "lark" else "Master"
 	dialogue.stream = load("res://assets/opening/%s.wav" % cue.id)
-	# Keep deliberate breaths from the recording. Only nudge unusually slow takes.
-	var words_per_minute: float = String(cue.text).split(" ", false).size() * 60 / dialogue.stream.get_length()
-	dialogue.pitch_scale = clampf(158.0 / words_per_minute, 1.0, 1.065)
-	var speech_length := dialogue.stream.get_length() / dialogue.pitch_scale
+	var speech_length := dialogue.stream.get_length()
 	_paginate(cue.text, speech_length)
 	var speech_end := lead + speech_length
 	duration = speech_end + (1.35 if index == cues.size() - 1 else 0.20)

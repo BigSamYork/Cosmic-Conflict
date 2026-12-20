@@ -312,6 +312,20 @@ func shipyard() -> void:
 	loaded = round_trip(loaded)
 	loaded.dock(true)
 	check(loaded.credits == prior + 5000, "A successful rescue pays only once across a reload")
+	check(not loaded.has_distress_signal(), "A completed rescue has no active distress signal")
+	loaded.cleared_sectors.assign(["cryo", "vespera", "xylo", "thalassa", "kharon"])
+	loaded.replays_unlocked = true
+	check(loaded.rescue_pay("cryo") == 5000 and loaded.rescue_pay("ignis") == 20000, "Only the missing sixth world has the larger offer")
+	check(loaded.depart("ignis").is_empty(), "Launch the final rescue")
+	loaded.voyage.escort_damage = 12
+	loaded.escort_hit(true)
+	var before := loaded.credits
+	loaded.dock(true)
+	check(loaded.credits == before and loaded.has_distress_signal(), "A lost sixth convoy pays nothing and can be retried")
+	check(loaded.depart("ignis").is_empty(), "Retry the final rescue")
+	loaded.dock(true)
+	loaded.dock(true)
+	check(loaded.credits == before + 20000 and loaded.debrief.rescue == 20000, "Docking twice cannot double the final award")
 
 func saves() -> void:
 	var state := fresh()

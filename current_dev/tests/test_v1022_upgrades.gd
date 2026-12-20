@@ -283,10 +283,16 @@ func _run() -> void:
 	await process_frame
 	comp.set_process(false)
 	var seen_shots: Array[String] = []
-	for cue_idx in range(CompletionSequence.CUES.size()):
-		var shot_name := String(CompletionSequence.CUES[cue_idx]["shot"])
+	for cue_idx in range(CompletionSequence.cues.size()):
+		var cue: Dictionary = CompletionSequence.cues[cue_idx]
+		var shot_name := String(cue.shot)
 		comp._update_frame(1.1)
-		var line: String = CompletionSequence.CUES[cue_idx]["text"]
+		var line: String = cue.text
+		check(comp.spoken and comp.dialogue.stream.resource_path.ends_with("/%s.wav" % cue.id) and comp.duration > comp.dialogue.stream.get_length(),
+			"Completion captions use the matching full-length performance " + cue.id)
+		if comp.voice_on:
+			await create_timer(.14).timeout
+			check(comp.dialogue.playing and comp.dialogue.get_playback_position() > 0, "Completion audio advances for " + cue.id)
 		var lines_ok := " ".join(comp.caption_pages) == line
 		for page in comp.caption_pages:
 			comp.get_node("Overlay").write(page)
@@ -297,7 +303,7 @@ func _run() -> void:
 		if not seen_shots.has(shot_name):
 			seen_shots.append(shot_name)
 			await _save_shot(root, "v22_07_completion_%s.png" % shot_name)
-		if cue_idx < CompletionSequence.CUES.size() - 1:
+		if cue_idx < CompletionSequence.cues.size() - 1:
 			comp._next_cue()
 	check(seen_shots == ["armada", "flyby", "touchdown", "promenade"],
 		"Photorealistic completion sequence stages all four happy-ending shots: " + str(seen_shots))

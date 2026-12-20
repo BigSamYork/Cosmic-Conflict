@@ -69,7 +69,7 @@ class BuildVoiceTests(unittest.TestCase):
         (voice / "render_chatterbox.py").write_text(FAKE_RENDERER, encoding="utf-8")
         lark = "Chatterbox-Turbo / Lark"
         vale = "Chatterbox-Turbo / Captain Tomas Vale"
-        for catalog in ("lines", "opening", "arrival", "boarding", "rescues", "bosses"):
+        for catalog in ("lines", "opening", "completion", "arrival", "boarding", "rescues", "bosses"):
             folder = voice if catalog == "lines" else voice / "bosses" if catalog == "bosses" else assets / catalog
             folder.mkdir(exist_ok=True)
             lines = [{"id": key, "speaker": "lark", "text": "This was previously rendered."}

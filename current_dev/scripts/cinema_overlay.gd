@@ -8,7 +8,7 @@ const PAUSES := {
 	"confession": ["acoustic signature", "scratch.", "personal clearance", "yesterday."],
 	"answer": ["blackout."],
 	"home": ["sharp."],
-	"dawn_home": ["person.", "broken,"],
+	"dawn_home": ["person."],
 }
 
 static func recorded_phrases(line: String, cue: String) -> PackedStringArray:

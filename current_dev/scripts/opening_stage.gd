@@ -7,8 +7,8 @@ const LOCATIONS := {
 	"cryo": "Cryo-Vex  ·  Sub-Surface Habitat",
 	"vespera": "Vespera-9  ·  Transit Hub",
 	"kharon": "Kharon  ·  Relay Station",
-	"departure": "Astra Surface Base  ·  Cruiser Berth 04",
-	"answer": "UESS Vanguard  ·  Ascent Vector",
+	"departure": "Astra Station  ·  Cruiser Berth 04",
+	"answer": "Astra Station  ·  Vanguard departure",
 }
 const FEEDS := ["ignis", "cryo", "vespera", "kharon"]
 const SKY_MIX := {"cryo": "icy_mix", "vespera": "city_mix", "kharon": "desert_mix"}
@@ -77,7 +77,7 @@ func stage(id: String) -> void:
 	vents.clear()
 	display_table = null
 	env.glow_enabled = not reduced and not miniature
-	var layer := Cine.ASCENT if id == "answer" else (Cine.PAD if surface else Cine.ORBIT)
+	var layer := Cine.ORBIT if id == "answer" or not surface else Cine.PAD
 	var panorama := ORBIT_PANORAMA if layer == Cine.ORBIT else ASCENT_PANORAMA
 	var orientation := Vector3(-36, -31, 0)
 	var warmth := Color("#fff0d9")
@@ -338,6 +338,10 @@ func _hangar() -> void:
 	focus = Vector3(0.53, 0.84, 0.91)
 
 func _answer_ascent() -> void:
+	var station := preload("res://scripts/port_architecture.gd").astra_model()
+	station.position = Vector3(-1850, -310, -1270)
+	station.rotation.y = 0.61
+	set_pieces.add_child(station)
 	subject = _model("intro_cruiser", "fleet", Vector3.ZERO, 31, 0.77, 0.66)
 	subject.rotation.x = 0.28
 	if not reduced:

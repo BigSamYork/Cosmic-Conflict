@@ -21,49 +21,8 @@ static func launch_for_campaign(ship_id: String, primary_lvl: int, tour_num: int
 	return_to_debrief = back_to_debrief
 	returning_from_cutscene = false
 
-const CUES := [
-	{
-		"id": "convoy_lock",
-		"shot": "armada",
-		"speaker": "LARK",
-		"color": "blue",
-		"seconds": 5.4,
-		"text": "All six colony convoys have cleared the jump beacons and locked into Astra's safe-harbor ring, Captain. Not a single transport left behind."
-	},
-	{
-		"id": "open_sky",
-		"shot": "armada",
-		"speaker": "CAPTAIN TOMAS VALE",
-		"color": "amber",
-		"seconds": 4.8,
-		"text": "Open the Fleet broadcast channel, Lark. Let every deck hear the clear-sky tone together."
-	},
-	{
-		"id": "honor_pass",
-		"shot": "flyby",
-		"speaker": "LARK",
-		"color": "blue",
-		"seconds": 5.6,
-		"text": "Ignis, Cryo, Vespera, Xylo, Thalassa, Kharon—hydroponics, medical domes, and main power are green across the entire orbital ring."
-	},
-	{
-		"id": "reunion_bay",
-		"shot": "touchdown",
-		"speaker": "LARK",
-		"color": "blue",
-		"seconds": 5.4,
-		"knocks": [0.22, 0.58],
-		"text": "She didn't use the transponder this time, Tomas. Your sister is standing right at the foot of your boarding ladder."
-	},
-	{
-		"id": "dawn_home",
-		"shot": "promenade",
-		"speaker": "CAPTAIN TOMAS VALE",
-		"color": "amber",
-		"seconds": 6.2,
-		"text": "Two knocks, answered in person. Welcome home, everyone—the blockade is broken, and the dawn is ours."
-	},
-]
+static var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/completion.json"))
+static var cues: Array = book.cues
 
 var index: int = -1
 var clock: float = 0.0
@@ -75,11 +34,16 @@ var knocks := PackedFloat32Array()
 var next_knock: int = 0
 var music_gain: float = 0.0
 var sound_on: bool = true
+var voice_on := false
+var spoken := false
+var radio_bus := ""
+var dialogue_duck := 1.0
 var reduced: bool = false
 var exiting: bool = false
 
 @onready var stage: CompletionStage = $Stage
 @onready var hull: AudioStreamPlayer = $Hull
+@onready var dialogue: AudioStreamPlayer = $Dialogue
 @onready var score: AudioStreamPlayer = $Score
 
 func _ready() -> void:
@@ -87,6 +51,10 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless" and FileAccess.file_exists("user://settings.cfg"):
 		config.load("user://settings.cfg")
 	sound_on = DisplayServer.get_name() != "headless" and not bool(config.get_value("flight_lab", "mute", false))
+	var voice_level := clampi(int(config.get_value("flight_lab", "voice_volume", 70)), 0, 100)
+	voice_on = sound_on and voice_level > 0
+	radio_bus = ComputerVoice.create_radio_bus("LarkHome-%d" % get_instance_id())
+	dialogue.volume_db = linear_to_db(maxf(0.001, voice_level / 100.0)) - 3.0
 	var music_level := clampi(int(config.get_value("flight_lab", "music_volume", AmbientMusic.DEFAULT_VOLUME)), 0, 100)
 	var quality := int(config.get_value("flight_lab", "graphics_quality", -1))
 	if "--reduced-effects" in OS.get_cmdline_user_args():
@@ -127,20 +95,24 @@ func _ready() -> void:
 
 func _next_cue() -> void:
 	index += 1
-	if index >= CUES.size():
+	if index >= cues.size():
 		_finish()
 		return
-	var cue: Dictionary = CUES[index]
+	var cue: Dictionary = cues[index]
 	var cut: bool = stage.shot != String(cue["shot"])
 	if cut:
 		stage.stage(String(cue["shot"]))
 		$Overlay/Location.text = String(CompletionStage.LOCATIONS[cue["shot"]]).to_upper()
 
-	$Overlay/Title.visible = index in [0, CUES.size() - 1]
-	if index == CUES.size() - 1:
+	$Overlay/Title.visible = index in [0, cues.size() - 1]
+	if index == cues.size() - 1:
 		$Overlay/Title.text = "Two Knocks Home"
-	$Overlay/Speaker.text = String(cue["speaker"])
-	$Overlay/Speaker.modulate = BLUE if cue["color"] == "blue" else AMBER
+	$Overlay/Speaker.text = String(book.cast[cue.speaker].name).to_upper()
+	$Overlay/Speaker.modulate = BLUE if cue.speaker == "lark" else AMBER
+	$Overlay/Speaker.hide()
+	dialogue.bus = radio_bus if cue.speaker == "lark" else "Master"
+	dialogue.stream = load("res://assets/completion/%s.wav" % cue.id)
+	spoken = false
 	$Overlay.write("")
 
 	clock = 0.0
@@ -150,22 +122,22 @@ func _next_cue() -> void:
 		for k_t in cue["knocks"]:
 			knocks.append(float(k_t))
 	var lead_s := 0.95 if not knocks.is_empty() else LEAD
-	var speech_len := float(cue["seconds"])
+	var speech_len := dialogue.stream.get_length()
 	_paginate(String(cue["text"]), speech_len)
-	duration = lead_s + speech_len + (1.45 if index == CUES.size() - 1 else 0.25)
+	duration = lead_s + speech_len + (1.45 if index == cues.size() - 1 else 0.25)
 	_update_frame(0.0)
 
 func _process(delta: float) -> void:
 	if exiting:
 		return
 	_update_frame(delta)
-	if clock >= duration:
+	if clock >= duration and not dialogue.playing:
 		_next_cue()
 
 func _update_frame(delta: float) -> void:
 	clock += delta
 	stage.advance(delta)
-	var cue: Dictionary = CUES[index]
+	var cue: Dictionary = cues[index]
 	var lead_s := 0.95 if not knocks.is_empty() else LEAD
 
 	while next_knock < knocks.size() and clock >= knocks[next_knock]:
@@ -176,6 +148,10 @@ func _update_frame(delta: float) -> void:
 		$Overlay.write("[Two warm knocks on the boarding ladder]")
 
 	if clock >= lead_s:
+		if not spoken:
+			spoken = true
+			if voice_on:
+				dialogue.play()
 		$Overlay/Speaker.show()
 		var speech_time := clock - lead_s
 		while caption_page + 1 < page_starts.size() and speech_time >= page_starts[caption_page + 1]:
@@ -184,21 +160,22 @@ func _update_frame(delta: float) -> void:
 	elif knocks.is_empty():
 		$Overlay/Speaker.hide()
 
-	var first_in_shot: bool = index == 0 or CUES[index - 1]["shot"] != cue["shot"]
-	var last_in_shot: bool = index == CUES.size() - 1 or CUES[index + 1]["shot"] != cue["shot"]
+	var first_in_shot: bool = index == 0 or cues[index - 1]["shot"] != cue["shot"]
+	var last_in_shot: bool = index == cues.size() - 1 or cues[index + 1]["shot"] != cue["shot"]
 	var dark := 1.0 - smoothstep(0.0, LEAD, clock) if first_in_shot else 0.0
 	if last_in_shot:
-		dark = maxf(dark, smoothstep(duration - (0.55 if index == CUES.size() - 1 else 0.14), duration, clock))
+		dark = maxf(dark, smoothstep(duration - (0.55 if index == cues.size() - 1 else 0.14), duration, clock))
 	$Overlay/Fade.color.a = dark
 
 	if score.playing:
 		var env_gain := smoothstep(0.0, 0.65, clock) if index == 0 else 1.0
-		if index == CUES.size() - 1:
+		if index == cues.size() - 1:
 			env_gain *= 1.0 - smoothstep(duration - 1.35, duration, clock)
-		score.volume_db = linear_to_db(maxf(0.0001, music_gain * env_gain))
+		dialogue_duck = move_toward(dialogue_duck, 0.52 if dialogue.playing else 1.0, delta * (3.0 if dialogue.playing else 0.65))
+		score.volume_db = linear_to_db(maxf(0.0001, music_gain * env_gain * dialogue_duck))
 
 func _paginate(line: String, speech_length: float) -> void:
-	caption_pages = Captions.portions(line, CUES[index].id)
+	caption_pages = Captions.portions(line, cues[index].id)
 	page_starts = Captions.cue_times(caption_pages, line.length(), speech_length)
 	caption_page = -1
 
@@ -216,7 +193,11 @@ func _finish() -> void:
 	if exiting:
 		return
 	exiting = true
+	dialogue.stop()
 	hull.stop()
 	score.stop()
 	returning_from_cutscene = true
 	get_tree().change_scene_to_file("res://main.tscn")
+
+func _exit_tree() -> void:
+	ComputerVoice.release_radio_bus(radio_bus)
