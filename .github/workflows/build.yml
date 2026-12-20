@@ -325,7 +325,7 @@ jobs:
 
   macos:
     needs: [voices, sfx, build]
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       VERSION: ${{ needs.build.outputs.version }}
