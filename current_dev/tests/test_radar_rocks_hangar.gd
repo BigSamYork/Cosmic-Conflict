@@ -44,6 +44,10 @@ func verify_rig(id: String, clip: StringName, count: int, moving: Array) -> void
 func verify_side_gantries(station: StationHangar) -> void:
 	var deck := FleetArt.mesh_for("astra_terminal", "ground").generate_triangle_mesh()
 	var rails := (station.get_node("CraneRunways") as MeshInstance3D).mesh.get_faces()
+	# The vast empty centre of the harbour is not a solid obstruction.
+	# Check its individual triangles just like the bridge rails.
+	var harbour := station.get_node("AstraHarbour") as MeshInstance3D
+	rails.append_array(harbour.transform * harbour.mesh.get_faces())
 	var fixtures: Array[AABB] = []
 	for ship in station.parked_ships:
 		fixtures.append(CraneShuttle._tree_bounds(ship))
@@ -55,7 +59,7 @@ func verify_side_gantries(station: StationHangar) -> void:
 					fixtures.append(node.transform * (node.get_meta("body_box") as AABB))
 				elif part is Node3D:
 					fixtures.append(node.transform * CraneShuttle._tree_bounds(part))
-		elif node is MeshInstance3D and node.name != &"CraneRunways" and not node.mesh is PlaneMesh:
+		elif node is MeshInstance3D and node != harbour and node.name != &"CraneRunways" and not node.mesh is PlaneMesh:
 			fixtures.append(node.transform * node.mesh.get_aabb())
 	check(station.lifts.size() == 6, "All six side bays have independent transfer hoists")
 	const DT := 0.05
@@ -841,6 +845,16 @@ func verify_hall(bay: StationHangar, deck: MeshInstance3D) -> void:
 func verify_port_exteriors() -> void:
 	const Atlas := preload("res://scripts/star_atlas.gd")
 	const Port := preload("res://scripts/port_architecture.gd")
+	var astra := StationHangar.new(Atlas.HOME)
+	root.add_child(astra)
+	var harbour := astra.get_node("AstraHarbour") as MeshInstance3D
+	var astra_span := harbour.get_aabb().get_longest_axis_size()
+	var geometry := harbour.mesh.generate_triangle_mesh()
+	for lane: float in [-18, 0, 18]:
+		check(geometry.intersect_segment(Vector3(lane, 0, 550), Vector3(lane, 0, -150)).is_empty(),
+			"Astra habitation rings leave the flight path clear")
+	astra.free()
+	var largest_port := 0.0
 	var examples := {Atlas.HOME - 1: Port.Shell.CRUISER, Atlas.HOME - Atlas.PLANE: Port.Shell.CITADEL,
 		Atlas.HOME - Atlas.WIDTH: Port.Shell.SPIRES, Atlas.HOME + Atlas.WIDTH: Port.Shell.SUNPETAL,
 		Atlas.RESCUES.find_key("ignis"): Port.Shell.CALDERA, Atlas.RESCUES.find_key("cryo"): Port.Shell.RIME,
@@ -862,6 +876,12 @@ func verify_port_exteriors() -> void:
 		bay.apply_graphics_quality(2)
 		var title := bay.architecture.title
 		var deck: MeshInstance3D = bay.get_child(0).get_child(0)
+		var extent := AABB()
+		for section: MeshInstance3D in bay.find_children("*", "MeshInstance3D", true, false):
+			if section.mesh != null:
+				extent = extent.merge((bay.global_transform.affine_inverse() * section.global_transform) * section.get_aabb())
+		largest_port = maxf(largest_port, extent.get_longest_axis_size())
+		check(astra_span >= 2.0 * extent.get_longest_axis_size(), "Astra is at least twice the span of %s (%s)" % [title, extent.size])
 		check(bay.architecture.shell == examples[system] and deck.get_aabb().size.y < 90.0 and deck.get_aabb().size.z >= 400.0
 				and bay.get_child(0).has_node("Annulus") == (examples[system] == Port.Shell.RING),
 			title + " keeps a full repair deck and only a ring port has the annulus")
@@ -870,12 +890,12 @@ func verify_port_exteriors() -> void:
 			layers.append("Habitat")
 		for layer in layers:
 			var outside := bay.find_child(layer, true, false) as MeshInstance3D
-			var geometry := outside.mesh.generate_triangle_mesh()
+			var exterior_mesh := outside.mesh.generate_triangle_mesh()
 			var inverse := outside.global_transform.affine_inverse()
 			var clear := true
 			for x: float in [-18, 0, 18]:
 				for y: float in [-5, 0, 10]:
-					clear = clear and geometry.intersect_segment(inverse * Vector3(x, y, 550), inverse * Vector3(x, y, -12)).is_empty()
+					clear = clear and exterior_mesh.intersect_segment(inverse * Vector3(x, y, 550), inverse * Vector3(x, y, -12)).is_empty()
 			check(clear, title + " leaves the docking and launch lanes clear of " + layer)
 		var active := bay.radar_domes + bay.marine_radars + bay.gun_heads
 		var poses: Array[Transform3D] = []
@@ -924,6 +944,7 @@ func verify_port_exteriors() -> void:
 			check(pose.origin.is_equal_approx(poses[i].origin) and not pose.basis.is_equal_approx(poses[i].basis) and raised,
 				title + " deck equipment turns about a fixed raised mount")
 		bay.free()
+	print("PORT_SPANS_METRES astra=", astra_span, " largest_other=", largest_port)
 
 func run() -> void:
 	var radar := RadarDish.new()

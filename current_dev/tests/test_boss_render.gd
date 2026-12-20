@@ -59,20 +59,28 @@ func run() -> void:
 			game.cursor = game.camera.unproject_position(turret.aim_point())
 			game.fire_primary()
 			reachable = reachable and turret.armor == armor - game.flight.weapon_damage
+			if boss.sector == "ignis" and not orbital and turret == boss.turrets[0]:
+				game._update_contacts()
+				game._process(0.)
+				await RenderingServer.frame_post_draw
+				check(game.hud.flight_labels.tags.size() == 1, "One hit marks only the struck turret")
+				await game._capture("single-hit.png")
 		check(reachable, "Every visible boss turret can be hit by an actual reticle ray")
+		game._update_contacts()
+		var meters: Array = game.hud.contacts.filter(func(c: Dictionary) -> bool: return c.has("impact_armor"))
+		check(meters.size() == boss.turrets.size() and meters.all(func(c: Dictionary) -> bool: return c.impact_armor < 1.0),
+			"%s shows remaining armor only on damaged turrets" % game.hud.phase_title)
 		boss.advance(0.8, game.camera.global_position, Vector3.ZERO)
 		check(not game.missiles.is_empty(), "Visible boss weaponry launches real incoming missiles")
 		game._update_contacts()
 		game._process(0.)
-		var counters: Array = game.hud.contacts.filter(func(c: Dictionary) -> bool: return c.has("hits_left"))
-		check(game.hud.boss_hits == boss.turrets.size() and counters.size() >= boss.turrets.size(),
-			"%s counts actual strikes with both optional label switches off" % game.hud.phase_title)
+		check(not game.hud.contacts.any(func(c: Dictionary) -> bool: return c.has("impact_armor")), "Idle modules have no meters")
 		var label: String = "orbital" if orbital else "ground"
 		if boss.sector != "ignis":
 			label = boss.sector + "-" + label
 		await RenderingServer.frame_post_draw
 		await game._capture(label + "-boss-intact.png")
-		check(game.hud.flight_labels.tags.size() >= counters.size(), "Every visible exposed module has a hit counter")
+		check(game.hud.flight_labels.tags.is_empty(), "No persistent boss hit tags")
 		game._clear_missiles()
 		var sections: Array = [boss.turrets[0], boss.parts[0], boss.radars[0]]
 		if boss.sector == "thalassa" and orbital:
@@ -90,7 +98,7 @@ func run() -> void:
 		game._advance_debris(0.3)
 		game._update_contacts()
 		game._process(0.)
-		check(game.hud.boss_hits > boss.turrets.size(), "Broken modules still contribute their confirmed hits")
+		check(not game.hud.contacts.any(func(c: Dictionary) -> bool: return c.has("impact_armor")), "Shattered modules leave no hit tags")
 		await game._capture(label + "-boss-section-explosion.png")
 		game._advance_explosions(4.0)
 		game._advance_debris(3.0)

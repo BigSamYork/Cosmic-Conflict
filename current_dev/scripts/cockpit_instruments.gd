@@ -36,7 +36,6 @@ var objective: String = ""
 var release_fire_hint := false
 var incoming_count: int = 0
 var boss_fraction: float = -1.0
-var boss_hits := 0
 var boss_warning := ""
 var show_target_ranges := false
 var radar_contacts: Array[Dictionary] = []
@@ -145,11 +144,8 @@ func _combiner() -> void:
 	if in_transit:
 		progress = maxf(0.0, boss_fraction)
 		tag = "LEG"
-	elif boss_fraction >= 0.0:
-		progress = boss_fraction
-		tag = "%d HITS  /  BOSS" % boss_hits
 	progress = clampf(progress, 0.0, 1.0)
-	var readout_width := 183 if not in_transit and boss_fraction >= 0 else 99
+	var readout_width := 99
 	_line(20, 23, 472 if tag.is_empty() else 464 - readout_width, phase_title, 18, CYAN)
 	if not tag.is_empty():
 		_line(492 - readout_width, 23, readout_width, "%s %d%%" % [tag, roundi(progress * 100)], 16, AMBER, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -168,6 +164,8 @@ func _combiner() -> void:
 		_line(20, 101, 92, "%02d:%02d" % [seconds / 60, seconds % 60], 29, WHITE)
 	draw_line(Vector2(119, 79), Vector2(119, 103), RULE, 2)
 	_director()
+	if not in_transit and boss_fraction >= 0.0:
+		return
 	draw_rect(Rect2(20, 111, 472, 5), Color("#233e4a"))
 	if progress > 0.0:
 		draw_rect(Rect2(20, 111, 472 * progress, 5), CYAN if in_transit else AMBER)

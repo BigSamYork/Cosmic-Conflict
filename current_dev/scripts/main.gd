@@ -319,7 +319,7 @@ func _ready() -> void:
 			command.pressed = true
 			_unhandled_input(command))
 	hud.flight = flight
-	hud.credits_text = "Cosmic Conflict v%s\nCockpit artwork supplied by the project owner.\nCrew, boss and cantina voices rendered with Chatterbox-Turbo by Resemble AI.\nGenerated sound effects rendered with MOSS-SoundEffect v2.0 by OpenMOSS.\n\n" % ProjectSettings.get_setting("application/config/version") + FileAccess.get_file_as_string("res://assets/music/credits.txt") + "\n\n" + Engine.get_license_text() + "\n\n" + JSON.stringify(Engine.get_copyright_info(), "\t") + "\n\n" + JSON.stringify(Engine.get_license_info(), "\t")
+	hud.credits_text = "Cosmic Conflict v%s\nCockpit artwork supplied by the project owner.\nVoices rendered with Kokoro-82M by hexgrad and Chatterbox-Turbo by Resemble AI.\nGenerated sound effects rendered with MOSS-SoundEffect v2.0 by OpenMOSS.\n\n" % ProjectSettings.get_setting("application/config/version") + FileAccess.get_file_as_string("res://assets/music/credits.txt") + "\n\n" + Engine.get_license_text() + "\n\n" + JSON.stringify(Engine.get_copyright_info(), "\t") + "\n\n" + JSON.stringify(Engine.get_license_info(), "\t")
 	hud.launch_requested.connect(start_flight)
 	hud.resume_requested.connect(resume_flight)
 	hud.title_requested.connect(show_title)
@@ -2923,8 +2923,9 @@ func _update_contacts() -> void:
 		if target is BossPart:
 			contact["boss_part"] = true
 			contact["shielded"] = not target.unlocked
-			if target.unlocked:
-				contact["hits_left"] = 1 if one_hit_kill else ceili(float(target.armor) / flight.weapon_damage)
+			if target.unlocked and target.impact_remaining > 0.0:
+				contact["impact_armor"] = float(target.armor) / target.maximum_armor
+				contact["impact_alpha"] = minf(1.0, target.impact_remaining / 0.15)
 			var offset_sq := cursor.distance_squared_to(contact.screen)
 			if boss != null and offset_sq < focus_radius_squared:
 				closest_module = contact
@@ -2933,8 +2934,6 @@ func _update_contacts() -> void:
 		hud.contacts.append(contact)
 	if focused_part != null:
 		closest_module["focused_module"] = boss.target_hint(focused_part)
-		if focused_part.unlocked:
-			closest_module["module_health"] = float(focused_part.armor) / focused_part.maximum_armor
 	if hud.vent_warning and not previous_vent_warning:
 		_voice_event("ignis_vent")
 	if hud.gate_warning and not previous_gate_warning:
@@ -3062,9 +3061,6 @@ func _process(delta: float) -> void:
 	if boss != null and mode == Mode.FLIGHT:
 		hud.objective = boss.objective()
 		hud.boss_fraction = boss.health_fraction()
-		hud.boss_hits = 0
-		for part in boss.parts:
-			hud.boss_hits += part.hits_taken
 		if boss.rage_stage > 0 and not (is_campaign and campaign.escort_lost()):
 			var title: String = SectorCatalog.ORBITAL_BOSSES[boss.sector] if boss.orbital else SectorCatalog.GROUND_BOSSES[boss.sector]
 			hud.phase_title = title.to_upper() + (" / ENRAGED" if boss.rage_stage == 2 else " / RETALIATING")
@@ -5272,9 +5268,10 @@ func _on_hangar_view_toggled(active: bool) -> void:
 	hangar_observation = active and mode in [Mode.TITLE, Mode.MARKET]
 	if hangar_observation:
 		$CockpitArtworkLayer.hide()
-		camera.far = maxf(VectorArt.VIEW_DISTANCE, 900.0)
+		camera.far = 3800.0 if mode == Mode.TITLE else maxf(VectorArt.VIEW_DISTANCE, 900.0)
 		_apply_hangar_camera()
 	else:
+		camera.far = VectorArt.VIEW_DISTANCE
 		camera.fov = 75.0
 		$CockpitArtworkLayer.visible = campaign == null or campaign.voyage.work.registered
 		if station != null and mode == Mode.MARKET:
@@ -5297,7 +5294,10 @@ func _apply_hangar_camera() -> void:
 	var local_target := Vector3(5.0, -4.0, 118.0)
 	match hangar_cam_preset:
 		0:
-			if mode == Mode.MARKET:
+			if mode == Mode.TITLE:
+				local_eye = Vector3(940, 425, 1650)
+				local_target = Vector3(420, 170, -14)
+			else:
 				local_eye = Vector3(16, 7, 58)
 				local_target = Vector3(-5, -6, -80)
 		2:
@@ -5425,7 +5425,11 @@ func _on_station_tab_requested(tab: String, returning := false) -> void:
 		_open_named_games()
 		return
 	var shortcut := tab
-	if tab == "sector" and v.enabled:
+	if tab == "distress":
+		if not campaign.has_distress_signal():
+			return
+		tab = "system"
+	elif tab == "sector" and v.enabled:
 		tab = "chart" if v.work.registered else "work"
 	elif tab == "market":
 		tab = "fleet"
@@ -5477,6 +5481,8 @@ func _on_station_tab_requested(tab: String, returning := false) -> void:
 					hud.port_console._choose_work(v.Work.JOBS.find("hangar"))
 			if shortcut in ["fuel", "hull"]:
 				hud.port_console.focus_service(shortcut)
+			elif shortcut == "distress":
+				hud.port_console._choose_on_map(0, true)
 
 func _advance_docked_repairs(delta: float) -> void:
 	if not is_campaign or campaign == null or campaign.voyage.enabled or campaign.ship.is_empty() or not (station is StationHangar):

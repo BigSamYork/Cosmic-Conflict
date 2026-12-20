@@ -6,8 +6,16 @@ const USER_PATH: String = "user://computer-voice.json"
 const RECORDING_INDEX: String = "res://assets/voice/generated-voice.json"
 const GENERATOR: String = "res://assets/voice/generate-voice.ps1"
 const TURBO: String = "Chatterbox-Turbo / Lark"
+const LARK := "Lark / Australian English"
 const DESKTOP: String = "Microsoft Zira Desktop"
 const TURBO_GENERATOR: String = "res://assets/voice/render_chatterbox.py"
+const REPLACED_DEFAULTS := {
+	"streaks_03": "Ten-kill streak! Four-times credit multiplier! Please survive long enough to spend them.",
+	"recovery_01": "Ejection sequence active! See you at Astra Market! Your upgrades will not be joining us.",
+	"recovery_06": "Autodocking complete. Welcome back to Astra Market. Repairs are free; counseling is extra.",
+	"recovery_09": "Docking complete. Complimentary repairs. Complimentary judgment.",
+	"recon_thalassa_ground": "Tempest Walker. Breach both amber ballast pods and the sea will finish the job. Finally, a subcontractor I trust."
+}
 
 var lines: Array[Dictionary] = []
 var recording_paths: Dictionary = {}
@@ -40,9 +48,9 @@ func read_catalog(path: String, rules: Dictionary) -> String:
 	if not error.is_empty():
 		return error + " File: " + path
 	if path == USER_PATH:
+		var bundled: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DEFAULT_PATH))
 		for line in lines:
-			if line.id == "streaks_03" and line.text == "Ten-kill streak! Four-times credit multiplier! Please survive long enough to spend them.":
-				var bundled: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DEFAULT_PATH))
+			if REPLACED_DEFAULTS.get(line.id) == line.text:
 				for section in bundled.sections:
 					for cue in section.lines:
 						if cue.id == line.id:
@@ -64,10 +72,12 @@ func load_catalog(path: String, rules: Dictionary, cache_directory: String = "us
 		recorded[clip["id"]] = clip["text_sha256"]
 	var pending: Array[Dictionary] = []
 	var author_voice: String = data["voice"]
+	if author_voice == LARK:
+		author_voice = TURBO
 	if author_voice == TURBO and OS.get_environment("COSMIC_TTS_PYTHON").is_empty():
 		author_voice = DESKTOP
-	# Existing Zira catalogs still use the shipped takes for unedited dialogue.
-	var shipped_voice: bool = proof.data.get("voice") == data["voice"] or (proof.data.get("voice") == TURBO and data["voice"] == DESKTOP)
+	# Personal timing edits should not pin a pilot to the previous recordings.
+	var shipped_voice: bool = proof.data.get("voice") == data["voice"] or (proof.data.get("voice") in [LARK, TURBO] and data["voice"] in [TURBO, DESKTOP])
 	for line in lines:
 		if line["chance_percent"] == 0:
 			continue

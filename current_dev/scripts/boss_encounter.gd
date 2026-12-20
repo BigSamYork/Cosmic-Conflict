@@ -316,6 +316,7 @@ func advance_visuals(delta: float) -> void:
 	for reactor in [parts[0], parts[1], core]:
 		reactor.animate_reactor(visual_age)
 	for part in parts:
+		part.impact_remaining = maxf(0.0, part.impact_remaining - delta)
 		_update_breach(part)
 	_animate_drive(delta)
 	if cloak != null and death_time < 0:

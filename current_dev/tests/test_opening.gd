@@ -51,6 +51,7 @@ func run() -> void:
 		elif cue.id == "clearance":
 			check(speaker.text == "LARK" and speaker.modulate.is_equal_approx(intro.BLUE), "Lark returns on her own channel")
 		if cue.shot == "departure" and not seen.has(cue.shot):
+			check(intro.get_node("Overlay/Location").text.begins_with("ASTRA STATION"), "The departure berth belongs to Astra")
 			check(intro.feed_views.size() == 4 and intro.stage.table_visible(),
 				"The launch console is present with all four live feeds")
 			var moving := true
@@ -73,6 +74,7 @@ func run() -> void:
 		seen[cue.shot] = true
 		intro.dialogue.stop()
 		if cue.id == "home":
+			check(intro.stage.set_pieces.has_node("AstraStation/AstraHarbour"), "Departure shows the full harbour behind the Vanguard")
 			intro._update_frame(intro.duration - intro.clock - 0.45)
 			check(intro.next_knock == 2 and intro.get_node("Overlay/Caption").text == "[Two metallic pings in reply]", "Vale answers the Aegis-4's signal")
 		intro._process(intro.duration - intro.clock + 0.05)
@@ -113,6 +115,8 @@ func check_hangar(entry: String) -> void:
 			and game.hangar_cam_preset == 0 and game.station.docked_view_active and not game.is_campaign
 			and not game.get_node("CockpitArtworkLayer").visible and not game.display_ship.visible,
 		entry + " opens the live Astra overview without the cockpit or a running campaign")
+	check(game.station.has_node("AstraHarbour") and game.camera.global_position.distance_to(game.station.global_position) > 1200,
+		entry + " frames the exterior of Astra on the title screen")
 	check(game.hud.menu.find_child("HangarUpperRightNav", true, false) != null
 			and game.hud.menu.find_child("GraphicsQualitySelector", true, false) == null,
 		entry + " shows compact navigation instead of the briefing panel")

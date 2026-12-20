@@ -19,9 +19,11 @@
       "speaker": "vale",
       "event": "",
       "text_sha256": "35cbc00e06be4bdd724b57c35240289588ba7b4345dbfcde1659ba059b403911",
-      "audio_sha256": "5b9ac1d9f7689758ba2f715efbdcdde5882233aac0d6cd13aeec2fe0bca8b54f",
-      "seconds": 3.723,
-      "bytes": 178760
+      "audio_sha256": "5bde88cb074a1ede7f1db42923cfe8c5c5ed8afae09ad4ea43bb9fe926b35551",
+      "seconds": 3.583,
+      "bytes": 172006,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "ignis_mold",
@@ -73,9 +75,11 @@
       "speaker": "vale",
       "event": "",
       "text_sha256": "e34a9eb6933835f88ab11d6a81a9109587f43d0c4484602f3fb5b28a16e0cec7",
-      "audio_sha256": "3631cc6edac3eae67c2571e68f27791d8c4e4b9fac1ed28f550b5874b7f0b74d",
-      "seconds": 2.724,
-      "bytes": 130802
+      "audio_sha256": "54ed904a23d0d7b2a343787b5fa873640fc05457e76ed55981e35e058467d9c6",
+      "seconds": 2.974,
+      "bytes": 142812,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "cryo_socket",
@@ -118,18 +122,22 @@
       "speaker": "vale",
       "event": "",
       "text_sha256": "19b28326476c5dc6b96ba4437f14af97f58180fe9809fc584eb187af0115b870",
-      "audio_sha256": "3ff9c7849f085a0e2bf6da67bdf28fb8b6ed24dcb9b0b4d0efcb26ca9b95ebfe",
-      "seconds": 2.545,
-      "bytes": 122214
+      "audio_sha256": "507426fec5dbe9fab082a1b4b83beb03aa92130694a931209292cea568487713",
+      "seconds": 2.444,
+      "bytes": 117344,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "cryo_quiet",
       "speaker": "lark",
       "event": "",
       "text_sha256": "c7d424094c29e0b4cef8cde21d56ca912d670d57a063540191d1bc3bec576c85",
-      "audio_sha256": "9efe597a9381841db7fb930671cd5761a6704d73dedb893f609c379f26e7d634",
-      "seconds": 1.931,
-      "bytes": 92756
+      "audio_sha256": "61fb8035465ab599bb1d3a07e8215bb1eeb1beb0c24ce3b9951e6a2a1e6342ed",
+      "seconds": 1.886,
+      "bytes": 90570,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "cryo_manifest",
@@ -145,9 +153,11 @@
       "speaker": "vale",
       "event": "",
       "text_sha256": "cd6ac5b1e887ee9dc48f481757a76daeca16f49d7b9f2072d190b697bbf1956c",
-      "audio_sha256": "c5879fad0bce69159dfa4bdb9947c3d7804da5f310bfb6bde1ac908bfff0e64c",
-      "seconds": 2.366,
-      "bytes": 113620
+      "audio_sha256": "705a454bcf9e4315aa79e1ae51bbf34795824b1c09ae4874e54f57ee4aaa5564",
+      "seconds": 2.61,
+      "bytes": 125336,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "xylo_reeds",
@@ -226,9 +236,11 @@
       "speaker": "vale",
       "event": "",
       "text_sha256": "0d15429eb53631bc3a541cef50778aaefda94fae52ad1bb3018f92aeaa47f1da",
-      "audio_sha256": "dca365543f0198f6063a72be0aee064b93516583c9b068ae211e86ec4184b7dc",
-      "seconds": 4.032,
-      "bytes": 193594
+      "audio_sha256": "be32ed78dcf83e4e9887d4c211b637f27cda81d803df99c9ec8beb306cff23e8",
+      "seconds": 4.296,
+      "bytes": 206254,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "thalassa_listen",
@@ -361,10 +373,12 @@
       "speaker": "lark",
       "event": "",
       "text_sha256": "266257073b9b57fb4a448aa0e434ba1180353ea26a8636384fdd1c8ac32bbc2b",
-      "audio_sha256": "0007f06281ff72c781510ef6794bd31cbae8524c9735ea9d59aa13581b82e0b9",
-      "seconds": 9.322,
-      "bytes": 447508
+      "audio_sha256": "10473f7a9291c75d4c0bb3e94aae9629ce0a9cc9448272dedc54338bd2d56f0a",
+      "seconds": 8.014,
+      "bytes": 384706,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     }
   ],
-  "catalog_sha256": "d0c06659900853ea88128c09554713f998c0fd0f0fe14c493212e51586745e0f"
+  "catalog_sha256": "b9bb840c6db8808add2718731179efa650e581ea29e103d4231c6cfcfcbb8f42"
 }

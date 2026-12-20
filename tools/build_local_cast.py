@@ -85,6 +85,22 @@ def lip_shape(wav):
     return base64.b64encode(np.rint(127.5 * (1 + smooth)).astype("u1").tobytes()).decode("ascii")
 
 
+def reed_bed_voice(key, wav):
+    import numpy as np
+    from scipy import signal
+
+    if key.endswith("_3"):
+        # Sorrel: lift the formants as well as the pitch, without racing the line.
+        return signal.resample_poly(wav, 100, 115)
+    # Ivo's trunk adds a low, moving resonance behind the consonants.
+    dry = signal.resample_poly(wav, 112, 100)
+    throat = signal.sosfilt(signal.butter(2, [95, 780], fs=RATE, btype="bandpass", output="sos"), dry)
+    t = np.arange(len(dry)) / RATE
+    delay = .021 + .002 * np.sin(2 * np.pi * 2.4 * t)
+    resonance = np.interp(t - delay, t, throat, left=0)
+    return dry + .38 * resonance + .22 * throat * np.sin(2 * np.pi * 41 * t)
+
+
 def render(model_dir, only):
     import numpy as np
     import onnxruntime as ort
@@ -103,7 +119,18 @@ def render(model_dir, only):
     for key, text, voice, speed in script():
         if only and key not in only:
             continue
-        wav, rate = model.create(text, voice=voice, speed=speed, lang="en-gb" if voice.startswith("b") else "en-us")
+        reed = key.startswith("xylo/") and key.endswith(("_2", "_3"))
+        style = voice
+        if reed:
+            if key.endswith("_3"):
+                style = .56 * model.get_voice_style("af_bella") + .44 * model.get_voice_style(voice)
+                speed = .93
+            else:
+                style = .68 * model.get_voice_style(voice) + .32 * model.get_voice_style("bm_george")
+                speed = 1.00 if key == "xylo/details_2" else 1.06
+        wav, rate = model.create(text, voice=style, speed=speed, lang="en-gb" if voice.startswith("b") else "en-us")
+        if reed:
+            wav = reed_bed_voice(key, wav)
         if voice == "am_adam":
             # A short resonant double and mild modulator retain intelligibility.
             wav = wav * (1 + .115 * np.sin(np.arange(len(wav)) * 2 * np.pi * 43 / rate))

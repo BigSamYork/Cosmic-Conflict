@@ -1,7 +1,7 @@
 {
   "voice": "Vespera boarding cast",
   "cast": {
-    "lark": {"voice": "Chatterbox-Turbo / Lark"},
+    "lark": {"voice": "Lark / Australian English"},
     "attendant": {"voice": "Chatterbox-Turbo / stock"}
   },
   "cues": [

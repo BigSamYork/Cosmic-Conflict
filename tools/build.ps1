@@ -21,8 +21,8 @@ if (-not (Test-Path -LiteralPath $Godot)) { throw 'Godot is missing. Run tools\b
 $project = Join-Path $root 'current_dev'
 function Assert-VoiceRecordings([string]$Folder, [string]$Index, [array]$Lines, [string]$Voice) {
     $proof = Get-Content -LiteralPath (Join-Path $Folder $Index) -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($proof.model -cne 'ResembleAI/chatterbox-turbo' -or $proof.voice -cne $Voice -or $proof.clips.Count -ne $Lines.Count) {
-        throw "Chatterbox-Turbo recordings need regeneration: $Index"
+    if ($proof.model -cnotin @('ResembleAI/chatterbox-turbo','hexgrad/Kokoro-82M') -or $proof.voice -cne $Voice -or $proof.clips.Count -ne $Lines.Count) {
+        throw "Voice recordings need regeneration: $Index"
     }
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
@@ -43,6 +43,8 @@ $voiceCatalog = Get-Content -LiteralPath (Join-Path $voiceFolder 'lines.json') -
 Assert-VoiceRecordings $voiceFolder 'generated-voice.json' @($voiceCatalog.sections.lines) $voiceCatalog.voice
 $opening = Get-Content -LiteralPath (Join-Path $voiceFolder 'opening.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-VoiceRecordings (Join-Path $project 'assets/opening') 'generated-opening.json' $opening.cues 'opening cast'
+$completion = Get-Content -LiteralPath (Join-Path $voiceFolder 'completion.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+Assert-VoiceRecordings (Join-Path $project 'assets/completion') 'generated-completion.json' $completion.cues $completion.voice
 $arrival = Get-Content -LiteralPath (Join-Path $voiceFolder 'arrival.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 Assert-VoiceRecordings (Join-Path $project 'assets/arrival') 'generated-arrival.json' $arrival.cues 'opening cast'
 $release = Join-Path $root "releases\$Version"

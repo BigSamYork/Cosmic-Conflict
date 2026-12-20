@@ -9,6 +9,7 @@ const HULL_PRICES := {"emergency": 0, "rook": 600, "hawk": 4200, "titan": 37500,
 const REPAIR_RATE := 5
 const FIRST_RESCUE_MINIMUM := 200
 const RESCUE_PAY := 5000
+const FINAL_RESCUE_PAY := 20000
 const EMPTY_DEBRIEF := {"completion": 0, "hull": 0, "accuracy": 0, "shots": 0, "hits": 0, "rescue": 0}
 const SKY_TIMES := ["Twilight", "Morning", "Day", "Midnight"]
 var sky_quarter := 2
@@ -170,6 +171,15 @@ func escort_hit(destroyed: bool) -> String:
 	voyage.change_standing(0, -4 if destroyed else -1)
 	return "%s / %d CR FINE / WANTED %d" % ["ESCORT LOST" if destroyed else "FRIENDLY FIRE", fine, voyage.wanted]
 
+func has_distress_signal() -> bool:
+	return voyage.ready(self) and Atlas.RESCUES.has(voyage.system_id) and Atlas.RESCUES[voyage.system_id] not in cleared_sectors
+
+func rescue_pay(destination: String) -> int:
+	if required_sectors == SectorCatalog.AVAILABLE and cleared_sectors.size() == required_sectors.size() - 1 \
+			and destination in required_sectors and destination not in cleared_sectors:
+		return FINAL_RESCUE_PAY
+	return RESCUE_PAY
+
 func dock(completed: bool, progressive_repair: bool = false, landed_hull: float = -1.0) -> void:
 	var settling := settled_sortie_id != sortie_id
 	var failed := completed and escort_lost()
@@ -185,8 +195,8 @@ func dock(completed: bool, progressive_repair: bool = false, landed_hull: float 
 				xylo_reeds = ""
 		elif completed:
 			if voyage.enabled:
-				debrief.rescue = RESCUE_PAY
-				reward(RESCUE_PAY)
+				debrief.rescue = rescue_pay(sector)
+				reward(debrief.rescue)
 			if first_rescue() and rescue_method in METHODS[sector]:
 				home_manifest[sector] = rescue_method
 				# The first rescue guarantees a starter upgrade even if no hoop
@@ -214,7 +224,7 @@ func dock(completed: bool, progressive_repair: bool = false, landed_hull: float 
 		if failed:
 			voyage.message = "Convoy destroyed. The %s rescue failed. Return to the planet to try again." % SectorCatalog.name_for(sector)
 		else:
-			voyage.message = "%s evacuated. +%d CR. %s" % [SectorCatalog.name_for(sector), RESCUE_PAY, voyage.intel(self)]
+			voyage.message = "%s evacuated. +%d CR. %s" % [SectorCatalog.name_for(sector), debrief.rescue, voyage.intel(self)]
 		if not voyage.board.active.is_empty() and voyage.board.remaining() <= 0.:
 			var summary := voyage.message
 			voyage.board.cancel(voyage, "Deadline missed.")
@@ -750,7 +760,9 @@ func restore(source: Dictionary) -> String:
 	for key: String in debrief:
 		if not data["debrief"].has(key) or not _whole(data["debrief"][key]):
 			return "Invalid sortie debrief: " + key
-	if data.debrief.rescue > data.earned or (data.debrief.rescue > FIRST_RESCUE_MINIMUM and data.debrief.rescue != RESCUE_PAY):
+	var final_award: bool = data.debrief.rescue == FINAL_RESCUE_PAY and seen.size() == SectorCatalog.AVAILABLE.size() \
+		and data.required_sectors == SectorCatalog.AVAILABLE and data.last_result == "completed" and data.phase == "market"
+	if data.debrief.rescue > data.earned or (data.debrief.rescue > FIRST_RESCUE_MINIMUM and data.debrief.rescue != RESCUE_PAY and not final_award):
 		return "Invalid first rescue award."
 	if int(data["debrief"]["completion"]) not in [0, 350] or data["debrief"]["hull"] > (150 if source_schema < 12 else 290) or data["debrief"]["accuracy"] > 200 or data["debrief"]["accuracy"] > data["accuracy_bonus_credits"]:
 		return "Invalid debrief rewards."

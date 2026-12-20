@@ -125,24 +125,11 @@ static func create_radio_bus(label: String) -> String:
 	AudioServer.set_bus_name(index, label)
 	AudioServer.set_bus_send(index, "Master")
 	var high := AudioEffectHighPassFilter.new()
-	high.cutoff_hz = 200
+	high.cutoff_hz = 92
 	AudioServer.add_bus_effect(index, high)
 	var low := AudioEffectLowPassFilter.new()
-	low.cutoff_hz = 5500
+	low.cutoff_hz = 9600
 	AudioServer.add_bus_effect(index, low)
-	var pitch := AudioEffectPitchShift.new()
-	pitch.pitch_scale = 0.97
-	AudioServer.add_bus_effect(index, pitch)
-	var chorus := AudioEffectChorus.new()
-	chorus.voice_count = 1
-	chorus.dry = 0.92
-	chorus.wet = 0.08
-	chorus.set("voice/1/delay_ms", 12.0)
-	chorus.set("voice/1/rate_hz", 0.7)
-	chorus.set("voice/1/depth_ms", 0.6)
-	chorus.set("voice/1/level_db", -4.0)
-	chorus.set("voice/1/pan", 0.0)
-	AudioServer.add_bus_effect(index, chorus)
 	return label
 
 func _load_catalog() -> String:
