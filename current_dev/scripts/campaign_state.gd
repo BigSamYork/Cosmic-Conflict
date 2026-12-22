@@ -8,8 +8,8 @@ const DRIVE_COST := [6800, 62000, 415000]
 const HULL_PRICES := {"emergency": 0, "rook": 600, "hawk": 4200, "titan": 37500, "bastion": 95000}
 const REPAIR_RATE := 5
 const FIRST_RESCUE_MINIMUM := 200
-const RESCUE_PAY := 5000
-const FINAL_RESCUE_PAY := 20000
+const RESCUE_PAY := 1000
+const FINAL_RESCUE_PAY := 3000
 const EMPTY_DEBRIEF := {"completion": 0, "hull": 0, "accuracy": 0, "shots": 0, "hits": 0, "rescue": 0}
 const SKY_TIMES := ["Twilight", "Morning", "Day", "Midnight"]
 var sky_quarter := 2
@@ -760,9 +760,11 @@ func restore(source: Dictionary) -> String:
 	for key: String in debrief:
 		if not data["debrief"].has(key) or not _whole(data["debrief"][key]):
 			return "Invalid sortie debrief: " + key
-	var final_award: bool = data.debrief.rescue == FINAL_RESCUE_PAY and seen.size() == SectorCatalog.AVAILABLE.size() \
+	# Old debriefs retain the credits already awarded before the rebalance.
+	var award := int(data.debrief.rescue)
+	var final_award: bool = award in [FINAL_RESCUE_PAY, 20000] and seen.size() == SectorCatalog.AVAILABLE.size() \
 		and data.required_sectors == SectorCatalog.AVAILABLE and data.last_result == "completed" and data.phase == "market"
-	if data.debrief.rescue > data.earned or (data.debrief.rescue > FIRST_RESCUE_MINIMUM and data.debrief.rescue != RESCUE_PAY and not final_award):
+	if award > data.earned or (award > FIRST_RESCUE_MINIMUM and award not in [RESCUE_PAY, 5000] and not final_award):
 		return "Invalid first rescue award."
 	if int(data["debrief"]["completion"]) not in [0, 350] or data["debrief"]["hull"] > (150 if source_schema < 12 else 290) or data["debrief"]["accuracy"] > 200 or data["debrief"]["accuracy"] > data["accuracy_bonus_credits"]:
 		return "Invalid debrief rewards."

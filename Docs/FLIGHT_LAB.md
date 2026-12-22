@@ -55,7 +55,7 @@ Once registered, use the station bar:
 | **Travel** | Inspect the **Star chart** or visit **Local planets**. **Route** shows the trip; only **Jump to…** spends jump fuel. |
 | **Trade** | Compare prices, buy and sell cargo, or refuel. |
 | **Ship** | Open **Service & fuel**, **Ships & fleet**, **Equipment** or **Weapons & ammo**. The hull and fuel readouts also open service. |
-| **Jobs** | Choose **Station shifts**, **Cantina**, **Bulletin board** or **Naval office**. With a contract, **Jobs** opens its issuer. |
+| **Jobs** | Meet the cantina clients or browse the bulletin board at ports without a bar. With a contract, **Jobs** opens its issuer. Paid station shifts remain available on their own tab. |
 | **Hangar** | Watch traffic and berth crews. **Crane shift** selects the job; the crane camera only changes the view. |
 | **Menu** | Open **Save / Load**, **Settings & controls** or **Pilot records**, or return to the main menu. |
 
@@ -142,9 +142,9 @@ star names are the same on each playthrough.
 
 ### Making a living
 
-Each port buys and sells at its own rates. **Trade** lists ordinary
-cargo, restricted goods and salvage. **Buy 1** and **Sell 1** place immediate
-orders. For larger orders, select a commodity name. **Maximum** quotes
+Each port buys and sells at its own rates. **Trade** groups ordinary
+cargo, salvage and freight, and restricted goods in a single list.
+Select a row and choose a quantity on the right. **Maximum available** quotes
 the largest affordable purchase that fits, or all the units you can sell.
 Pick a smaller quantity if needed. Check the exact total on the order
 button before pressing it. Compare what a port produces with
@@ -154,6 +154,16 @@ a trade moves the price against you until local supply recovers.
 aboard. Hover to see individual prices. Sales and jettison unload the
 oldest tonnes first. Salvage and old saves without receipts have no
 recorded purchase price and do not lower the average.
+
+**Sell there** shows the selected destination's price. **Gain / t** subtracts
+the local purchase price, before fuel and the effect of larger orders.
+Red destination prices warn of a local ban. Scrap from wrecks and purchased
+scrap trade together. A typical yard pays 100 CR per tonne. Extraction
+ports often have cheap scrap, while industrial and naval ports tend to pay more.
+
+Equipment, weapons, ammunition and repairs are saved before the fitting
+starts. Watch the droid work for 36 seconds or press **Esc**, **Space**,
+**Enter** or the **Skip** button to return to the shop.
 
 | Hull | Hold | Cabin slots | Internal fuel | New hull |
 | --- | ---: | ---: | ---: | ---: |
@@ -178,7 +188,7 @@ need improvements to the rest of the ship. Check the installation
 requirements before buying a new hull.
 
 In a star system with a belt, choose **Mine asteroid belt** on the planet
-screen. Break rocks and collect cores. Wreckage, ore, traded goods and
+screen. Break rocks and collect cores. Scrap, ore, traded goods and
 sealed freight all share your hold. Press **J** in flight to make room.
 Dumping a sealed shipment forfeits the contract.
 
@@ -204,8 +214,8 @@ to skip these sequences. On touchscreens use **Skip**. The contract clock stands
 during the approach and return. Quit on the way out and **Continue**
 starts the encounter. Quit on the way back and you'll resume in port.
 
-A successful voyage rescue pays **5,000 CR** at docking. The sixth distinct
-world in each tour pays **20,000 CR** instead, for **45,000 CR** across
+A successful voyage rescue pays **1,000 CR** at docking. The sixth distinct
+world in each tour pays **3,000 CR** instead, for **8,000 CR** across
 the six rescues. Replaying a cleared world cannot earn the final fee.
 The distress shortcut disappears once that world is secure. Losing the
 convoy forfeits that payment. New cantina field assignments and naval
@@ -302,6 +312,13 @@ You can carry one contract at a time across the cantina, **Bulletin board**
 and **Naval office**. Board deadlines count flight, transit and time on shift.
 You can read the offers while docked without using up the clock.
 
+Choose **View quest** in the cantina or **The Long Signal** on the bulletin
+board to start a 12-part story. The first courier run from Astra pays 75 CR
+at Caph. Later contracts combine mining, ground surveys, interceptions and
+escort work. The final contract pays 2,100 CR. **Active job** shows the next
+stop and remaining time. A contract pays on its last leg. You can retry a
+missed chapter without repeating the earlier ones.
+
 - **Hauling and charters** need the listed tonnes or fitted cabins. A
   parcel uses just one tonne. A passenger’s enemies can follow you.
 - **Bounties** require a signed warrant for the target or a police scanner
@@ -314,7 +331,7 @@ You can read the offers while docked without using up the clock.
   fire an EMP Nova within 70 m to force it to drop cargo. The crew
   survives and you face a piracy charge. Destroying the ship brings a
   murder charge and leaves an escape pod. Cargo scoops recover intact
-  goods and pods. Under **Trade → Salvage**, transfer survivors to
+  goods and pods. Select **Escape pod** in the **Trade** list to transfer survivors to
   a clinic, demand ransom or sell them to slavers where available.
   Ransom and trafficking add to your warrant.
 - **Smuggling** depends on local law. Surrender restricted goods, pay the

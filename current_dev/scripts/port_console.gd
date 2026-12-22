@@ -24,7 +24,7 @@ const ROSE := Color("#f3987d")
 const LINE := Color("#304a5e")
 const TRAVEL := {"chart":"Star chart", "system":"Local planets"}
 const SHIP := {"services":"Service & fuel", "fleet":"Ships & fleet", "equipment":"Equipment", "weapons":"Weapons & ammo"}
-const JOBS := {"work":"Station shifts", "cantina":"Cantina", "bbs":"Bulletin board", "navy":"Naval office"}
+const JOBS := {"cantina":"Cantina", "bbs":"Bulletin board", "navy":"Naval office", "work":"Station shifts"}
 const PAGES := ["chart", "system", "exchange", "services", "equipment", "work", "cantina", "bbs", "navy"]
 const EQUIPMENT := {
 	"drive": ["Hyperdrive", "Cross wider lanes. The drive license stays with you after ejection."],
@@ -47,11 +47,10 @@ var views := {}
 var first_ship_tip := false
 var _context := []
 var good_selected := "grain"
-var quantity := 0 # Maximum affordable purchase / entire sellable stack.
+var quantity := 1 # Zero selects the maximum for each side of the order.
 var cancel_decision := Callable()
 var selection := -1
 var detail := "route"
-var cargo_page := 0
 var compare := -1
 var contact := 0
 var bar: Bar
@@ -190,7 +189,7 @@ func _pair(base: Control, title: String, value: String, accent := INK) -> void:
 func remember() -> void:
 	if page.is_empty():
 		return
-	var view := {"context": _context, "selection": selection, "detail": detail, "cargo": cargo_page,
+	var view := {"context": _context, "selection": selection, "detail": detail,
 		"compare": compare, "good": good_selected, "quantity": quantity, "kind": job_kind,
 		"contact": contact, "posting": posting, "inspect": _viewing_rook}
 	var search := find_child("FindSystem", true, false) as LineEdit
@@ -233,14 +232,13 @@ func open(section: String, shift_kind := "") -> void:
 	elif page == "system":
 		selection = v.mission_orbit() if v.mission_orbit() >= 0 else v.orbit
 	elif page == "exchange":
-		cargo_page = view.get("cargo", 0)
 		compare = view.get("compare", -1)
-		good_selected = view.get("good", "grain")
-		quantity = view.get("quantity", 0)
+		good_selected = view.get("good", "grain") if same_route else (v.cargo.keys()[0] if not v.cargo.is_empty() else Voyage.producer(v.system_id))
+		quantity = view.get("quantity", 1) if same_route else 1
 	elif page == "cantina":
 		contact = Jobs.KINDS.find(v.contract.kind) if not v.contract.is_empty() else view.get("contact", 0)
 	elif page == "bbs" or page == "navy":
-		job_kind = view.get("kind", "dispatch" if page == "navy" else "bulk")
+		job_kind = view.get("kind", "dispatch" if page == "navy" else "relay" if v.board.chapter < Board.Relay.STORY.size() else "bulk")
 	_render()
 	if page == "system" and same_route and view.has("camera"):
 		map.center = view.camera[0]
@@ -325,7 +323,7 @@ func _render() -> void:
 	var bottom := _row(self, 18)
 	bottom.custom_minimum_size.y = 57
 	if first_ship_tip and page == "chart" and v.mission_system() < 0 and error_text.is_empty():
-		status = _body(bottom, "Your Rook is ready. Trade buys cargo. Ship handles repairs. Jobs still has station shifts.", GOLD, 19)
+		status = _body(bottom, "Your Rook is ready. Meet clients in Jobs or buy grain in Trade and sell it at Caph.", GOLD, 19)
 		_button(bottom, "Compare prices", navigate.emit.bind("exchange"), 190)
 		_button(bottom, "Show first route", func() -> void:
 			detail = "route"
@@ -339,9 +337,13 @@ func _render() -> void:
 func _message() -> String:
 	if not error_text.is_empty():
 		return error_text
-	if views.get("receipt_page", page) != page:
-		return ""
-	return v.message
+	if views.get("receipt_page", page) == page and not v.message.is_empty():
+		return v.message
+	match page:
+		"exchange": return "Select a commodity to buy or sell. Compare a destination before plotting your course."
+		"cantina": return "Choose a patron to hear their offer. The bulletin board also lists local contracts."
+		"bbs", "navy": return "You can hold one contract at a time. Deadlines pause while you browse."
+	return ""
 
 func _sort_by_distance(ids: Array[int]) -> Dictionary:
 	# Project each star once. Recomputing positions on every comparison
@@ -573,22 +575,15 @@ func _planet() -> void:
 	if Atlas.has_belt(v.system_id):
 		_button(panel, "Mine asteroid belt", _order("mining"))
 
-const MARKET_PAGES := [
-	["grain", "water", "alloy", "meds", "chips", "silk", "machinery", "liquor"],
-	["relics", "narcotics", "slaves", "gas", "waste", "firearms"],
-	["ore", "scrap", "capsule", "freight"]
-]
-
-func _category(index: int) -> void:
-	if cargo_page != index:
-		cargo_page = index
-		good_selected = MARKET_PAGES[index][0]
-		quantity = 0
-	_render()
+const MARKET_SECTIONS := {
+	"GENERAL GOODS": ["grain", "water", "alloy", "meds", "chips", "silk", "machinery", "liquor"],
+	"SALVAGE & FREIGHT": ["scrap", "ore", "capsule", "freight"],
+	"RESTRICTED GOODS": Voyage.RESTRICTED
+}
 
 func _select_good(good: String) -> void:
 	good_selected = good
-	quantity = 0
+	quantity = 1
 	_render()
 
 func _set_quantity(index: int) -> void:
@@ -600,12 +595,10 @@ func _compare_to(id: int) -> void:
 	_render()
 
 func _exchange(base: Control) -> void:
-	var shop := _well(base, 0, 9)
-	var head := _row(shop, 18)
-	_label(head, "Commodity exchange", 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(head, "%s    /    %s    /    TECH %d" % [Atlas.economy(v.system_id).to_upper(), Atlas.climate(v.system_id).to_upper(), Atlas.tech(v.system_id)], 17, CYAN)
-	var filters := _row(shop, 8)
-	_label(filters, "Compare bids", 18, SOFT)
+	var shop := _well(base, 0, 2, 12)
+	var filters := _row(shop, 14)
+	_label(filters, "Trade", 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(filters, "Compare sell prices at", 18, SOFT)
 	var options := Index.new()
 	options.name = "CompareBids"
 	var choices: Array[int] = []
@@ -619,28 +612,22 @@ func _exchange(base: Control) -> void:
 			compare = Atlas.HOME - 1
 	options.setup(filters, choices, distances, compare)
 	options.chosen.connect(_compare_to)
-	_rule(shop)
-	var cols := _row(shop, 8)
-	for field in [["Commodity", 217], ["Here", 98], ["Buy", 62], ["Sell", 62], ["There", 71], ["Hold", 52], ["Paid/t", 87]]:
-		_label(cols, field[0], 17, SOFT, field[1])
-	_label(cols, "Quick orders   /   CR per tonne", 16, SOFT)
-	for good: String in MARKET_PAGES[cargo_page]:
-		_line_item(shop, good)
-	if cargo_page == 2 and v.cargo.has("capsule"):
-		var crew := _row(shop)
-		_label(crew, "One escape pod", 18, GOLD, 179)
-		_button(crew, "Release to clinic", _order("pod", "release"))
-		if Voyage.banned(v.system_id, "slaves"):
-			_label(crew, "No slave market", 17, SOFT, 240)
-		else:
-			_button(crew, "Sell to slavers    /    %d CR" % v.quote(v.system_id, "slaves", -1), _order("pod", "sell"))
-	_grow(shop)
-	_body(shop, [
-		"Prices respond to local supply. Each order moves the next quote. Compare a buyer’s bid against your cost including fuel.",
-		"Licensed exports only. Local bans apply on arrival. Fences buy prohibited goods at a premium.",
-		"Sell mined ore and damaged parts here. Ransom and trafficking both leave a criminal record. Sealed freight belongs to your client."
-	][cargo_page], SOFT, 17)
-	var right := _well(base, 562, 9)
+	var cols := _row(shop, 0)
+	_label(cols, "    Commodity", 17, SOFT, 246)
+	for field in ["Market", "Buy here", "Sell here", "In hold", "Paid / t", "Sell there", "Gain / t"]:
+		_cell(cols, field, SOFT, 17)
+	for section: String in MARKET_SECTIONS:
+		var divider := _row(shop, 12)
+		_label(divider, "  " + section, 15, CYAN if section != "RESTRICTED GOODS" else GOLD)
+		var line := ColorRect.new()
+		line.color = LINE
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.custom_minimum_size.y = 1
+		divider.add_child(line)
+		for good: String in MARKET_SECTIONS[section]:
+			_line_item(shop, good)
+	var right := _well(base, 555, 9)
 	_order_ticket(right)
 	_rule(right)
 	_fuel(right)
@@ -648,7 +635,18 @@ func _exchange(base: Control) -> void:
 	_cargo_summary(right)
 	_grow(right)
 	if compare >= 0:
+		if Voyage.banned(compare, good_selected):
+			_body(right, "%s is banned at %s. Customs can confiscate it and selling there earns a warrant." % [Voyage.GOODS[good_selected][0], Atlas.name_for(compare)], ROSE, 17)
+		else:
+			_body(right, "Gain per tonne compares the sell price at %s with the local buy price, before fuel. Large orders move prices." % Atlas.name_for(compare), SOFT, 17)
 		_button(right, "Plot course to %s" % Atlas.name_for(compare), _order("plot", compare))
+
+func _cell(row: Control, value: String, tint: Color, px := 18) -> Label:
+	var cell := _label(row, value, px, tint)
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return cell
 
 func _buy_limit(good: String) -> int:
 	var limit := v.capacity(pilot.ship) - v.hold_used()
@@ -663,14 +661,32 @@ func _order_ticket(base: Control) -> void:
 	var good := good_selected
 	var limit := _buy_limit(good)
 	var held := int(v.cargo.get(good, 0)) if v.quote(v.system_id, good, -1) else 0
-	_label(base, Voyage.GOODS[good][0], 24, CYAN)
+	var head := _row(base)
+	_label(head, Voyage.GOODS[good][0], 24, CYAN).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(head, "%d CR" % pilot.credits, 22, GOLD)
+	if Voyage.banned(v.system_id, good):
+		_body(base, "Banned here. Selling to the fence puts a warrant on your record.", ROSE, 17)
+	elif good == "capsule" and held:
+		_body(base, "Releasing a pilot is legal. Ransom or trafficking earns a warrant.", GOLD, 17)
+		var crew := _row(base)
+		_button(crew, "Release to clinic", _order("pod", "release"))
+		if not Voyage.banned(v.system_id, "slaves"):
+			_button(crew, "Sell to slavers    /    %d CR" % v.quote(v.system_id, "slaves", -1), _order("pod", "sell"))
+	elif good == "scrap":
+		_body(base, "Buy scrap or salvage it in flight. A typical yard pays 100 CR per tonne.", SOFT, 17)
+	else:
+		_body(base, "Select a row, set the tonnes and confirm the total below. Prices are in CR per tonne.", SOFT, 17)
 	var max_order := maxi(limit, held)
 	# Keep both sides and the fuel controls stationary as the hold fills.
 	var ticket := _stack(base, 8)
 	ticket.custom_minimum_size.y = 158
 	if not max_order:
 		var reason := "No units to sell. Not for sale here."
-		if good == "freight":
+		if good == "ore":
+			reason = "Mine iridium in an asteroid belt, then sell it here."
+		elif good == "capsule":
+			reason = "Recover an escape pod to help its pilot here."
+		elif good == "freight":
 			reason = "Sealed freight belongs to the client."
 		elif v.quote(v.system_id, good, 1):
 			reason = "Hold full." if v.hold_used() >= v.capacity(pilot.ship) else "Not enough credits to buy one tonne."
@@ -683,7 +699,7 @@ func _order_ticket(base: Control) -> void:
 	picker.name = "TradeQuantity"
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.custom_minimum_size.y = 46
-	picker.add_item("Maximum")
+	picker.add_item("Maximum available")
 	for n in range(1, max_order + 1):
 		picker.add_item(str(n))
 	picker.select(quantity)
@@ -694,7 +710,12 @@ func _order_ticket(base: Control) -> void:
 		var line := _row(ticket)
 		line.custom_minimum_size.y = 48
 		if not available:
-			_label(line, "No units available to buy" if side > 0 else "None in hold", 17, SOFT)
+			var hint := "None in hold"
+			if side > 0:
+				hint = "Not sold here"
+				if v.quote(v.system_id, good, 1):
+					hint = "Hold full" if v.hold_used() >= v.capacity(pilot.ship) else "Not enough credits"
+			_label(line, hint, 17, SOFT)
 			continue
 		var verb := "Buy" if side > 0 else "Ransom" if good == "capsule" else "Sell"
 		var amount := quantity if quantity else available
@@ -705,37 +726,46 @@ func _order_ticket(base: Control) -> void:
 			_label(line, "%s limit: %d t" % [verb, available], 17, GOLD)
 
 func _line_item(shop: Control, good: String) -> void:
-	var item := _row(shop, 8)
 	var ask := v.quote(v.system_id, good, 1)
-	var offer := v.quote(v.system_id, good, -1)
-	var there := v.quote(compare, good, -1) if compare >= 0 else 0
+	var bid := v.quote(v.system_id, good, -1)
+	var away := v.quote(compare, good, -1) if compare >= 0 else 0
 	var held := int(v.cargo.get(good, 0))
-	var available := v.capacity(pilot.ship) - v.hold_used()
 	var supply := "Banned" if Voyage.banned(v.system_id, good) else "Export" if good == Voyage.producer(v.system_id) else "Demand" if good == Voyage.consumer(v.system_id) else "Client" if good == "freight" else "—"
-	_button(item, Voyage.GOODS[good][0], _select_good.bind(good), 217, 49, "SelectedKey" if good_selected == good else "").name = "Good_" + good
-	_label(item, supply, 16, ROSE if supply == "Banned" else GOLD if supply == "Demand" else GREEN if supply == "Export" else SOFT, 98)
-	_label(item, str(ask) if ask else "—", 19, INK, 62)
-	_label(item, str(offer) if offer else "—", 19, INK, 62)
-	_label(item, str(there) if there else "—", 19, GREEN if ask > 0 and there > ask else SOFT, 71)
-	_label(item, str(held), 19, GOLD if held else SOFT, 52)
-	var total := 0
+	var selected := good == good_selected
+	var key := _button(shop, Voyage.GOODS[good][0], _select_good.bind(good), 0, 34)
+	key.name = "Good_" + good
+	key.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	key.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	key.add_theme_color_override("font_color", CYAN if selected else INK)
+	for style: String in ["normal", "hover", "pressed"]:
+		var fill := Color("#13455a") if selected else Color("#183146") if style != "normal" else Color("#0f202f") if shop.get_child_count() % 2 else Color("#0b1927")
+		var box := StyleBoxFlat.new()
+		box.bg_color = fill
+		box.content_margin_left = 16
+		box.border_width_left = 4 if selected else 0
+		box.border_color = CYAN
+		key.add_theme_stylebox_override(style, box)
+	var item := _row(key, 0)
+	item.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	item.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	item.offset_left = 246
+	_cell(item, supply, ROSE if supply == "Banned" else GOLD if supply == "Demand" else GREEN if supply == "Export" else SOFT, 16)
+	_cell(item, str(ask) if ask else "—", INK if ask else SOFT)
+	_cell(item, str(bid) if bid else "—", INK if bid else SOFT)
+	_cell(item, "%d t" % held if held else "—", GOLD if held else SOFT)
+	var cost := 0
 	var paid := PackedStringArray()
 	for price: int in v.cargo_prices.get(good, []):
 		if price > 0:
-			total += price
+			cost += price
 			paid.append(str(price))
-	var receipt := _label(item, "—" if paid.is_empty() else "%.2f" % (float(total) / paid.size()), 17, GOLD if total else SOFT, 87)
-	if total:
-		receipt.mouse_filter = Control.MOUSE_FILTER_PASS
-		receipt.tooltip_text = "Average paid for %d t. Oldest first (CR): %s" % [paid.size(), ", ".join(paid)]
-	if ask > 0 and available > 0 and ask <= pilot.credits:
-		_button(item, "Buy 1 / %d CR" % ask, _order("trade", good, 1), 194, 49, "CommandKey").name = "Buy_" + good
-	else:
-		_label(item, "Hold full" if ask and not available else "Short %d CR" % (ask - pilot.credits) if ask else "", 16, SOFT, 194)
-	if held and offer:
-		var sell := "Ransom" if good == "capsule" else "Sell"
-		_button(item, "%s 1 / %d CR" % [sell, offer], _order("trade", good, -1), 194, 49).name = "Sell_" + good
-	_rule(shop)
+	_cell(item, "—" if paid.is_empty() else "%.2f" % (float(cost) / paid.size()), GOLD if cost else SOFT, 17)
+	if cost:
+		key.tooltip_text = "Paid per tonne, oldest first (CR)  " + ", ".join(paid)
+	var risky := compare >= 0 and Voyage.banned(compare, good)
+	_cell(item, str(away) if away else "—", ROSE if risky else SOFT)
+	var margin := away - ask
+	_cell(item, "%+d" % margin if ask and away else "—", ROSE if risky else GREEN if ask and margin > 0 else SOFT)
 
 func _fuel(base: Control) -> void:
 	var price := Voyage.fuel_price(v.system_id)
@@ -909,7 +939,7 @@ func _cantina(base: Control) -> void:
 		if entering or _reply_text.is_empty():
 			_greeting()
 	else:
-		_body(clients, "The public bar is closed at this station. The kitchen still needs a hand.", INK)
+		_body(clients, "The public bar is closed. Check the bulletin board for local contracts.", INK)
 	job_panel = _well(base, 545, 10)
 	_cantina_job(job_panel, pub)
 
@@ -973,7 +1003,8 @@ func _cantina_job(side: VBoxContainer, pub: bool) -> void:
 			_button(side, "Show route", _order("plot", v.contract.target))
 		_abandon(_stack(side))
 	elif not v.board.active.is_empty():
-		_body(side, "Finish your posting on the bulletin board before signing new work.")
+		_body(side, v.board.describe(v.board.active), INK)
+		_button(side, "View active contract", navigate.emit.bind("bbs"))
 	elif pub:
 		var job := Jobs.offer(v.system_id, v.jobs_done, Jobs.KINDS[contact])
 		_label(side, Jobs.ROLES[contact].to_upper(), 16, CYAN)
@@ -994,10 +1025,13 @@ func _cantina_job(side: VBoxContainer, pub: bool) -> void:
 		_button(token, "Last train", _reply.bind("explain", "train"))
 	_grow(side)
 	_rule(side)
-	_label(side, "Station work", 23)
-	var kitchen := _row(side)
-	_button(kitchen, "Bus tables", _order("shift", "tables"))
-	_button(kitchen, "Wash dishes", _order("shift", "dishes"))
+	if v.board.active.is_empty() and v.contract.is_empty() and v.board.chapter < Board.Relay.STORY.size():
+		_label(side, "THE LONG SIGNAL    /    %d OF %d" % [v.board.chapter + 1, Board.Relay.STORY.size()], 16, CYAN)
+		_button(side, "View quest    ·    " + Board.Relay.STORY[v.board.chapter][0], func() -> void:
+			views["bbs"] = {"kind": "relay"}
+			navigate.emit("bbs")).name = "ViewQuest"
+	else:
+		_button(side, "Bulletin board", navigate.emit.bind("bbs"))
 
 const BRIEF := [
 	"Pick up a dirty plate on the left. Scrub the food, lift between stains, then stack it on the right.",
@@ -1223,25 +1257,33 @@ func _bulletins(base: Control) -> void:
 	var selected: String = board.active.kind if active else job_kind if v.contract.is_empty() else ""
 	var list := _well(base, 330, 9)
 	_label(list, "Naval office" if navy else "Local notices", 25)
+	if not navy and board.chapter < Board.Relay.STORY.size():
+		var quest := _button(list, "The Long Signal   %d/%d" % [board.chapter + 1, Board.Relay.STORY.size()],
+			_posting.bind("relay"), 0, 51, "SelectedKey" if selected == "relay" else "")
+		quest.disabled = selected != "relay" and (active or not v.contract.is_empty())
+		_rule(list)
 	for kind: String in Board.NAVAL if navy else Board.CIVIL:
 		var posting_key := _button(list, Board.JOBS[kind], _posting.bind(kind), 0, 51, "SelectedKey" if kind == selected else "")
 		posting_key.disabled = kind != selected and (active or not v.contract.is_empty())
 	_grow(list)
 	_service_history(list)
 	var file := _well(base, 0, 13, 22)
-	var job := board.active if active else Board.terms(v.system_id, board.completed + board.failed, job_kind)
+	var job := board.active if active else board.offer(v.system_id, job_kind)
 	if not v.contract.is_empty():
 		_label(file, "Cantina contract in progress", 26, GOLD)
 		_body(file, Jobs.instructions(v.contract))
 		_button(file, "Visit cantina", navigate.emit.bind("cantina"))
+	elif job.is_empty() and job_kind == "relay" and board.chapter == Board.Relay.STORY.size():
+		_label(file, "The Long Signal complete", 26, GOLD)
+		_body(file, "All twelve links are live. The tender is broadcasting on the civilian band.")
 	elif job.is_empty():
 		_label(file, "No local posting", 26)
 		_body(file, "Find an Astra Union or Vanguard Command port to apply for naval missions." if navy else "Try a different port.")
 	else:
 		var employer: String = Atlas.FACTIONS[job.fleet] if job.fleet >= 0 else "Civilian"
 		_label(file, "%s    /    %s    /    %s" % [employer, Atlas.name_for(job.source), "SIGNED" if active else "OPEN"], 16, CYAN)
-		_label(file, Board.JOBS[job.kind], 31)
-		_body(file, board.describe(job), INK, 21)
+		_label(file, Board.title(job), 31)
+		_body(file, board.describe(job), INK, 19 if job.kind == "relay" else 21)
 		_rule(file)
 		_pair(file, "Fee", "%d CR" % job.pay, GOLD)
 		_pair(file, "Time left" if active else "Time limit", Board.clock(board.remaining() if active else job.limit))
@@ -1256,7 +1298,14 @@ func _bulletins(base: Control) -> void:
 			elif board.target() == v.system_id:
 				var request := board.requested_encounter(v.system_id)
 				if not request.is_empty():
-					_button(file, "Launch    /    " + Board.JOBS[job.kind], _order("intercept", request), 0, 52, "CommandKey")
+					_button(file, "Launch    /    " + Board.title(job), _order("intercept", request), 0, 52, "CommandKey")
+				elif job.get("task") in ["scrap", "meds", "ore"]:
+					var units := int(v.cargo.get(job.task, 0))
+					_button(file, "Hand over 2 t    /    %d t aboard" % units, _order("deliver"), 0, 52, "CommandKey").disabled = units < 2
+					if job.task == "ore":
+						_button(file, "Launch mining run", _order("mining"))
+					else:
+						_button(file, "Visit exchange", navigate.emit.bind("exchange"))
 				elif job.site >= 0:
 					_button(file, "View landing zone", _order("target_planet", job.planet), 0, 52, "CommandKey")
 			else:
@@ -1268,7 +1317,9 @@ func _bulletins(base: Control) -> void:
 			if requires:
 				_body(file, requires, GOLD)
 			_grow(file)
-			_button(file, "Sign contract", _order("sign", job.kind), 0, 54, "CommandKey").disabled = not requires.is_empty()
+			var sign_key := _button(file, "Sign contract", _order("sign", job.kind), 0, 54, "CommandKey")
+			sign_key.name = "SignContract"
+			sign_key.disabled = not requires.is_empty()
 	var side := _well(base, 496, 9 if navy else 11)
 	if navy:
 		_naval_office(side)

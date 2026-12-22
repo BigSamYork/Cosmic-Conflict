@@ -1,6 +1,10 @@
 extends Node3D
 
-enum Mode { TITLE, FLIGHT, PAUSE, COMPLETE, TRANSITION, MARKET, DEBUG, SAVE_ERROR, CAMPAIGN_COMPLETE, NAMED_GAMES, EXPEDITION, HOLD, JUMP, SHIFT }
+enum Mode { TITLE, FLIGHT, PAUSE, COMPLETE, TRANSITION, MARKET, DEBUG, SAVE_ERROR, CAMPAIGN_COMPLETE, NAMED_GAMES, EXPEDITION, HOLD, JUMP, SHIFT, INSTALL }
+const Installation := preload("res://scripts/ship_installation.gd")
+var installation: Installation
+var fitting_focus: Control
+var fitting_cockpit := false
 const Atlas := preload("res://scripts/star_atlas.gd")
 const PlanetExpedition := preload("res://scripts/planet_expedition.gd")
 const CargoManifest := preload("res://scripts/cargo_manifest.gd")
@@ -860,6 +864,12 @@ func _set_pointer(captured: bool, warp: bool = false) -> void:
 		Input.warp_mouse(cursor)
 
 func _input(event: InputEvent) -> void:
+	if mode == Mode.INSTALL:
+		if (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER]) \
+				or event.is_action_pressed("secondary") or event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			_finish_installation()
+		return
 	if passage_veil.mouse_filter == Control.MOUSE_FILTER_STOP:
 		get_viewport().set_input_as_handled()
 		return
@@ -888,6 +898,8 @@ func _grant_test_credits() -> void:
 	hud.show_message(note)
 
 func _unhandled_input(event: InputEvent) -> void:
+	if mode == Mode.INSTALL:
+		return
 	if mode == Mode.SHIFT and modal != null and modal.has_node("ShiftPause"):
 		if PilotBindings.menu_cancel(event):
 			_resume_shift()
@@ -2999,6 +3011,9 @@ func _refresh_cabin_hazards(delta: float) -> void:
 	cabin_hazards.update_state(delta, flight, ship_id, active_cockpit, paused, bool(settings["reduced_effects"]))
 
 func _process(delta: float) -> void:
+	if mode == Mode.INSTALL:
+		installation.advance(delta)
+		return
 	if terrain_warmup < VectorArt.TERRAIN_CACHE_CHUNKS and mode in [Mode.TITLE, Mode.MARKET]:
 		_warm_terrain_strip()
 	_refresh_cabin_hazards(delta)
@@ -3819,6 +3834,13 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 		"enlist": error = v.board.enlist(v, arg)
 		"resign": error = v.board.resign(v)
 		"sign": error = v.board.sign(next, arg)
+		"deliver":
+			if v.board.active.get("task") not in ["scrap", "meds", "ore"] or v.board.target() != v.system_id:
+				return
+			if v.cargo.get(v.board.active.task, 0) < 2:
+				error = "Bring both tonnes to the dock before handing them over."
+			else:
+				v.board.settle(next)
 		"observe": error = v.board.inspect_departures(v)
 		"intercept": error = v.intercept(next, arg)
 		"abandon":
@@ -3832,14 +3854,12 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 		hud.port_console.refresh(campaign, error)
 		SynthAudio.play_ui(get_tree(), "ui_denied")
 		return
-	_commit_port(next, action)
-	if action == "buy" and arg in ["shield", "armor", "cooling", "tractor", "headlight"] and mode == Mode.MARKET:
-		_voice_event("upgrade")
+	_commit_port(next, action, arg if action == "buy" else "")
 
-func _commit_port(next: CampaignState, action: String) -> void:
+func _commit_port(next: CampaignState, action: String, fitting := "") -> void:
 	var retrying := mode == Mode.SAVE_ERROR
 	var promoted := next.voyage.work.grade() > campaign.voyage.work.grade()
-	if not _save_campaign(next, _commit_port.bind(next, action)):
+	if not _save_campaign(next, _commit_port.bind(next, action, fitting)):
 		return
 	var v := campaign.voyage
 	if action == "jump":
@@ -3881,6 +3901,37 @@ func _commit_port(next: CampaignState, action: String) -> void:
 		station.set_player_hull_damage(1.0 - campaign.hull / campaign.hull_capacity())
 	if action in ["buy", "fuel", "trade", "accept", "sign", "shift"]:
 		SynthAudio.play_ui(get_tree(), "market_purchase")
+	if action == "buy":
+		if fitting in ["shield", "armor", "cooling", "tractor", "headlight"]:
+			_voice_event("upgrade")
+		_start_installation(fitting)
+
+func _start_installation(item: String) -> void:
+	if item not in Installation.PARTS or not station is StationHangar or station.player_berth_ship == null:
+		return
+	fitting_focus = get_viewport().gui_get_focus_owner()
+	fitting_cockpit = $CockpitArtworkLayer.visible
+	hud.hide()
+	$CockpitArtworkLayer.hide()
+	mode = Mode.INSTALL
+	installation = Installation.new()
+	installation.finished.connect(_finish_installation, CONNECT_ONE_SHOT)
+	installation.setup(station, item, campaign.ship)
+	if automation == "--campaign-test":
+		_finish_installation()
+
+func _finish_installation() -> void:
+	if installation == null:
+		return
+	camera.make_current()
+	installation.queue_free()
+	installation = null
+	mode = Mode.MARKET
+	$CockpitArtworkLayer.visible = fitting_cockpit
+	hud.show()
+	if is_instance_valid(fitting_focus) and fitting_focus.is_visible_in_tree():
+		fitting_focus.grab_focus()
+	fitting_focus = null
 
 func _overlay(content: Control) -> void:
 	modal = CanvasLayer.new()
@@ -5448,7 +5499,7 @@ func _on_station_tab_requested(tab: String, returning := false) -> void:
 	elif tab == "crane":
 		tab = "work"
 	elif tab in ["jobs", "active_job"]:
-		tab = "work"
+		tab = "cantina" if Atlas.has_pub(v.system_id) else "bbs"
 		if not v.contract.is_empty():
 			tab = "cantina"
 		elif not v.board.active.is_empty():
@@ -5631,6 +5682,8 @@ func _show_hall_of_fame(assisted_records: bool = false) -> void:
 	hud.show_hall_of_fame(hall.ranked(assisted_records), assisted_records, back, _show_hall_of_fame.bind(not assisted_records), campaign if from_docked else null)
 
 func _market_purchase(item: String) -> void:
+	if installation != null:
+		return
 	var first_ship := not campaign.voyage.work.registered
 	var next: CampaignState = campaign.copy()
 	var error: String = next.switch_hull(item.trim_prefix("switch:")) if item.begins_with("switch:") else next.purchase(item)
@@ -5656,6 +5709,7 @@ func _market_purchase(item: String) -> void:
 			_voice_event(["primary_pulse", "primary_quad", "primary_tachyon"][campaign.primary_level])
 		elif item not in ["ammo", "flare_reload"]:
 			_voice_event("upgrade")
+		_start_installation(item)
 
 func _select_secondary(weapon: String) -> void:
 	if not is_campaign or mode not in [Mode.PAUSE, Mode.MARKET]:

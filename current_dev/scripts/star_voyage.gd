@@ -21,7 +21,7 @@ const GOODS := {
 	"machinery": ["Machinery", 90], "liquor": ["Liquor", 45], "narcotics": ["Narcotics", 175],
 	"slaves": ["Slaves", 235], "gas": ["Nerve gas", 260], "waste": ["Radioactive waste", 75],
 	"firearms": ["Firearms", 148], "capsule": ["Escape pod", 120],
-	"scrap": ["Wreckage", 12], "freight": ["Sealed freight", 0]
+	"scrap": ["Scrap", 100], "freight": ["Sealed freight", 0]
 }
 const STOCK := ["grain", "water", "alloy", "meds", "chips", "silk", "relics"]
 const RESTRICTED := ["relics", "narcotics", "slaves", "gas", "waste", "firearms"]
@@ -590,8 +590,15 @@ func customs(pilot, decision: String) -> String:
 static func fuel_price(id: int) -> int:
 	return 2 if id == Atlas.HOME else 2 + Atlas.roll(id, 82, 3)
 
+func _market_key(id: int, good: String) -> String:
+	# Chart comparisons use the arrival port. Outlying scrap yards keep
+	# separate books even when two planets share the same economy.
+	if good == "scrap" and id == system_id and orbit > 0:
+		return "%d/scrap/%d" % [id, orbit]
+	return "%d/%s" % [id, good]
+
 func _orders(id: int, good: String) -> int:
-	var entry: Dictionary = pressure.get("%d/%s" % [id, good], {})
+	var entry: Dictionary = pressure.get(_market_key(id, good), {})
 	if entry.is_empty():
 		return 0
 	return int(move_toward(entry.count, 0, 2 * (jumps - entry.at)))
@@ -601,7 +608,7 @@ func _orders(id: int, good: String) -> int:
 func quote(id: int, good: String, quantity: int, prices: Array[int] = []) -> int:
 	if good == "freight" or not GOODS.has(good) or quantity == 0 or absi(quantity) > 28:
 		return 0
-	if quantity > 0 and (good in ["ore", "scrap", "capsule"] or banned(id, good)):
+	if quantity > 0 and (good in ["ore", "capsule"] or banned(id, good)):
 		return 0
 	var base: int = GOODS[good][1]
 	var local := 94 + Atlas.roll(id, 90 + GOODS.keys().find(good), 13)
@@ -622,7 +629,17 @@ func quote(id: int, good: String, quantity: int, prices: Array[int] = []) -> int
 	elif good == consumer(id):
 		local += 154 if Atlas.siege(id) else 43
 	elif good == "scrap":
-		local = 28 + Atlas.roll(id, 98, 31)
+		# The neutral first bid is 100 CR after the normal eight-point spread.
+		var yard := orbit if id == system_id else 0
+		local = 108 + int({"Extraction": -57, "Refinery": -32, "Industrial": 57,
+			"Research": 22, "Naval": 85}.get(Atlas.economy(id), 0))
+		local += int({"Boom": 30, "Recession": -22, "Famine": -12,
+			"Embargo": 48, "Shortage": 66}.get(Atlas.climate(id), 0))
+		if yard > 0:
+			# Orbital transfers are free. Keep the local variation inside
+			# the tightest return spread, even for a well-known trader.
+			local += (1 + Atlas.roll(id, 990 + yard, 3)) * (1 if yard % 2 else -1)
+		local = maxi(34, local)
 	elif good == "ore":
 		local = 62 + Atlas.roll(id, 99, 55)
 	elif good == "capsule":
@@ -669,7 +686,7 @@ func trade(pilot, good: String, quantity: int) -> String:
 	return ""
 
 func _record_order(good: String, quantity: int) -> void:
-	pressure["%d/%s" % [system_id, good]] = {"at": jumps, "count": clampi(_orders(system_id, good) + quantity, -12, 12)}
+	pressure[_market_key(system_id, good)] = {"at": jumps, "count": clampi(_orders(system_id, good) + quantity, -12, 12)}
 
 func resolve_pod(pilot, action: String) -> String:
 	if not ready(pilot) or action not in ["release", "sell"]:
@@ -951,8 +968,12 @@ func restore(data: Variant, pilot) -> String:
 			return "Invalid hangar damage log."
 		parked_damage[hull] = float(data.parked_damage[hull])
 	for key in data.pressure:
-		if not key is String or key.get_slice_count("/") != 2 or not _address(key.get_slice("/", 0)) or not seen.has(int(key.get_slice("/", 0))) or not GOODS.has(key.get_slice("/", 1)):
+		if not key is String or key.get_slice_count("/") not in [2, 3] or not _address(key.get_slice("/", 0)) or not seen.has(int(key.get_slice("/", 0))) or not GOODS.has(key.get_slice("/", 1)):
 			return "Unknown market."
+		if key.get_slice_count("/") == 3:
+			var yard: String = key.get_slice("/", 2)
+			if key.get_slice("/", 1) != "scrap" or not _address(yard) or int(yard) < 1 or int(yard) >= Atlas.planet_count(int(key.get_slice("/", 0))):
+				return "Unknown scrap yard."
 		var order: Variant = data.pressure[key]
 		if not order is Dictionary or not _whole(order.get("at"), jumps) or not _whole(order.get("count"), 12, -12):
 			return "Invalid market history."

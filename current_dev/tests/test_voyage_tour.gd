@@ -115,7 +115,7 @@ func tour() -> void:
 	for goal: int in Atlas.RESCUES:
 		await rescue(goal)
 		if errors: return
-	check(pilot().earned == trade_income + 45000, "Five regular rescues plus the final 20,000 CR award")
+	check(pilot().earned == trade_income + 8000, "Five regular rescues plus the final 3,000 CR award")
 	await debrief()
 
 func earn_ship() -> bool:
@@ -190,6 +190,7 @@ func outfit(items: Array, reserve: int) -> void:
 		else:
 			game._on_station_tab_requested("market")
 			game.hud.purchase_requested.emit(item)
+		game._finish_installation()
 		if not check(pilot().credits == left, "Pay for " + item): return
 		print("TOUR_PURCHASE ", item, " after ", pilot().voyage.jumps, " jumps, balance ", left)
 		verify_checkpoint()
@@ -213,6 +214,7 @@ func repair() -> void:
 	if cost == 0: return
 	var left := pilot().credits - cost
 	order("buy", "repair")
+	game._finish_installation()
 	check(pilot().credits == left and pilot().hull == pilot().hull_capacity(), "Hull work must be paid for")
 	print("TOUR_REPAIR ", cost, " CR")
 	verify_checkpoint()
@@ -258,7 +260,7 @@ func rescue(goal: int) -> void:
 		repair()
 	if not check(pilot().voyage.here().story == sector, "Reach " + sector): return
 	var wallet := pilot().credits
-	var fee := 20000 if pilot().cleared_sectors.size() == 5 else 5000
+	var fee := 3000 if pilot().cleared_sectors.size() == 5 else 1000
 	if not press("DISTRESS SIGNAL"): return
 	if not press("Launch rescue"): return
 	await fly(RESCUE_LEGS)
