@@ -116,9 +116,9 @@ func _run() -> void:
 		ui.open(page)
 		await settle(page + "-port")
 		if page == "exchange":
-			ui._category(1)
+			ui._select_good("relics")
 			await settle("restricted")
-			ui._category(2)
+			ui._select_good("scrap")
 			await settle("salvage")
 		if page == "cantina":
 			var bar := ui.bar
@@ -436,7 +436,7 @@ func _explored_galaxy() -> void:
 	check(ui.compare == Atlas.HOME - 1, "Search compares bids from a distant system")
 	v.system_id = Atlas.HOME + Atlas.WIDTH
 	v.orbit = 0
-	ui._category(2)
+	ui._select_good("capsule")
 	await settle("salvage-crew")
 	ui.open("services")
 	await settle("outfitted")

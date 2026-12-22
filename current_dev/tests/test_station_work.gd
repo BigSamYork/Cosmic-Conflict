@@ -220,6 +220,9 @@ func sale() -> void:
 	check(p.purchase("emergency").is_empty() and p.voyage.work.registered, "Recovery survives losing the first ship")
 	click("JOBS")
 	await settle()
+	check(ui().page == "cantina", "Newly registered pilots meet mission clients")
+	click("Station shifts")
+	await settle()
 	ui().find_child("Duty3", true, false).pressed.emit()
 	if click("Start shift    /    Work the hangar"):
 		game.modal.get_child(0).set_process(false)

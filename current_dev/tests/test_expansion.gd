@@ -224,6 +224,7 @@ func verify_worlds() -> void:
 		check(configured.max_hull == CampaignState.SHIPS[ship]["hull"] and configured.max_shields == CampaignState.SHIPS[ship]["shield"] and configured.collision_radius == CampaignState.SHIPS[ship]["radius"], "Actual flight config uses the heavy hull's protection and hitbox")
 		await shot("market-" + ship)
 		game._market_purchase("primary")
+		game._finish_installation()
 		var installed: MeshInstance3D = game.display_ship.get_node("PrimaryGuns/PortOuter").get_child(0)
 		check(installed.mesh == FleetArt.mesh_for("tachyon_beam", "guns") and game.gun_level_displayed == 2, "Buying a primary on the same hull updates both the cockpit and exterior")
 		game.campaign.eject()

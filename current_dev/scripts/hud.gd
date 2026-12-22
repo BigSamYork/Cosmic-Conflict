@@ -716,11 +716,8 @@ func _local_tabs(tabs: HBoxContainer, state: CampaignState) -> void:
 	var v := state.voyage
 	_add_label(tabs, v.here().port.to_upper(), 21, WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if page == "exchange":
-		for i in 3:
-			var key := _station_key(tabs, ["General", "Restricted", "Salvage"][i], i == port_console.cargo_page, port_console._category.bind(i))
-			key.name = "Category%d" % i
-			key.size_flags_horizontal = Control.SIZE_FILL
-			key.custom_minimum_size.x = 195
+		_add_label(tabs, "%s    /    %s    /    Tech %d" % [PortConsole.Atlas.economy(v.system_id),
+			PortConsole.Atlas.climate(v.system_id), PortConsole.Atlas.tech(v.system_id)], 18, MUTED)
 	else:
 		var group := PortConsole.TRAVEL if page in PortConsole.TRAVEL else PortConsole.SHIP if page in PortConsole.SHIP else PortConsole.JOBS
 		for id: String in group:
@@ -1516,7 +1513,7 @@ func show_campaign_result(record: Dictionary, actions: Array[Dictionary], final_
 	var stack := _menu_stack(1500, 148, 210, 26, 14)
 	var worlds := CampaignHonors.record_sectors(record).size()
 	_record_header(stack, record, worlds)
-	if not final_sector.is_empty() and campaign != null and campaign.debrief.rescue == CampaignState.FINAL_RESCUE_PAY:
+	if not final_sector.is_empty() and campaign != null and campaign.debrief.rescue in [CampaignState.FINAL_RESCUE_PAY, 20000]:
 		_add_label(stack, "ALL SIX WORLDS SECURED    /    FINAL RESCUE   +%d CR" % campaign.debrief.rescue, 20, AMBER)
 	if worlds == SectorCatalog.AVAILABLE.size() and record.tour == 1:
 		var arrival := ""

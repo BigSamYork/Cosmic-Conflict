@@ -104,10 +104,11 @@ func run() -> void:
 	await frames(4, "pilot")
 	game.campaign.voyage.add_cargo("rook", "capsule", 1)
 	press(game.hud, "TRADE")
-	press(game.hud.port_console, "Salvage")
+	press(game.hud.port_console, "Escape pod")
 	press(game.hud.port_console, "Release to clinic")
 	check(saved().voyage.hold_used() == 0 and saved().credits == 112 and saved().voyage.wanted == 0, "Release a rescued pilot at the clinic")
-	press(game.hud.port_console, "General")
+	press(game.hud.port_console, "Grain")
+	game.hud.port_console.find_child("TradeQuantity", true, false).item_selected.emit(0)
 	press(game.hud.port_console, "Buy 4 t / %d CR" % game.campaign.voyage.quote(HOME, "grain", 4))
 	check(saved().voyage.cargo == {"grain": 4}, "Buy the first export through the station")
 	press(game.hud, "TRAVEL")
@@ -115,6 +116,7 @@ func run() -> void:
 	check(saved().voyage.system_id == CAPH and saved().voyage.fuel == 16, "Debit and arrival are durable before the visual transition")
 	await arrive()
 	press(game.hud, "TRADE")
+	game.hud.port_console.find_child("TradeQuantity", true, false).item_selected.emit(0)
 	press(game.hud.port_console, "Sell 4 t / %d CR" % game.campaign.voyage.quote(CAPH, "grain", -4))
 	var cash: int = game.campaign.credits
 	check(cash > 112 and saved().voyage.cargo.is_empty(), "Interstellar exchange profits")
@@ -202,7 +204,7 @@ func station_navigation() -> void:
 	game.campaign.hull = 78
 	game.campaign.voyage.fuel = 10
 	var routes := {
-		"chart":["Select current system", "Intel"], "system":["Local planets"], "exchange":["TRADE", "Salvage"],
+		"chart":["Select current system", "Intel"], "system":["Local planets"], "exchange":["TRADE", "Scrap"],
 		"services":["SHIP"], "cantina":["JOBS", "Cantina"], "bbs":["Bulletin board", "Passenger charter"],
 		"navy":["Naval office"], "stats":["MENU", "PILOT RECORDS"], "hangar":["HANGAR", "[4] MY SHIP"],
 		"settings":["MENU", "SETTINGS & CONTROLS"], "fleet":["SHIP", "Ships & fleet"]
@@ -231,7 +233,7 @@ func station_navigation() -> void:
 			var ok: bool = hud.station_page() == page and game.mode == game.Mode.MARKET
 			match page:
 				"chart": ok = ok and hud.port_console.selection == HOME and hud.port_console.detail == "intel" and root.gui_get_focus_owner().name == "System_intel"
-				"exchange": ok = ok and hud.port_console.cargo_page == 2 and hud.port_console.compare == CAPH
+				"exchange": ok = ok and hud.port_console.good_selected == "scrap" and hud.port_console.compare == CAPH
 				"bbs": ok = ok and hud.port_console.job_kind == "passenger"
 				"hangar": ok = ok and game.hangar_observation and game.hangar_cam_preset == 3
 			check(ok, "Restore %s via %s" % [page, "Escape" if use_key else "Back"])
@@ -239,17 +241,17 @@ func station_navigation() -> void:
 			await frames(1)
 	print("STATION_RETURNS=", passes, "/22")
 	await mouse_press("TRADE")
-	await mouse_press("General")
+	await mouse_press("Grain")
 	await frames(3, "trade-empty")
 	var buttons := hud.find_children("*", "BaseButton", true, false).filter(func(b: BaseButton) -> bool: return b.is_visible_in_tree())
 	var disabled := buttons.filter(func(b: BaseButton) -> bool: return b.disabled)
 	print("EMPTY_EXCHANGE_BUTTONS=", buttons.size(), " DISABLED=", disabled.size())
-	check(buttons.size() <= 35 and disabled.size() < 4, "Quick orders without a wall of disabled controls")
-	await mouse_press("Salvage")
+	check(buttons.size() <= 40 and disabled.size() < 4, "One selector per commodity without a wall of disabled controls")
+	await mouse_press("Scrap")
 	await mouse_press("MENU")
 	await mouse_press("SAVE / LOAD")
 	await mouse_press("BACK")
-	check(hud.station_page() == "exchange" and hud.port_console.cargo_page == 2 and root.gui_get_focus_owner().name == "Category2", "Pointer round trip restores the focused category")
+	check(hud.station_page() == "exchange" and hud.port_console.good_selected == "scrap" and root.gui_get_focus_owner().name == "Good_scrap", "Pointer round trip restores the focused commodity")
 	press(hud, "TRAVEL")
 	check(hud.port_console.selection == HOME and hud.port_console.detail == "intel", "Section changes preserve the chart subject")
 	press(hud, "SHIP")
@@ -259,6 +261,7 @@ func station_navigation() -> void:
 	press(hud, "HANGAR")
 	press(hud, "SHIP")
 	press(hud, "Patch +5 hull   /   25 CR")
+	game._finish_installation()
 	press(hud, "Buy 1 fuel / 2 CR")
 	check(saved().hull == 83 and saved().voyage.fuel == 11 and saved().credits == 85, "Exact service quotes and balances")
 	press(hud, "Fuel 11/42")
@@ -267,7 +270,7 @@ func station_navigation() -> void:
 	await frames(3, "equipment")
 	check(hud.port_console.find_child("Fit_drive", true, false).disabled and hud.port_console.find_child("Fit_shield", true, false) != null and saved().credits == 85, "Drive and deflector together without auto-purchase")
 	press(hud, "TRADE")
-	press(hud, "General")
+	press(hud, "Grain")
 	var cost: int = game.campaign.voyage.quote(HOME, "grain", 2)
 	hud.port_console.find_child("TradeQuantity", true, false).item_selected.emit(2)
 	press(hud, "Buy 2 t / %d CR" % cost)
@@ -371,14 +374,17 @@ func port_jobs() -> void:
 	game.settings.crowd_volume = 45
 	game._apply_settings()
 	press(game.hud, "JOBS")
-	press(game.hud.port_console, "Cantina")
+	check(game.hud.port_console.page == "cantina" and game.hud.port_console.sound.last_line.begins_with("greet"), "Registered pilots meet clients instead of receiving a kitchen briefing")
 	await frames(6, "contacts")
 	check(game.hud.port_console.sound.voice_level == 31 and game.hud.port_console.sound.crowd_level == 45 and game.hud.port_console.sound.suppressed,
 		"Port dialogue respects live voice level and automated session mute")
 	var cash: int = game.campaign.credits
 	var clock: float = game.campaign.voyage.board.elapsed
 	for kind in ["tables", "dishes"]:
-		press(game.hud.port_console, "Bus tables" if kind == "tables" else "Wash dishes")
+		press(game.hud.port_console, "Station shifts")
+		var index: int = game.campaign.voyage.Work.JOBS.find(kind)
+		game.hud.port_console.find_child("Duty%d" % index, true, false).pressed.emit()
+		press(game.hud.port_console, "Start shift    /    " + game.campaign.voyage.Work.LABELS[index])
 		await frames()
 		check(game.mode == game.Mode.SHIFT, "Launch " + kind)
 		var shift: Control = game.modal.get_child(0)
@@ -482,6 +488,7 @@ func mining() -> void:
 	await frames()
 	check(game.mode == game.Mode.MARKET and saved().hull == 68.0, "No free repairs")
 	order("buy", "patch")
+	game._finish_installation()
 	check(saved().hull == 73.0, "Partial repair from ship services")
 
 func inspection() -> void:
