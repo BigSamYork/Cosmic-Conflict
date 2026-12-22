@@ -22,6 +22,9 @@ const AndroidFlightControls := preload("res://scripts/android_flight_controls.gd
 var touch_controls: AndroidFlightControls
 var mode: Mode = Mode.TITLE:
 	set(value):
+		if value != Mode.TITLE and astra_overview != null:
+			astra_overview.finish()
+			astra_overview = null
 		mode = value
 		passage_veil.visible = mode in [Mode.TRANSITION, Mode.MARKET]
 		if touch_controls != null:
@@ -195,6 +198,8 @@ const MAX_ROCK_FRAGMENTS: int = 48
 const MAX_MINERAL_PICKUPS: int = 32
 var salvage_rng := RandomNumberGenerator.new()
 var campaign: CampaignState
+const AstraOverview := preload("res://scripts/astra_overview.gd")
+var astra_overview: AstraOverview
 var hangar_observation: bool = false
 var hangar_cam_preset: int = 0
 var hangar_look_offset := Vector2.ZERO
@@ -765,6 +770,9 @@ func show_title() -> void:
 	computer_voice.pause_speech(false)
 	if mode != Mode.TITLE or station == null:
 		_create_docked_station()
+	if astra_overview == null:
+		astra_overview = AstraOverview.new(station)
+		station.add_child(astra_overview)
 	# A title visit is a preview, not a docking event or a new checkpoint.
 	is_campaign = false
 	docked = false
@@ -3047,6 +3055,8 @@ func _process(delta: float) -> void:
 			_show_market()
 	if (mode in [Mode.TITLE, Mode.MARKET] or (mode == Mode.NAMED_GAMES and named_games_origin == Mode.MARKET)) and station is StationHangar:
 		station.advance(delta)
+		if astra_overview != null:
+			astra_overview.advance(station.age, hangar_cam_preset == 0)
 		if mode != Mode.TITLE:
 			_advance_docked_repairs(delta)
 		if _hangar_controls_active():
@@ -5295,8 +5305,8 @@ func _apply_hangar_camera() -> void:
 	match hangar_cam_preset:
 		0:
 			if mode == Mode.TITLE:
-				local_eye = Vector3(940, 425, 1650)
-				local_target = Vector3(420, 170, -14)
+				local_eye = AstraOverview.EYE
+				local_target = AstraOverview.TARGET
 			else:
 				local_eye = Vector3(16, 7, 58)
 				local_target = Vector3(-5, -6, -80)

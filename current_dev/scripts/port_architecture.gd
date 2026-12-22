@@ -8,6 +8,7 @@ const Art := preload("res://scripts/industrial_art.gd")
 const LETTERS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-./'"
 const PLATING := preload("res://assets/textures/port_shipyard.png")
 const ASTRA_RADIUS := 1040.0
+const ASTRA_HUB := Vector3(0, 6, 219)
 const ARMOUR := preload("res://assets/textures/port_citadel.png")
 const CELLS := preload("res://assets/textures/port_collector.png")
 const RescueYard := preload("res://scripts/rescue_yard.gd")
@@ -179,7 +180,7 @@ static func astra_harbour() -> MeshInstance3D:
 	# Build out from the existing 192 m annulus. The runway, lifts and berth
 	# stay at ship scale, with an unobstructed approach along the Z axis.
 	var art := Art.new()
-	var hub := Vector3(0, 6, 219)
+	var hub := ASTRA_HUB
 	var ice := Color("#84e5ff")
 	var gold := Color("#ffb563")
 	var blue := Color("#365574")
