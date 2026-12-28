@@ -10,6 +10,7 @@ const Headgear := preload("res://scripts/cantina_headgear.gd")
 const Props := preload("res://scripts/cantina_props.gd")
 const Trunk := preload("res://scripts/cantina_trunk.gd")
 const Android := preload("res://scripts/cantina_android.gd")
+const FlightKit := preload("res://scripts/cantina_flight_kit.gd")
 const CENTRES := Marks.CENTRES
 const PX := Marks.PX
 const FACES := Marks.FACES
@@ -44,6 +45,24 @@ var shadow_eyes: ShaderMaterial
 var hood_fabric: ShaderMaterial
 var item: MeshInstance3D
 var _vowels := PackedFloat32Array()
+var _film := FlightKit.enabled()
+var _style := Vector3.ZERO
+var _eyes := 0.
+var _lower := 0.
+var _accent := 0.
+var _settle := 0.
+
+# Seconds to gather breath, preferred side of the head, and how openly the
+# guest gestures. Indexed by job, never the shuffled seat or the voice take.
+const DELIVERY := {
+	"": [Vector3(.08, -.84, 1.1), Vector3(.15, .91, .78), Vector3(.21, -.47, 1.2), Vector3(.12, .57, .86)],
+	"ignis": [Vector3(.05, .87, 1.24), Vector3(.12, -.69, .92), Vector3(.17, .64, .82), Vector3(.09, -.6, 1.03)],
+	"cryo": [Vector3(.12, -.47, .94), Vector3(.23, -.81, .68), Vector3(.2, .71, .87), Vector3(.08, .83, 1.06)],
+	"vespera": [Vector3(.07, .66, 1.16), Vector3(.16, .93, .85), Vector3(.1, -.96, 1.04), Vector3(.06, -.46, 1.12)],
+	"xylo": [Vector3(.09, -.69, 1.17), Vector3(.24, .53, .72), Vector3(.21, .56, 1.01), Vector3(.14, -.82, .97)],
+	"thalassa": [Vector3(.16, .68, .95), Vector3(.19, -.79, 1.06), Vector3(.14, -.64, .88), Vector3(.17, .77, .78)],
+	"kharon": [Vector3(.14, -.94, 1.14), Vector3(.22, .65, .81), Vector3(.09, .54, 1.16), Vector3(.18, -.71, 1.03)]
+}
 
 func setup(index: int, house: House = House.new()) -> void:
 	role = index
@@ -81,12 +100,18 @@ func setup(index: int, house: House = House.new()) -> void:
 	costume.set_shader_parameter("eye_b", FACES[index][1])
 	costume.set_shader_parameter("mouth", FACES[index][2])
 	rig.get_node("Costume").material_override = costume
+	if _film:
+		_style = DELIVERY[house.story][role]
+		FlightKit.fit(rig, role, house.story)
+		costume.set_shader_parameter("flight_cut", true)
 	if not house.story.is_empty():
 		var mount := BoneAttachment3D.new()
 		mount.bone_name = "Head"
 		rig.add_child(mount)
 		face = Face.new()
 		face.fit(house.story, role, rig, joints)
+		if _film:
+			face.face_material.set_shader_parameter("flight_cut", true)
 		costume.set_shader_parameter("skin_atlas", face.face_material.get_shader_parameter("paint"))
 		if house.story == "xylo" and role == 2:
 			trunk = Trunk.new()
@@ -97,6 +122,8 @@ func setup(index: int, house: House = House.new()) -> void:
 		var gear := Headgear.fit(mount, role, house.story, house.jackets)
 		if Headgear.cover(role, house.story) != Headgear.Cover.OPEN:
 			hood_fabric = gear
+			if _film:
+				gear.set_shader_parameter("flight_cut", true)
 		else:
 			Props.collar(rig, role, house.story, house.jackets)
 		match Headgear.cover(role, house.story):
@@ -204,6 +231,30 @@ func _shift(bone: String, right: float, up: float, front: float) -> void:
 	var position_delta := Vector3(-right, up, -front) / PX
 	rig.set_bone_pose_position(id, rig.get_bone_pose_position(id).lerp(rest[bone] + position_delta, _blend))
 
+func _performance(t: float, breath: float, gesture: float, mood: float) -> Vector3:
+	# The eyes acquire a mark before the neck catches it. An inspection first
+	# looks down to the object, then back to the listener as the hand settles.
+	var focus := 1. if action == "inspect" and event_time < 1.52 else .55 if pointed_at else 0.
+	var shift := sin(t * 1.8 + _style.y) * .11 * (1. - attention)
+	_eyes = lerpf(_eyes, clampf(looking + shift, -1., 1.), _blend)
+	_lower = lerpf(_lower, focus, _blend)
+	var delay := event_time - _style.x
+	var inhale := smoothstep(0., .13, event_time) * (1. - smoothstep(.13, .36, event_time))
+	var stress := smoothstep(.04, .22, delay) * (1. - smoothstep(.3, .58, delay))
+	# The envelope comes from the actual take, including text-only or muted
+	# runs. Shoulders carry phrase energy, not the jaw's individual syllables.
+	_accent = lerpf(_accent, _mouth, 1. - pow(1. - _blend, .34))
+	_settle = lerpf(_settle, (stress + .72 * _accent) * _style.z, 1. - pow(1. - _blend, .19))
+	var swing := (stress - .77 * _settle) * _style.z
+	var lift := 2.3 * inhale + 1.9 * _accent + 1.05 * breath
+	_shift("Spine", 2.5 * _style.y * gesture, lift, .75 * mood * _settle)
+	_rotate("Chest", -.94 * mood * _settle + .36 * breath, _style.y * (1.9 * _settle + .9 * gesture),
+		_style.y * (swing + .47 * breath))
+	_shift("Arm.R", 0., lift * .57 + _style.y * swing * 2., .7 * _settle)
+	_shift("Arm.L", 0., lift * .32 - _style.y * swing * 2., -.7 * _settle)
+	return Vector3(2.4 * (inhale - mood * swing) - 2.1 * _accent,
+		_style.y * (2.4 * _settle - 1.6 * inhale), _style.y * (3.6 * swing + 1.7 * gesture))
+
 func _pose() -> void:
 	var t := clock + role * 2.344
 	var breath := sin(t * (1.37 + role * .122))
@@ -225,7 +276,12 @@ func _pose() -> void:
 	var blink := fmod(t + 1.23 + .31 * sin(t * .77), 4.29 - role * .41)
 	var eyes := smoothstep(.0, .06, blink) * (1. - smoothstep(.1, .19, blink))
 	var lean := (attention * 14. + beat * (14. if not down else -16.)) * strength
-	_shift("Spine", idle * strength * 1.9, (.8 + breath * 1.6) * strength, 0.)
+	var live := _film and not reduce
+	var phrasing := Vector3.ZERO
+	if live:
+		phrasing = _performance(t, breath, answer, -1. if down else 1.)
+	else:
+		_shift("Spine", idle * strength * 1.9, (.8 + breath * 1.6) * strength, 0.)
 	_shift("Chest", 0., breath * 1.6 * strength, lean)
 	_rotate("Neck", (breath * .56 - nod * .42 + _turn.y * .35) * strength,
 		(gaze * 2.2 + _turn.x * .28) * strength, 0.)
@@ -236,6 +292,9 @@ func _pose() -> void:
 	if face != null:
 		stance = face.stance * (1. - .68 * attention)
 		nod += _voice * face.expression * (sin(event_time * 5.6) * 1.45 + sin(t * 2.9) * .65)
+	var eye_mark := _eyes if live else gaze
+	var lower := _lower if live else _prop_focus
+	stance += phrasing
 	_rotate("Head", (stance.x + nod - (1. - attention) * (1. if role < 2 else 5.2) + _turn.y * .65 - look_down) * strength,
 		(stance.y + gaze * 7. + glance + no + _turn.x * .72 + look_right) * strength,
 		(stance.z + idle * .93 + beat * (3.3 if down else -1.4)) * strength)
@@ -247,8 +306,12 @@ func _pose() -> void:
 			hood_fabric.set_shader_parameter("shoulders", collar)
 		var mood := answer * (.64 if emphasis else -.68 if down else .16) + .12 * idle + face.brow_bias * .38
 		var lift := beat * (-.5 if down else .73 if action == "explain" else .38) + phoneme * .18
-		var eye_turn := clampf(gaze - stance.y * .046 + sin(t * 1.3) * .075, -1., 1.)
-		face.animate(phoneme, _sample(_vowels), eyes, eye_turn, _prop_focus, lift, mood, _blend)
+		if live:
+			lift += .39 * _accent - .13 * _settle
+			mood += (.14 if emphasis else -.14 if down else .06) * _settle
+			face.face_material.set_shader_parameter("attention", attention)
+		var eye_turn := clampf(eye_mark - stance.y * .046 + sin(t * 1.3) * .075, -1., 1.)
+		face.animate(phoneme, _sample(_vowels), eyes, eye_turn, lower, lift, mood, _blend)
 		if face.has_fans:
 			face.waggle(t, attention, gaze, strength)
 		if trunk != null:
@@ -268,19 +331,20 @@ func _pose() -> void:
 		_shift("Cheek.R", -.57 * smile, smile - phoneme, .25 * smile)
 		_shift("Cheek.L", .46 * smile, .75 * smile - phoneme, .18 * smile)
 	costume.set_shader_parameter("blink", eyes)
-	costume.set_shader_parameter("gaze", gaze)
-	costume.set_shader_parameter("prop_focus", _prop_focus)
+	costume.set_shader_parameter("gaze", eye_mark)
+	costume.set_shader_parameter("prop_focus", lower)
 	costume.set_shader_parameter("speech", phoneme)
 	costume.set_shader_parameter("phase", t)
 	costume.set_shader_parameter("attention", maxf(attention, speaking))
 	var pulse := .0
+	var inflect := _settle * (1. if not down else -.55) if live else 0.
 	match role:
 		0:
 			# Wrist counter-rotates to keep the mug mostly upright.
 			var toast := (1. if emphasis else .58 if not down else .16) * answer * strength
 			_rotate("Arm.R", 4. * toast, 0., toast * 2.)
-			_rotate("Elbow.R", 8. * toast, toast * 3., -11. * toast)
-			_rotate("Hand.R", -6. * toast, -2. * toast + show_item * 7. * strength, toast * 3.)
+			_rotate("Elbow.R", 8. * toast + inflect, toast * 3., -11. * toast)
+			_rotate("Hand.R", -6. * toast - inflect, -2. * toast + show_item * 7. * strength, toast * 3.)
 			_rotate("Tankard", 0., 0., toast * 3.)
 			_shift("Hand.R", 0., toast * 7., show_item * 35. * strength)
 		1:
@@ -297,7 +361,7 @@ func _pose() -> void:
 				_rotate("Finger%d" % digit, flex, 0., -flex * .19)
 				_rotate("Tip%d" % digit, -flex * .58, 0., 0.)
 			_rotate("Elbow.L", beat * -1.7, -answer * 1.4, -answer * 4.)
-			_rotate("Hand.L", beat * 3.1, 0., answer * 8.)
+			_rotate("Hand.L", beat * 3.1 + 3. * inflect, -5. * inflect, answer * 8.)
 			pulse = .4 + .6 * sin(t * 2.) + phoneme
 		2:
 			var strike := pow(maxf(0., cos((event_time - .96) * 6.)), 6.) * show_item
@@ -305,7 +369,7 @@ func _pose() -> void:
 			var raise := (answer * (.42 if down else 1.1) + tap * .65 - strike * 1.07) * strength
 			_rotate("Elbow.R", raise * 3., 0., -raise * 5.)
 			_rotate("Hand.R", 0., 0., -raise * 6.)
-			_rotate("Probe", 0., raise * 5., -raise * 8.)
+			_rotate("Probe", 2. * inflect, raise * 5. + 6. * inflect, -raise * 8.)
 			_rotate("Elbow.L", 0., 0., 8. * answer * strength)
 			_rotate("Geode", 0., answer * 14., -answer * 6.)
 			pulse = strength * (.14 + .55 * answer + strike + .7 * pow(maxf(0., -cos((t + .1) * 3.)), 14.))
@@ -314,7 +378,7 @@ func _pose() -> void:
 			_rotate("Elbow.R", 3. * raise, 0., -4. * raise)
 			_rotate("Elbow.L", 5. * raise, 0., 1. * raise)
 			_shift("Hand.L", 0., 10. * raise, 1. * raise)
-			_rotate("Slate", raise * 6., -raise * 2., 2. * raise)
+			_rotate("Slate", raise * 6. + 3. * inflect, -raise * 2. + inflect, 2. * raise)
 			var swipe := show_item * sin((event_time - .35) * 5.)
 			_rotate("Thumb", swipe * 11. * strength, 0., (sin(t*6.) * 5. - answer * 10. + swipe * 15.) * strength)
 			pulse = .08 + .41 * raise

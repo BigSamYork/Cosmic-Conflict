@@ -24,6 +24,10 @@ const HONEY := Color("#ffb658")
 const MINT := Color("#71dce8")
 const GLOW := IndustrialArt.LIGHT
 const STEEL := IndustrialArt.STEEL
+const GALLEY_COOK := "res://scripts/sunday_actor.gd"
+# The maquette's own stand lifts the bust by 0.14 local metres. Sink it
+# behind the walnut sill, including at the lowest runner eye line.
+const PASS_CENTER := Vector3(-4.78, .845, -7.52)
 
 var camera := Camera3D.new()
 var house: Patron.House
@@ -56,6 +60,8 @@ var _bob := 0.0
 var _time := 0.0
 var _ships: Array[Node3D] = []
 var _jets: Array[Node3D] = []
+var _flight_cut := Patron.FlightKit.enabled()
+var _rill: Node3D
 
 func setup(job: Job, sector := "", seating_draw := 0) -> void:
 	house = Patron.House.new(sector, seating_draw)
@@ -72,6 +78,8 @@ func setup(job: Job, sector := "", seating_draw := 0) -> void:
 	_surface.set_shader_parameter("deck", preload("res://assets/textures/completion_deck_pbr.png"))
 	_lighting()
 	_architecture()
+	if _flight_cut and house.story.is_empty() and ResourceLoader.exists(GALLEY_COOK):
+		_nursery_pass()
 	_counter()
 	_service()
 	for i in Job.TABLES.size():
@@ -85,6 +93,37 @@ func setup(job: Job, sector := "", seating_draw := 0) -> void:
 		contact(job.contact_index, job.contact_load)
 	react(job.booth(), "greet")
 	refresh(job, 0.0)
+
+func _nursery_pass() -> void:
+	# The pass between the galley pillar and its service unit is outside the
+	# walkable floor. This is scenery, never a fifth booth or an order target.
+	var script := load(GALLEY_COOK) as GDScript
+	if not script or not script.can_instantiate():
+		return
+	_rill = script.new() as Node3D
+	if not _rill:
+		return
+	_rill.name = "RillGalley"
+	_rill.position = PASS_CENTER
+	_rill.scale = Vector3.ONE * .76
+	_rill.rotation.y = PI + .28
+	add_child(_rill)
+	_rill.call("setup", "rill", reduce)
+	var planter := IndustrialArt.new()
+	var base := Vector3(-5.34, 1.057, -6.66)
+	planter.rod(base, base + Vector3.UP * .192, .087, Color("#943e29"), planter.PAINT, 18)
+	for y in [.012, .174, .192]:
+		planter.hoop(base + Vector3.UP * y, Vector3.UP, .088, .005, BRASS)
+	planter.rod(base + Vector3(0, .095, .082), base + Vector3(0, .095, .09), .051, BRASS, STEEL, 14)
+	var stalk := base + Vector3.UP * .19
+	planter.rod(stalk, stalk + Vector3(.023, .231, 0), .006, Color("#68512f"))
+	for i in 5:
+		var fork := stalk + Vector3(.006, .06, 0) + Vector3(.003, .034, 0) * i
+		var axis := Vector3(1. if i % 2 else -1., .6 + .18 * i, sin(i * 2.)).normalized()
+		var tint := Color("#67bb84") if i % 2 else Color("#37846c")
+		planter.oval(fork + axis * .063, Vector3(.029, .067, .011), tint, planter.PAINT, Basis(Quaternion(Vector3.UP, axis)))
+		planter.rod(fork, fork + axis * .123, .002, Color("#bfd178"))
+	add_child(planter.instance(_surface))
 
 func _lighting() -> void:
 	var sky := Sky.new()
@@ -125,6 +164,12 @@ func _lighting() -> void:
 			_downlight(Vector3(4.46 * side, 2.19, z))
 	_bulb(Vector3(0.0, 2.95, -4.72), Color("#ffbb71"), 2.13, 5.1)
 	_bulb(Vector3(1.0, 2.55, 7.58), Color("#68c3ed"), 1.95, 4.6)
+	if _flight_cut:
+		# Light from the observation glass outlines moving figures against the pass.
+		fill.light_color = fill.light_color.lerp(Color("#73dace"), .5)
+		fill.light_energy = .51
+		_bulb(Vector3(-4.87, 1.98, -6.38), Color("#ffce8e"), .68, 2.34)
+		_bulb(Vector3(-4.26, 2.18, -7.87), Color("#70dfd4"), .84, 2.)
 
 func _downlight(at: Vector3) -> void:
 	var lamp := SpotLight3D.new()
@@ -312,7 +357,8 @@ func _counter() -> void:
 		h.rod(tank + Vector3.UP * 1.68, tank + Vector3.UP * 3.1, 0.13, IRON)
 	for i in 5:
 		_bottle(h, Vector3(1.19 + i * 0.213, 1.055, -6.37), i)
-		_bottle(h, Vector3(-5.83 + i * 0.154, 1.055, -6.50), i + 1)
+		if not _rill or i < 2:
+			_bottle(h, Vector3(-5.83 + i * 0.154, 1.055, -6.50), i + 1)
 		var pile := Vector3(-1.27 - i * 0.335, 1.055, -6.37)
 		for j in 6:
 			var plate := pile + Vector3.UP * j * 0.028
@@ -503,7 +549,8 @@ func _accident(job: Job, delta: float) -> void:
 			_guest = -1
 	for i in _walkers.size():
 		var progress := _incident / duration if i == _guest else -1.0
-		_walkers[i].stride(job.guests[i], job.headings[i], job.distances[i], job.position, progress, _dropped != 0, reduce)
+		_walkers[i].stride(job.guests[i], job.headings[i], job.distances[i], job.position,
+			progress, _dropped != 0, reduce, 0. if job.awaiting_input else delta)
 	if _guest >= 0 and _dropped:
 		if not _spill.visible:
 			var tray := Transform3D(Basis(Vector3.RIGHT, 0.06).scaled(Vector3.ONE * 0.62), Vector3(0, -0.281, -0.595) * 0.62)
@@ -517,6 +564,12 @@ func refresh(job: Job, delta: float) -> void:
 	var step := _bob * sin(job.travel * 8.2)
 	camera.position = Vector3(job.position.x, 1.62 + 0.019 * step, job.position.y)
 	camera.rotation = Vector3(job.pitch, -job.yaw, sway * 0.005)
+	if _rill:
+		_rill.process_mode = Node.PROCESS_MODE_DISABLED if job.awaiting_input else Node.PROCESS_MODE_INHERIT
+		if not job.awaiting_input and not reduce:
+			var runner := camera.position - PASS_CENTER
+			var bearing := clampf(atan2(runner.x, runner.z), -.24, .46)
+			_rill.rotation.y = lerp_angle(_rill.rotation.y, PI + bearing, 1. - exp(-delta * 3.6))
 	_accident(job, delta)
 	if _speaker >= 0 and not job.awaiting_input:
 		_voice(delta)
@@ -591,4 +644,9 @@ func _traffic() -> void:
 		else:
 			_ships[i].position = Vector3(30 * side, 5.4, x)
 			_ships[i].rotation.y = PI if side > 0 else 0.0
+		if _flight_cut and not reduce:
+			var pass_angle := x * .095 + i * 1.75
+			_ships[i].position.y += sin(pass_angle) * 1.35
+			_ships[i].rotation.x = .129 * side * cos(pass_angle)
+			_ships[i].rotation.z = -.28 * sin(pass_angle + .45)
 		StationHangar.set_exhaust(_jets[i], 0.72, _time)

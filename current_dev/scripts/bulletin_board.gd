@@ -160,7 +160,7 @@ func sign(pilot, kind: String) -> String:
 	var error := requirement(v, posting)
 	if not error.is_empty():
 		return error
-	if posting.tons > v.capacity(pilot.ship) - v.hold_used():
+	if posting.tons > v.free_hold(pilot.ship):
 		return "This client requires %d t of free cargo space." % posting.tons
 	if posting.tons > 0:
 		v.add_cargo(pilot.ship, "freight", posting.tons)

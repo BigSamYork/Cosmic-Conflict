@@ -20,6 +20,7 @@ var pointing := -1
 var opened := false
 var speaking := 0.
 var low := false
+var _flight_cut := Actor.FlightKit.enabled()
 var sightline := 0.
 var house: House
 var seat_offsets := PackedFloat32Array([0., 0., 0., 0.])
@@ -113,6 +114,8 @@ func _scenery(top: float, z: float) -> void:
 	surface.shader = preload("res://shaders/cantina_backdrop.gdshader")
 	surface.set_shader_parameter("paint", house.room)
 	surface.set_shader_parameter("still", low)
+	if _flight_cut:
+		surface.set_shader_parameter("flight_cut", true)
 	surface.set_shader_parameter("sector", SectorCatalog.AVAILABLE.find(house.story))
 	surface.set_shader_parameter("top", top / DIMENSIONS.y)
 	quad.material = surface

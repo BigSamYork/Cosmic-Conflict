@@ -113,6 +113,7 @@ var station_history: Array[String] = []
 var station_focus := {}
 var back_action := Callable()
 var title_preview := ""
+var sunday_pay := false
 var has_named_games := false
 var selected_slot := ""
 var save_draft := ""
@@ -625,7 +626,7 @@ func _station_status_text(state: CampaignState) -> String:
 		return "%d CR · %d REP" % [state.credits, state.voyage.work.reputation]
 	if state.ship.is_empty() or state.hull_capacity() <= 0.0:
 		return "%d CR · POD" % state.credits
-	if state.voyage.enabled and station_tab != "hangar":
+	if state.voyage.enabled:
 		return "%s    /    %d CR" % [CampaignState.SHIPS[state.ship].name, state.credits]
 	var pct := roundi(clampf(100.0 * state.hull / state.hull_capacity(), 0.0, 100.0))
 	return "%d CR · %d%%" % [state.credits, pct]
@@ -724,6 +725,8 @@ func _local_tabs(tabs: HBoxContainer, state: CampaignState) -> void:
 	else:
 		var group := PortConsole.TRAVEL if page in PortConsole.TRAVEL else PortConsole.SHIP if page in PortConsole.SHIP else PortConsole.JOBS
 		for id: String in group:
+			if id == "sunday" and not sunday_pay:
+				continue
 			var key := _station_key(tabs, group[id], page == id, _trigger_station_tab.bind(id, state))
 			key.name = "Port_" + id
 			key.size_flags_horizontal = Control.SIZE_FILL
@@ -753,7 +756,7 @@ func _station_tabs(nav: HBoxContainer, state: CampaignState) -> void:
 		_nav_key(nav, "HANGAR", "hangar", page == "hangar").disabled = not ready
 		var v := state.voyage
 		var distress := state.has_distress_signal()
-		if ready and station_tab != "hangar":
+		if ready:
 			for child: Control in nav.get_children():
 				if child is Button:
 					child.size_flags_horizontal = Control.SIZE_FILL
@@ -762,7 +765,7 @@ func _station_tabs(nav: HBoxContainer, state: CampaignState) -> void:
 			var beacon := _nav_key(nav, "DISTRESS SIGNAL", "distress", false)
 			beacon.theme_type_variation = &"CommandKey"
 			beacon.add_theme_color_override("font_color", Color("#ffca78"))
-		if ready and station_tab != "hangar":
+		if ready:
 			_nav_key(nav, "Hull %d/%d" % [state.hull, state.hull_capacity()], "hull", false)
 			_nav_key(nav, "Fuel %d/%d" % [v.fuel, v.tank_capacity(state.ship)], "fuel", false)
 			_add_label(nav, "  Hold %d/%d t  " % [v.hold_used(), v.capacity(state.ship)], 17, CYAN).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -846,6 +849,8 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 		status = "TOUR %d" % state.tour
 	if state.last_result == "completed":
 		status = SectorCatalog.name_for(state.sector).to_upper() + " COMPLETE"
+	elif state.last_result == "relief":
+		status = "RELIEF FLIGHT    /    " + SectorCatalog.name_for(state.sector).to_upper()
 	elif state.last_result == "escort_lost":
 		status = "CONVOY LOST"
 	elif state.last_result == "ejected":
@@ -870,6 +875,8 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 		note = "Choose or claim a hull to unlock travel, trade, jobs and hangar cameras." if state.voyage.enabled else "Select a replacement hull before departure."
 	elif state.last_result == "escort_lost":
 		note = "Evacuation failed. Return to %s to retry the rescue." % SectorCatalog.name_for(state.sector)
+	elif state.last_result == "relief":
+		note = state.voyage.sunday.instruction(state.voyage)
 	elif state.last_result == "completed":
 		note = "LARK    /    " + SectorCatalog.home_report(state.sector, state.home_manifest, state.vespera_boarding, state.xylo_reeds)
 	var report := _add_label(arrival, note, 15, MUTED if error.is_empty() else Color("#ffac8f"))
@@ -1206,6 +1213,8 @@ func _evacuation_log(parent: HBoxContainer, state: CampaignState) -> void:
 	_add_label(title, "EVACUATION LOG", 16, CYAN).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_add_label(title, "%d OF %d CLEARED" % [state.cleared_sectors.size(), state.required_sectors.size()], 16, WHITE)
 	var outcome := "Sector cleared" if state.last_result == "completed" else "Pilot recovered" if state.last_result == "ejected" else "Awaiting first launch"
+	if state.last_result == "relief":
+		outcome = "Kitchen relief flight"
 	if state.last_result == "escort_lost":
 		outcome = "Convoy lost"
 	_add_label(column, "Last sortie    /    %s    /    %s" % [SectorCatalog.name_for(state.sector), outcome], 17, AMBER)
@@ -1321,38 +1330,28 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	hangar_cam_index = cam_index
 	mode = "title" if state == null else "market"
 	station_tab = "title" if state == null else "hangar"
-	if station_nav != null:
-		station_nav.hide()
+	if state != null:
+		_show_persistent_station_nav(state)
 	var hud_w := size.x if size.x > 0.0 else 1920.0
 	var width := 960.0
-	var stack := _menu_stack(width, 14, maxf(856.0, hud_w - width - 24.0), 10, 7)
+	var stack := _menu_stack(width, 14 if state == null else 84, maxf(856.0, hud_w - width - 24.0), 10, 7, state != null)
 	stack.name = "HangarUpperRightNav"
-	var nav := _row(stack, 5)
 	if state == null:
-		_title_tabs(nav)
+		_title_tabs(_row(stack, 5))
 		var info := _row(stack, 8)
-		var preview := _add_label(info, title_preview if can_resume else "New operation: start on foot at Astra. Earn your first ship.", 17, CYAN)
+		var start := "Sunday Pay: repair your grounded Rook at Astra." if sunday_pay else "New operation: start on foot at Astra. Earn your first ship."
+		var preview := _add_label(info, title_preview if can_resume else start, 17, CYAN)
 		preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		preview.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		if can_resume:
-			_add_label(info, "New operation: earn your first ship at Astra.", 16, MUTED).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			_add_label(info, start if sunday_pay else "New operation: earn your first ship at Astra.", 16, MUTED).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var cameras_key := _station_key(info, "HIDE CAMERAS" if title_cameras else "DECK CAMERAS", false, func() -> void:
 			title_cameras = not title_cameras
 			show_station_hangar(null, hangar_cam_index))
 		cameras_key.size_flags_horizontal = Control.SIZE_SHRINK_END
 		if not title_cameras:
 			return
-	else:
-		var repairing := not state.ship.is_empty() and state.hull < state.hull_capacity() - 0.1
-		var badge := _card_panel(Console.INSET, AMBER if repairing else Console.LINE, 2, 10, 4)
-		nav.add_child(badge)
-		station_status_label = _add_label(badge, _station_status_text(state), 14, CYAN if repairing else AMBER)
-		station_status_label.add_theme_font_override("font", heading_font)
-		station_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		station_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_station_tabs(nav, state)
-
 	var cameras := _row(stack, 6)
 	var label := _add_label(cameras, "DECK CAMERA", 14, CYAN)
 	label.custom_minimum_size.x = 118
@@ -2510,17 +2509,54 @@ func _draw_flight_message() -> void:
 		draw_multiline_string(font, panel.position + Vector2(16, 6 + font.get_ascent(19)), message,
 			HORIZONTAL_ALIGNMENT_CENTER, span, 19, -1, FLIGHT_AMBER)
 
+func _draw_watch_marker(at: Vector2) -> void:
+	var watch := campaign.voyage.sunday.nell
+	var now := campaign.voyage.board.elapsed
+	var t: float = now - watch.live.fork * .001
+	var ok := watch.aligned(flight.offset, now)
+	var ink := Color("#8fe3c0") if ok else FLIGHT_AMBER
+	var pilot := Vector2(clampf(flight.offset.x * 3., -74., 74.), -flight.offset.y * 2.8)
+	draw_line(at - Vector2(82, 0), at + Vector2(82, 0), MUTED, 1.)
+	match campaign.sector:
+		"ignis":
+			var gap := 37. if ok else 3.
+			for side in [-1, 1]:
+				draw_line(at + Vector2(side * gap, 0), at + Vector2(side * 76, 0), ink, 8.)
+		"cryo", "thalassa":
+			var high := campaign.sector == "cryo"
+			var y := -22. if high else 3.
+			draw_rect(Rect2(at + Vector2(-80, y), Vector2(160, 19)), Color("#45b7ac55"))
+			draw_circle(at + Vector2(-48, y + 9.), 5., CYAN)
+		"xylo":
+			for side in [-1, 1]:
+				draw_circle(at + Vector2(side * 12., -13), 1. if t > 1.8 and t < 2.1 else 5., CYAN)
+			if t >= 2.:
+				draw_polyline(PackedVector2Array([at + Vector2(-44, -10), at + Vector2(-62, 0), at + Vector2(-44, 10)]), ink, 3.)
+		"kharon":
+			for side in [-1, 1]:
+				draw_circle(at + Vector2(side * 15., -8), 5., AMBER)
+				var decoy: float = side * (49. + 23. * sin(2.4 * t))
+				draw_circle(at + Vector2(decoy, -8), 4., CYAN)
+	draw_circle(at + pilot, 6., FLIGHT_PALE, false, 2.)
+
 func _draw_flight_readouts(touch: bool) -> void:
 	var port := Vector2(44, flight_labels.glass.position.y)
 	if not fork_notice.is_empty() and not in_transit and not flight.training:
 		var heading := fork_notice.get_slice("\n", 0)
 		var lanes := fork_notice.get_slice("\n", 1)
 		var extent := Vector2(maxf(_flight_width(heading, 21), _flight_width(lanes, 17)) + 32, 70)
+		var marker: bool = campaign != null and campaign.timing_run() and campaign.phase == "ground" \
+			and campaign.sector != "vespera" and campaign.voyage.sunday.nell.live.fork >= 0 \
+			and campaign.voyage.sunday.nell.live.passes < 2
+		if marker:
+			extent.y += 56.
 		var box := flight_labels.panel(&"fork", extent, PackedVector2Array([port]))
 		if box.has_area():
 			_flight_backing(box, FLIGHT_AMBER)
 			_text(box.position + Vector2(16, 29), heading, 21, FLIGHT_AMBER)
 			_text(box.position + Vector2(16, 55), lanes, 17, FLIGHT_PALE)
+			if marker:
+				_draw_watch_marker(Vector2(box.get_center().x, box.end.y - 32.))
 			port.y = box.end.y + 8
 	if not in_transit:
 		var keys := "%s / %s  SPEED     %s  ROLL     %s  RADAR     %s  VIEW     %s  PAUSE" % [

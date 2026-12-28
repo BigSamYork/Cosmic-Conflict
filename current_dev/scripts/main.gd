@@ -2,6 +2,8 @@ extends Node3D
 
 enum Mode { TITLE, FLIGHT, PAUSE, COMPLETE, TRANSITION, MARKET, DEBUG, SAVE_ERROR, CAMPAIGN_COMPLETE, NAMED_GAMES, EXPEDITION, HOLD, JUMP, SHIFT }
 const Atlas := preload("res://scripts/star_atlas.gd")
+const SundayCinema := preload("res://scripts/sunday_cinema.gd")
+const SundayWatch := preload("res://scripts/sunday_watch.gd")
 const PlanetExpedition := preload("res://scripts/planet_expedition.gd")
 const CargoManifest := preload("res://scripts/cargo_manifest.gd")
 const JumpTransit := preload("res://scripts/jump_transit.gd")
@@ -201,6 +203,7 @@ var hangar_look_offset := Vector2.ZERO
 var hangar_zoom_fov: float = 75.0
 var store := CampaignStore.new()
 var normal_save_path: String = "user://campaign.json"
+var sunday_pay := "--sunday-pay" in OS.get_cmdline_user_args()
 var is_campaign: bool = false
 var choosing_new_operation: bool = false
 var boss: BossEncounter
@@ -299,6 +302,7 @@ func _ready() -> void:
 	layer.name = "LiveHUDLayer"
 	add_child(layer)
 	hud = FlightHUD.new()
+	hud.sunday_pay = sunday_pay
 	hud.cockpit_livery = cockpit_livery
 	layer.add_child(hud)
 	var veil_layer := CanvasLayer.new()
@@ -794,6 +798,8 @@ func show_title() -> void:
 			var place := Atlas.name_for(v.system_id) if v.enabled else SectorCatalog.name_for(campaign.sector)
 			var hull: String = CampaignState.SHIPS[campaign.ship].name if not campaign.ship.is_empty() else "On foot" if not v.work.registered else "Recovery pod"
 			var phase := v.run.capitalize() if not v.run.is_empty() else "Docked" if campaign.phase == "market" else campaign.phase.capitalize()
+			if v.work.grounded and v.run.is_empty():
+				phase = "Grounded"
 			hud.title_preview = "%s   /   %s   /   %s" % [place, hull, phase]
 		else:
 			push_warning(store.message)
@@ -1035,6 +1041,11 @@ func _physics_process(delta: float) -> void:
 		touch_controls.set_avionics(flight, boss != null and not boss.defeated())
 		throttle_axis += touch_controls.throttle_axis()
 	flight.hold_throttle(delta, throttle_axis)
+	var timing_ground := is_campaign and campaign.phase == "ground" and campaign.timing_run()
+	if timing_ground:
+		# A controlled approach changes travel speed, not the selected throttle
+		# or the course length. Only time actually spent flying goes on the slip.
+		flight.speed = flight.cruise_speed * flight.throttle_percent * .01 * campaign.voyage.sunday.nell.pace()
 	flight.strafe = Vector2(Input.get_axis("strafe_left", "strafe_right"), Input.get_axis("strafe_up", "strafe_down"))
 	if touch_controls != null and touch_controls.stick_finger != -1:
 		flight.strafe = touch_controls.stick
@@ -1056,7 +1067,7 @@ func _physics_process(delta: float) -> void:
 			hud.show_message("HEAT ONLINE / USE SHORT BURSTS" if touch_controls != null else "HEAT ONLINE / SHORT BURSTS OR [%s] AUTO" % PilotBindings.caption("heat_governor"))
 		elif before_step < FlightState.TRAINING_HEAT_START - 5 and flight.elapsed >= FlightState.TRAINING_HEAT_START - 5:
 			hud.objective = "HEAT TRAINING NEXT / PRACTICE SHORT BURSTS"
-	if is_campaign and campaign.voyage.run.is_empty() and not automated_session and automation.is_empty():
+	if is_campaign and campaign.voyage.run.is_empty() and not campaign.flying_relief() and not automated_session and automation.is_empty():
 		if campaign.phase == "ground" and flight.remaining_seconds() <= 18.0:
 			computer_voice.start_boss_radio(campaign.sector, false)
 		elif campaign.phase == "orbit" and mission_world != null and mission_world.remaining_enemies() <= MissionWorld.WAVE_SIZE:
@@ -1076,7 +1087,11 @@ func _physics_process(delta: float) -> void:
 		campaign.stats["shots"] += shots
 		if ground_branch != null and campaign.phase == "ground":
 			if ground_branch.route.advance(flight.distance, flight.fork_offset()):
-				hud.show_message("HAZARD ROUTE SELECTED / SUPPLIES AHEAD" if ground_branch.route.selected else "SAFE ROUTE SELECTED")
+				if timing_ground:
+					campaign.voyage.sunday.nell.fork(ground_branch.route.selected, campaign.voyage.board.elapsed)
+					hud.show_message("SHORTCUT / WATCH THE MARKER" if ground_branch.route.selected else "SAFE APPROACH / CONTROLLED PACE")
+				else:
+					hud.show_message("HAZARD ROUTE SELECTED / SUPPLIES AHEAD" if ground_branch.route.selected else "SAFE ROUTE SELECTED")
 				sound.play_cue("patrol_gate")
 				_voice_route(ground_branch.route.selected)
 		if mission_world != null:
@@ -1206,6 +1221,8 @@ func _physics_process(delta: float) -> void:
 			hud.show_message(message)
 		hud.objective = ground_branch.objective(flight.distance)
 		hud.fork_notice = ground_branch.fork_notice(flight.distance, flight.fork_offset(), flight.speed)
+		if timing_ground:
+			_advance_watch()
 	if mission_world != null and mission_world.advance_webs(delta, previous, camera.position, flight.collision_radius):
 		if _apply_pilot_damage("LASER TRIPWIRE", LaserWeb.DAMAGE):
 			sound.play_cue("tripwire_contact")
@@ -1235,6 +1252,28 @@ func _physics_process(delta: float) -> void:
 		hud.show_menu("complete", settings)
 		SynthAudio.play_ui(get_tree(), "ground_victory")
 	physics_cost_ms = float(Time.get_ticks_usec() - physics_start) / 1000.0
+
+func _advance_watch() -> void:
+	var watch := campaign.voyage.sunday.nell
+	var now := campaign.voyage.board.elapsed
+	var passes: int = watch.live.passes
+	watch.advance(flight.distance, flight.offset, now)
+	if passes == 0 and watch.live.passes == 1:
+		hud.show_message("MISSED MARK / SECOND APPROACH / CLOCK RUNNING")
+	if flight.distance >= GroundRoute.FORK - GroundRoute.WARNING_DISTANCE:
+		hud.fork_notice = watch.guide(flight.distance, flight.offset, now)
+	if watch.live.fork >= 0 and orbit_story_beat == 0 and now - watch.live.fork * .001 >= 1.:
+		orbit_story_beat = 1
+		_watch_call()
+
+func _watch_call() -> void:
+	var call: Array = SundayWatch.CALLS[campaign.sector]
+	hud.story_speaker = String(call[1]).to_upper()
+	hud.story_caption = call[2]
+	hud.story_seconds = maxf(4., hud.story_caption.length() / 14.)
+	if not automated_session and automation.is_empty():
+		var seconds := computer_voice.sunday_line(call[0], call[1], call[2], "sunday_watch", campaign.voyage.sunday.nell.english)
+		hud.story_seconds = maxf(hud.story_seconds, seconds)
 
 func _phase_complete() -> bool:
 	if campaign.phase == "orbit":
@@ -1280,7 +1319,7 @@ func _intercept_objective(count: int) -> String:
 				return "PURSUE %s / CIVILIAN / MURDER CHARGE" % callsign
 			if not campaign.voyage.scoops:
 				return "CARGO SCOOPS REQUIRED / LEAVING CARGO"
-			var space := campaign.voyage.capacity(campaign.ship) - campaign.voyage.hold_used()
+			var space := campaign.voyage.free_hold(campaign.ship)
 			if space == 0:
 				if touch_controls != null:
 					return "HOLD FULL / PAUSE TO JETTISON"
@@ -1495,7 +1534,7 @@ func _advance_rescue_flight(delta: float) -> void:
 			orbit_story_beat += 1
 
 func _voice_route(hard: bool) -> bool:
-	if computer_voice == null or automated_session or not automation.is_empty():
+	if computer_voice == null or automated_session or not automation.is_empty() or (is_campaign and campaign.flying_relief()):
 		return false
 	return computer_voice.say_route(hard)
 
@@ -2073,7 +2112,7 @@ func _advance_salvage(delta: float, previous_pilot: Vector3, pilot: Vector3) -> 
 		return
 	for i in range(mineral_pickups.size() - 1, -1, -1):
 		var pickup: MineralPickup = mineral_pickups[i]
-		var full := is_campaign and campaign.voyage.enabled and campaign.voyage.hold_used() >= campaign.voyage.capacity(campaign.ship)
+		var full := is_campaign and campaign.voyage.enabled and campaign.voyage.free_hold(campaign.ship) <= 0
 		var unfitted := pickup.needs_scoops() and not campaign.voyage.scoops
 		if pickup.needs_scoops():
 			# A fitted pilot may open the hold and jettison a stack mid-pass.
@@ -3625,7 +3664,10 @@ func _set_sky_planet_visibility(value: float) -> void:
 
 func _request_new_campaign() -> void:
 	if FileAccess.file_exists(normal_save_path):
-		hud.show_notice("REPLACE SAVED OPERATION?", "Start at Astra with no ship and no credits. Work your way up from the galley to the hangar.\nYour automatic checkpoint will be replaced. Named saves remain available.", [
+		var start := "Start at Astra with no ship and no credits. Work your way up from the galley to the hangar."
+		if sunday_pay:
+			start = "Start at Astra with your grounded Rook and no credits. Work up to the hangar and pay 60 CR for repairs."
+		hud.show_notice("REPLACE SAVED OPERATION?", start + "\nYour automatic checkpoint will be replaced. Named saves remain available.", [
 			{"label": "START AT ASTRA", "action": _start_voyage},
 			{"label": "CANCEL", "action": show_title}])
 	else:
@@ -3633,7 +3675,7 @@ func _request_new_campaign() -> void:
 
 func _start_voyage() -> void:
 	var next := CampaignState.new()
-	next.start_voyage()
+	next.start_voyage(sunday_pay)
 	computer_voice.stop_speech(true)
 	infinite_ammo = false
 	one_hit_kill = false
@@ -3768,10 +3810,12 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 		_begin_shift(arg)
 		return
 	if not campaign.voyage.work.registered:
-		if action == "buy" and arg == "rook":
-			_market_purchase("rook")
+		if action == "buy" and arg == campaign.voyage.work.clearance_item():
+			_market_purchase(arg)
 		return
 	if not campaign.voyage.ready(campaign):
+		return
+	if action in ["sunday", "relief"] and not sunday_pay:
 		return
 	match action:
 		"dismiss_tip":
@@ -3781,6 +3825,9 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 			return
 		"rescue":
 			_depart_market(arg)
+			return
+		"relief":
+			_depart_market(arg, true)
 			return
 		"target_planet":
 			_on_station_tab_requested("system")
@@ -3803,6 +3850,7 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 			var name_on_receipt: String = FlightHUD.PortConsole.EQUIPMENT[arg][0] if arg in FlightHUD.PortConsole.EQUIPMENT else str(arg).capitalize()
 			v.message = "%s   /   Paid %d CR." % [name_on_receipt, cost]
 		"trade": error = v.trade(next, arg, count)
+		"sunday": error = v.sunday_order(next, arg)
 		"pod": error = v.resolve_pod(next, arg)
 		"fuel": error = v.refuel(next, arg)
 		"accept": error = v.accept(next, arg)
@@ -3829,9 +3877,15 @@ func _port_order(action: String, arg: Variant, count: int) -> void:
 func _commit_port(next: CampaignState, action: String) -> void:
 	var retrying := mode == Mode.SAVE_ERROR
 	var promoted := next.voyage.work.grade() > campaign.voyage.work.grade()
+	var previous_board := campaign.voyage.board
+	var previous_route := campaign.voyage.sunday
 	if not _save_campaign(next, _commit_port.bind(next, action)):
 		return
 	var v := campaign.voyage
+	if action == "sunday":
+		hud.first_ship_tip = false
+		if is_instance_valid(hud.port_console):
+			hud.port_console.first_ship_tip = false
 	if action == "jump":
 		hud.reset_station()
 		mode = Mode.JUMP
@@ -3857,7 +3911,7 @@ func _commit_port(next: CampaignState, action: String) -> void:
 	else:
 		mode = Mode.MARKET
 		hud.refresh_live_hull(campaign, false)
-		if action in ["trade", "buy", "fuel", "pod", "shift"]:
+		if action in ["trade", "buy", "fuel", "pod", "shift", "sunday"]:
 			hud.port_views.receipt_page = hud.port_console.page
 		else:
 			hud.port_views.erase("receipt_page")
@@ -3867,10 +3921,26 @@ func _commit_port(next: CampaignState, action: String) -> void:
 			hud.port_console._show_detail("route")
 			if v.waypoint >= 0:
 				hud.port_console._choose_on_map(v.waypoint, true)
+	if sunday_pay and action == "enlist" and previous_board.navy == -1 and v.board.navy in [0, 1]:
+		var returning := previous_board.service[v.board.navy] > 0
+		var caption := computer_voice.sunday_enlistment(v.board.navy, returning)
+		hud.port_console.status.text = "Penny: " + caption
+	elif sunday_pay and action == "resign":
+		computer_voice.cancel_group("sunday_enlistment")
 	if action == "buy" and station is StationHangar:
 		station.set_player_hull_damage(1.0 - campaign.hull / campaign.hull_capacity())
 	if action in ["buy", "fuel", "trade", "accept", "sign", "shift"]:
 		SynthAudio.play_ui(get_tree(), "market_purchase")
+	if previous_route != null and not automated_session and automation.is_empty() and SundayCinema.enabled():
+		var code := ""
+		if action == "trade" and previous_route.photos.size() == 5 and v.sunday.photos.size() == 6:
+			code = "A2"
+		elif action == "sunday" and previous_route.nell == null and v.sunday.nell != null:
+			code = "B1"
+		if code.is_empty():
+			return
+		computer_voice.stop_speech(true)
+		await SundayCinema.new().play_film(self, code, campaign.ship, bool(settings.mute))
 
 func _overlay(content: Control) -> void:
 	modal = CanvasLayer.new()
@@ -3929,6 +3999,7 @@ func _pause_shift() -> void:
 	var wages: int = shift.job.pay()
 	var preview := campaign.voyage.Work.new()
 	preview.reputation = campaign.voyage.work.reputation
+	preview.grounded = campaign.voyage.work.grounded
 	var receipt := preview.settle(_shift_kind, report, wages)
 	var center := CenterContainer.new()
 	center.name = "ShiftPause"
@@ -3943,7 +4014,8 @@ func _pause_shift() -> void:
 	hud._add_label(stack, "If you clock out now", 19, FlightHUD.CYAN)
 	hud._add_label(stack, receipt, 20, Color.WHITE).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not campaign.voyage.work.registered:
-		hud._add_label(stack, "First ship   /   %d of %d REP" % [preview.reputation, preview.SIGNATURE], 18, FlightHUD.AMBER)
+		var goal := "Rook repair" if preview.grounded else "First ship"
+		hud._add_label(stack, "%s   /   %d of %d REP" % [goal, preview.reputation, preview.SIGNATURE], 18, FlightHUD.AMBER)
 	hud._primary(hud._add_button(stack, "RESUME SHIFT", _resume_shift))
 	hud._add_button(stack, "CLOCK OUT", func() -> void:
 		if panel.is_visible_in_tree():
@@ -4556,8 +4628,18 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 	if campaign.phase.ends_with("_boss"):
 		boss.special_hit.connect(_boss_special_hit)
 		_voice_event("recon_" + campaign.sector + ("_orbit" if boss.orbital else "_ground"))
-		if not automated_session and automation.is_empty():
+		if not campaign.flying_relief() and not automated_session and automation.is_empty():
 			computer_voice.start_boss_radio(campaign.sector, boss.orbital)
+	elif campaign.flying_relief():
+		if campaign.phase == "ground":
+			hud.phase_title = ("NIGHT LINE / " if campaign.timing_run() else "KITCHEN RELIEF / ") + SectorCatalog.name_for(campaign.sector).to_upper()
+			hud.story_speaker = "NELL" if campaign.timing_run() else "RILL"
+			hud.story_caption = campaign.voyage.sunday.instruction(campaign.voyage)
+			hud.story_seconds = 5.
+		elif campaign.timing_run() and campaign.phase == "asteroids":
+			hud.story_speaker = "ILEX-7"
+			hud.story_caption = "They've started the public clock. Mine's been running since you left."
+			hud.story_seconds = 5.5
 	elif campaign.phase == "ground" and not continuous and automation.is_empty() and not automated_session:
 		computer_voice.say_arrival(campaign.sky_quarter, campaign.headlight)
 	elif campaign.phase == "ground" and campaign.sector in ["ignis", "vespera", "xylo"]:
@@ -4616,6 +4698,8 @@ func _finish_phase() -> void:
 		return
 	next.voyage.reset_encounter()
 	var index: int = CampaignState.PHASES.find(previous_phase)
+	if previous_phase == "orbit_boss" and next.timing_run():
+		next.voyage.sunday.nell.cleared(next.voyage.board.elapsed)
 	next.phase = CampaignState.PHASES[index + 1]
 	var escorted := not next.escort_lost()
 	if previous_phase == "asteroids" and escorted and next.first_rescue() and next.sector == "xylo" and next.rescue_method != "detour":
@@ -4825,7 +4909,7 @@ func _begin_sequence(kind: String) -> void:
 	hud.fork_notice = ""
 	hud.release_fire_hint = false
 	credit_hoops.clear()
-	if kind == "planet_descent" and automation.is_empty() and not automated_session:
+	if kind == "planet_descent" and not campaign.flying_relief() and automation.is_empty() and not automated_session:
 		computer_voice.say_arrival(campaign.sky_quarter, campaign.headlight)
 	_disarm_primary()
 	sequence = kind
@@ -5192,6 +5276,9 @@ func _prepare_station(preserve_belt: bool = false) -> void:
 func _complete_docking() -> void:
 	hud.reset_station()
 	var next: CampaignState = _snapshot()
+	var relief := next.flying_relief()
+	var timing := next.timing_run()
+	var before := next.voyage.sunday.nell.slips.size() if timing else 0
 	next.dock(true, automation.is_empty(), flight.hull)
 	if not _save_campaign(next, _complete_docking):
 		return
@@ -5202,7 +5289,16 @@ func _complete_docking() -> void:
 	_reset_hangar_overview()
 	print("DOCKING_COMPLETE local_position=", station.to_local(camera.global_position))
 	_show_market()
+	if timing:
+		_on_station_tab_requested("sunday")
+	elif relief:
+		_on_station_tab_requested("exchange")
 	sound.play_cue("docking_latch")
+	if timing and before == 5 and campaign.voyage.sunday.nell.slips.size() == 6 \
+			and not automated_session and automation.is_empty() and SundayCinema.enabled():
+		computer_voice.stop_speech(true)
+		await SundayCinema.new().play_film(self, "B2", campaign.ship, bool(settings.mute))
+		return
 	if not campaign.tour_result.is_empty():
 		SynthAudio.play_ui(get_tree(), "tour_complete")
 	if mode == Mode.MARKET: _voice_event("docking")
@@ -5412,6 +5508,8 @@ func _on_station_tab_requested(tab: String, returning := false) -> void:
 	if not is_campaign or campaign == null or mode not in [Mode.MARKET, Mode.NAMED_GAMES] or not campaign.tour_result.is_empty():
 		return
 	var v := campaign.voyage
+	if tab == "sunday" and not sunday_pay:
+		return
 	if not v.work.registered and tab not in ["sector", "work", "menu", "back", "saves", "settings", "title"]:
 		return
 	if tab == "back":
@@ -5443,6 +5541,8 @@ func _on_station_tab_requested(tab: String, returning := false) -> void:
 			tab = "cantina"
 		elif not v.board.active.is_empty():
 			tab = "navy" if v.board.active.fleet >= 0 else "bbs"
+		elif sunday_pay and v.sunday_guidance():
+			tab = "sunday"
 	if v.work.registered and campaign.ship.is_empty() and tab not in ["fleet", "menu", "saves", "settings", "stats", "hall", "title"]:
 		hud.show_message("SELECT A REPLACEMENT HULL FIRST")
 		return
@@ -5636,6 +5736,10 @@ func _market_purchase(item: String) -> void:
 		_show_market()
 		if not first_ship:
 			hud.restore_station_focus()
+		elif item == "repair" and not automated_session and automation.is_empty() and SundayCinema.enabled():
+			computer_voice.stop_speech(true)
+			await SundayCinema.new().play(self, SundayCinema.CLEARANCE, bool(settings.mute))
+			return
 		SynthAudio.play_ui(get_tree(), "market_purchase")
 		if first_ship:
 			_voice_event("docking")
@@ -5666,11 +5770,14 @@ func _select_secondary(weapon: String) -> void:
 		hud.show_menu("pause", settings)
 		hud.show_message("%s SELECTED / %d ORDNANCE PER USE" % [CampaignState.SECONDARIES[weapon]["name"].to_upper(), CampaignState.SECONDARIES[weapon]["ammo"]])
 
-func _depart_market(destination: String) -> void:
+func _depart_market(destination: String, relief := false) -> void:
 	var next: CampaignState = campaign.copy()
-	var error: String = next.depart(destination)
+	var error: String = next.depart(destination, relief)
 	if not error.is_empty():
-		_show_market(error)
+		if relief:
+			hud.port_console.refresh(campaign, error)
+		else:
+			_show_market(error)
 		return
 	_launch_selected(next, true)
 
@@ -5759,7 +5866,7 @@ func _debug_action(action: String) -> void:
 	if next.ship.is_empty() and (sector_warp or action in ["max", "refill", "all_ships"] or (action.begins_with("phase:") and action != "phase:market")):
 		next._equip_hull("rook")
 	if ship_select:
-		if next.voyage.hold_used() > next.voyage.capacity(action) or next.voyage.board.active.get("cabins", 0) > next.voyage.cabin_limit(action):
+		if next.voyage.free_hold(action) < 0 or next.voyage.board.active.get("cabins", 0) > next.voyage.cabin_limit(action):
 			hud.show_message("UNLOAD CARGO OR COMPLETE THE PASSENGER CONTRACT FIRST")
 			return
 		if next.ship != action:
@@ -5888,6 +5995,8 @@ func _parse_automation() -> void:
 			automation_tour = int(value)
 		elif argument == "--frost-damage-only":
 			automation_frost_damage_only = true
+	if sunday_pay and automation.is_empty() and normal_save_path == "user://campaign.json":
+		normal_save_path = "user://sunday-pay.json"
 	if not automation.is_empty():
 		automated_session = true
 		PilotBindings.install()

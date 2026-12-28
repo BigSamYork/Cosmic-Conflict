@@ -46,6 +46,12 @@ var _hip_dip := 0.052
 var _jacket := MeshInstance3D.new()
 var _lips: MeshInstance3D
 var _radio: StandardMaterial3D
+var _film := preload("res://scripts/cantina_flight_kit.gd").enabled()
+var _sight: Node3D
+var _speech := 0.
+var _stress := 0.
+var _release := 0.
+var _clock := 0.
 
 func setup(index: int, material: Material) -> void:
 	_role = CAST[index % CAST.size()]
@@ -58,6 +64,8 @@ func setup(index: int, material: Material) -> void:
 	head.position = Vector3(0, 0.60 if _role in [Role.REEF, Role.ENVOY] else 0.57, -0.007)
 	var suit := StageCrew.new()
 	_jumpsuit(suit)
+	if _film:
+		_workwear(suit)
 	_jacket.mesh = suit.mesh()
 	_jacket.material_override = material
 	_jacket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -65,6 +73,8 @@ func setup(index: int, material: Material) -> void:
 	var helmet := StageCrew.new()
 	_headgear(helmet)
 	head.add_child(helmet.instance(material))
+	if _film:
+		_optics(material)
 	for side: float in [-1, 1]:
 		_leg(side, material)
 		_arm(side, material)
@@ -81,10 +91,79 @@ func stain(material: Material) -> void:
 	_jacket.material_overlay = material
 
 func articulate(level: float, reduced: bool) -> void:
+	if _film:
+		_speech = 0. if reduced else clampf(level, 0., 1.)
 	if _lips:
 		_lips.set_blend_shape_value(0, level)
 	elif _radio:
 		_radio.emission_energy_multiplier = level * (0.24 if reduced else 1.32)
+
+func _workwear(h: IndustrialArt) -> void:
+	# The tools are mounted on the coat, not the palms. Guests retain both
+	# hands for breaking a fall, inspecting a spill or waving the runner past.
+	match _role:
+		Role.RIGGER:
+			for s: float in [-1., 1.]:
+				h.cable([Vector3(.08*s, .50, .20), Vector3(.17*s, .542, .095),
+					Vector3(.166*s, .49, -.073), Vector3(.136*s, .387, -.131)], .015, BRASS)
+				h.hoop(Vector3(.136*s, .398, -.14), Vector3.FORWARD, .025, .006, INK, h.FRAME, 10)
+		Role.REEF:
+			for j in 3:
+				var start := Vector3(.137, .30 + j * .064, .099)
+				h.rod(start, start + Vector3(.088, .068, .157), .039, _trim.darkened(.23), h.GLASS, 9, .003)
+				h.rod(start, start + Vector3(.08, .055, .154), .007, BRASS)
+		Role.DRIFTER:
+			var watch := Vector3(.117, .308, -.157)
+			h.cable([Vector3(.17, .45, -.111), Vector3(.088, .386, -.162), watch], .006, BRASS)
+			h.rod(watch, watch + Vector3.FORWARD * .022, .041, BRASS, h.STEEL, 16)
+			h.hoop(watch + Vector3.FORWARD * .023, Vector3.FORWARD, .026, .005, _trim, h.LIGHT, 14)
+		Role.GUARD:
+			for j in 3:
+				h.box(Vector3(0, .157 + .037*j, -.147 - .009*j), Vector3(.276 - .021*j, .045, .052),
+					INK, .009, Basis.IDENTITY, h.STEEL)
+			h.rail(Vector3(-.081, .33, .246), Vector3(.081, .33, .246), Vector2(.024, .018), BRASS)
+		Role.AUTOMATON:
+			for s: float in [-1., 1.]:
+				h.rod(Vector3(.138*s, .26, .118), Vector3(.19*s, .518, .096), .031, BRASS, h.STEEL)
+				h.hoop(Vector3(.186*s, .494, .097), Vector3.UP, .033, .005, MINT, h.LIGHT, 12)
+		Role.ENVOY:
+			var from := Vector3(-.223, .265, .137)
+			var to := Vector3(.196, .508, .092)
+			var axis := from.direction_to(to)
+			h.rod(from, to, .046, _trim, h.FRAME, 14)
+			for part in [.02, .09, .88, .96]:
+				h.hoop(from.lerp(to, part), axis, .047, .007, BRASS, h.STEEL, 12)
+		Role.MEDIC:
+			for j in 3:
+				var tube := Vector3(.074 + j * .037, .275, -.18)
+				h.rod(tube, tube + Vector3.UP * .079, .014, MINT.darkened(.29), h.GLASS)
+				h.rod(tube + Vector3.UP * .076, tube + Vector3.UP * .09, .015, BRASS)
+			h.box(Vector3(.111, .29, -.192), Vector3(.122, .028, .014), INK, .004)
+
+func _optics(material: Material) -> void:
+	_sight = Node3D.new()
+	_sight.name = "Sight"
+	head.add_child(_sight)
+	var lens := IndustrialArt.new()
+	var organic := _role in [Role.REEF, Role.ENVOY]
+	for s: float in [-1., 1.]:
+		var at := Vector3(.047 * s, .128, -.168)
+		match _role:
+			Role.REEF, Role.ENVOY:
+				at = Vector3(s * .055, .111, -.16)
+				lens.oval(at, Vector3(.012, .022, .008), VISOR, lens.GLASS, Basis(Vector3.BACK, s * .27))
+			Role.DRIFTER:
+				at = Vector3(.054 * s, .13, -.2)
+			Role.GUARD:
+				at = Vector3(.029 * s, .129, -.189)
+			Role.AUTOMATON:
+				at = Vector3(.018 * s, .154, -.212)
+			_:
+				lens.oval(at, Vector3(.024, .011, .008), INK, lens.GLASS)
+		var glint := at + (Vector3(-.003, .009, -.008) if organic else Vector3.FORWARD * .008)
+		lens.oval(glint, Vector3(.004, .005, .002) if organic else Vector3(.008, .005, .003),
+			Color("#ffeece") if organic or _role == Role.GUARD else MINT, lens.LIGHT, Basis.IDENTITY, 8, 4)
+	_sight.add_child(lens.instance(material))
 
 func _jumpsuit(suit: StageCrew) -> void:
 	var long_coat := _role in [Role.DRIFTER, Role.ENVOY, Role.REEF]
@@ -266,8 +345,9 @@ func _alien(h: StageCrew) -> void:
 		var axis := Basis(Vector3.BACK, s * 0.27)
 		h.oval(eye, Vector3(0.052, 0.035, 0.023), skin.darkened(0.49), h.PAINT, axis, 16, 9)
 		h.oval(eye + Vector3.FORWARD * 0.004, Vector3(0.045, 0.026, 0.025), eyes, h.GLASS, axis, 16, 9)
-		h.oval(eye + Vector3.FORWARD * 0.025, Vector3(0.011, 0.022, 0.007), VISOR, h.GLASS, axis)
-		h.oval(eye + Vector3(-0.004, 0.01, -0.032), Vector3.ONE * 0.003, eyes, h.LIGHT)
+		if not _film:
+			h.oval(eye + Vector3.FORWARD * 0.025, Vector3(0.011, 0.022, 0.007), VISOR, h.GLASS, axis)
+			h.oval(eye + Vector3(-0.004, 0.01, -0.032), Vector3.ONE * 0.003, eyes, h.LIGHT)
 		h.oval(Vector3(0.014 * s, 0.062, -0.162), Vector3(0.005, 0.009, 0.006), INK, h.PAINT, axis)
 		if reef:
 			for i in 4:
@@ -473,7 +553,7 @@ func _reach(i: int, wrist: Vector3, flare: float) -> void:
 	elbows[i].position = elbow
 	elbows[i].quaternion = Quaternion(Vector3.DOWN, elbow.direction_to(palms[i].position))
 
-func _gesture(i: int, swing: float, stop: float, recoil: float, scold: float, shake: float, spill: bool, near: float) -> void:
+func _gesture(i: int, swing: float, stop: float, recoil: float, scold: float, shake: float, spill: bool, near: float, phrase: float) -> void:
 	var s := i * 2.0 - 1.0
 	var lead := i == (_role % 2)
 	var raise := stop if lead or spill else 0.16 * stop
@@ -485,6 +565,9 @@ func _gesture(i: int, swing: float, stop: float, recoil: float, scold: float, sh
 		gesture = gesture.lerp(Vector3(s * (0.141 + 0.173 * shake), 0.271, -0.257), scold)
 	if lead:
 		gesture = gesture.lerp(Vector3(s * (0.206 - 0.068 * shake), 0.508 + 0.102 * shake, -0.366), demand)
+		if _film:
+			gesture.y += phrase * .052
+			gesture.x += s * .043 * phrase * (1. if spill else -1.)
 	gesture.z += near * 0.128
 	_reach(i, at.lerp(gesture, raise), raise * 0.58)
 	var rest := Basis(Vector3.UP, s * 1.22) * Basis(Vector3.RIGHT, 0.51 + s * 0.32 * swing)
@@ -500,7 +583,7 @@ func stride_length() -> float:
 	return 1.32 * scale.y
 
 func stride(at: Vector2, heading: float, distance: float, eye: Vector2, progress := -1.0,
-	spill := false, reduced := false) -> void:
+	spill := false, reduced := false, delta := 0.) -> void:
 	position = Vector3(at.x, 0, at.y)
 	var d := at.distance_to(eye)
 	var toward := at.direction_to(eye)
@@ -538,7 +621,21 @@ func stride(at: Vector2, heading: float, distance: float, eye: Vector2, progress
 	var pitch := atan2(1.62 - (hips.position.y + 0.691) * scale.y, maxf(0.45, d))
 	head.rotation = Vector3(pitch * stop - lean * 0.69 - look_down * 0.74 + scold * force * (shake - 0.58) * 0.29,
 		(0.086 * swing + glance) * walk + turn * 0.144, stop * (0.096 - 0.28 * shake) * force)
+	var phrase := 0.
+	if _film and not reduced:
+		_clock += delta
+		_stress = lerpf(_stress, _speech, 1. - exp(-delta * 12.))
+		_release = lerpf(_release, _stress, 1. - exp(-delta * 4.8))
+		phrase = (_stress - _release * .53) * (1.25 if spill else .85)
+		var breath := sin(_clock * (1.54 + .076 * _role) + _role * 1.86)
+		var lead := smoothstep(.06, .16, t) * (1. - smoothstep(.26, .38, t)) if spill else 0.
+		var turn_eye := clampf(glance + _turn * stop * .38, -1., 1.)
+		_sight.position = Vector3(-turn_eye * .009, -.006 * lead, .0)
+		chest.position.y = .004 * breath + .006 * _release
+		chest.rotation.z += _release * (.073 if _role % 2 else -.073)
+		head.rotation.x += -.108 * phrase + .014 * breath - .07 * lead
+		head.rotation.y += .045 * sin(cycle * TAU + _role) * walk + .061 * _release
 	for i in 2:
 		_step(i, fposmod(cycle + i * 0.5, 1.0), stop, recoil)
-		_gesture(i, swing, stop, recoil, scold, shake, spill, near)
-		brows[i].rotation.z = (i * 2 - 1) * (0.025 + stop * (0.31 if spill else 0.23))
+		_gesture(i, swing, stop, recoil, scold, shake, spill, near, phrase)
+		brows[i].rotation.z = (i * 2 - 1) * (0.025 + stop * (0.31 if spill else 0.23) + phrase * .14)

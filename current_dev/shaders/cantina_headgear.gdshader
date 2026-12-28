@@ -13,6 +13,7 @@ uniform vec2 origin;
 uniform float hem;
 uniform float clean_row;
 uniform bool soft = false;
+uniform bool flight_cut = false;
 uniform vec2 cut;
 uniform float blink;
 uniform float look;
@@ -81,6 +82,11 @@ void fragment() {
 	col += vec3(.21, .36, .51) * edge * max(0., n.x) * finish;
 	if (UV.x > .8) { col = pigment * 1.4; }
 	if (!FRONT_FACING) { col *= .09; }
+	if (flight_cut && drape && UV.x < .7) {
+		float thread = 1. - smoothstep(.6, 2.3, abs(length(vec2(local.x*.84,local.y+27.))-58.));
+		col += (vec3(.074,.225,.196) * max(0., n.x) * edge
+			+ vec3(.28,.134,.04) * thread * key) * smoothstep(-170.,-108.,local.y);
+	}
 	if (UV.x > .7 && UV.x < .74) {
 		vec2 eye = vec2(abs(local.x + 4. * look) - 23., local.y + 1.);
 		eye.y -= .17 * eye.x;

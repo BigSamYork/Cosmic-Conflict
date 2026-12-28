@@ -87,6 +87,16 @@ func _run() -> void:
 	hud = FlightHUD.new()
 	hud.flight = FlightState.new()
 	root.add_child(hud)
+	if "--trade-only" not in OS.get_cmdline_user_args():
+		await _port_pages()
+	await _linked_trade()
+	hud.queue_free()
+	await process_frame
+	await process_frame
+	print("PORT_CONSOLE_FAILURES=", faults)
+	quit(1 if faults else 0)
+
+func _port_pages() -> void:
 	pilot = preload("res://tests/pilot_fixture.gd").docked()
 	hud.show_sector_map(pilot)
 	ui = hud.port_console
@@ -198,11 +208,6 @@ func _run() -> void:
 	hud.show_market(pilot)
 	await settle("outfitter")
 	await _explored_galaxy()
-	hud.queue_free()
-	await process_frame
-	await process_frame
-	print("PORT_CONSOLE_FAILURES=", faults)
-	quit(1 if faults else 0)
 
 func _mission_chart() -> void:
 	var original := pilot.copy()
@@ -256,7 +261,7 @@ func _mission_chart() -> void:
 	ui.refresh(pilot)
 
 func _button(text: String) -> Button:
-	for button: Button in ui.find_children("*", "Button", true, false):
+	for button: Button in hud.find_children("*", "Button", true, false):
 		if button.is_visible_in_tree() and button.text == text:
 			return button
 	return null
@@ -270,7 +275,7 @@ func _labels(text: String) -> int:
 
 func _click(text: String) -> void:
 	var button := _button(text)
-	check(button != null, "Missing naval office control " + text)
+	check(button != null, "Missing station control " + text)
 	if button == null:
 		return
 	var center := button.get_global_rect().get_center()
@@ -280,6 +285,95 @@ func _click(text: String) -> void:
 		event.pressed = down
 		event.button_index = MOUSE_BUTTON_LEFT
 		root.push_input(event, true)
+
+func _pick_contact(control: String, id: int) -> void:
+	var picker := ui.find_child(control, true, false) as OptionButton
+	var index := picker.get_item_index(id)
+	check(index >= 0, "%s is missing system %04d" % [control, id])
+	if index >= 0:
+		picker.get_popup().index_pressed.emit(index)
+
+func _linked_trade() -> void:
+	pilot = preload("res://tests/pilot_fixture.gd").docked()
+	var v := pilot.voyage
+	hud.reset_station()
+	hud.sunday_pay = "--sunday-pay" in OS.get_cmdline_user_args()
+	if hud.sunday_pay:
+		check(v.sunday_order(pilot, "retainer").is_empty() and v.trade(pilot, "grain", 1).is_empty(), "Start Rill's Caph run")
+	else:
+		check(v.accept(pilot, "delivery").is_empty(), "Start Mara's Caph run")
+	v.waypoint = Atlas.HOME + 1
+	v.reveal(Atlas.SOL)
+	v.visited.append(Atlas.ACHENAR)
+	v.visits[str(Atlas.ACHENAR)] = 1
+	hud.show_sector_map(pilot)
+	ui = hud.port_console
+	hud.station_tab_requested.connect(ui.open)
+	var altair := Atlas.HOME - Atlas.WIDTH
+	var signal_id := Atlas.HOME + Atlas.WIDTH
+	await settle("trade-start")
+	_pick_contact("ChartIndex", altair)
+	_click("TRADE")
+	await settle("trade-reported")
+	check(ui.compare == altair and ui.find_child("CompareBids", true, false).get_selected_id() == altair
+		and ui.find_child("Bid_grain", true, false).text == str(v.quote(altair, "grain", -1)),
+		"Travel to Trade keeps the selected system and its reported bid")
+	for drive in Atlas.RANGES.size():
+		v.drive = drive
+		ui.refresh(pilot)
+		var index := ui.find_child("CompareBids", true, false) as OptionButton
+		var expected := 0
+		for id in Atlas.COUNT:
+			if id != v.system_id and (v.known(id) or Atlas.distance(v.system_id, id) <= v.jump_range()):
+				expected += 1
+				check(index.get_item_index(id) >= 0, "Drive %d: missing %04d from Trade" % [drive, id])
+		check(index.item_count == expected, "Drive %d: no duplicate, local or hidden distant contacts" % drive)
+		print("TRADE_RANGE drive=", drive, " destinations=", index.item_count, " expected=", expected)
+	v.drive = 0
+	ui.refresh(pilot)
+	_pick_contact("CompareBids", signal_id)
+	await settle("trade-unknown")
+	var picker := ui.find_child("CompareBids", true, false) as OptionButton
+	check(picker.get_selected_id() == signal_id and "%04d" % signal_id in picker.text
+		and _labels("Unknown market") == 1 and _labels("Average prices") == 1 and _labels("Avg.") == 1,
+		"An unknown system shows its chart number and explicitly marked average prices")
+	var search := ui.find_child("FindSystem", true, false) as LineEdit
+	search.text = Atlas.name_for(signal_id)
+	search.text_changed.emit(search.text)
+	check(picker.item_count == 0 and _button("Plot course to " + search.text) == null, "Neither search nor plotting reveals a hidden system")
+	for good: String in Console.MARKET_PAGES[0]:
+		var sum := 0
+		for id in Atlas.BRIEFED + [Atlas.ACHENAR]:
+			sum += v.quote(id, good, -1)
+		check(ui.find_child("Bid_" + good, true, false).text == str(roundi(float(sum) / (Atlas.BRIEFED.size() + 1))),
+			"Average uses only reported one-tonne bids for " + good)
+	_click("TRAVEL")
+	await settle("trade-to-chart")
+	check(ui.selection == signal_id and ui.map.selected_id == signal_id
+		and ui.find_child("ChartIndex", true, false).get_selected_id() == signal_id and not v.known(signal_id),
+		"Trade to Travel keeps the uncharted contact anonymous")
+	_pick_contact("ChartIndex", Atlas.SOL)
+	_click("TRADE")
+	await settle("trade-hint")
+	check(ui.compare == Atlas.SOL and _labels("Average prices") == 1 and _button("Plot course to Sol") != null
+		and ui.find_child("FindSystem", true, false).text.is_empty(), "A new hint overrides stale search without granting market intel")
+	_pick_contact("CompareBids", Atlas.ACHENAR)
+	await settle("trade-distant-bid")
+	_click("TRAVEL")
+	await settle("trade-distant")
+	check(ui.selection == Atlas.ACHENAR and ui.map.points.has(Atlas.ACHENAR)
+		and ui.map.mission == Atlas.HOME - 1 and v.waypoint == Atlas.HOME + 1, "A distant selection is visible without changing the route or job")
+	_pick_contact("ChartIndex", signal_id)
+	await settle("trade-nearby")
+	_click("Trade & refuel")
+	await settle("trade-return")
+	check(ui.compare == signal_id and _labels("Average prices") == 1 and not v.known(signal_id),
+		"Trade & refuel follows an uncharted selection, not the previous buyer")
+	_click("View uncharted %04d on chart" % signal_id)
+	await settle("trade-signal")
+	check(ui.page == "chart" and ui.selection == signal_id and v.waypoint == Atlas.HOME + 1,
+		"Viewing an unknown buyer returns to Travel without plotting a course")
+	hud.station_tab_requested.disconnect(ui.open)
 
 func _naval_office() -> void:
 	var original := pilot

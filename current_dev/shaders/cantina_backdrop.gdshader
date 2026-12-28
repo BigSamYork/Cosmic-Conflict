@@ -4,6 +4,7 @@ render_mode unshaded, shadows_disabled, fog_disabled;
 uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float top = 0.;
 uniform bool still = false;
+uniform bool flight_cut = false;
 uniform int sector = -1;
 
 float mote(vec2 p, vec2 drift, vec2 aspect) {
@@ -20,6 +21,19 @@ void fragment() {
 	float edge = max(0., abs(uv.x - .5) - .5);
 	uv.x = 1. - abs(1. - abs(uv.x));
 	vec3 c = texture(paint, uv).rgb;
+	if (flight_cut) {
+		// Focus stays on the live cast; the counter remains at the focal plane.
+		if (top == 0.) {
+			c = texture(paint, uv, 1.72).rgb;
+			float skylight = smoothstep(.24, .58, uv.x);
+			float upper = 1. - smoothstep(.10, .78, uv.y);
+			c *= mix(vec3(.75,.67,.57), vec3(.49,.61,.63), skylight);
+			c += vec3(.017,.039,.042) * upper * skylight;
+		} else {
+			c *= mix(vec3(.88,.75,.65),vec3(.62,.70,.74),smoothstep(.80,.98,uv.y));
+			c += vec3(.018,.079,.067) * exp(-abs(uv.y-.811)*225.);
+		}
+	}
 	if (!still && top == 0.) {
 		float light = .017 * sin(TIME * 1.32) + .008 * sin(TIME * 5.21);
 		c += c * light * smoothstep(.2, .85, c.r);

@@ -52,17 +52,26 @@ Once registered, use the station bar:
 
 | Destination | What you can do |
 | --- | --- |
-| **Travel** | Inspect the **Star chart** or visit **Local planets**. **Route** shows the trip; only **Jump to…** spends jump fuel. |
-| **Trade** | Compare prices, buy and sell cargo, or refuel. |
+| **Travel** | The **Star chart** and **Trade** share your selected destination. Selecting a system does not change your waypoint. Visit **Local planets** separately. Only **Jump to…** spends jump fuel. |
+| **Trade** | Buy, sell or refuel. **Compare bids** lists every system in jump range plus known systems farther away. Uncharted signals use their four-digit number. For unknown markets, **Avg.** shows average prices from known ports, not a local bid. |
 | **Ship** | Open **Service & fuel**, **Ships & fleet**, **Equipment** or **Weapons & ammo**. The hull and fuel readouts also open service. |
 | **Jobs** | Choose **Station shifts**, **Cantina**, **Bulletin board** or **Naval office**. With a contract, **Jobs** opens its issuer. |
-| **Hangar** | Watch traffic and berth crews. **Crane shift** selects the job; the crane camera only changes the view. |
+| **Hangar** | The station bar stays in place, including hull and fuel shortcuts. Use the camera row below it to watch traffic and berth crews. **Crane shift** selects the job; the crane camera only changes the view. |
 | **Menu** | Open **Save / Load**, **Settings & controls** or **Pilot records**, or return to the main menu. |
 
 **Back** or **Esc** cancels a pending decision or returns to the previous
 screen. At a station root, **Esc** opens **Menu**. Browsing does not buy
 an item or launch your ship. After ejection, switch to a parked ship,
 buy a replacement or claim the free skiff if eligible.
+
+In the optional **Sunday Pay** preview, Kit already owns the Rook. Pay for
+the repair, then open **Jobs → Sunday Pay** at Astra Station and take
+Rill’s coin before buying Grain. Sell it at Caph’s first port to unlock
+the [six kitchen runs](SUNDAY_PAY_GAME_CHANGES.md#rills-six-kitchens).
+After the sixth sale choose **Jobs → Sunday Pay → Start Round II** for
+[Nell’s timing runs](SUNDAY_PAY_GAME_CHANGES.md#nells-six-timing-runs).
+Both approaches count. Bring the assigned tonne back to the first port;
+Ilex-7 punches the ticket on docking. Selling the cargo is separate.
 
 1. Open **Trade**. With 18 CR left from eight perfect shifts, buy
    one tonne of grain. Leave two tonnes of cargo space free if you take

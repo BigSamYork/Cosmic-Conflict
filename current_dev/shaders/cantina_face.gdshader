@@ -1,11 +1,15 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
+#include "res://shaders/patron_wear.gdshaderinc"
 
 uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D tissue : repeat_enable, filter_linear_mipmap;
 uniform vec3 rim : source_color;
 uniform mat4 collar;
 uniform bool hood = false;
+uniform bool flight_cut = false;
+uniform float patron_id;
+uniform float attention = 0.;
 uniform bool hat = false;
 uniform bool trunk = false;
 uniform float breath;
@@ -72,6 +76,9 @@ void fragment() {
 	}
 	vec3 pigment = sample_rgba.rgb;
 	if (OUTPUT_IS_SRGB) { pigment = pow(pigment, vec3(2.2)); }
+	if (flight_cut && UV2.x < .5 && UV.x < .5) {
+		pigment = patron_wear(pigment, UV.yx * 1024. - vec2(491., 293.), patron_id, false);
+	}
 	float join = smoothstep(.059, .091, -height) * smoothstep(-.102, -.067, rest.z);
 	if (UV2.x < .5) {
 		// The throat and the face have separate UV islands. Feather across
@@ -143,6 +150,26 @@ void fragment() {
 	}
 	if (hood) {
 		col *= (eyes ? .17 : .044) * (.45 + .55 * smoothstep(-.013, .08, -height));
+	}
+	if (flight_cut) {
+		// The practical is high and left; the soft strip at eye level is
+		// reflected by the cornea, not painted onto lids or hair.
+		float brow = 1. - smoothstep(.032, .090, abs(height));
+		float wrap = max(0., dot(n, normalize(vec3(.16, .22, .96))));
+		float soft = (.09 + .13 * attention) * wrap * brow;
+		float glancing = pow(1. - abs(n.z), 1.8) * max(n.x, 0.);
+		col *= .94;
+		col += vec3(.026,.175,.157) * glancing * (hood ? .24 : 1.);
+		if (eyes) {
+			float bar = pow(max(0., dot(n, normalize(vec3(-.18,.31,.94)))), 75.);
+			col += vec3(.92,.78,.49) * bar + vec3(.024,.034,.031) * wrap;
+			col += pigment * wrap * (hood ? .37 : .13);
+			col *= 1. + .25 * attention;
+		} else if (UV2.x < .5) {
+			float occlusion = 1. - smoothstep(.054, .10, -height);
+			col += (pigment * soft + vec3(.034,.019,.012) * brow * wrap) * occlusion;
+			if (hood) { col += pigment * vec3(.11,.078,.048) * wrap * brow; }
+		}
 	}
 	if (trunk && rest.z < -.066 && UV2.x < .5) {
 		float shadow = length((rest.xy - vec2(-.006, -.027)) / vec2(.025, .028));

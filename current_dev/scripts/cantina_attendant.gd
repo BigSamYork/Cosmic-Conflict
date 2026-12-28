@@ -12,6 +12,10 @@ var arms: Array[Dictionary]
 var station: Vector2
 var _reach := 0.0
 var _gaze := 0.0
+var _optics: Node3D
+var _clock := 0.
+var _follow := 0.
+var _turn := -.3
 
 func setup(at: Vector2, material: Material) -> void:
 	station = at
@@ -37,6 +41,8 @@ func setup(at: Vector2, material: Material) -> void:
 	for height in [0.18, 0.94, 1.02, 1.11]:
 		mount.hoop(Vector3.UP * height, Vector3.UP, 0.11, 0.023, COPPER)
 	add_child(mount.instance(material))
+	if preload("res://scripts/cantina_flight_kit.gd").enabled():
+		_fit_service_kit(material)
 	var kit := IndustrialArt.new()
 	if at == Job.GALLEY:
 		# Pleated cook's cap and copper hat band.
@@ -64,6 +70,37 @@ func setup(at: Vector2, material: Material) -> void:
 		kit.oval(Vector3(0.146, 0.38, 0.024), Vector3.ONE * 0.017, Color("#85f1fd"), kit.LIGHT)
 	head.add_child(kit.instance(material))
 
+func _fit_service_kit(material: Material) -> void:
+	# Recess the old welding strip behind a split brass binocular housing.
+	var mask := IndustrialArt.new()
+	var eyes := IndustrialArt.new()
+	var bib := IndustrialArt.new()
+	var trim := LINEN if station == Job.GALLEY else Color("#b44c36") if station == Job.BAR else Color("#337677")
+	mask.box(Vector3(0, .17, -.152), Vector3(.212, .081, .029), INK, .012)
+	for side: float in [-1., 1.]:
+		var socket := Vector3(.048 * side, .17, -.165)
+		mask.rod(socket, socket + Vector3.FORWARD * .016, .041, COPPER, mask.STEEL, 16)
+		mask.rod(socket, socket + Vector3.FORWARD * .019, .033, INK, mask.GLASS, 16)
+		eyes.hoop(socket + Vector3.FORWARD * .021, Vector3.FORWARD, .019, .004, Color("#76e9d7"), eyes.LIGHT, 14, 5)
+		eyes.oval(socket + Vector3(.004, .006, -.023), Vector3.ONE * .007, LINEN, eyes.SIGNAL)
+		mask.rail(socket + Vector3(side * .049, .041, .032), socket + Vector3(-side * .034, .044, .01),
+			Vector2(.024, .014), trim, mask.FRAME, .004)
+		bib.rail(Vector3(side * .161, .375, -.103), Vector3(side * .095, .253, -.183),
+			Vector2(.045, .021), trim, bib.FRAME, .004)
+		bib.rod(Vector3(side * .097, .249, -.182), Vector3(side * .097, .249, -.192), .012, COPPER, bib.STEEL, 8)
+		bib.cable([Vector3(side * .187, .33, -.088), Vector3(side * .188, .15, -.122),
+			Vector3(side * .116, .068, -.122)], .008, COPPER)
+	for i in range(-2, 3):
+		mask.box(Vector3(.022 * i, .096, -.13), Vector3(.014, .027, .025), INK, .004)
+	bib.box(Vector3(0, .105, -.145), Vector3(.244, .10, .035), trim, .012)
+	bib.box(Vector3(0, .14, -.163), Vector3(.222, .012, .015), COPPER, .003)
+	torso.add_child(bib.instance(material))
+	head.add_child(mask.instance(material))
+	_optics = Node3D.new()
+	_optics.name = "Rangefinder"
+	head.add_child(_optics)
+	_optics.add_child(eyes.instance(material))
+
 func serve(runner: Vector3, target: Vector2, order: MeshInstance3D, delta: float, reduced: bool) -> void:
 	var local := transform.affine_inverse()
 	var guest := local * runner
@@ -81,6 +118,22 @@ func serve(runner: Vector3, target: Vector2, order: MeshInstance3D, delta: float
 	torso.rotation = Vector3(-0.21 * extension, -0.09 * extension, 0)
 	head.rotation = Vector3(lerpf(-0.48, -0.055, _gaze) - torso.rotation.x,
 		lerpf(-0.3, angle, _gaze) - torso.rotation.y, 0.0)
+	var assist := 0.
+	if _optics and not reduced:
+		_clock += delta
+		var idle := sin(_clock * (1.45 if hatch else 1.17) + station.x)
+		var mark := lerpf(-.3 + .12 * idle, angle, near)
+		# Eyes lead; the head eases into the cue. The free hand sweeps
+		# the pass slightly after the pressure seal has taken the load.
+		_turn = lerpf(_turn, mark, 1. - exp(-delta * 6.5))
+		_follow = lerpf(_follow, extension, 1. - exp(-delta * 6.))
+		var lag := extension - _follow
+		_optics.position = Vector3(clampf(_turn - mark, -.55, .55) * .013, .005 * (near - _gaze), 0)
+		head.rotation.y = _turn - torso.rotation.y
+		head.rotation.x += -.14 * lag + .033 * idle * (1. - _gaze)
+		head.rotation.z = .075 * lag + idle * .024
+		torso.position.y = 1.14 + .006 * idle - .016 * lag
+		assist = _follow * (1. if hatch else .67 if station == Job.GALLEY else .43)
 	for arm in arms:
 		var side: float = arm.side
 		var shoulder := torso.transform * Vector3(0.275 * side, 0.32, 0)
@@ -88,6 +141,10 @@ func serve(runner: Vector3, target: Vector2, order: MeshInstance3D, delta: float
 		if side > 0:
 			var gap := 0.102 if station == Job.BAR else 0.151
 			palm = palm.lerp(dish + Vector3(0.08 if hatch else 0.0, 0.078, gap), extension)
+		elif assist > 0.:
+			palm += Vector3(.18, .11, -.23 if hatch else -.12) * assist
 		var tilt := lerpf(-1.19, 0.0, extension if side > 0.0 else 0.0)
+		if side < 0.:
+			tilt += .74 * assist
 		HumanoidCrew.pose_arm(arm, shoulder, palm, Vector3.FORWARD.rotated(Vector3.RIGHT, tilt),
 			Vector3(side * 0.65, -0.16, 0.16), 0.0)

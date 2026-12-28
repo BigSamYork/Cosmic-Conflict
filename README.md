@@ -13,7 +13,13 @@ Cosmic Conflict is a single-player 3D space trading and combat game built with G
 - **macOS (Universal — Apple Silicon & Intel):** Download `CosmicConflict-<version>-macOS-universal.zip` from the [latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest), extract `Cosmic Conflict.app`, and launch it (the bundle is ad-hoc signed; use Finder **Open** on first launch if Gatekeeper prompts).
 - **Android (ARM64 & x86_64):** Touch thumbstick + multi-touch canopy aiming are built in; see [Android build & install notes](Docs/FLIGHT_LAB.md#android).
 
-**Version 3.0.2** opens on Astra Station’s 2.29 km harbour. Look for **Distress Signal** at an uncleared rescue system. The first five evacuations pay 5,000 CR each and the sixth pays 20,000 CR. Boss armor meters appear briefly only on modules you damage. Listen for Lark’s Australian delivery, the newly voiced finale and two distinctive residents of the Reed Bed.
+**Version 4.0.0** keeps the original rescue campaign as the default. Look for **Distress Signal** at an uncleared rescue system. The first five evacuations pay 5,000 CR each and the sixth pays 20,000 CR.
+
+### Sunday Pay — desktop preview
+
+From a source checkout, bootstrap the engine as described below, then run [Play_Sunday_Pay.ps1](SundayPay/Play_Sunday_Pay.ps1) in PowerShell. With your own Godot 4.7.2, set `SUNDAY_PAY_CINEMA` to the absolute path of [SundayPay/Playback](SundayPay/Playback) and run `godot --path current_dev -- --sunday-pay`. The optional media stays outside the default game export. Sunday Pay uses a separate save.
+
+Repair Kit's grounded Rook, take Rill's coin at **Jobs → Sunday Pay** and sign six kitchens. Choose **Start Round II → Two Clocks** to fly Nell Ardo's six timing runs. Ilex-7 tracks your actual flight time alongside the time Gant pays for. The [campaign guide](Docs/SUNDAY_PAY_GAME_CHANGES.md#8-current-implementation-status--opt-in-desktop-preview) distinguishes playable missions from later story previews. Sol's and Jo's rounds are not yet playable.
 
 After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** for the first shift at Astra, **Continue** for the automatic checkpoint, or **Load Game** for named saves. Existing pilots keep their ships and registration. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for the jobs, your first trade and a rescue route.
 
@@ -86,7 +92,7 @@ See the [Stage Two development notes](Docs/STAGE_TWO.md) for the save format, un
 2. Run the automated headless test suite or compile a full Windows release installer (requires Inno Setup 6):
    ```powershell
    .\tools\build.ps1 -TestOnly
-   .\tools\build.ps1 -Version 3.0.2
+   .\tools\build.ps1 -Version 4.0.0
    ```
 
 The [game scripts](current_dev/scripts), [shaders](current_dev/shaders), and [automated test suites](current_dev/tests) live under [`current_dev/`](current_dev).

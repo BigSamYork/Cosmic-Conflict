@@ -13,6 +13,7 @@ const RATES := [2, 2, 3, 6]
 const STEP := 6
 const SIGNATURE := 24
 const CREW_PRICE := 60
+const GROUNDED_HULL := 88.0
 const TANK_FILL := 20
 const RULES := {
 	"dishes": preload("res://scripts/dish_wash.gd"),
@@ -24,15 +25,25 @@ const RULES := {
 # A bare CampaignState is also used by flight simulations and old saves.
 var registered := true
 var reputation := SIGNATURE
+var grounded := false
 
-func start() -> void:
+func start(owned_rook := false) -> void:
 	registered = false
 	reputation = 0
+	grounded = owned_rook
+
+func clearance_item() -> String:
+	return "repair" if grounded else "rook"
+
+func post(i: int) -> String:
+	return "Rook repair" if grounded and i == JOBS.size() else POSTS[i]
 
 func grade() -> int:
 	return reputation / STEP
 
 func title() -> String:
+	if grounded and reputation == SIGNATURE:
+		return "Repair approved"
 	return "Pilot" if registered else ("Unknown" if reputation == 0 else TITLES[grade()])
 
 func unlocked(kind: String) -> bool:
@@ -62,11 +73,14 @@ func settle(kind: String, state: Dictionary, credits: int) -> String:
 	reputation += gain
 	result += "   ·   +%d REP" % gain
 	if grade() > previous:
-		result += "   ·   %s unlocked" % POSTS[grade()]
+		result += "   ·   %s unlocked" % post(grade())
 	return result
 
 func to_dict() -> Dictionary:
-	return {"registered": registered, "reputation": reputation}
+	var data := {"registered": registered, "reputation": reputation}
+	if grounded:
+		data.grounded = true
+	return data
 
 func restore(data: Variant, pilot, voyage) -> String:
 	if not data is Dictionary or not data.get("registered") is bool or typeof(data.get("reputation")) not in [TYPE_INT, TYPE_FLOAT] \
@@ -74,6 +88,19 @@ func restore(data: Variant, pilot, voyage) -> String:
 		return "Invalid station record."
 	registered = data.registered
 	reputation = int(data.reputation)
+	if not data.get("grounded", false) is bool:
+		return "Invalid grounding record."
+	grounded = data.get("grounded", false)
+	if grounded:
+		if registered or pilot.ship != "rook" or pilot.hull != GROUNDED_HULL or pilot.shields or pilot.legacy_deflector \
+				or pilot.primary_level or pilot.shield_level or pilot.heat_sink_level or pilot.hull_armor_level \
+				or pilot.secondary or pilot.swarm_launcher or pilot.emp_launcher or pilot.countermeasures \
+				or pilot.autopilot or pilot.tractor or pilot.headlight or voyage.hold_used() or voyage.fuel_pods \
+				or voyage.stored_fuel or voyage.cabins or voyage.stored_cabins or voyage.board.navy != -1:
+			return "Invalid grounded Rook."
+		for fitting in voyage.FLAGS:
+			if voyage.get(fitting):
+				return "Unexpected fitting on grounded Rook."
 	if registered:
 		if pilot.ship.is_empty() and pilot.stats.ejections == 0:
 			return "A recovery pod requires a prior ejection."
@@ -82,7 +109,7 @@ func restore(data: Variant, pilot, voyage) -> String:
 	if bonus < 0 or bonus % 1000 != 0 or (bonus > 0 and not pilot.assisted):
 		return "Invalid station grant."
 	var work_rep := maxi(0, reputation - 5 * (bonus / 1000))
-	if not pilot.ship.is_empty() or not pilot.parked_ships.is_empty() or not pilot.purchase_counts.is_empty() \
+	if (not grounded and not pilot.ship.is_empty()) or not pilot.parked_ships.is_empty() or not pilot.purchase_counts.is_empty() \
 			or pilot.last_result != "new" or pilot.phase != "market" or pilot.tour != 1 or not pilot.cleared_sectors.is_empty() \
 			or pilot.stats.ejections or pilot.stats.sorties or pilot.spent:
 		return "Invalid station worker."

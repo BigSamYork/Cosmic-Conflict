@@ -38,6 +38,7 @@ func run() -> void:
 	root.add_child(hud)
 	hud.show_menu("flight", {"reduced_effects": false})
 	await check_dispatch()
+	await check_watch()
 	await check_sight()
 	await check_warnings()
 	await check_status()
@@ -54,6 +55,36 @@ func frame(label: String = "") -> Image:
 	if not label.is_empty() and not captures.is_empty():
 		check(image.save_png(captures.path_join(label + ".png")) == OK, "Saved " + label)
 	return image
+
+func check_watch() -> void:
+	var v := hud.campaign.voyage
+	v.sunday = v.Sunday.new()
+	v.sunday.nell = v.Sunday.Watch.new()
+	v.sunday.flying = true
+	var watch := v.sunday.nell
+	background.color = Color("#0e141c")
+	hud.cursor = Vector2(960, 540)
+	hud.flight.distance = GroundRoute.FORK + 130.
+	v.board.elapsed = 34.
+	for sector: String in watch.CALLS:
+		hud.campaign.sector = sector
+		watch.launch(sector, 0.)
+		watch.fork(false, 30.)
+		hud.story_speaker = watch.CALLS[sector][1]
+		hud.story_caption = watch.CALLS[sector][2]
+		hud.story_seconds = 6.
+		hud.fork_notice = watch.guide(hud.flight.distance, hud.flight.offset, v.board.elapsed)
+		for inset in [Rect2(), Rect2(134, 12, 1724, 1032)]:
+			hud.touch_area = inset
+			await frame("nell-" + sector if not inset.has_area() else "")
+			check(hud.flight_labels.panels.has(&"fork") and clear_layout(), "Nell's approach marker clears the sight: " + sector)
+	hud.touch_area = Rect2()
+	hud.flight.distance = 0.
+	hud.story_seconds = 0.
+	hud.fork_notice = ""
+	hud.campaign.sector = "ignis"
+	v.sunday = null
+	v.board.elapsed = 0.
 
 func contrasting(image: Image, rect: Rect2i) -> int:
 	var count := 0

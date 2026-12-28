@@ -424,13 +424,13 @@ func _run() -> void:
 	stats_hangar_btn.pressed.emit()
 	await process_frame
 	await process_frame
-	var nav_rect: Rect2 = game.hud.menu.get_global_rect()
+	var nav_rect: Rect2 = game.hud.station_nav.get_global_rect()
 	check(game.hud.station_tab == "hangar" and game.hangar_observation and not game.get_node("CockpitArtworkLayer").visible,
 		"Clicking HANGAR activates unobstructed Hangar Observation Mode")
 	check(nav_rect.position.x > 850.0 and nav_rect.position.y < 50.0 and nav_rect.size.y < 140.0 and game.get_viewport().get_visible_rect().encloses(nav_rect),
 		"Hangar mode moves all navigation buttons into a compact upper-right bar (pos %s, size %s)" % [str(nav_rect.position), str(nav_rect.size)])
-	check(_find_button_by_text(game.hud.menu, "ASTRA MARKET") != null and _find_button_by_text(game.hud.menu, "MENU") != null and _find_button_by_text(game.hud.menu, "SECTOR MAP") != null,
-		"Upper-right Hangar bar preserves all station navigation buttons")
+	check(game.hud.station_nav.visible and not nav_rect.intersects(game.hud.menu.get_global_rect()) and _find_button_by_text(game.hud.station_nav, "ASTRA MARKET") != null and _find_button_by_text(game.hud.station_nav, "MENU") != null and _find_button_by_text(game.hud.station_nav, "SECTOR MAP") != null,
+		"Hangar shares the station bar above its camera controls")
 
 	var st: StationHangar = game.station as StationHangar
 	var crane_pos0: Array[Vector3] = []
@@ -479,7 +479,7 @@ func _run() -> void:
 	await _save_shot(game.get_viewport(), "09_hangar_flight_deck_traffic.png")
 
 	# Switch back to ASTRA MARKET via docked button
-	var back_to_market := _find_button_by_text(game.hud.menu, "ASTRA MARKET")
+	var back_to_market := _find_button_by_text(game.hud.station_nav, "ASTRA MARKET")
 	check(back_to_market != null, "Hangar upper-right bar provides ASTRA MARKET button to return to outfitting")
 	if back_to_market != null:
 		back_to_market.pressed.emit()

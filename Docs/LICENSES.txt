@@ -11,6 +11,12 @@ project owner; rights to those images remain with their creator, who confirms
 that they may be redistributed with the game.
 No recordings, music, or models from the historical reference games are included.
 
+Sunday Pay (optional desktop preview)
+The Flight Cut movies, Fourth Place score, actor meshes and dialogue were
+created for Cosmic Conflict. The SundayPay folder contains rendered game
+media, not the synthesis software or model weights. Voices were generated
+locally with Kokoro-82M (Apache 2.0) and kokoro-onnx (MIT); see below.
+
 Stage Two
 The original cantina illustrations, backdrop and character texture sheets in
 current_dev/assets/frontier were created for Cosmic Conflict with OpenAI
