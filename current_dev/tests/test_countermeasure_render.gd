@@ -67,6 +67,7 @@ func run() -> void:
 	game.campaign.dock(false)
 	game._show_market()
 	game._market_purchase("flare_reload")
+	game._finish_installation()
 	check(game.campaign.flares == 3 and game.campaign.ammo == 6, "Native market reload refills only the dedicated flare pod")
 	await process_frame
 	await process_frame

@@ -3,6 +3,7 @@ extends RefCounted
 ## flight seconds, including the simulated transit duration of each jump.
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Sites := preload("res://scripts/planet_sites.gd")
+const Relay := preload("res://scripts/relay_quests.gd")
 const CIVIL := ["bulk", "parcel", "passenger", "bounty", "assassin"]
 const NAVAL := ["dispatch", "patrol", "defense", "recon", "strike"]
 const ENCOUNTERS := {"bounty": "fugitive", "assassin": "assassin", "patrol": "patrol", "defense": "defense"}
@@ -26,6 +27,7 @@ var observed := false
 var tracked := false
 var returning := false
 var completed := 0
+var chapter := 0
 var failed := 0
 var traffic := 0
 
@@ -152,11 +154,14 @@ func requirement(v, job: Dictionary) -> String:
 		return "Fit %d passenger cabin(s) first." % job.cabins
 	return ""
 
+func offer(origin: int, kind: String) -> Dictionary:
+	return Relay.posting(origin, chapter, 0) if kind == "relay" else terms(origin, completed + failed, kind)
+
 func sign(pilot, kind: String) -> String:
 	var v = pilot.voyage
 	if not v.ready(pilot) or not active.is_empty() or not v.contract.is_empty():
 		return "Finish the current job before signing another."
-	var posting := terms(v.system_id, completed + failed, kind)
+	var posting := offer(v.system_id, kind)
 	var error := requirement(v, posting)
 	if not error.is_empty():
 		return error
@@ -174,7 +179,7 @@ func sign(pilot, kind: String) -> String:
 		v.waypoint = active.target
 	else:
 		v.waypoint = -1
-	v.message = "%s signed. Deadline %s station time." % [JOBS[kind], clock(started + active.limit)]
+	v.message = "%s signed. Deadline %s station time." % [title(active), clock(started + active.limit)]
 	return ""
 
 func target() -> int:
@@ -202,9 +207,14 @@ func inspect_departures(v) -> String:
 		v.message = "Jump trace resolved. %s is heading to %s." % [active.contact, Atlas.name_for(active.target)]
 	return ""
 
+static func title(job: Dictionary) -> String:
+	return Relay.title(job) if job.kind == "relay" else JOBS[job.kind]
+
 func describe(job: Dictionary) -> String:
 	if job.is_empty():
 		return "No local posting."
+	if job.kind == "relay":
+		return Relay.describe(job)
 	var place := Atlas.name_for(job.target)
 	var tracking := not active.is_empty() and job == active
 	if tracking and returning:
@@ -232,10 +242,12 @@ func describe(job: Dictionary) -> String:
 func requested_encounter(id: int) -> String:
 	if target() != id or not tracked:
 		return ""
+	if active.kind == "relay":
+		return active.task if active.task in Relay.COMBAT else ""
 	return ENCOUNTERS.get(active.kind, "")
 
 func at_site(id: int, orbit: int) -> bool:
-	return not active.is_empty() and not returning and active.site >= 0 and active.target == id and active.planet == orbit
+	return active.get("kind") in ["recon", "strike"] and not returning and active.target == id and active.planet == orbit
 
 func cancel(v, reason: String) -> void:
 	if active.is_empty():
@@ -260,12 +272,25 @@ func settle(pilot, cleared := "", site := -1) -> void:
 		return
 	if v.system_id != target() or not tracked:
 		return
-	if active.kind in ENCOUNTERS and cleared != ENCOUNTERS[active.kind]:
+	var encounter := requested_encounter(v.system_id)
+	if not encounter.is_empty() and cleared != encounter:
 		return
 	if cleared == "defense" and v.defense_damage >= 100:
 		cancel(v, "Supply ship lost.")
 		return
-	if active.site >= 0 and not returning:
+	if active.kind == "relay":
+		if active.site >= 0 and (site != active.site or v.orbit != active.planet):
+			return
+		if active.task in ["scrap", "meds", "ore"] and not v.remove_cargo(active.task, 2):
+			return
+		if active.leg + 1 < active.route.size():
+			active = Relay.posting(active.source, chapter, active.leg + 1)
+			v.reveal(active.target)
+			v.waypoint = active.target
+			v.message = "Leg complete. Next stop is %s. Open Jobs for orders." % Atlas.name_for(active.target)
+			return
+		chapter += 1
+	elif active.site >= 0 and not returning:
 		if site != active.site or not at_site(v.system_id, v.orbit):
 			return
 		returning = true
@@ -275,7 +300,12 @@ func settle(pilot, cleared := "", site := -1) -> void:
 	if active.tons and not v.remove_cargo("freight", active.tons):
 		return
 	pilot.reward(active.pay)
-	var summary := "%s complete. +%d CR. " % [JOBS[active.kind], active.pay]
+	var summary := "%s complete. +%d CR. " % [title(active), active.pay]
+	if active.kind == "relay":
+		if chapter < Relay.STORY.size():
+			summary += "Next in Jobs · %s. " % Relay.STORY[chapter][0]
+		else:
+			summary += "The Long Signal is live. All twelve relays are broadcasting. "
 	var fleet: int = active.fleet
 	if fleet >= 0:
 		var prior := rank(fleet)
@@ -299,7 +329,7 @@ func to_dict() -> Dictionary:
 	return {"service": service.duplicate(), "navy": navy, "elapsed": elapsed, "started": started,
 		"observed": observed, "tracked": tracked, "returning": returning, "completed": completed, "failed": failed,
 		"traffic": traffic, "source": active.get("source", -1), "kind": active.get("kind", ""),
-		"pay": active.get("pay", 0)}
+		"pay": active.get("pay", 0), "chapter": chapter, "leg": active.get("leg", 0)}
 
 static func _number(value: Variant, limit: int, whole := true) -> bool:
 	return (value is float or value is int) and is_finite(value) and value >= 0 and value <= limit and (not whole or value == floorf(value))
@@ -330,15 +360,28 @@ func restore(data: Variant, v) -> bool:
 		set(key, data[key])
 	if started > elapsed or not data.get("kind") is String:
 		return false
+	if not _number(data.get("chapter", 0), mini(completed, Relay.STORY.size())) or not _number(data.get("leg", 0), 2):
+		return false
+	chapter = int(data.get("chapter", 0))
+	if data.kind != "relay" and data.get("leg", 0) != 0:
+		return false
 	if data.kind == "":
 		return not observed and not tracked and not returning
 	if not _number(data.get("source"), Atlas.COUNT - 1) or not v.visited.has(int(data.source)):
 		return false
-	active = terms(int(data.source), completed + failed, data.kind)
+	if data.kind == "relay":
+		active = Relay.posting(int(data.source), chapter, int(data.get("leg", 0)))
+		if active.is_empty() or observed or returning or not tracked:
+			return false
+		for i in active.leg:
+			if not v.visited.has(active.route[i].target):
+				return false
+	else:
+		active = terms(int(data.source), completed + failed, data.kind)
 	if active.is_empty() or not v.contract.is_empty() or active.cabins > v.cabins or (active.fleet >= 0 and active.fleet != navy):
 		return false
 	# Older boards only saved the source and serial, at the original rate.
-	if active.site >= 0 and (not data.has("pay") or data.pay == active.pay / 5):
+	if active.kind in ["recon", "strike"] and (not data.has("pay") or data.pay == active.pay / 5):
 		active.pay /= 5
 	if data.get("pay", active.pay) != active.pay:
 		return false

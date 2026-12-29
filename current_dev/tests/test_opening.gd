@@ -84,6 +84,9 @@ func run() -> void:
 	check_hangar("Natural completion")
 	if native:
 		await capture("astra-overview")
+	check_overview_motion()
+	if native:
+		await capture("astra-traffic")
 	current_scene.hud.opening_requested.emit()
 	await scene_changed
 	check(current_scene.index == 0, "Replay starts aboard the Aegis-4")
@@ -96,6 +99,8 @@ func run() -> void:
 	await scene_changed
 	check_hangar("Skipping the replay")
 	current_scene._toggle_debug()
+	check(current_scene.astra_overview == null and current_scene.station.get_node("AstraHarbour").transform.is_equal_approx(Transform3D.IDENTITY),
+		"Leaving the title releases the flybys and restores the harbour for reuse")
 	var buttons: Array[Node] = current_scene.hud.menu.find_children("*", "Button", true, false)
 	var starting := buttons.filter(func(button: Button) -> bool: return button.text == "PLAY STARTING SEQUENCE")
 	check(starting.size() == 1, "Debug panel offers the starting sequence")
@@ -120,6 +125,32 @@ func check_hangar(entry: String) -> void:
 	check(game.hud.menu.find_child("HangarUpperRightNav", true, false) != null
 			and game.hud.menu.find_child("GraphicsQualitySelector", true, false) == null,
 		entry + " shows compact navigation instead of the briefing panel")
+
+func check_overview_motion() -> void:
+	var game = current_scene
+	var harbour := game.station.get_node("AstraHarbour") as MeshInstance3D
+	var hub := StationHangar.Architecture.ASTRA_HUB
+	var camera: Transform3D = game.camera.global_transform
+	var dock: Transform3D = game.station.global_transform
+	var spoke := harbour.basis.x
+	var ship := game.astra_overview.get_child(0) as Node3D
+	var start := ship.global_position
+	check(game.camera.is_position_in_frustum(start), "Traffic is in view as the title opens")
+	for i in 120:
+		game._process(1.0 / 30.0)
+	var turn := rad_to_deg(spoke.angle_to(harbour.basis.x))
+	check(turn > 1 and turn < 10 and (harbour.transform * hub).is_equal_approx(hub)
+		and game.camera.global_transform.is_equal_approx(camera) and game.station.global_transform.is_equal_approx(dock),
+		"The two rings turn slowly around a steady docking hub and camera")
+	check(ship.global_position.distance_to(start) > 10 and game.camera.is_position_in_frustum(ship.global_position),
+		"A passing ship moves across the exterior view")
+	game._select_hangar_camera(2)
+	game._process(0.0)
+	check(not game.astra_overview.visible, "Exterior flybys stay out of the deck cameras")
+	game._select_hangar_camera(0)
+	game._process(0.0)
+	check(game.astra_overview.visible and game.camera.global_transform.is_equal_approx(camera),
+		"Returning to the overview restores the moving traffic and original framing")
 
 func capture(id: String) -> void:
 	if captures.is_empty():

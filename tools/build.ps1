@@ -115,6 +115,7 @@ try {
         'test_surface_patrol.gd', 'test_pilot_avionics.gd', 'test_siege_tactics.gd', 'test_boss_weapons.gd',
         'test_graphics_shields_store.gd', 'test_v1022_upgrades.gd', 'test_star_voyage.gd', 'test_bulletin_board.gd',
         'test_port_console.gd', 'test_system_sky.gd', 'test_pilot_controls.gd', 'test_planet_expedition.gd',
+        'test_station_careers.gd', 'test_ship_installation.gd',
         'test_galaxy_combat.gd', 'test_encounter_transit.gd', 'test_customs_run.gd', 'test_cantina_cast.gd', 'test_cantina_shift.gd',
         'test_cantina_audio.gd', 'test_cantina_crowd.gd', 'test_cantina_music.gd', 'test_dish_station.gd',
         'test_hallway_shift.gd', 'test_deckhand_shift.gd', 'test_station_work.gd', 'test_console_layout.gd', 'test_stage_two.gd',
@@ -145,6 +146,12 @@ try {
     Copy-Item -LiteralPath (Join-Path $root "Docs\Cosmic_Conflict_Player_Manual_v$($config.manual_version).docx") -Destination $app
     Copy-Item -LiteralPath (Join-Path $root 'Docs\LICENSES.txt') -Destination $app
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-voice-editor.cmd') -Destination (Join-Path $app 'VoiceEditor.cmd')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-sunday-pay.cmd') -Destination (Join-Path $app 'SundayPay.cmd')
+    Copy-Item -LiteralPath (Join-Path $root 'Docs\SUNDAY_PAY_GAME_CHANGES.md') -Destination $app
+    $sunday = New-Item -ItemType Directory -Force -Path (Join-Path $app 'SundayPay')
+    foreach ($folder in 'Playback', 'Voice') {
+        Copy-Item -LiteralPath (Join-Path $root "SundayPay\$folder") -Destination $sunday.FullName -Recurse -Force
+    }
     if (-not $Iscc) {
         $candidates = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")
         $Iscc = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1

@@ -13,11 +13,11 @@ Cosmic Conflict is a single-player 3D space trading and combat game built with G
 - **macOS (Universal — Apple Silicon & Intel):** Download `CosmicConflict-<version>-macOS-universal.zip` from the [latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest), extract `Cosmic Conflict.app`, and launch it (the bundle is ad-hoc signed; use Finder **Open** on first launch if Gatekeeper prompts).
 - **Android (ARM64 & x86_64):** Touch thumbstick + multi-touch canopy aiming are built in; see [Android build & install notes](Docs/FLIGHT_LAB.md#android).
 
-**Version 4.0.0** keeps the original rescue campaign as the default. Look for **Distress Signal** at an uncleared rescue system. The first five evacuations pay 5,000 CR each and the sixth pays 20,000 CR.
+**Version 4.0.0** keeps the original rescue campaign as the default. Astra Station’s 2.29 km harbour comes to life with a rotating ring and passing ships. Look for **Distress Signal** at an uncleared rescue system. The first five evacuations pay 1,000 CR each and the sixth pays 3,000 CR.
 
 ### Sunday Pay — desktop preview
 
-From a source checkout, bootstrap the engine as described below, then run [Play_Sunday_Pay.ps1](SundayPay/Play_Sunday_Pay.ps1) in PowerShell. With your own Godot 4.7.2, set `SUNDAY_PAY_CINEMA` to the absolute path of [SundayPay/Playback](SundayPay/Playback) and run `godot --path current_dev -- --sunday-pay`. The optional media stays outside the default game export. Sunday Pay uses a separate save.
+On Windows, choose **Cosmic Conflict - Sunday Pay** in the Start menu or run `SundayPay.cmd` in the portable folder. Sunday Pay uses a separate save. From a source checkout, bootstrap the engine as described below, then run [Play_Sunday_Pay.ps1](SundayPay/Play_Sunday_Pay.ps1) in PowerShell. With your own Godot 4.7.2, set `SUNDAY_PAY_CINEMA` to the absolute path of [SundayPay/Playback](SundayPay/Playback) and run `godot --path current_dev -- --sunday-pay`.
 
 Repair Kit's grounded Rook, take Rill's coin at **Jobs → Sunday Pay** and sign six kitchens. Choose **Start Round II → Two Clocks** to fly Nell Ardo's six timing runs. Ilex-7 tracks your actual flight time alongside the time Gant pays for. The [campaign guide](Docs/SUNDAY_PAY_GAME_CHANGES.md#8-current-implementation-status--opt-in-desktop-preview) distinguishes playable missions from later story previews. Sol's and Jo's rounds are not yet playable.
 
@@ -30,6 +30,9 @@ While docked, use **Travel**, **Trade**, **Ship**, **Jobs**, **Hangar** and **Me
 - Rotate the 3D chart, inspect a system’s **Intel** and buy fuel for each jump. There are 4,096 fixed systems, with local economies, binary stars, orbital ports and planetary destinations. Trade for the upgrades needed to cross the gaps between regions.
 - Buy a deflector, autopilot, tractor beam and larger hulls. Collect wreckage and ore in flight and sell them at port. Clear every hostile in a dogfight, and watch where you fire around escorts.
 - Wash dishes, bus tables, clean the concourse and work the freight crane to qualify for a crew sale. Come back for paid shifts whenever you’re short of cash.
+- Open **Jobs** after earning your ship. Follow **The Long Signal** through 12 contracts, from a 75 CR courier flight to a 2,100 CR rescue tender escort.
+- Compare local and destination prices for goods, scrap and restricted cargo on one **Trade** screen. A typical yard pays 100 CR per tonne of scrap.
+- Watch the jetpack droid fit new equipment on your docked ship. Press **Esc** or choose **Skip** to return to the shop immediately.
 - Meet four rigged contacts at Astra and a different local crew in each of the [six rescue cantinas](Docs/FLIGHT_LAB.md#cantina). Watch for Ilex-7, the traveling android conductor, on any rescue dock. Carry a shipment, work a mining claim or land at a survey site and finish the job on foot.
 - Sign freight, passenger, bounty or assassination contracts on the bulletin board. Serve one navy at a time. Resign at a Naval office before switching between the Astra Union and Vanguard Command. Only your current commission grants permits.
 - Outrun the law and you may face a warrant patrol. Serious charges bring tactical police. A hostile navy can send gunships and interceptors to cut off your approach.

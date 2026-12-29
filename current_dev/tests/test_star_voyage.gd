@@ -14,6 +14,7 @@ func _initialize() -> void:
 	escape_pods()
 	contracts()
 	shipyard()
+	legacy_rescues()
 	saves()
 	print("STAR_VOYAGE_FAILURES=", failures)
 	quit(1 if failures else 0)
@@ -176,7 +177,7 @@ func freight() -> void:
 	check(v.trade(state, "grain", -4).is_empty() and state.credits > starting_cash, "Profitable interstellar trade")
 	check(v.cargo_prices.is_empty(), "Final sale clears purchase history")
 	check(v.add_cargo(state.ship, "scrap", 5) == 4 and v.jettison("scrap", 2) == "" and v.hold_used() == 2, "Jettison part of a load")
-	check(v.quote(v.system_id, "scrap", -1) < 12 and v.quote(v.system_id, "scrap", 1) == 0, "Scrap only sells at a discount")
+	check(v.quote(HOME, "scrap", -1) == 100 and v.quote(HOME - 1, "scrap", -1) > 140, "Normal and industrial scrap bids differ")
 	v.fuel = 0
 	check(v.jump(state, HOME) != "" and v.refuel(state, 10).is_empty() and v.jump(state, HOME) == "", "Refuel before jumping")
 	var loaded := round_trip(state)
@@ -311,11 +312,11 @@ func shipyard() -> void:
 	loaded.dock(true)
 	loaded = round_trip(loaded)
 	loaded.dock(true)
-	check(loaded.credits == prior + 5000, "A successful rescue pays only once across a reload")
+	check(loaded.credits == prior + 1000, "A successful rescue pays only once across a reload")
 	check(not loaded.has_distress_signal(), "A completed rescue has no active distress signal")
 	loaded.cleared_sectors.assign(["cryo", "vespera", "xylo", "thalassa", "kharon"])
 	loaded.replays_unlocked = true
-	check(loaded.rescue_pay("cryo") == 5000 and loaded.rescue_pay("ignis") == 20000, "Only the missing sixth world has the larger offer")
+	check(loaded.rescue_pay("cryo") == 1000 and loaded.rescue_pay("ignis") == 3000, "Only the missing sixth world has the larger offer")
 	check(loaded.depart("ignis").is_empty(), "Launch the final rescue")
 	loaded.voyage.escort_damage = 12
 	loaded.escort_hit(true)
@@ -325,7 +326,25 @@ func shipyard() -> void:
 	check(loaded.depart("ignis").is_empty(), "Retry the final rescue")
 	loaded.dock(true)
 	loaded.dock(true)
-	check(loaded.credits == before + 20000 and loaded.debrief.rescue == 20000, "Docking twice cannot double the final award")
+	check(loaded.credits == before + 3000 and loaded.debrief.rescue == 3000, "Docking twice cannot double the final award")
+
+func legacy_rescues() -> void:
+	var pilot := fresh()
+	for id: int in Atlas.RESCUES:
+		pilot.voyage.system_id = id
+		pilot.voyage.hints.erase(id)
+		pilot.voyage.visited.append(id)
+		pilot.voyage.visit(pilot, 0)
+		var sector: String = Atlas.RESCUES[id]
+		check(pilot.depart(sector).is_empty(), "Reach legacy rescue " + sector)
+		# Include the higher payment in lifetime earnings before the tour freezes.
+		var fee := 20000 if pilot.cleared_sectors.size() == 5 else 5000
+		var before := pilot.credits
+		pilot.reward(fee - pilot.rescue_pay(sector))
+		pilot.dock(true)
+		pilot.debrief.rescue = fee
+		pilot = round_trip(pilot)
+		check(pilot.credits == before + fee and pilot.debrief.rescue == fee, "Preserve pre-rebalance rescue earnings")
 
 func saves() -> void:
 	var state := fresh()

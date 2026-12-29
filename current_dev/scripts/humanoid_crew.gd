@@ -121,7 +121,7 @@ var mounted_radar_bar: Node3D
 var mounted_gun_port: Node3D
 var mounted_gun_stbd: Node3D
 
-var departure := Departure.new()
+var departure: Departure
 
 var foot_shadow: MeshInstance3D
 var pelvis: Node3D
@@ -278,7 +278,7 @@ func apply_quality(quality_level: int, reduced: bool) -> void:
 		task_light.visible = quality_level == 2 and weld_sparks.visible
 		if not welding_bot.is_empty() and not weld_arc.is_empty():
 			welding_bot["task"].visible = quality_level == 2 and weld_arc["sparks"].visible
-	if departure.visible and departure.is_inside_tree():
+	if departure != null and departure.visible and departure.is_inside_tree():
 		departure.apply(cycle_state(last_session_age)["t"], craft.transform, current_quality, reduced)
 
 func reset_sequence(reduced: bool = false) -> void:
@@ -536,6 +536,7 @@ func _build_props_and_robot() -> void:
 	craft.add_child(mounted_gun_stbd)
 
 	# --- 4. Twin Engine Exhaust Plumes on `craft` for Post-Repair Hangar Departure ---
+	departure = Departure.new()
 	departure.build(joined_xf, center_join_seam, [weld_seam_1, weld_seam_2, weld_seam_3], hull_id)
 	departure.fit_thrusters(craft, severed, escort)
 	craft.add_child(departure)
@@ -595,7 +596,9 @@ func _build_props_and_robot() -> void:
 	# --- 6. Articulated Super-Humanoid Android Hierarchy ---
 	foot_shadow = StageArt.shadow(self, Vector3(stand_x, 0.0, -0.65), Vector2(0.48, 0.48), 0.62)
 	foot_shadow.material_override = foot_shadow.material_override.duplicate()
+	build_android()
 
+func build_android() -> void:
 	pelvis = FleetArt.model("humanoid_pelvis_belt", "ground")
 	pelvis.name = "HumanoidRepairBot"
 	add_child(pelvis)

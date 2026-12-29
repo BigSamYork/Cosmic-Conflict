@@ -277,6 +277,9 @@ func clearance() -> void:
 	check(p.purchase("emergency").is_empty() and p.voyage.work.registered, "Recovery survives losing the first ship")
 	click("JOBS")
 	await settle()
+	check(ui().page == "cantina", "Newly registered pilots meet mission clients")
+	click("Station shifts")
+	await settle()
 	ui().find_child("Duty3", true, false).pressed.emit()
 	if click("Start shift    /    Work the hangar"):
 		game.modal.get_child(0).set_process(false)
@@ -316,7 +319,8 @@ func sunday_navigation() -> void:
 	if not click("Trade"):
 		return
 	await settle()
-	ui().find_child("Buy_grain", true, false).pressed.emit()
+	ui().find_child("Good_grain", true, false).pressed.emit()
+	ui().find_child("BuyOrder", true, false).pressed.emit()
 	var loaded := read_slot()
 	check(loaded.credits == 4 and loaded.voyage.sunday.slot == 0, "Exchange saves the paid grain lot")
 	# The long tour covers continuous player travel. Isolate the dock layout here.
@@ -350,7 +354,8 @@ func sunday_navigation() -> void:
 		return
 	game._continue_campaign()
 	game._on_station_tab_requested("exchange")
-	ui().find_child("Sell_grain", true, false).pressed.emit()
+	ui().find_child("Good_grain", true, false).pressed.emit()
+	ui().find_child("SellOrder", true, false).pressed.emit()
 	var signed := read_slot()
 	check(signed.voyage.sunday.photos.size() == 6 and signed.voyage.sunday.photos.back() == "ignis",
 		"Sixth receipt saved before the film, independent of route order")
