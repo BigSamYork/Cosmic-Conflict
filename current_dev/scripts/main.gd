@@ -3971,6 +3971,10 @@ func _commit_port(next: CampaignState, action: String, fitting := "") -> void:
 			code = "A2"
 		elif action == "sunday" and previous_route.nell == null and v.sunday.nell != null:
 			code = "B1"
+		elif action == "sunday" and previous_route.sol == null and v.sunday.sol != null:
+			code = "C1"
+		elif action == "trade" and previous_route.sol != null and previous_route.sol.receipts.size() == 5 and v.sunday.sol.receipts.size() == 6:
+			code = "C2"
 		if code.is_empty():
 			return
 		computer_voice.stop_speech(true)
@@ -4693,9 +4697,11 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 			computer_voice.start_boss_radio(campaign.sector, boss.orbital)
 	elif campaign.flying_relief():
 		if campaign.phase == "ground":
-			hud.phase_title = ("NIGHT LINE / " if campaign.timing_run() else "KITCHEN RELIEF / ") + SectorCatalog.name_for(campaign.sector).to_upper()
-			hud.story_speaker = "NELL" if campaign.timing_run() else "RILL"
-			hud.story_caption = campaign.voyage.sunday.instruction(campaign.voyage)
+			var route := campaign.voyage.sunday
+			var title := "OWN ACCOUNT" if route.sol != null else "NIGHT LINE" if route.timing() else "KITCHEN RELIEF"
+			hud.phase_title = title + " / " + SectorCatalog.name_for(campaign.sector).to_upper()
+			hud.story_speaker = "SOL" if route.sol != null else "NELL" if route.timing() else "RILL"
+			hud.story_caption = route.instruction(campaign.voyage)
 			hud.story_seconds = 5.
 		elif campaign.timing_run() and campaign.phase == "asteroids":
 			hud.story_speaker = "ILEX-7"

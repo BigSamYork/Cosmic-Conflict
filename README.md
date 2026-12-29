@@ -19,7 +19,9 @@ Cosmic Conflict is a single-player 3D space trading and combat game built with G
 
 On Windows, choose **Cosmic Conflict - Sunday Pay** in the Start menu or run `SundayPay.cmd` in the portable folder. Sunday Pay uses a separate save. From a source checkout, bootstrap the engine as described below, then run [Play_Sunday_Pay.ps1](SundayPay/Play_Sunday_Pay.ps1) in PowerShell. With your own Godot 4.7.2, set `SUNDAY_PAY_CINEMA` to the absolute path of [SundayPay/Playback](SundayPay/Playback) and run `godot --path current_dev -- --sunday-pay`.
 
-Repair Kit's grounded Rook, take Rill's coin at **Jobs → Sunday Pay** and sign six kitchens. Choose **Start Round II → Two Clocks** to fly Nell Ardo's six timing runs. Ilex-7 tracks your actual flight time alongside the time Gant pays for. The [campaign guide](Docs/SUNDAY_PAY_GAME_CHANGES.md#8-current-implementation-status--opt-in-desktop-preview) distinguishes playable missions from later story previews. Sol's and Jo's rounds are not yet playable.
+Repair Kit's grounded Rook, take Rill's coin at **Jobs → Sunday Pay** and sign six kitchens. Choose **Start Round II → Two Clocks** to fly Nell Ardo's six timing runs. Ilex-7 tracks your actual flight time alongside the time Gant pays for. The [campaign guide](Docs/SUNDAY_PAY_GAME_CHANGES.md#8-current-implementation-status--opt-in-desktop-preview) distinguishes playable missions from later story previews.
+
+**After 4.0.0:** This development branch adds [Sol's freight accounts](Docs/SUNDAY_PAY_GAME_CHANGES.md#sols-freight-accounts) after Nell's sixth time slip. Keep a named Round II save for use with the released game. Jo's round remains a preview.
 
 After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** for the first shift at Astra, **Continue** for the automatic checkpoint, or **Load Game** for named saves. Existing pilots keep their ships and registration. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for the jobs, your first trade and a rescue route.
 

@@ -173,11 +173,11 @@ func restore(data: Variant, v, pilot, route) -> String:
 	var earliest := 0
 	for raw in data.slips:
 		var r := _read(raw, v, true, earliest)
-		if r.is_empty() or not slip(r.sector).is_empty() or r.sector == route.pin:
+		if r.is_empty() or not slip(r.sector).is_empty() or (route.timing() and r.sector == route.pin):
 			return "Invalid or repeated time slip."
 		slips.append(r)
 		earliest = r.arrival
-	if route.flying:
+	if route.flying and route.timing():
 		live = _read(data.live, v, false, earliest)
 		if live.is_empty() or live.sector != route.pin \
 				or (pilot.phase in ["ground_boss", "orbit", "orbit_boss", "asteroids", "docking"] and live.rejoin < 0) \

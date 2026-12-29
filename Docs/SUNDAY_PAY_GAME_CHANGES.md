@@ -233,7 +233,7 @@ $env:SUNDAY_PAY_CINEMA = (Resolve-Path '.\SundayPay\Playback').Path
 - `scripts/main.gd` starts `A1_out.ogv` (11 s, starting with the weld) only after the initial repair checkpoint succeeds. The film returns to the chart. Watching, skipping, later repairs and continuing a paid save never take another clearance fee. `scripts/sunday_cinema.gd` reads the external files directly, respects mute and offers immediate Skip, Esc, Back, Enter or Space. Missing or stalled media warns and continues. Headless and automated gameplay bypass playback.
 - The preview uses `user://sunday-pay.json` and its own named slots; ordinary operations still use `user://campaign.json`. The optional `voyage.work.grounded` field ends at clearance. A mid-film exit resumes from the saved gameplay state, not a video timestamp.
 
-**Limits:** the playable changes include the repair break, dock dialogue, naval greetings, updated cantinas, the Sunday crew booth and the first twelve jobs below. The two rounds reuse the regional combat courses. Nell's local approach instruments and radio instructions are playable, not six new physical environments. The carrier, Sol and Jo's rounds and the clinic finale are not implemented. Both packs use the same opt-in saves and do not alter the default campaign. Ordinary gameplay and manual replay of the original opener remain available.
+**Limits:** 4.0.0 includes the repair break, dock dialogue, naval greetings, updated cantinas, the Sunday crew booth and the first twelve jobs below. The post-release development branch adds Sol's first playable freight loop. These rounds reuse the regional combat courses. Nell's local approach instruments and radio instructions are playable, not six new physical environments. The carrier, Jo's round and clinic finale are not implemented. Ordinary gameplay and manual replay of the original opener remain available.
 
 ### Rill's six kitchens
 
@@ -267,6 +267,17 @@ $engine = '.\.tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 & $engine --path .\current_dev --script res://tests/test_station_work.gd -- --sunday-pay --with-time-slips
 & $engine --headless --path .\current_dev --fixed-fps 60 --quit-after 240000 --script res://tests/test_voyage_tour.gd -- --sunday-pay --with-time-slips
 ```
+
+### Sol's freight accounts
+
+**Development branch only, not in 4.0.0.** Keep a named save from before Round III if you plan to return to the released game. Once Ilex has punched all six slips, choose **Jobs → Sunday Pay → Start Round III / The Last Tank**. The game saves before C1. Taking an account never buys cargo for you.
+
+1. Choose a port and buy the listed legal stock outside its system. Your first matching exchange order defines the entire lot. Ignis accepts Grain or Alcor's relics. Local bans still apply: an illegal intermediate stop requires rerouting or releasing the account. No permits, cash advances or free drive upgrades are issued.
+2. Take the lot to the first port, **Launch freight flight**, finish the local course and dock. An exchange sale is still required. Use the actual market row and quantity selector; older stock sells first. Partial sales at the correct port accumulate. Removing the marked cargo elsewhere cancels its proof, not its costs.
+3. **Review receipt** shows the source, exact marginal prices paid and received, original bid, fuel used, actual pump spending and repairs purchased while the order was open. Cash result excludes pre-existing fuel and positioning. Replacement fuel cost is an estimate at each departure port's price and never a second charge. A loss counts; there is no top-up. The earlier orchard choice and Ilex's unpaid time remain visible.
+4. The sixth distinct completed sale triggers **C2 — The Sixth Sale** after the save. Watching or skipping films cannot create receipts. The optional `voyage.sunday` record becomes version 3 on accepting the chapter. Version 1 and 2 records remain loadable.
+
+The first pass uses the established regional flight courses and contact messages. It does not yet add bespoke new enemy encounters. For the extended automated tour use `--quit-after 360000` and `-- --sunday-pay --with-freight` with `test_voyage_tour.gd`. The same user flags on `test_station_work.gd` exercise C1/C2 and the checkout interface.
 
 ### Sunday crew and ship-aware replay
 

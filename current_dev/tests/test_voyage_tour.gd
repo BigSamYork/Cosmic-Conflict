@@ -6,6 +6,7 @@ extends SceneTree
 ## transaction methods directly to skip animations. Gunnery is automated.
 ## Add -- --sunday-pay to fly Rill's six relief sorties instead of the rescue tour.
 ## Add --with-time-slips and use --quit-after 240000 to continue through Nell's six runs.
+## Add --with-freight and use --quit-after 360000 for all three rounds.
 
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Voyage := preload("res://scripts/star_voyage.gd")
@@ -117,11 +118,16 @@ func tour() -> void:
 	if sunday:
 		if not errors:
 			await kitchens()
-		if not errors and "--with-time-slips" in OS.get_cmdline_user_args():
+		if not errors and ("--with-time-slips" in OS.get_cmdline_user_args() or "--with-freight" in OS.get_cmdline_user_args()):
 			game._on_station_tab_requested("sunday")
 			if not press("Start Round II    /    Two Clocks"): return
 			verify_checkpoint()
-			await kitchens(true)
+			await kitchens(2)
+		if not errors and "--with-freight" in OS.get_cmdline_user_args():
+			game._on_station_tab_requested("sunday")
+			if not press("Start Round III    /    The Last Tank"): return
+			verify_checkpoint()
+			await kitchens(3)
 		return
 	var trade_income := pilot().earned
 	verify_checkpoint()
@@ -137,18 +143,34 @@ func tour() -> void:
 	check(pilot().earned == trade_income + 8000, "Five regular rescues plus the final 3,000 CR award")
 	await debrief()
 
-func kitchens(timing := false) -> void:
+func kitchens(chapter := 1) -> void:
+	var timing := chapter == 2
+	var freight := chapter == 3
 	for goal: int in Atlas.RESCUES:
 		var sector: String = Atlas.RESCUES[goal]
 		var good: String = Voyage.Sunday.Watch.LOADS[sector] if timing else Voyage.Sunday.LOADS[sector].back()
+		if freight:
+			good = Voyage.Sunday.Freight.LOADS[sector].back()
+		var tonnes := 3 if freight and sector in ["vespera", "xylo"] else 1
 		var before := pilot().voyage.sunday.photos.size()
 		game._on_station_tab_requested("sunday")
-		var key := game.hud.port_console.find_child(("Time_" if timing else "Kitchen_") + sector, true, false) as Button
+		var key := game.hud.port_console.find_child(("Freight_" if freight else "Time_" if timing else "Kitchen_") + sector, true, false) as Button
 		if not check(key != null and not key.disabled, "Kitchen choice for " + sector): return
 		key.pressed.emit()
 		game._on_station_tab_requested("exchange")
-		order("trade", good, 1)
-		if not check(pilot().voyage.sunday.stage == Voyage.Sunday.Stage.LOADED, "Buy relief cargo for " + sector): return
+		if freight:
+			# The tractor has collected salvage across the earlier twelve flights.
+			# Sell it at the local bid before measuring this account's cash flow.
+			for salvage in ["ore", "scrap"]:
+				var held := int(pilot().voyage.cargo.get(salvage, 0))
+				if held > 0:
+					order("trade", salvage, -held)
+					if not check(not pilot().voyage.cargo.has(salvage), "Unload " + salvage): return
+					print("SOL_YARD ", sector, " sold=", held, " t ", salvage)
+		var start := pilot().credits
+		order("trade", good, tonnes)
+		if not check(pilot().voyage.sunday.stage == Voyage.Sunday.Stage.LOADED,
+				"Buy cargo for %s: %s / %d CR / hold %s" % [sector, game.hud.port_console.error_text, start, pilot().voyage.cargo]): return
 		for step in 32:
 			var v := pilot().voyage
 			if v.system_id == goal: break
@@ -159,7 +181,7 @@ func kitchens(timing := false) -> void:
 			repair()
 		game._on_station_tab_requested("system")
 		var wallet := pilot().credits
-		if not press("Launch timing run" if timing else "Launch relief flight"): return
+		if not press("Launch freight flight" if freight else "Launch timing run" if timing else "Launch relief flight"): return
 		await fly(RESCUE_LEGS)
 		if errors: return
 		var arrival := pilot().voyage
@@ -179,6 +201,17 @@ func kitchens(timing := false) -> void:
 			repair()
 			continue
 		if not check(game.hud.station_page() == "exchange", "Return to the exchange"): return
+		if freight:
+			if not check(arrival.sunday.sol.receipt(sector).is_empty(), "No receipt before exchange"): return
+			order("trade", good, -tonnes)
+			verify_checkpoint()
+			var receipt := pilot().voyage.sunday.sol.receipt(sector)
+			if not check(not receipt.is_empty() and receipt.sold == tonnes, "Receipt for " + sector): return
+			var net := Voyage.Sunday.Freight.net(receipt)
+			check(net == pilot().credits - start, "Sol's cash result matches Kit's actual transactions")
+			print("SOL_RECEIPT ", sector, " tonnes=", tonnes, " fuel=", receipt.fuel, " cash=", net)
+			repair()
+			continue
 		order("trade", good, -1)
 		verify_checkpoint()
 		if not check(pilot().voyage.sunday.photos.size() == before + 1 and pilot().voyage.sunday.photos.back() == sector,
@@ -188,6 +221,8 @@ func kitchens(timing := false) -> void:
 	check(pilot().tour_result.is_empty() and pilot().voyage.sunday.watch_good == "silk", "No legacy campaign award")
 	if timing:
 		check(pilot().voyage.sunday.nell.slips.size() == 6 and pilot().voyage.sunday.photos.size() == 6, "Both rounds persist")
+	if freight:
+		check(pilot().voyage.sunday.sol.receipts.size() == 6 and pilot().voyage.sunday.nell.slips.size() == 6, "Six signed freight accounts")
 
 func earn_ship() -> bool:
 	if not check((pilot().ship == "rook" if sunday else pilot().ship.is_empty()) and not pilot().voyage.work.registered and pilot().credits == 0, "Start unknown"):

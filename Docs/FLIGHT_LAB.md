@@ -74,6 +74,10 @@ After the sixth sale choose **Jobs → Sunday Pay → Start Round II** for
 [Nell’s timing runs](SUNDAY_PAY_GAME_CHANGES.md#nells-six-timing-runs).
 Both approaches count. Bring the assigned tonne back to the first port;
 Ilex-7 punches the ticket on docking. Selling the cargo is separate.
+The post-4.0.0 development branch continues with [Sol’s freight
+accounts](SUNDAY_PAY_GAME_CHANGES.md#sols-freight-accounts). Keep a named
+Round II save before trying the new ledger. Round III requires a legal
+purchase, a local flight and a matching sale, even if you lose credits.
 
 1. Open **Trade**. With 18 CR left from eight perfect shifts, buy
    one tonne of grain. Leave two tonnes of cargo space free if you take

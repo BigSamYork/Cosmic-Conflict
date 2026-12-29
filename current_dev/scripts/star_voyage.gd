@@ -118,6 +118,8 @@ func sunday_order(pilot, sector: String) -> String:
 		return "Meet Rill at Astra Station first."
 	if sector == "nell":
 		return sunday.begin_watch(self)
+	if sector == "sol":
+		return sunday.begin_freight(self)
 	if sector == "language" and sunday.nell != null:
 		sunday.nell.english = not sunday.nell.english
 		message = "Contact audio: English." if sunday.nell.english else "Contact audio: local voices with English captions."
@@ -150,7 +152,7 @@ func remove_cargo(good: String, quantity: int, sale := false) -> bool:
 		return false
 	cargo[good] -= quantity
 	if sunday != null:
-		sunday.removed(good, quantity)
+		sunday.removed(self, good, quantity, sale)
 		if sunday.nell != null:
 			sunday.nell.removed(self, good, quantity, sale)
 	if cargo_prices.has(good):
@@ -245,6 +247,8 @@ func route_to(target: int) -> int:
 	return Atlas.next_hop(system_id, target, jump_range(), _can_route.bind(target))
 
 func _can_route(id: int, target: int) -> bool:
+	if sunday != null and sunday.sol != null and not sunday.sol.allows(self, id):
+		return false
 	return board.has_permit(id) and (id == target or not encounters.get(str(id), "").ends_with(LOST_APPROACH))
 
 func authorized() -> bool:
@@ -352,6 +356,8 @@ func jump_error(pilot, id: int) -> String:
 		return "Beyond drive range. Follow the plotted hops or upgrade your drive."
 	if fuel < Atlas.fuel_for(system_id, id):
 		return "Buy more hyperspace fuel under Trade or Ship."
+	if sunday != null and sunday.sol != null and not sunday.sol.allows(self, id):
+		return "Sol requires legal freight at every stop. Reroute or release the account before jumping."
 	return ""
 
 func ready(pilot) -> bool:
@@ -390,7 +396,10 @@ func jump(pilot, id: int) -> String:
 	var error := jump_error(pilot, id)
 	if not error.is_empty():
 		return error
-	fuel -= Atlas.fuel_for(system_id, id)
+	var units := Atlas.fuel_for(system_id, id)
+	if sunday != null and sunday.sol != null:
+		sunday.sol.record_jump(self, units)
+	fuel -= units
 	board.elapsed += ceilf(30.0 + 8.0 * Atlas.distance(system_id, id))
 	# Settle deadlines on docking, after any inspection or encounter, so
 	# arrival text cannot erase a failed contract notice.
@@ -764,6 +773,8 @@ func refuel(pilot, units: int) -> String:
 	if cost > pilot.credits:
 		return "Not enough credits. The cantina hires kitchen hands."
 	fuel += units
+	if sunday != null and sunday.sol != null and not sunday.sol.lot.is_empty():
+		sunday.sol.lot.pump += cost
 	pilot.credits -= cost
 	pilot.spent += cost
 	message = "Loaded %d %s of hyperspace fuel for %d CR." % [units, "unit" if units == 1 else "units", cost]

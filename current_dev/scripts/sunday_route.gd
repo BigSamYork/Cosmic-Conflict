@@ -2,6 +2,7 @@ extends RefCounted
 ## Rill's ledger exists only after Kit accepts the retainer. A pin is not a contract.
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Watch := preload("res://scripts/sunday_watch.gd")
+const Freight := preload("res://scripts/sunday_freight.gd")
 const CAPH := Atlas.HOME - 1
 const LOADS := {
 	"ignis": ["grain"], "cryo": ["machinery"], "vespera": ["grain"],
@@ -21,6 +22,7 @@ var lesson_done := false
 var photos: Array[String] = []
 var watch_good := ""
 var nell: Watch
+var sol: Freight
 var pin := ""
 var stage := Stage.BUY
 var flying := false
@@ -34,6 +36,8 @@ func target() -> int:
 	return Atlas.RESCUES.find_key(pin) if not pin.is_empty() else -1
 
 func clear_lot() -> void:
+	if sol != null:
+		sol.lot = {}
 	stage = Stage.BUY
 	good = ""
 	source = -1
@@ -49,14 +53,25 @@ func begin_watch(v) -> String:
 	v.message = "Nell: Six kitchen boats. Every one comes back empty. Pick a run to time."
 	return ""
 
+func begin_freight(v) -> String:
+	if sol != null or nell == null or nell.slips.size() != Watch.LOADS.size() or not pin.is_empty() or flying:
+		return "Bring Sol all six of Ilex's time slips first."
+	sol = Freight.new()
+	v.reveal(Freight.ALCOR)
+	v.message = "Sol: You choose the cargo. You pay for the fuel. Whatever's left belongs to you."
+	return ""
+
+func timing() -> bool:
+	return nell != null and sol == null
+
 func launch(elapsed: float) -> void:
 	flying = true
-	if nell != null:
+	if timing():
 		nell.launch(pin, elapsed)
 
 func land(v) -> String:
 	flying = false
-	if nell != null:
+	if timing():
 		if not nell.dock(v.board.elapsed, slot):
 			return "No time slip. Reload the assigned tonne and fly again."
 		var run: Dictionary = nell.slips.back()
@@ -66,15 +81,20 @@ func land(v) -> String:
 			(run.arrival - run.out) * .001, (run.arrival - run.combat_end) * .001, nell.slips.size()]
 	if stage == Stage.LOADED:
 		stage = Stage.LANDED
-		return "Relief flight complete. " + instruction(v)
+		return ("Freight landed. " if sol != null else "Relief flight complete. ") + instruction(v)
 	return "Cargo lost. Reload and fly the route again. " + instruction(v)
 
 func choose(v, sector: String, ship: String) -> String:
 	if not lesson_done or flying:
 		return "Finish the current flight or trade lesson first."
 	if nell != null:
-		if not sector.is_empty() and (sector not in Watch.LOADS or not nell.slip(sector).is_empty() or sector == pin):
-			return "Choose an untimed route."
+		if not sector.is_empty():
+			if sector not in LOADS or sector == pin:
+				return "Choose a different route."
+			if sol != null and not sol.receipt(sector).is_empty():
+				return "Kit already signed this receipt."
+			if timing() and not nell.slip(sector).is_empty():
+				return "Choose an untimed route."
 		clear_lot()
 		pin = sector
 		v.message = instruction(v)
@@ -90,6 +110,8 @@ func choose(v, sector: String, ship: String) -> String:
 	return ""
 
 func eligible(item: String, system: int) -> bool:
+	if sol != null:
+		return Freight.accepts(pin, item, system)
 	if nell != null:
 		return not pin.is_empty() and Watch.LOADS[pin] == item and system != target()
 	if not lesson_done:
@@ -104,19 +126,32 @@ func bought(v, item: String, first: int) -> void:
 		# not just a matching commodity or price already in the hold.
 		slot = first
 		stage = Stage.LOADED
+		if sol != null:
+			sol.buy(v, self)
 
-func removed(item: String, amount: int) -> void:
+func removed(v, item: String, amount: int, sale: bool) -> void:
 	if item != good:
+		return
+	if sol != null and amount > slot and sale and stage == Stage.LANDED and v.system_id == target() and v.orbit == 0:
+		sol.sell(v, slot, amount)
+		slot = 0
 		return
 	slot -= amount
 	if slot < 0:
 		clear_lot()
 
 func qualifies(v, item: String, amount: int) -> bool:
-	return nell == null and stage == (Stage.LANDED if lesson_done else Stage.LOADED) and item == good \
-		and amount > slot and v.system_id == target() and v.orbit == 0
+	if timing() or item != good or stage != (Stage.LANDED if lesson_done else Stage.LOADED) \
+			or v.system_id != target() or v.orbit != 0:
+		return false
+	return amount >= slot + (sol.remaining() if sol != null else 1)
 
 func sign_sale(v, item: String) -> String:
+	if sol != null:
+		var text := sol.sign_sale()
+		clear_lot()
+		pin = ""
+		return text
 	if not lesson_done:
 		lesson_done = true
 		for id: int in Atlas.RESCUES:
@@ -131,9 +166,21 @@ func sign_sale(v, item: String) -> String:
 	return "Kitchen signed. %d/6 photographs. Choose another under Jobs > Sunday Pay." % photos.size()
 
 func instruction(v) -> String:
+	if sol != null:
+		if pin.is_empty():
+			return "Six receipts signed. Kit's own account is complete." if sol.receipts.size() == 6 else "Pick an account, buy a legal lot, fly the local course and sell at the first port."
+		if stage == Stage.BUY:
+			return "Buy the listed stock outside %s. The first matching purchase sets your lot size." % Atlas.name_for(target())
+		var load := "%d t of %s" % [sol.remaining(), v.GOODS[good][0]]
+		if flying:
+			return "Keep %s aboard through docking. The price risk is yours." % load
+		if stage == Stage.LANDED:
+			var order := " Sell %d t including older stock." % (slot + sol.remaining()) if slot else ""
+			return "Sell %s at %s's first port." % [load, Atlas.name_for(target())] + order
+		return "Carry %s to %s's first port. Launch the freight flight before selling." % [load, Atlas.name_for(target())]
 	if nell != null:
 		if pin.is_empty():
-			return "Six time slips. Review Ilex's punches and Gant's payroll copy." if nell.slips.size() == 6 else "Choose a timing run. Both approaches count. No empty bay required."
+			return "Six time slips. Meet Sol under Jobs > Sunday Pay." if nell.slips.size() == 6 else "Choose a timing run. Both approaches count. No empty bay required."
 		var load_name: String = v.GOODS[Watch.LOADS[pin]][0]
 		if stage == Stage.BUY:
 			return "Buy 1 t of %s outside %s. Recovered cargo does not qualify." % [load_name, Atlas.name_for(target())]
@@ -160,11 +207,14 @@ func to_dict() -> Dictionary:
 	if nell != null:
 		data.version = 2
 		data.nell = nell.to_dict()
+	if sol != null:
+		data.version = 3
+		data.sol = sol.to_dict()
 	return data
 
 func restore(data: Variant, v, pilot) -> String:
-	if not data is Dictionary or data.get("version") not in [1, 2, 1., 2.] or not v.work.registered \
-			or data.has("nell") != (data.version == 2) \
+	if not data is Dictionary or not v._whole(data.get("version"), 3, 1) or not v.work.registered \
+			or data.has("nell") != (data.version >= 2) or data.has("sol") != (data.version == 3) \
 			or not data.get("lesson") is bool or not data.get("photos") is Array or not data.get("flying") is bool \
 			or not data.get("pin") is String or not data.get("good") is String or not data.get("watch") is String \
 			or not v._whole(data.get("stage"), Stage.LANDED) or not v._whole(data.get("source"), Atlas.COUNT - 1, -1) \
@@ -194,12 +244,20 @@ func restore(data: Variant, v, pilot) -> String:
 	if photos.size() > pilot.stats.sorties or (watch_good not in LOADS.kharon if "kharon" in photos else not watch_good.is_empty()):
 		return "Invalid orchard watch record."
 	if data.has("nell"):
-		if photos.size() != LOADS.size() or stage == Stage.LANDED or (not pin.is_empty() and (pin not in Watch.LOADS or pilot.ship.is_empty())):
+		if photos.size() != LOADS.size() or (stage == Stage.LANDED and not data.has("sol")) or (not pin.is_empty() and (pin not in Watch.LOADS or pilot.ship.is_empty())):
 			return "Invalid handoff from Rill to Nell."
+		if data.has("sol"):
+			sol = Freight.new()
 		nell = Watch.new()
 		var error := nell.restore(data.nell, v, pilot, self)
 		if not error.is_empty():
 			return error
+		if sol != null:
+			if nell.slips.size() != Watch.LOADS.size():
+				return "Missing Night Line time slips."
+			error = sol.restore(data.sol, v, pilot, self)
+			if not error.is_empty():
+				return error
 	elif not pin.is_empty() and (pin not in LOADS or pin in photos or v.hold_used() >= v.capacity(pilot.ship)):
 		return "Invalid Sunday reservation."
 	if flying and (pin.is_empty() or not v.run.is_empty() or pilot.phase == "market" or pilot.sector != pin \

@@ -63,7 +63,7 @@ func flying_relief() -> bool:
 	return voyage.sunday != null and voyage.sunday.flying
 
 func timing_run() -> bool:
-	return flying_relief() and voyage.sunday.nell != null
+	return flying_relief() and voyage.sunday.timing()
 
 func escort_lost() -> bool:
 	const Convoy := preload("res://scripts/rescue_convoy.gd")
@@ -521,6 +521,8 @@ func purchase(item: String) -> String:
 		voyage.fuel_pods += 1
 	elif item in ["patch", "repair"]:
 		hull = minf(hull_capacity(), hull + float(cost) / REPAIR_RATE)
+		if voyage.sunday != null and voyage.sunday.sol != null and not voyage.sunday.sol.lot.is_empty():
+			voyage.sunday.sol.lot.repairs += cost
 	elif item == "amnesty":
 		voyage.wanted = 0
 		voyage.warrants.clear()
