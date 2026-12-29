@@ -139,8 +139,8 @@ A jump spends fuel and advances the contract clock once, before inspection
 or combat. Cargo and passenger jobs settle after a safe docking. Recon
 and strike missions require a return to the issuing system. Combat score
 does not add money to the wallet. A legal warrant, completed job or sale
-of recovered goods can pay the pilot. A normal rescue pays 5,000 CR.
-The sixth distinct world in a full tour pays 20,000 CR instead. The fee
+of recovered goods can pay the pilot. A normal rescue pays 1,000 CR.
+The sixth distinct world in a full tour pays 3,000 CR instead. The fee
 is quoted before launch and paid once on successful docking, before the
 tour totals are frozen. Completed saves retain their recorded earnings.
 

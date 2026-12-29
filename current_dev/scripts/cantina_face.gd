@@ -32,6 +32,7 @@ func fit(sector: String, role: int, rig: Skeleton3D, joints: Dictionary) -> void
 	material_override = face_material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var id := SectorCatalog.AVAILABLE.find(sector) * 4 + role
+	face_material.set_shader_parameter("patron_id", float(id))
 	jaw_travel = .44 + .025 * ((id * 5) % 9)
 	brow_bias = .16 * ((id % 5) - 2)
 	expression = .72 + .06 * ((id * 3) % 8)

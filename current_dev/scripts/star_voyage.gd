@@ -8,6 +8,8 @@ const Sites := preload("res://scripts/planet_sites.gd")
 const Work := preload("res://scripts/station_work.gd")
 const SHIFTS := Work.JOBS
 var work := Work.new()
+const Sunday := preload("res://scripts/sunday_route.gd")
+var sunday: Sunday
 const LOST_APPROACH := " / Hull lost"
 const TANK := 42
 const INTERNAL_FUEL := {"": TANK, "emergency": TANK, "rook": TANK, "hawk": 60, "titan": 90, "bastion": 120}
@@ -21,7 +23,7 @@ const GOODS := {
 	"machinery": ["Machinery", 90], "liquor": ["Liquor", 45], "narcotics": ["Narcotics", 175],
 	"slaves": ["Slaves", 235], "gas": ["Nerve gas", 260], "waste": ["Radioactive waste", 75],
 	"firearms": ["Firearms", 148], "capsule": ["Escape pod", 120],
-	"scrap": ["Wreckage", 12], "freight": ["Sealed freight", 0]
+	"scrap": ["Scrap", 100], "freight": ["Sealed freight", 0]
 }
 const STOCK := ["grain", "water", "alloy", "meds", "chips", "silk", "relics"]
 const RESTRICTED := ["relics", "narcotics", "slaves", "gas", "waste", "firearms"]
@@ -97,10 +99,38 @@ func hold_used() -> int:
 		total += count
 	return total
 
+func free_hold(ship: String) -> int:
+	return capacity(ship) - hold_used() - int(sunday != null and sunday.reserved())
+
+func sunday_order(pilot, sector: String) -> String:
+	if not ready(pilot):
+		return "Report to Rill after clearance."
+	if sector == "retainer":
+		if sunday != null:
+			return "Rill already paid the retainer."
+		if system_id != Atlas.HOME or orbit != 0:
+			return "Meet Rill at Astra Station."
+		sunday = Sunday.new()
+		pilot.reward(1)
+		message = "Rill paid 1 CR. " + sunday.instruction(self)
+		return ""
+	if sunday == null:
+		return "Meet Rill at Astra Station first."
+	if sector == "nell":
+		return sunday.begin_watch(self)
+	if sector == "language" and sunday.nell != null:
+		sunday.nell.english = not sunday.nell.english
+		message = "Contact audio: English." if sunday.nell.english else "Contact audio: local voices with English captions."
+		return ""
+	return sunday.choose(self, sector, pilot.ship)
+
+func sunday_guidance() -> bool:
+	return sunday != null and contract.is_empty() and board.active.is_empty() and sunday.target() >= 0
+
 func add_cargo(ship: String, good: String, quantity: int, prices: Array[int] = []) -> int:
 	if not GOODS.has(good) or quantity <= 0:
 		return 0
-	var accepted := mini(quantity, capacity(ship) - hold_used())
+	var accepted := mini(quantity, free_hold(ship))
 	if accepted > 0:
 		# Keep the execution price of each tonne in loading order. Zero
 		# denotes recovered cargo or stock from a save without receipts.
@@ -115,10 +145,14 @@ func add_cargo(ship: String, good: String, quantity: int, prices: Array[int] = [
 		cargo[good] = int(cargo.get(good, 0)) + accepted
 	return maxi(0, accepted)
 
-func remove_cargo(good: String, quantity: int) -> bool:
+func remove_cargo(good: String, quantity: int, sale := false) -> bool:
 	if quantity <= 0 or quantity > int(cargo.get(good, 0)):
 		return false
 	cargo[good] -= quantity
+	if sunday != null:
+		sunday.removed(good, quantity)
+		if sunday.nell != null:
+			sunday.nell.removed(self, good, quantity, sale)
 	if cargo_prices.has(good):
 		var remaining: Array = cargo_prices[good].slice(quantity)
 		if remaining.is_empty() or remaining.max() == 0:
@@ -170,6 +204,8 @@ func reveal(id: int) -> void:
 func mission_system() -> int:
 	# The board directs an untraced hit and a returning officer to the
 	# issuing port. Its raw posting target would reveal a hidden contact.
+	if sunday_guidance():
+		return sunday.target()
 	return board.target() if not board.active.is_empty() else contract.get("target", -1)
 
 func mission_hop() -> int:
@@ -183,6 +219,8 @@ func _local_surface_job() -> Dictionary:
 	return job if job.get("site", -1) >= 0 else {}
 
 func mission_orbit() -> int:
+	if sunday_guidance() and sunday.target() == system_id:
+		return 0
 	return _local_surface_job().get("planet", -1)
 
 func mission_site() -> int:
@@ -491,6 +529,12 @@ func lost_ship() -> void:
 		contract.mined = 0
 	cargo.clear()
 	cargo_prices.clear()
+	if sunday != null:
+		sunday.clear_lot()
+		sunday.flying = false
+		sunday.pin = ""
+		if sunday.nell != null:
+			sunday.nell.lost()
 	message = "Recovered at %s. Active hull, fittings and cargo lost." % here().port
 
 static func producer(id: int) -> String:
@@ -590,8 +634,15 @@ func customs(pilot, decision: String) -> String:
 static func fuel_price(id: int) -> int:
 	return 2 if id == Atlas.HOME else 2 + Atlas.roll(id, 82, 3)
 
+func _market_key(id: int, good: String) -> String:
+	# Chart comparisons use the arrival port. Outlying scrap yards keep
+	# separate books even when two planets share the same economy.
+	if good == "scrap" and id == system_id and orbit > 0:
+		return "%d/scrap/%d" % [id, orbit]
+	return "%d/%s" % [id, good]
+
 func _orders(id: int, good: String) -> int:
-	var entry: Dictionary = pressure.get("%d/%s" % [id, good], {})
+	var entry: Dictionary = pressure.get(_market_key(id, good), {})
 	if entry.is_empty():
 		return 0
 	return int(move_toward(entry.count, 0, 2 * (jumps - entry.at)))
@@ -601,7 +652,7 @@ func _orders(id: int, good: String) -> int:
 func quote(id: int, good: String, quantity: int, prices: Array[int] = []) -> int:
 	if good == "freight" or not GOODS.has(good) or quantity == 0 or absi(quantity) > 28:
 		return 0
-	if quantity > 0 and (good in ["ore", "scrap", "capsule"] or banned(id, good)):
+	if quantity > 0 and (good in ["ore", "capsule"] or banned(id, good)):
 		return 0
 	var base: int = GOODS[good][1]
 	var local := 94 + Atlas.roll(id, 90 + GOODS.keys().find(good), 13)
@@ -622,7 +673,17 @@ func quote(id: int, good: String, quantity: int, prices: Array[int] = []) -> int
 	elif good == consumer(id):
 		local += 154 if Atlas.siege(id) else 43
 	elif good == "scrap":
-		local = 28 + Atlas.roll(id, 98, 31)
+		# The neutral first bid is 100 CR after the normal eight-point spread.
+		var yard := orbit if id == system_id else 0
+		local = 108 + int({"Extraction": -57, "Refinery": -32, "Industrial": 57,
+			"Research": 22, "Naval": 85}.get(Atlas.economy(id), 0))
+		local += int({"Boom": 30, "Recession": -22, "Famine": -12,
+			"Embargo": 48, "Shortage": 66}.get(Atlas.climate(id), 0))
+		if yard > 0:
+			# Orbital transfers are free. Keep the local variation inside
+			# the tightest return spread, even for a well-known trader.
+			local += (1 + Atlas.roll(id, 990 + yard, 3)) * (1 if yard % 2 else -1)
+		local = maxi(34, local)
 	elif good == "ore":
 		local = 62 + Atlas.roll(id, 99, 55)
 	elif good == "capsule":
@@ -646,15 +707,20 @@ func trade(pilot, good: String, quantity: int) -> String:
 	var cost := quote(system_id, good, quantity, prices)
 	if cost <= 0:
 		return "This item cannot be traded here."
+	var delivery := sunday != null and quantity < 0 and sunday.qualifies(self, good, -quantity)
 	if quantity > 0:
 		if cost > pilot.credits:
 			return "Not enough credits for this order."
-		if quantity + hold_used() > capacity(pilot.ship):
+		if quantity > free_hold(pilot.ship):
+			if sunday != null and sunday.reserved():
+				return "Rill needs one empty tonne. Release the kitchen under Jobs > Sunday Pay to use it."
 			return "Insufficient hold space."
 		add_cargo(pilot.ship, good, quantity, prices)
+		if sunday != null:
+			sunday.bought(self, good, int(cargo[good]) - quantity)
 		pilot.credits -= cost
 		pilot.spent += cost
-	elif remove_cargo(good, -quantity):
+	elif remove_cargo(good, -quantity, true):
 		pilot.reward(cost)
 		if good == "ore":
 			pilot.mineral_credits += cost
@@ -664,12 +730,14 @@ func trade(pilot, good: String, quantity: int) -> String:
 		return "Not enough cargo in the hold."
 	_record_order(good, quantity)
 	message = "%s %d t of %s for %d CR." % ["Bought" if quantity > 0 else "Sold", absi(quantity), GOODS[good][0], cost]
+	if delivery:
+		message += " " + sunday.sign_sale(self, good)
 	if good == "capsule":
 		message = "Collected %d CR in ransom. Warrant issued." % cost
 	return ""
 
 func _record_order(good: String, quantity: int) -> void:
-	pressure["%d/%s" % [system_id, good]] = {"at": jumps, "count": clampi(_orders(system_id, good) + quantity, -12, 12)}
+	pressure[_market_key(system_id, good)] = {"at": jumps, "count": clampi(_orders(system_id, good) + quantity, -12, 12)}
 
 func resolve_pod(pilot, action: String) -> String:
 	if not ready(pilot) or action not in ["release", "sell"]:
@@ -710,7 +778,7 @@ func accept(pilot, kind: String) -> String:
 	if job.is_empty():
 		return "No such offer at this port."
 	if job.kind in ["delivery", "smuggling"]:
-		if hold_used() + job.quantity > capacity(pilot.ship):
+		if job.quantity > free_hold(pilot.ship):
 			return "Make room for %d t of sealed freight." % job.quantity
 		add_cargo(pilot.ship, "freight", job.quantity)
 	contract = job
@@ -803,6 +871,8 @@ func to_dict() -> Dictionary:
 		data[key] = get(key).duplicate(true)
 	if not confiscated.is_empty():
 		data.confiscated = confiscated.duplicate()
+	if sunday != null:
+		data.sunday = sunday.to_dict()
 	if chart_view.get("port") == system_id * 10 + orbit:
 		var center: Vector3 = chart_view.center
 		data.chart_view = [center.x, center.y, center.z, chart_view.yaw, chart_view.tilt, chart_view.extent]
@@ -951,8 +1021,12 @@ func restore(data: Variant, pilot) -> String:
 			return "Invalid hangar damage log."
 		parked_damage[hull] = float(data.parked_damage[hull])
 	for key in data.pressure:
-		if not key is String or key.get_slice_count("/") != 2 or not _address(key.get_slice("/", 0)) or not seen.has(int(key.get_slice("/", 0))) or not GOODS.has(key.get_slice("/", 1)):
+		if not key is String or key.get_slice_count("/") not in [2, 3] or not _address(key.get_slice("/", 0)) or not seen.has(int(key.get_slice("/", 0))) or not GOODS.has(key.get_slice("/", 1)):
 			return "Unknown market."
+		if key.get_slice_count("/") == 3:
+			var yard: String = key.get_slice("/", 2)
+			if key.get_slice("/", 1) != "scrap" or not _address(yard) or int(yard) < 1 or int(yard) >= Atlas.planet_count(int(key.get_slice("/", 0))):
+				return "Unknown scrap yard."
 		var order: Variant = data.pressure[key]
 		if not order is Dictionary or not _whole(order.get("at"), jumps) or not _whole(order.get("count"), 12, -12):
 			return "Invalid market history."
@@ -1014,7 +1088,7 @@ func restore(data: Variant, pilot) -> String:
 		return "Invalid encounter threat."
 	if (run == "skirmish" and pilot.phase != "orbit") or (run == "mining" and (pilot.phase != "asteroids" or not Atlas.has_belt(system_id))) or (run == "surface" and (pilot.phase != "market" or not here().landable)):
 		return "Invalid encounter phase."
-	if not run.is_empty() and run not in SHIFTS and (pilot.ship.is_empty() or not pilot.tour_result.is_empty()):
+	if not run.is_empty() and run not in SHIFTS and (not work.registered or pilot.ship.is_empty() or not pilot.tour_result.is_empty()):
 		return "An active expedition requires a ship."
 	if not _number(data.get("belt_distance"), 1152.1) or (run != "mining" and data.belt_distance != 0):
 		return "Invalid belt progress."
@@ -1062,4 +1136,7 @@ func restore(data: Variant, pilot) -> String:
 		if data.expedition.completed_site >= 0 and data.expedition.completed_site != surface_target():
 			return "Unknown completed field objective."
 	expedition = data.expedition.duplicate(true)
+	if data.has("sunday"):
+		sunday = Sunday.new()
+		return sunday.restore(data.sunday, self, pilot)
 	return ""

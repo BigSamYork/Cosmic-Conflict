@@ -1,6 +1,7 @@
 extends Node3D
 ## Ilex-7, Vespera's retired night-line conductor. Units match the costume builder.
 const Art := preload("res://scripts/industrial_art.gd")
+const SundayActor := preload("res://scripts/sunday_actor.gd")
 const IVORY := Color("#d3c6a8")
 const BLACK := Color("#151b21")
 const BLUE := Color("#23516a")
@@ -25,6 +26,7 @@ var lift := 0.
 var voice := 0.
 var reduced := false
 var look := 0.
+var _film_head: Node3D
 
 func setup(room: Texture2D, low: bool, sector: String) -> void:
 	name = "Ilex7"
@@ -36,9 +38,27 @@ func setup(room: Texture2D, low: bool, sector: String) -> void:
 	metal.set_shader_parameter("livery", SectorCatalog.ACCENTS[sector])
 	metal.set_shader_parameter("home", sector == "vespera")
 	_body()
-	_head()
+	if "--sunday-pay" in OS.get_cmdline_user_args():
+		_conductor()
+	else:
+		_head()
 	_hand()
 	_outfit(sector)
+
+func _conductor() -> void:
+	# Keep the counter's working hands and punch. The film head pivots at the neck.
+	var model := load("res://assets/sunday/ilex.scn") as PackedScene
+	var bust := model.instantiate()
+	_film_head = bust.get_node("Head")
+	bust.remove_child(_film_head)
+	bust.free()
+	add_child(head)
+	head.position = Vector3(0, 393, -13)
+	head.add_child(_film_head)
+	_film_head.scale = Vector3.ONE * 240.
+	_film_head.position.y = -49.
+	jaw.free()
+	optics.free()
 
 func _outfit(sector: String) -> void:
 	var cap := Art.new()
@@ -108,7 +128,7 @@ func _outfit(sector: String) -> void:
 					var p := ear + Vector3(4 * side, 28, -28 + j * 17)
 					cap.rail(p, p + Vector3(side * 18., -104 - 6 * j, -10), Vector2(15, 14), Color("#9f6839"), Art.FRAME, 4.)
 				cap.rod(Vector3(0, 59, -110), Vector3(0, 59, -121), 8., light, Art.LIGHT, 6)
-	if not cap.vertices.is_empty():
+	if not _film_head and not cap.vertices.is_empty():
 		head.add_child(cap.instance(metal))
 	if not kit.vertices.is_empty():
 		add_child(kit.instance(metal))
@@ -273,10 +293,13 @@ func advance(delta: float) -> void:
 	hand.rotation.x = .39 * lift + .012 * sin(time * 1.6) * detail
 	thumb.rotation.z = .12 * lift + .035 * detail * sin(time * 2.1)
 	token.rotation.y = .24 * lift * sin(time * 3.)
-	var blink := fmod(time, 4.8)
-	optics.scale.y = .1 + .9 * smoothstep(.008, .086, absf(blink - 2.))
-	optics.position.x = 2.9 * sin(time * .86) * detail
+	if _film_head:
+		SundayActor.articulate_ilex(_film_head, voice, .25 * sin(time * 3.) * detail)
+	else:
+		var blink := fmod(time, 4.8)
+		optics.scale.y = .1 + .9 * smoothstep(.008, .086, absf(blink - 2.))
+		optics.position.x = 2.9 * sin(time * .86) * detail
+		jaw.position.y = -66. - 10. * voice
 	var pose := Vector3(-.11 * lift + .024 * voice, .052 * sin(time * .72) + .16 * lift + look * .32, .028 * sin(time * 1.27))
 	head.rotation = head.rotation.lerp(pose * detail, 1. - exp(-delta * 11.))
-	jaw.position.y = -66. - 10. * voice
 	metal.set_shader_parameter("voice", voice)

@@ -79,6 +79,18 @@ func _run() -> void:
 		hud.show_station_hangar(state, index)
 		var bar := await _settle("hangar camera %d" % index)
 		_check(bar.position.x > 850 and bar.size.y < 140, "Hangar controls intrude on the central view")
+	var docked := preload("res://tests/pilot_fixture.gd").docked()
+	hud.show_sector_map(docked, "exchange")
+	await _settle("trade header")
+	var header := hud.station_nav.get_global_rect()
+	var badge := hud.station_status_label.text
+	for index in 4:
+		hud.show_station_hangar(docked, index)
+		var panel := await _settle("docked hangar %d" % index)
+		_check(hud.station_nav.visible and hud.station_nav.get_global_rect().is_equal_approx(header)
+			and not header.intersects(panel), "Same station header as Trade, clear of cameras")
+		_check(hud.station_status_label.text == badge and hud.station_nav.find_child("Station_hull", true, false) != null
+			and hud.station_nav.find_child("Station_fuel", true, false) != null, "Keep hull and fuel commands in hangar")
 	hud.show_station_stats(state)
 	await _settle("first sortie")
 	for id: String in SectorCatalog.AVAILABLE:

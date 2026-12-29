@@ -4,6 +4,13 @@ extends Node
 signal speaking_changed(active: bool)
 
 const VOICES := "res://audio/cantina/"
+const SundayTakes := preload("res://scripts/sunday_takes.gd")
+const REPAIR_LINES := {
+	"unknown_1": {"number": 77, "text": "Grounded? Lucky for you, the sink doesn't ask for flight clearance."},
+	"rigger_3": {"number": 78, "text": "The deck chief has to sign off on that engine mount. Show her you can handle the crane."},
+	"dealer_0": {"number": 79, "text": "Your job card's signed. Get that mount repaired and you're clear to fly."},
+	"dealer_1": {"number": 80, "text": "Twelve points of hull work. Five credits a point. That'll be sixty."}
+}
 const Crowd := preload("res://scripts/cantina_crowd.gd")
 static var lines: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/cantina.json"))
 static var _takes: Dictionary = {}
@@ -140,6 +147,39 @@ func say(event: String, role: int, gain := 0.0, delay := 0.0, sector := "") -> f
 		last_mouth = Marshalls.base64_to_raw(take.mouth)
 		last_shape = Marshalls.base64_to_raw(take.shape)
 	var stream := load(VOICES + last_line + ".ogg") as AudioStreamOggVorbis
+	return _play(stream, gain, delay)
+
+func say_repair(id: String, actor: String) -> float:
+	var cue: Dictionary = REPAIR_LINES[id]
+	var stream := SundayTakes.recording(cue.number, actor, cue.text)
+	if stream == null:
+		return caption_only(cue.text)
+	last_line = "sunday_%03d" % cue.number
+	last_caption = cue.text
+	last_mouth = _repair_mouth(stream.data)
+	last_shape = PackedByteArray()
+	return _play(stream, 0., 0.)
+
+# Match the 25 Hz RMS envelope in tools/build_cantina_voice.py, including rests.
+static func _repair_mouth(pcm: PackedByteArray) -> PackedByteArray:
+	const WIDTH := 24000 / 25
+	var levels := PackedFloat32Array()
+	for start in range(0, pcm.size(), WIDTH * 2):
+		var energy := 0.0
+		for offset in range(start, mini(start + WIDTH * 2, pcm.size()), 2):
+			var sample := pcm.decode_s16(offset) / 32768.0
+			energy += sample * sample
+		levels.append(sqrt(energy / WIDTH))
+	var sorted := levels.duplicate()
+	sorted.sort()
+	var extent := sorted[roundi((sorted.size() - 1) * 0.92)]
+	var frames := PackedByteArray()
+	for level in levels:
+		var opening := clampf((level - 0.009) / maxf(0.025, extent - 0.009), 0., 1.)
+		frames.append(roundi(pow(opening, 0.67) * 255.0))
+	return frames
+
+func _play(stream: AudioStream, gain: float, delay: float) -> float:
 	duration = stream.get_length() + delay
 	if speaker and not paused and voice_level > 0 and not suppressed:
 		speaker.stop()
@@ -152,6 +192,17 @@ func say(event: String, role: int, gain := 0.0, delay := 0.0, sector := "") -> f
 		if not speaking:
 			speaking = true
 			speaking_changed.emit(true)
+	return duration
+
+func caption_only(text: String) -> float:
+	if speaker:
+		speaker.stop()
+	_silence()
+	last_line = ""
+	last_caption = text
+	last_mouth.clear()
+	last_shape.clear()
+	duration = 4.0
 	return duration
 
 func _silence() -> void:

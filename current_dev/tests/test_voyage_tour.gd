@@ -4,6 +4,8 @@ extends SceneTree
 ## Uses private checkpoints and normal damage, heat, weapons and docking.
 ## Station wages pay for the first ship. Trade pays for the rest. Hauls call the same
 ## transaction methods directly to skip animations. Gunnery is automated.
+## Add -- --sunday-pay to fly Rill's six relief sorties instead of the rescue tour.
+## Add --with-time-slips and use --quit-after 240000 to continue through Nell's six runs.
 
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Voyage := preload("res://scripts/star_voyage.gd")
@@ -19,6 +21,7 @@ const RESCUE_LEGS := ["ground", "ground_boss", "orbit", "orbit_boss", "asteroids
 var game: Node3D
 var errors := 0
 var skirmishes := 0
+var sunday := "--sunday-pay" in OS.get_cmdline_user_args()
 var checkpoint_path := "user://voyage-tour-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
 
 func _initialize() -> void:
@@ -87,6 +90,11 @@ func tour() -> void:
 	check(start.ship == "rook" and start.credits == 18 and start.voyage.fuel == 20, "Paid for a Rook through station wages")
 	check(not start.autopilot and start.shield_capacity() == 0 and start.voyage.drive == 0, "Bare starter equipment")
 	verify_checkpoint()
+	if sunday:
+		if not press("Rill's offer") or not press("Take Rill's coin    /    +1 CR"): return
+		start = pilot()
+		if not check(start.credits == 19 and start.voyage.sunday != null, "Accept Rill's retainer"): return
+		verify_checkpoint()
 	game.hud.port_console.open("exchange")
 	var tonnes := Voyage.capacity("rook")
 	while tonnes > 0 and start.voyage.quote(HOME, "grain", tonnes) > start.credits:
@@ -100,10 +108,21 @@ func tour() -> void:
 	game.hud.port_console.open("exchange")
 	order("trade", "grain", -tonnes)
 	check(pilot().credits > start.credits and pilot().voyage.hold_used() == 0, "Sell one tonne at Caph")
+	if sunday and not check(pilot().voyage.sunday.lesson_done and pilot().credits == 34, "Real Caph sale opens the six kitchens"):
+		return
 	if not build_capital():
 		return
 	print("TOUR_TRADE net=", pilot().credits - start.credits, " CR including fuel")
 	equip()
+	if sunday:
+		if not errors:
+			await kitchens()
+		if not errors and "--with-time-slips" in OS.get_cmdline_user_args():
+			game._on_station_tab_requested("sunday")
+			if not press("Start Round II    /    Two Clocks"): return
+			verify_checkpoint()
+			await kitchens(true)
+		return
 	var trade_income := pilot().earned
 	verify_checkpoint()
 	if errors: return
@@ -115,11 +134,63 @@ func tour() -> void:
 	for goal: int in Atlas.RESCUES:
 		await rescue(goal)
 		if errors: return
-	check(pilot().earned == trade_income + 45000, "Five regular rescues plus the final 20,000 CR award")
+	check(pilot().earned == trade_income + 8000, "Five regular rescues plus the final 3,000 CR award")
 	await debrief()
 
+func kitchens(timing := false) -> void:
+	for goal: int in Atlas.RESCUES:
+		var sector: String = Atlas.RESCUES[goal]
+		var good: String = Voyage.Sunday.Watch.LOADS[sector] if timing else Voyage.Sunday.LOADS[sector].back()
+		var before := pilot().voyage.sunday.photos.size()
+		game._on_station_tab_requested("sunday")
+		var key := game.hud.port_console.find_child(("Time_" if timing else "Kitchen_") + sector, true, false) as Button
+		if not check(key != null and not key.disabled, "Kitchen choice for " + sector): return
+		key.pressed.emit()
+		game._on_station_tab_requested("exchange")
+		order("trade", good, 1)
+		if not check(pilot().voyage.sunday.stage == Voyage.Sunday.Stage.LOADED, "Buy relief cargo for " + sector): return
+		for step in 32:
+			var v := pilot().voyage
+			if v.system_id == goal: break
+			var via := v.recommend()
+			if not check(via >= 0 and via != v.system_id, "Legal kitchen route to " + sector): return
+			await jump(via)
+			if errors: return
+			repair()
+		game._on_station_tab_requested("system")
+		var wallet := pilot().credits
+		if not press("Launch timing run" if timing else "Launch relief flight"): return
+		await fly(RESCUE_LEGS)
+		if errors: return
+		var arrival := pilot().voyage
+		check(arrival.sunday.photos.size() == before and pilot().credits == wallet and pilot().cleared_sectors.is_empty(),
+			"Docking earns neither a signature nor a rescue award")
+		if timing:
+			var slip := arrival.sunday.nell.slip(sector)
+			if not check(not slip.is_empty() and slip.arrival > slip.combat_end and slip.combat_end > slip.rejoin
+					and slip.rejoin > slip.fork and slip.fork > slip.out, "Two observed clock readings: " + sector): return
+			check(slip.slot >= 0 and slip.sale == 0 and game.hud.station_page() == "sunday", "Timing precedes the sale")
+			print("NELL_SLIP ", sector, " actual_ms=", slip.arrival - slip.out, " payroll_ms=", slip.arrival - slip.combat_end, " shortcut=", slip.shortcut)
+			verify_checkpoint()
+			game._on_station_tab_requested("exchange")
+			order("trade", good, -slip.slot - 1)
+			check(pilot().voyage.sunday.nell.slip(sector).sale > 0, "Record actual sale separately")
+			verify_checkpoint()
+			repair()
+			continue
+		if not check(game.hud.station_page() == "exchange", "Return to the exchange"): return
+		order("trade", good, -1)
+		verify_checkpoint()
+		if not check(pilot().voyage.sunday.photos.size() == before + 1 and pilot().voyage.sunday.photos.back() == sector,
+			"Sign the local kitchen after its exchange sale"): return
+		print("KITCHEN_SIGNED ", sector, " ", before + 1, "/6")
+		repair()
+	check(pilot().tour_result.is_empty() and pilot().voyage.sunday.watch_good == "silk", "No legacy campaign award")
+	if timing:
+		check(pilot().voyage.sunday.nell.slips.size() == 6 and pilot().voyage.sunday.photos.size() == 6, "Both rounds persist")
+
 func earn_ship() -> bool:
-	if not check(pilot().ship.is_empty() and not pilot().voyage.work.registered and pilot().credits == 0, "Start unknown"):
+	if not check((pilot().ship == "rook" if sunday else pilot().ship.is_empty()) and not pilot().voyage.work.registered and pilot().credits == 0, "Start unknown"):
 		return false
 	for kind: String in Voyage.SHIFTS:
 		for n in 2:
@@ -131,7 +202,7 @@ func earn_ship() -> bool:
 	if not press("Inspect Rook Scout"):
 		return false
 	await process_frame
-	if not press("Buy Rook Scout    /    60 CR"):
+	if not press("Repair Rook Scout    /    60 CR" if sunday else "Buy Rook Scout    /    60 CR"):
 		return false
 	await process_frame
 	return true
@@ -190,6 +261,7 @@ func outfit(items: Array, reserve: int) -> void:
 		else:
 			game._on_station_tab_requested("market")
 			game.hud.purchase_requested.emit(item)
+		game._finish_installation()
 		if not check(pilot().credits == left, "Pay for " + item): return
 		print("TOUR_PURCHASE ", item, " after ", pilot().voyage.jumps, " jumps, balance ", left)
 		verify_checkpoint()
@@ -213,6 +285,7 @@ func repair() -> void:
 	if cost == 0: return
 	var left := pilot().credits - cost
 	order("buy", "repair")
+	game._finish_installation()
 	check(pilot().credits == left and pilot().hull == pilot().hull_capacity(), "Hull work must be paid for")
 	print("TOUR_REPAIR ", cost, " CR")
 	verify_checkpoint()
@@ -258,7 +331,7 @@ func rescue(goal: int) -> void:
 		repair()
 	if not check(pilot().voyage.here().story == sector, "Reach " + sector): return
 	var wallet := pilot().credits
-	var fee := 20000 if pilot().cleared_sectors.size() == 5 else 5000
+	var fee := 3000 if pilot().cleared_sectors.size() == 5 else 1000
 	if not press("DISTRESS SIGNAL"): return
 	if not press("Launch rescue"): return
 	await fly(RESCUE_LEGS)

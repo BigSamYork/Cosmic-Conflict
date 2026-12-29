@@ -48,7 +48,7 @@ func _description(amount: float) -> String:
 func label(campaign: CampaignState, flight: FlightState) -> String:
 	var amount := _available(campaign, flight)
 	if amount <= 0 and campaign.voyage.enabled:
-		if campaign.voyage.hold_used() >= campaign.voyage.capacity(campaign.ship):
+		if campaign.voyage.free_hold(campaign.ship) <= 0:
 			return "SPARE PARTS / HOLD FULL"
 		return "SPARE PARTS / FLY THROUGH FOR SCRAP"
 	return _description(amount) + " / FLY THROUGH"

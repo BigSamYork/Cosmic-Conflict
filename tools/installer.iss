@@ -2,7 +2,7 @@
   #define Root ".."
 #endif
 #ifndef GameVersion
-  #define GameVersion "3.0.2"
+  #define GameVersion "4.0.0"
 #endif
 #ifndef ManualVersion
   #define ManualVersion "3.0.2"
@@ -53,9 +53,17 @@ Source: "{#Root}\releases\{#GameVersion}\app\FLIGHT_LAB.md"; DestDir: "{app}"; F
 Source: "{#Root}\releases\{#GameVersion}\app\Cosmic_Conflict_Player_Manual_v{#ManualVersion}.docx"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\releases\{#GameVersion}\app\LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Root}\releases\{#GameVersion}\app\VoiceEditor.cmd"; DestDir: "{app}"; Flags: ignoreversion
+#if FileExists(Root + "\releases\" + GameVersion + "\app\SundayPay.cmd")
+Source: "{#Root}\releases\{#GameVersion}\app\SundayPay.cmd"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Root}\releases\{#GameVersion}\app\SUNDAY_PAY_GAME_CHANGES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Root}\releases\{#GameVersion}\app\SundayPay\*"; DestDir: "{app}\SundayPay"; Flags: ignoreversion recursesubdirs
+#endif
 
 [Icons]
 Name: "{group}\Cosmic Conflict"; Filename: "{app}\CosmicConflict.exe"
+#if FileExists(Root + "\releases\" + GameVersion + "\app\SundayPay.cmd")
+Name: "{group}\Cosmic Conflict - Sunday Pay"; Filename: "{app}\SundayPay.cmd"; IconFilename: "{app}\CosmicConflict.exe"; WorkingDir: "{app}"
+#endif
 Name: "{group}\Cosmic Conflict (OpenGL Compatibility)"; Filename: "{app}\CosmicConflict.exe"; Parameters: "--rendering-method gl_compatibility --rendering-driver opengl3"
 Name: "{group}\Cosmic Conflict Voice Editor"; Filename: "{app}\CosmicConflict.exe"; Parameters: "--rendering-method gl_compatibility --rendering-driver opengl3 -- --voice-editor"
 Name: "{group}\Uninstall Cosmic Conflict"; Filename: "{uninstallexe}"

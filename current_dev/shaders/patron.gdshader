@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "res://shaders/patron_wear.gdshaderinc"
 
 // Painted diffuse, eyelid and phoneme swatches share a registered UV atlas.
 // Silhouette, lighting, jaw, wrists, fingers and props move on the 3D rig.
@@ -18,6 +19,7 @@ uniform float prop_focus;
 uniform float accent;
 uniform float phase;
 uniform bool local_cast = false;
+uniform bool flight_cut = false;
 uniform sampler2D skin_atlas : source_color, filter_linear, repeat_disable;
 uniform sampler2D fine_grain : repeat_enable, filter_linear_mipmap;
 varying vec3 side_uv;
@@ -212,6 +214,34 @@ void fragment() {
 	}
 	if (role > 2.5) {
 		col += vec3(.007,.033,.05) * accent * oval(p, vec2(1802.,310.), vec2(75.,60.));
+	}
+	if (flight_cut) {
+		// A narrow window reflection travels over the shoulder as the body
+		// turns. Separate the key from the old front-projected illustration.
+		if (OUTPUT_IS_SRGB) { col = pow(max(col, vec3(0.)), vec3(2.2)); }
+		float key = max(0., dot(n, normalize(vec3(-.62, .69, .42))));
+		float edge = rim * max(0., n.x + .18 * n.y);
+		col *= vec3(.78,.77,.81) + vec3(.37,.25,.16) * key;
+		col += vec3(.035,.16,.155) * edge * (.74 + .36 * attention);
+		if (part > .5 && part < 1.5 && !local_cast) {
+			vec2 along = normalize(eye_b - eye_a);
+			vec2 delta = p - .5 * (eye_a + eye_b);
+			vec2 face = vec2(dot(delta, along), dot(delta, vec2(-along.y, along.x)));
+			col = patron_wear(col, face * (mask ? 1.38 : 96. / length(eye_b - eye_a)), 24. + role, mask);
+			if (mask) {
+				vec2 lens = p - vec2(775.,251.);
+				lens.y -= lens.x * .21;
+				lens.x -= gaze * 23.;
+				col += vec3(.94,.54,.15) * oval(lens, vec2(0.), vec2(9.,4.)) * (.5 + speech);
+			} else {
+				vec2 socket = length(p-eye_a) < length(p-eye_b) ? eye_a : eye_b;
+				vec2 reflection = socket + vec2(2.1 * gaze + prop_focus - 2., -1.6 + prop_focus * 1.8);
+				float open = 1. - blink;
+				col += vec3(.042,.027,.015) * oval(p, socket, vec2(26.,12.)) * open;
+				col += vec3(.36,.29,.185) * oval(p, reflection, vec2(2.1,1.7)) * open;
+			}
+		}
+		if (OUTPUT_IS_SRGB) { col = pow(max(col,vec3(0.)),vec3(1./2.2)); }
 	}
 	ALBEDO = col;
 }

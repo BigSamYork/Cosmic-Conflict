@@ -8,6 +8,7 @@ signal boss_caption_changed(speaker: String, caption: String)
 signal transmission_started(id: String, seconds: float)
 
 const CATALOG: String = VoiceCatalog.DEFAULT_PATH
+const SundayTakes := preload("res://scripts/sunday_takes.gd")
 const BossDialogue := preload("res://scripts/boss_dialogue.gd")
 const BOSS_DUCK_DB := -16.0
 const RULES: Dictionary = {
@@ -401,6 +402,36 @@ func approach_call(event: String) -> String:
 		_update_mix_activity()
 		line_started.emit(id, text, "approach")
 	return text
+
+# The approved captions remain available without the external preview pack.
+const NAVAL_CAPTIONS := {
+	10: "Astra Union, Cadet Mercer. This time when somebody calls for an escort, we answer.",
+	12: "Vanguard Command, Cadet Mercer. They've given us permission to be nosy. In uniform.",
+	14: "Your old rank's back. They kept the paperwork warm."
+}
+
+func sunday_enlistment(fleet: int, returning: bool) -> String:
+	var number := 14 if returning else 10 if fleet == 0 else 12
+	var text: String = NAVAL_CAPTIONS[number]
+	sunday_line(number, "Penny", text, "sunday_enlistment")
+	return text
+
+func sunday_line(number: int, actor: String, text: String, group: String, english := false) -> float:
+	if not enabled() or paused or critical_warning_active():
+		return 0.
+	var recording := SundayTakes.recording(number, actor, text, english)
+	if recording == null:
+		push_warning("Sunday Pay: %s take %03d unavailable or invalid. Showing captions only." % [actor, number])
+		return 0.
+	stop_speech()
+	player.bus = bus_name
+	player.stream = recording
+	player.play()
+	policy.started(group, 45, 0)
+	last_line = "sunday_%03d" % number
+	_update_mix_activity()
+	line_started.emit(last_line, text, group)
+	return recording.get_length()
 
 func say_boarding(id: String) -> void:
 	if not enabled() or paused: return
