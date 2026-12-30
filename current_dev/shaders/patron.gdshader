@@ -19,6 +19,7 @@ uniform float prop_focus;
 uniform float accent;
 uniform float phase;
 uniform bool local_cast = false;
+uniform bool outrider = false;
 uniform bool flight_cut = false;
 uniform sampler2D skin_atlas : source_color, filter_linear, repeat_disable;
 uniform sampler2D fine_grain : repeat_enable, filter_linear_mipmap;
@@ -36,6 +37,8 @@ void fragment() {
 	vec2 p = UV * vec2(2022., 778.);
 	float part = UV2.x;
 	float role = UV2.y;
+	// The old assay pick and geode share the skinned hand mesh in legacy rigs.
+	if (role > 1.5 && role < 2.5 && part > 1.5 && part < 3.5) { discard; }
 	vec3 painted = texture(costume, UV).rgb;
 	bool mask = role > .5 && role < 1.5;
 	// Body, sleeve and prop UVs use distinct swatches beneath a moving hand.
@@ -59,7 +62,7 @@ void fragment() {
 	if (mask && part > .5 && part < 1.5 && p.y > 285.) {
 		painted = texture(uniforms, UV).rgb;
 	}
-	if ((part > 5.5 && part < 6.5) || part > 12.5) {
+	if ((part > 5.5 && part < 6.5) || (part > 12.5 && part < 13.5)) {
 		vec2 arm = p;
 		if (role < .5 && p.x < 112. && p.y > 580.) {
 			arm.y = mix(580. - (p.y - 580.) * .65, p.y, smoothstep(87.,112.,p.x));
@@ -85,8 +88,14 @@ void fragment() {
 		vec2 glove = vec2(356. + (p.x - 258.) * .55, 577. + (p.y - 572.) * .72);
 		painted = texture(costume, glove / vec2(2022., 778.)).rgb;
 	} else if (part > 6.5 && part < 7.5) {
-		if (role < .5 && p.x < 333. && p.y > 514. && p.y < 611.) {
-			painted = texture(costume, vec2(260. + (p.x - 256.) * .93, 477. + (p.y - 510.) * .15) / vec2(2022.,778.)).rgb;
+		if (role < .5 && p.y > 503.) {
+			// Build a complete brushed-metal wall, including the part of the
+			// illustrated flask that was occluded by the original fingers.
+			float band = smoothstep(503., 516., p.y) * (1. - smoothstep(602., 615., p.y));
+			vec2 spun = vec2(333. + sin(p.x * .12) * 3., 515. + mod(p.y, 77.));
+			vec3 steel = texture(costume, spun / vec2(2022.,778.)).rgb;
+			steel *= .64 + .50 * smoothstep(0., 1., abs(NORMAL.z));
+			painted = mix(painted, steel, band);
 		}
 		if (mask && p.x > 700. && p.x < 830. && p.y < 593.) {
 			float under = smoothstep(700.,733.,p.x) * (1. - smoothstep(806.,830.,p.x)) * (1. - smoothstep(584.,593.,p.y));
@@ -139,7 +148,69 @@ void fragment() {
 		side += mix(vec3(.27,.142,.042), vec3(.18,.26,.33), smoothstep(-.2,.6,n.x)) * streak;
 	}
 	vec3 col = mix(side, painted, COLOR.a);
-	if (local_cast && part > 4.5 && part < 5.5) {
+	if (mask && part > 6.5 && part < 7.5 && !local_cast) {
+		col *= 1. - .59*oval(p, vec2(739., 546.), vec2(71., 37.));
+	}
+	if (outrider && part > 6.5 && part < 7.5) {
+		float fingers = smoothstep(506., 526., p.y) * (1. - smoothstep(595., 614., p.y));
+		col *= 1. - .66 * fingers * (1. - smoothstep(314., 347., p.x));
+	}
+	if (part > 19.5) {
+		float grain = texture(fine_grain, p*.0067).r;
+		float sun = max(0., dot(n, normalize(vec3(-.43,.72,.67))));
+		float crease = .8 + .17*sin(p.x*.51 + p.y*.087 + grain*3.);
+		vec3 leather = vec3(.052,.037,.029)*crease*(.54+grain);
+		float t = side_uv.x;
+		float joint = min(abs(t-.54),abs(t-.73));
+		vec3 nail = vec3(.49,.22,.136);
+		vec3 skin = vec3(.31,.124,.064) * (.54 + .71*grain) * (.94+.16*crease);
+		skin *= .69 + .31*smoothstep(.004,.039,joint);
+		skin = mix(skin,nail,.65*smoothstep(.72,.83,t)*smoothstep(.3,.76,side_uv.z));
+		float exposed = part > 20.5 ? 0. : smoothstep(.36,.40,t);
+		col = mix(leather,skin,exposed) * (.25 + .78*sun + .12*n.z);
+		col += vec3(.041,.079,.12)*rim*max(.0,n.x) + vec3(.035,.021,.009)*pow(sun,6.);
+		if (OUTPUT_IS_SRGB) { col = pow(col, vec3(.455)); }
+	} else if (part > 17.5) {
+		float grain = texture(fine_grain, p * .01).r;
+		float diffuse = max(0., dot(n, normalize(vec3(-.3,.8,.67))));
+		float sheen = pow(max(0., dot(n, normalize(vec3(-.39,.6,.85)))), 16.);
+		vec3 glove = part > 18.5 ? vec3(.27,.212,.13) : vec3(.045,.034,.024);
+		col = glove * (.34 + diffuse) * (.46 + grain) + vec3(.045,.052,.066)*rim;
+		col += vec3(.16,.13,.083)*sheen;
+		if (OUTPUT_IS_SRGB) { col = pow(col, vec3(.455)); }
+	} else if (part > 15.5) {
+		float grain = texture(fine_grain, p * .013).g;
+		float key = max(0., dot(n, normalize(vec3(-.52,.69,.61))));
+		float sheen = pow(max(0., dot(n, normalize(vec3(-.18,.52,.83)))), 14.);
+		vec3 shell = mix(vec3(.018,.026,.060), vec3(.096,.064,.15), .45 + .43*n.x);
+		if (part > 16.5) { shell = vec3(.39,.235,.47); }
+		col = shell * (.48 + key) * (.65 + .67*grain);
+		col += vec3(.31,.64,.68) * (.46*sheen + .35*rim*max(.0,-n.x));
+		if (OUTPUT_IS_SRGB) { col = pow(col, vec3(.455)); }
+	} else if (part > 13.5) {
+		float t = side_uv.x;
+		float grain = texture(fine_grain, p * .013).g;
+		float lit = max(0., dot(n, normalize(vec3(-.44,.79,.42))));
+		float padding = 0.;
+		float stitch = 0.;
+		float crease = 0.;
+		if (part > 14.5) {
+			float joint = min(abs(t-.5), abs(t-.75));
+			padding = (1. - smoothstep(.035, .105, joint)) * smoothstep(.13,.8, side_uv.z);
+			crease = (1. - smoothstep(.0, .038, abs(joint - .067))) * .66;
+			stitch = (1. - smoothstep(.01, .16, abs(side_uv.y-.62))) * smoothstep(-.2,.1,cos(t*96.)) * (1. - smoothstep(.67,.83,t));
+		}
+		col = mix(vec3(.073,.036,.015), vec3(.018,.013,.01), padding);
+		col *= (.33 + 1.6*lit) * (.51 + .96*grain) * (1. - crease);
+		col += vec3(.28,.163,.061)*stitch + vec3(.15,.083,.046)*pow(lit,9.) + vec3(.03,.042,.051)*rim;
+		if (OUTPUT_IS_SRGB) { col = pow(col, vec3(.455)); }
+		// Register the compressed leather continuously across the knuckles.
+		// The padded tips keep the cylindrical shading from their own normals.
+		vec2 patch = vec2(217. + 28.*sin(.025*(p.x-208.) + .009*(p.y-555.)), 565. + 29.*sin(.029*(p.y-557.)));
+		vec3 hide = texture(costume, patch / vec2(2022.,778.)).rgb;
+		float palm = part > 14.5 ? 1. - smoothstep(.12, .52, t) : 1.;
+		col = mix(col, hide * (.46 + .95*lit), .76*palm);
+	} else if (local_cast && part > 4.5 && part < 5.5) {
 		vec2 socket = role < .5 ? vec2(260.,302.) : role < 1.5 ? vec2(764.,317.) :
 			role < 2.5 ? vec2(1250.,347.) : vec2(1766.,310.);
 		col *= 1. - .63 * oval(p, socket, vec2(128., 99.));
@@ -206,9 +277,7 @@ void fragment() {
 		float glint = pow(max(0., dot(n, normalize(vec3(.55, .55, .75)))), 20.);
 		col += vec3(1., .73, .35) * glint * (.12 + .4 * attention + .42 * prop_focus);
 	}
-	if (part > 2.5 && part < 3.5) {
-		col += vec3(.025,.37,.83) * accent * (.3 + .7 * max(0., n.x));
-	} else if (role > 1.5 && role < 2.5) {
+	if (role > 1.5 && role < 2.5) {
 		float bounce = oval(p, vec2(1322.,452.), vec2(149.,142.));
 		col += vec3(.009,.08,.17) * bounce * prop_focus * accent;
 	}

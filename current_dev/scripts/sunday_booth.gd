@@ -261,6 +261,8 @@ func _assignment() -> void:
 		caption.text = "Cantina contract\n" + Jobs.instructions(v.contract)
 	elif not v.board.active.is_empty():
 		caption.text = "Current posting\n" + v.board.describe(v.board.active)
+	elif v.sunday != null and v.sunday.jo != null:
+		caption.text = "Jo    /    %d of 6 crews\n%s" % [v.sunday.jo.crews.size(), v.sunday.instruction(v)]
 	elif v.sunday != null and v.sunday.sol != null:
 		caption.text = "Sol    /    %d of 6 receipts\n%s" % [v.sunday.sol.receipts.size(), v.sunday.instruction(v)]
 	elif v.sunday != null and v.sunday.nell != null:

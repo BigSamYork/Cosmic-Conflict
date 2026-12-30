@@ -3,6 +3,7 @@ extends Node3D
 ## reaction only changes the pose, never a collision point or a job result.
 
 enum Role { RIGGER, REEF, DRIFTER, GUARD, AUTOMATON, ENVOY, MEDIC }
+const Voyager := preload("res://scripts/voyager_registry.gd")
 const CAST := [Role.RIGGER, Role.REEF, Role.AUTOMATON, Role.DRIFTER, Role.MEDIC, Role.GUARD, Role.ENVOY]
 const COATS := [Color("#e17b2d"), Color("#226170"), Color("#905038"), Color("#a52f32"),
 	Color("#698057"), Color("#593964"), Color("#dfddc7")]
@@ -43,7 +44,12 @@ var _turn := 0.0
 var _turning := false
 var _foot_reach := 0.33
 var _hip_dip := 0.052
-var _jacket := MeshInstance3D.new()
+var _jacket: MeshInstance3D
+var visitor: Voyager
+var _flaps: Array[Node3D] = []
+var _leading_digits: Node3D
+var _chart_pad := Vector3.ZERO
+static var _trace_grip := Basis(Vector3.UP, -.69) * Basis(Vector3.BACK, .69) * Basis(Vector3.RIGHT, -.14)
 var _lips: MeshInstance3D
 var _radio: StandardMaterial3D
 var _film := preload("res://scripts/cantina_flight_kit.gd").enabled()
@@ -53,7 +59,7 @@ var _stress := 0.
 var _release := 0.
 var _clock := 0.
 
-func setup(index: int, material: Material) -> void:
+func setup(index: int, material: Material, traveller := 0) -> void:
 	_role = CAST[index % CAST.size()]
 	name = Role.keys()[_role].capitalize()
 	_coat = COATS[_role]
@@ -62,23 +68,32 @@ func setup(index: int, material: Material) -> void:
 	hips.add_child(chest)
 	chest.add_child(head)
 	head.position = Vector3(0, 0.60 if _role in [Role.REEF, Role.ENVOY] else 0.57, -0.007)
-	var suit := StageCrew.new()
-	_jumpsuit(suit)
-	if _film:
-		_workwear(suit)
-	_jacket.mesh = suit.mesh()
-	_jacket.material_override = material
-	_jacket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	chest.add_child(_jacket)
-	var helmet := StageCrew.new()
-	_headgear(helmet)
-	head.add_child(helmet.instance(material))
-	if _film:
-		_optics(material)
+	if traveller:
+		name = "Voyager%02d" % traveller
+		visitor = Voyager.new(traveller)
+		head.position = Vector3.UP * .57
+		_jacket = visitor.mount("Chest", chest)
+		visitor.mount("Head", head)
+	else:
+		var suit := StageCrew.new()
+		_jumpsuit(suit)
+		if _film:
+			_workwear(suit)
+		_jacket = suit.instance(material)
+		_jacket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		chest.add_child(_jacket)
+		var helmet := StageCrew.new()
+		_headgear(helmet)
+		head.add_child(helmet.instance(material))
+		if _film:
+			_optics(material)
 	for side: float in [-1, 1]:
 		_leg(side, material)
 		_arm(side, material)
-		_brow(side, material)
+		if not visitor:
+			_brow(side, material)
+	if visitor:
+		visitor.finish(_jacket)
 	scale = SIZES[_role]
 	# Compensate for differences in leg length and body depth so planted
 	# feet stay on the deck even at the limits of a stride.
@@ -91,7 +106,7 @@ func stain(material: Material) -> void:
 	_jacket.material_overlay = material
 
 func articulate(level: float, reduced: bool) -> void:
-	if _film:
+	if _film or visitor:
 		_speech = 0. if reduced else clampf(level, 0., 1.)
 	if _lips:
 		_lips.set_blend_shape_value(0, level)
@@ -447,6 +462,15 @@ func _leg(s: float, material: Material) -> void:
 	var leg := _joint(hips, legs, Vector3(0.095 * s, 0.0, 0.0))
 	var knee := _joint(leg, knees, Vector3.DOWN * THIGH)
 	var ankle := _joint(knee, feet, Vector3.DOWN * SHIN)
+	if visitor:
+		# Turning the +Z imports around also reverses their left/right pivots.
+		var suffix := "1" if s < 0 else "0"
+		if visitor.id in [1, 3, 7]:
+			_flaps.append(visitor.mount("Flap" + suffix, leg))
+		visitor.mount("Thigh" + suffix, leg)
+		visitor.mount("Shin" + suffix, knee)
+		visitor.mount("Foot" + suffix, ankle, Vector3.DOWN * .023)
+		return
 	var pants := RUBBER.lerp(_coat, 0.24)
 	var thigh := StageCrew.new()
 	thigh._profile(Transform3D.IDENTITY, [Vector4(-THIGH, 0.074, 0.083, 0),
@@ -473,6 +497,28 @@ func _arm(s: float, material: Material) -> void:
 	var shoulder := _joint(chest, arms, SHOULDER * Vector3(s, 1, 1))
 	var elbow := _joint(chest, elbows)
 	var palm := _joint(chest, palms)
+	if visitor:
+		var suffix := "1" if s < 0 else "0"
+		visitor.mount("Upper" + suffix, shoulder)
+		visitor.mount("Fore" + suffix, elbow)
+		visitor.mount("Palm" + suffix, palm)
+		if visitor.id in [1, 2, 3, 5, 7, 8]:
+			var knuckle := _joint(palm, fingers, Vector3.DOWN * .076)
+			visitor.mount("Digits" + suffix, knuckle)
+			if s < 0 and visitor.id in [5, 7]:
+				_leading_digits = Node3D.new()
+				palm.add_child(_leading_digits)
+				_leading_digits.position = knuckle.position
+				var finger := visitor.mount("Index1" if visitor.chart else "Probe1", _leading_digits)
+				if not visitor.chart:
+					return
+				var vertices: PackedVector3Array = finger.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				# Cache the forwardmost pad on the actual extended glove, in wrist space.
+				for vertex in vertices:
+					var pad := _trace_grip * (knuckle.position + finger.transform * vertex)
+					if pad.z > _chart_pad.z:
+						_chart_pad = pad
+		return
 	var knuckles := _joint(palm, fingers, Vector3(0, -0.076, 0))
 	var curl := _joint(knuckles, tips, Vector3(0, -0.041, -0.003))
 	var cap := StageCrew.new()
@@ -537,6 +583,9 @@ func _step(i: int, phase: float, stop: float, recoil: float) -> void:
 	var bend := -acos(clampf(cosine, -1.0, 1.0))
 	var thigh := atan2(-z, h) - atan2(SHIN * sin(bend), THIGH + SHIN * cos(bend))
 	legs[i].rotation.x = thigh
+	if _flaps:
+		# Inherit the leg pose before the imported mesh's 180-degree turn.
+		_flaps[i].rotation.x = .03 * sin(phase * TAU) * (1. - stop)
 	knees[i].rotation.x = bend
 	feet[i].rotation = Vector3(-thigh - bend - lift * 1.8, (0.12 + recoil * 0.09) * (1.0 - 2 * i), 0)
 
@@ -553,7 +602,7 @@ func _reach(i: int, wrist: Vector3, flare: float) -> void:
 	elbows[i].position = elbow
 	elbows[i].quaternion = Quaternion(Vector3.DOWN, elbow.direction_to(palms[i].position))
 
-func _gesture(i: int, swing: float, stop: float, recoil: float, scold: float, shake: float, spill: bool, near: float, phrase: float) -> void:
+func _gesture(i: int, swing: float, stop: float, recoil: float, scold: float, shake: float, spill: bool, near: float, phrase: float, beat: float) -> void:
 	var s := i * 2.0 - 1.0
 	var lead := i == (_role % 2)
 	var raise := stop if lead or spill else 0.16 * stop
@@ -569,13 +618,48 @@ func _gesture(i: int, swing: float, stop: float, recoil: float, scold: float, sh
 			gesture.y += phrase * .052
 			gesture.x += s * .043 * phrase * (1. if spill else -1.)
 	gesture.z += near * 0.128
-	_reach(i, at.lerp(gesture, raise), raise * 0.58)
+	var wrist := at.lerp(gesture, raise)
 	var rest := Basis(Vector3.UP, s * 1.22) * Basis(Vector3.RIGHT, 0.51 + s * 0.32 * swing)
 	var palm_out := Basis(Vector3.BACK, s * (PI - 0.26)) * Basis(Vector3.RIGHT, 0.158)
 	var point := Basis(Vector3.UP, s * 0.32) * Basis(Vector3.RIGHT, 1.74 + 0.36 * shake) * Basis(Vector3.UP, s * 1.38)
 	var palm_up := Basis(Vector3.UP, s * 0.37) * Basis(Vector3.RIGHT, 1.85)
 	var target := palm_out.slerp(point if lead else palm_up, scold if spill else 0.0)
 	palms[i].basis = rest.slerp(target, raise)
+	var curl := lerpf(.34, .07 + .46 * demand, raise)
+	if i == 0 and _leading_digits and visitor.chart:
+		# Zephyr retraces the last leg, then lingers over the old star.
+		var blend := smoothstep(.27, .46, beat) * (1. - smoothstep(.65, .87, beat))
+		_leading_digits.rotation.x = curl * (1. - blend)
+		visitor.chart.set_shader_parameter("tracing", blend)
+		if blend > 0.:
+			var leg := smoothstep(.46, .60, beat)
+			visitor.chart.set_shader_parameter("return_leg", leg)
+			var uv := Voyager.LAST_PORT.lerp(Voyager.PREVIOUS_PORT, leg)
+			var bounds := visitor.chart_panel.get_aabb()
+			var mark := bounds.position + bounds.size * Vector3(uv.x, uv.y, 0.) + Vector3.BACK * .0045
+			wrist = wrist.lerp(_jacket.transform * visitor.chart_panel.transform * mark - _chart_pad, blend)
+			palms[i].basis = palms[i].basis.slerp(_trace_grip, blend)
+			curl = lerpf(curl, 1.18, blend)
+	elif i == 0 and _leading_digits:
+		var listen := smoothstep(.28, .46, beat) * (1. - smoothstep(.69, .87, beat))
+		wrist = wrist.lerp(Vector3(-.432, .615, .128), listen)
+		palms[i].basis = palms[i].basis.slerp(Basis(Vector3.RIGHT, PI), listen)
+		_leading_digits.rotation.x = curl * (1. - listen)
+		curl = lerpf(curl, .92, listen)
+	elif i == 0 and visitor and visitor.snap:
+		var catch := smoothstep(.27, .46, beat) * (1. - smoothstep(.86, .99, beat))
+		var hook := _jacket.transform * visitor.snap.position
+		wrist = wrist.lerp(hook + Vector3(-.105, .061, .04), catch)
+		palms[i].basis = palms[i].basis.slerp(Basis(Vector3.BACK, PI*.5), catch)
+		curl = lerpf(curl, 1.21, catch)
+	_reach(i, wrist, raise * .58)
+	if visitor:
+		if fingers:
+			fingers[i].rotation.x = curl
+		if i == 0 and visitor.id in [33, 38, 46]:
+			# Keep the staff upright through a swing or a spilled drink.
+			palms[i].global_basis = Basis(Vector3.UP, rotation.y).scaled_local(scale)
+		return
 	fingers[i].rotation.x = lerpf(0.36, 0.025 + 1.27 * demand, raise)
 	tips[i].rotation.x = lerpf(0.55, 0.08 + 1.44 * demand, raise)
 
@@ -622,6 +706,10 @@ func stride(at: Vector2, heading: float, distance: float, eye: Vector2, progress
 	head.rotation = Vector3(pitch * stop - lean * 0.69 - look_down * 0.74 + scold * force * (shake - 0.58) * 0.29,
 		(0.086 * swing + glance) * walk + turn * 0.144, stop * (0.096 - 0.28 * shake) * force)
 	var phrase := 0.
+	if visitor:
+		visitor.animate(cycle * TAU, _speech, reduced, glance, look_down)
+		if not _film and not reduced:
+			head.rotation.x -= .062 * _speech
 	if _film and not reduced:
 		_clock += delta
 		_stress = lerpf(_stress, _speech, 1. - exp(-delta * 12.))
@@ -630,12 +718,27 @@ func stride(at: Vector2, heading: float, distance: float, eye: Vector2, progress
 		var breath := sin(_clock * (1.54 + .076 * _role) + _role * 1.86)
 		var lead := smoothstep(.06, .16, t) * (1. - smoothstep(.26, .38, t)) if spill else 0.
 		var turn_eye := clampf(glance + _turn * stop * .38, -1., 1.)
-		_sight.position = Vector3(-turn_eye * .009, -.006 * lead, .0)
+		if _sight:
+			_sight.position = Vector3(-turn_eye * .009, -.006 * lead, .0)
 		chest.position.y = .004 * breath + .006 * _release
 		chest.rotation.z += _release * (.073 if _role % 2 else -.073)
 		head.rotation.x += -.108 * phrase + .014 * breath - .07 * lead
 		head.rotation.y += .045 * sin(cycle * TAU + _role) * walk + .061 * _release
+	var beat := t if spill and not reduced and visitor else 0.
+	if visitor and visitor.snap:
+		visitor.offer_line(beat)
+		head.rotation.x -= .235 * smoothstep(.27, .46, beat) * (1. - smoothstep(.55, .74, beat))
+	elif beat > 0. and visitor.chart:
+		var study := smoothstep(.27, .42, beat) * (1. - smoothstep(.62, .76, beat))
+		head.rotation.x -= .122 * study
+		head.rotation.y += .105 * study
+	elif beat > 0. and _leading_digits:
+		var listen := smoothstep(.35, .48, beat) * (1. - smoothstep(.67, .87, beat))
+		var locate := smoothstep(.54, .67, beat)
+		var nod := phrase if _film else _speech
+		head.rotation = head.rotation.lerp(Vector3(.065 - .062*nod, .16 - .61*locate, .21 - .14*locate), listen)
 	for i in 2:
 		_step(i, fposmod(cycle + i * 0.5, 1.0), stop, recoil)
-		_gesture(i, swing, stop, recoil, scold, shake, spill, near, phrase)
-		brows[i].rotation.z = (i * 2 - 1) * (0.025 + stop * (0.31 if spill else 0.23) + phrase * .14)
+		_gesture(i, swing, stop, recoil, scold, shake, spill, near, phrase, beat)
+		if not visitor:
+			brows[i].rotation.z = (i * 2 - 1) * (0.025 + stop * (0.31 if spill else 0.23) + phrase * .14)

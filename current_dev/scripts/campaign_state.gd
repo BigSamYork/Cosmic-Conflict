@@ -65,6 +65,9 @@ func flying_relief() -> bool:
 func timing_run() -> bool:
 	return flying_relief() and voyage.sunday.timing()
 
+func line_run() -> bool:
+	return flying_relief() and voyage.sunday.jo != null
+
 func escort_lost() -> bool:
 	const Convoy := preload("res://scripts/rescue_convoy.gd")
 	return voyage.enabled and voyage.run.is_empty() and sector in Convoy.ROLES and voyage.escort_damage >= Convoy.HULL
@@ -234,7 +237,8 @@ func dock(completed: bool, progressive_repair: bool = false, landed_hull: float 
 	if voyage.enabled and completed and settling:
 		voyage.reset_encounter()
 		if relief:
-			voyage.message = voyage.sunday.land(voyage)
+			voyage.message = voyage.sunday.land(self)
+			voyage.defense_damage = 0
 		elif failed:
 			voyage.message = "Convoy destroyed. The %s rescue failed. Return to the planet to try again." % SectorCatalog.name_for(sector)
 		else:
@@ -354,8 +358,12 @@ func depart(destination: String, relief := false) -> String:
 		return "That sector is not available in this build."
 	if relief:
 		if not voyage.ready(self) or voyage.sunday == null or voyage.sunday.pin != destination \
-				or voyage.sunday.stage != Voyage.Sunday.Stage.LOADED:
+				or (voyage.sunday.jo == null and voyage.sunday.stage != Voyage.Sunday.Stage.LOADED):
 			return "Choose a kitchen and buy its cargo before launching."
+		if voyage.sunday.jo != null and voyage.sunday.jo.phase not in [Voyage.Sunday.Line.Phase.TRIALS, Voyage.Sunday.Line.Phase.RESCUE] and not voyage.sunday.jo.watch:
+			return "Resolve the Sunday Line call before launching."
+	elif voyage.sunday != null and voyage.sunday.locked():
+		return "Finish Jo's distress call before departing."
 	elif voyage.sunday != null and voyage.sunday.pin == destination:
 		return "Release this route under Jobs > Sunday Pay before launching a regular rescue."
 	elif not can_visit(destination):
@@ -363,7 +371,8 @@ func depart(destination: String, relief := false) -> String:
 	if voyage.enabled and (not voyage.ready(self) or voyage.here().story != destination):
 		return "Jump to the distress beacon and enter the planet's orbit first."
 	if relief:
-		voyage.sunday.launch(voyage.board.elapsed)
+		voyage.sunday.launch(self)
+		voyage.defense_damage = 0
 	voyage.escort_damage = 0
 	voyage.reset_encounter()
 	sector = destination
@@ -372,6 +381,8 @@ func depart(destination: String, relief := false) -> String:
 	select_sky(Time.get_time_dict_from_system().second)
 	sortie_id += 1
 	phase = "launch"
+	if line_run() and (voyage.sunday.jo.phase == Voyage.Sunday.Line.Phase.RESCUE or voyage.sunday.jo.watch):
+		phase = "orbit"
 	last_result = "departed"
 	break_combo()
 	sortie_start_shots = stats["shots"]
@@ -436,6 +447,8 @@ func drive_requirement() -> String:
 	return ""
 
 func purchase(item: String) -> String:
+	if voyage.sunday != null and voyage.sunday.jo != null and voyage.sunday.jo.kit_bay() and item in SHIPS:
+		return "Release Gant to the clinic before changing hulls."
 	if phase != "market" or not voyage.run.is_empty():
 		return "Purchases are only available at Astra Market."
 	if not tour_result.is_empty():
@@ -585,6 +598,8 @@ func _equip_hull(item: String) -> void:
 	shields = shield_capacity()
 
 func switch_hull(item: String) -> String:
+	if voyage.sunday != null and voyage.sunday.jo != null and voyage.sunday.jo.kit_bay():
+		return "Release Gant to the clinic before changing hulls."
 	if phase != "market" or not voyage.run.is_empty() or not tour_result.is_empty() or not parked_ships.has(item):
 		return "Only a parked hull can be selected at Astra Market."
 	if voyage.free_hold(item) < 0:

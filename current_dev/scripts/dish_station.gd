@@ -15,6 +15,7 @@ const House := preload("res://scripts/cantina_house.gd")
 const ThemeKit := preload("res://scripts/flight_console_theme.gd")
 var house: House
 var conductor_portrait: Texture2D
+var visitor_portraits: Dictionary[int, Texture2D] = {}
 const PORTRAITS := [Rect2(94,111,260,211),Rect2(603,110,256,211),Rect2(1102,161,260,211),Rect2(1620,133,258,211)]
 const GOLD := Color("#ffcb7c")
 const ICE := Color("#82e5df")
@@ -55,6 +56,11 @@ var _suspended := false
 
 func setup(_kind: String, seed_value: int, state := {}, sector := "", seating_draw := 0) -> void:
 	house = House.new(sector, seating_draw)
+	visitor_portraits.clear()
+	for role in house.names.size():
+		var id := house.traveller(role)
+		if id:
+			visitor_portraits[role] = load("res://assets/voyagers/v%02d_contact.webp" % id)
 	if house.android_slot >= 0:
 		conductor_portrait = load("res://assets/frontier/%s/ilex.webp" % sector)
 	job = Wash.new(seed_value,state)
@@ -406,7 +412,9 @@ func _guest() -> void:
 	_card(Rect2(570,36,780,102))
 	var role := _feedback_role if _notice > 0 else job.patron
 	var frame := Rect2(573,39,115,94)
-	if house.story.is_empty():
+	if role in visitor_portraits:
+		draw_texture_rect(visitor_portraits[role], frame, false)
+	elif house.story.is_empty():
 		draw_texture_rect_region(house.counter, frame, PORTRAITS[role])
 	elif role == house.android_slot:
 		draw_texture_rect(conductor_portrait, frame, false)

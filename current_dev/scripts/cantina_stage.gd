@@ -5,7 +5,7 @@ extends TextureRect
 signal chosen(index: int, inspect_prop: bool)
 const Actor := preload("res://scripts/cantina_patron.gd")
 const House := preload("res://scripts/cantina_house.gd")
-const COUNTER := preload("res://assets/frontier/cantina.png")
+const COUNTER := preload("res://assets/frontier/last_orbit.png")
 const DIMENSIONS := Vector2(2022, 778)
 const TABLE := 620.
 const EDGES := [0, 488, 976, 1536, 2022]
@@ -48,8 +48,7 @@ func setup(pub: bool, reduced: bool, sector := "", seating_draw := 0) -> void:
 	stage.size = Vector2i(1011, 389) if low else Vector2i(2022, 778)
 	stage.msaa_3d = Viewport.MSAA_DISABLED if low else Viewport.MSAA_2X
 	add_child(stage)
-	# First draw can include shader compilation on mobile. Show the painted
-	# counter until a complete frame from the skinned cast is available.
+	# Never show a previous cast while shaders compile.
 	if DisplayServer.get_name() == "headless":
 		texture = stage.get_texture()
 	else:
@@ -82,6 +81,22 @@ func _show_cast() -> void:
 	texture = stage.get_texture()
 
 func _environment() -> void:
+	if house.story.is_empty():
+		var env := Environment.new()
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color("#cbd9f2")
+		env.ambient_light_energy = .41
+		camera.environment = env
+		for key: bool in [true, false]:
+			var light := DirectionalLight3D.new()
+			light.light_color = Color("#ffdaa9") if key else Color("#85dfff")
+			light.light_energy = 1.65 if key else 1.46
+			light.shadow_enabled = key and not low
+			light.directional_shadow_max_distance = 6.
+			light.shadow_normal_bias = .34
+			light.shadow_opacity = .72
+			stage.add_child(light)
+			light.look_at_from_position(Vector3(1.1, 1.35, -1.7) if key else Vector3(-1.4, .8, 1.), Vector3.ZERO)
 	_scenery(0., 1.)
 	_scenery(TABLE, -.395)
 	# Place the tumblers on the near lip. Project the original brass finish
@@ -120,6 +135,7 @@ func _scenery(top: float, z: float) -> void:
 	surface.set_shader_parameter("top", top / DIMENSIONS.y)
 	quad.material = surface
 	wall.mesh = quad
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	wall.rotation.y = PI
 	wall.position = Vector3(0., camera.position.y - top * .5 / Actor.PX, z)
 	stage.add_child(wall)
@@ -197,9 +213,8 @@ func _on_prop(at: Vector2, index: int) -> bool:
 			if point.distance_to(_joint_point(index, "Hand.L", chip)) < 38.:
 				return true
 		elif index == 2:
-			var lens := _joint_point(index, "Probe", Vector3(52, 44, -6) / Actor.PX)
-			var tip := _joint_point(index, "Probe", Vector3(-57, -47, 6) / Actor.PX)
-			if point.distance_to(lens) < 34. or point.distance_to(Geometry2D.get_closest_point_to_segment(point, lens, tip)) < 16.:
+			var grip := _joint_point(index, "Probe")
+			if point.distance_to(grip) < 34.:
 				return true
 		elif index == 0 and point.distance_to(_joint_point(index, "Tankard", Vector3.UP * 93. / Actor.PX)) < 35.:
 			return true

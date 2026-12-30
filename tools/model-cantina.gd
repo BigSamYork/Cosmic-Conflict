@@ -15,6 +15,7 @@ const HAIR := ["241714", "403c24", "877364", "c5b8a9"]
 const SKIN := ["844125", "846045", "a05f39", "b37652"]
 const DENIM := "29292b"
 const RUBBER := "2a2420"
+const INK := "22223b"
 const BRASS := "b48854"
 const STEEL := "696358"
 const FACE := 1
@@ -50,14 +51,19 @@ var skin: String
 var coat: String
 var hair: String
 var local_cast := false
+var voyager_seats := false
 var grip_directory := ""
 
 func _initialize() -> void:
 	local_cast = "--local-cast" in OS.get_cmdline_user_args()
+	voyager_seats = "--voyager-seats" in OS.get_cmdline_user_args()
+	var single := OS.get_cmdline_user_args().find("--seat")
 	if "--xylo-grips" in OS.get_cmdline_user_args():
 		grip_directory = OS.get_cmdline_user_args()[-1]
 		local_cast = true
 	for i in 4:
+		if voyager_seats and single >= 0 and i != int(OS.get_cmdline_user_args()[single + 1]):
+			continue
 		if not grip_directory.is_empty() and i < 2:
 			continue
 		actor = i
@@ -143,6 +149,8 @@ func _pack() -> void:
 	var scene := PackedScene.new()
 	assert(scene.pack(skeleton) == OK)
 	var file := "res://assets/frontier/%s.scn" % ("body_%d" % actor if local_cast else FILES[actor])
+	if voyager_seats:
+		file = "res://assets/voyagers/seat_%d.scn" % actor
 	if not grip_directory.is_empty():
 		file = "res://assets/frontier/xylo/body_%d.scn" % actor
 	var result := ResourceSaver.save(scene, file, ResourceSaver.FLAG_COMPRESS)
@@ -158,6 +166,14 @@ func _point(p: Vector3, primary: String, tint: String, weight: float, part: int,
 	profile_uv.append(side.y / PROFILE.y)
 	profile_uv.append(1. if side.x > 0. else 0.)
 	var layer := part
+	if voyager_seats and actor == 0 and primary == "Hand.R" and part == 0:
+		layer = 14
+	if voyager_seats and actor == 1 and (primary.begins_with("Hand.") or primary.begins_with("Finger") or primary.begins_with("Tip")):
+		layer = 17 if part == METAL else 16
+	if voyager_seats and actor == 2 and primary.begins_with("Hand."):
+		layer = 19 if part == METAL else 18
+	if voyager_seats and actor == 3 and (primary.begins_with("Hand.") or primary == "Thumb"):
+		layer = 21 if part == METAL else 20
 	if local_cast and (primary.begins_with("Hand.") or primary.begins_with("Finger") or primary.begins_with("Tip") or primary == "Thumb"):
 		layer = 11
 	elif primary in ["Chest", "Neck"] or (primary == "Head" and actor == 1):
@@ -296,6 +312,8 @@ func _side_band(label: String, part: int, y: float) -> Vector3:
 ## Custom superellipse sections, each [height, left, right, depth, sagittal radius].
 ## Front and rear are continuous around the shoulders, hair, ears and chin.
 func _loft(label: String, sections: Array, tint: String, part := 0, power := 1., detail := 40, painted := true) -> void:
+	if voyager_seats and label in ["Head", "Loupe", "Neck", "Chest"]:
+		return
 	if local_cast and label in ["Head", "Loupe", "Neck", "Tankard", "Slate"]:
 		return
 	if local_cast and label == "Chest" and actor == 2:
@@ -383,6 +401,8 @@ func _hand(t: float, radial: Vector3, finger: int) -> Vector2:
 ## Tube follows a limb, cable, strand or finger. Each knot gives x, y,
 ## z and transverse radius. The bend is shared across the elbow or wrist.
 func _tube(label: String, path: Array, tint: String, part := 0, taper := 1., detail := 16, end := "", painted := true) -> void:
+	if voyager_seats and label in ["Head", "Loupe", "Chest", "Arm.R", "Arm.L", "Elbow.R", "Elbow.L"]:
+		return
 	if not grip_directory.is_empty() and (label.begins_with("Hand.") or label == "Thumb"):
 		return
 	var cuff := not grip_directory.is_empty() and label.begins_with("Elbow.")
@@ -449,6 +469,10 @@ func _tube(label: String, path: Array, tint: String, part := 0, taper := 1., det
 			if point.y >= 642 or point.x <= 0 or point.x >= 2022:
 				mask = 0.
 			_point(point, label, tint, mask, part, end, mix, reverse)
+			if part in [15,20]:
+				profile_uv[-3] = float(i) / (pts.size() - 1)
+				profile_uv[-2] = sin(a)
+				profile_uv[-1] = cos(a)
 			if cuff:
 				attrs[-1].x = 13.
 				profile_uv[-3] = (point - pts[-9]).dot(pts[-10].direction_to(pts[-9]))
@@ -593,6 +617,9 @@ func _courier() -> void:
 		[479,251,345,337,47],[493,251,345,337,47],[495,246,347,337,51],[500,247,347,337,51],
 		[503,255,344,337,45],[609,259,342,337,42],[613,256,344,337,45],[620,258,343,337,43],[622,297,305,337,4]], STEEL, METAL, 1., 48)
 	_tube("Tankard", [[253,482,332,5],[245,484,335,4],[245,513,336,4],[251,518,335,4]], BRASS, METAL)
+	if voyager_seats:
+		_outrider_grip()
+		return
 	_loft("Hand.R", [[517,253,271,385,7],[533,239,284,389,18],[551,214,262,389,24],
 		[587,209,267,387,28],[607,223,273,385,22],[618,238,253,383,6]], RUBBER)
 	for i in 4:
@@ -600,6 +627,35 @@ func _courier() -> void:
 		var x := [313,327,324,300][i] as int
 		_tube("Hand.R", [[232,y+17,392,5],[247,y+5,401,13],[269,y,403,13],[x-12,y+2,402,11],[x,y+5,396,8],[x+2,y+6,393,2]], skin, 0, .96, 12)
 	_tube("Hand.R", [[237,539,374,4],[236,515,361,13],[244,497,345,11],[259,486,343,6]], RUBBER, 0, .94, 12)
+
+func _outrider_grip() -> void:
+	# The thumb wraps behind the flask. The palm tapers diagonally from
+	# the heel to a different metacarpal height for each curled finger.
+	_loft("Hand.R", [[512,246,252,365,4],[519,232,263,369,13],[531,220,269,373,21],
+		[545,210,268,373,25],[557,202,264,374,26],[572,199,259,374,24],
+		[585,205,253,373,21],[596,217,244,372,15],[602,224,238,371,6]], RUBBER, 0, .87, 32)
+	_tube("Hand.R", [[210,567,353,14],[220,543,346,19],[229,527,334,16],[239,518,319,14],
+		[250,514,305,12],[264,514,294,11],[271,518,291,7],[274,520,290,2]], RUBBER, 0, .87, 20)
+	# Knuckle, first bend, distal bend and pad. The finger fan compresses
+	# towards the little finger, which braces under the lower knuckle.
+	for arc: Array in [
+		[[225,542,379,13],[241,530,383,15],[256,521,380,13],[270,517,386,12],
+		 [279,517,391,12],[289,519,392,9],[303,524,391,9],[314,530,386,8],[318,533,384,4]],
+		[[216,560,380,13],[234,551,388,16],[253,545,384,14],[269,541,387,12],
+		 [282,542,393,12],[297,546,391,10],[312,550,390,10],[325,556,382,9],[330,559,378,4]],
+		[[214,573,377,12],[230,573,386,14],[248,569,385,13],[267,566,385,12],
+		 [278,565,391,11],[293,567,391,9],[307,570,390,9],[319,576,385,8],[323,578,382,3]],
+		[[215,581,376,10],[230,588,382,12],[244,590,381,11],[258,588,380,10],
+		 [268,586,383,10],[281,587,387,8],[292,590,389,8],[302,595,388,7],[305,597,387,3]]]:
+		var finger := []
+		for j in arc.size()-1:
+			var p: Array = arc[j]
+			var q: Array = arc[j+1]
+			finger.append(p)
+			finger.append([(p[0]+q[0])*.5, (p[1]+q[1])*.5, (p[2]+q[2])*.5,
+				(p[3]+q[3])*.5 * (.86 if j in [3, 5] else .99)])
+		finger.append(arc.back())
+		_tube("Hand.R", finger, RUBBER, 15, .92, 24, "", false)
 
 func _fence() -> void:
 	_body_bones([755,347,55], [764,234,97], [759,282],
@@ -624,10 +680,11 @@ func _fence() -> void:
 	_tube("Arm.L", [[839,348,-5,15],[875,378,11,61],[892,414,25,55],[901,480,68,51],[922,526,93,43],[925,574,127,58],[915,596,147,38]], coat, 0, 1.1, 24, "Elbow.L")
 	_tube("Elbow.L", [[909,593,126,20],[888,561,133,60],[879,499,170,51],[880,459,197,45],
 		[861,408,229,39],[846,377,246,32],[843,362,260,24]], RUBBER, 0, .94, 22)
-	_tube("Hand.L", [[855,374,242,7],[835,352,262,21],[806,344,269,27],[784,336,282,21],[767,338,289,11]], skin)
-	for i in 3:
-		_tube("Hand.L", [[794+i*5,329+i*5,285,3],[778+i*4,325+i*10,291,8],[760+i*6,333+i*9,297,7],
-			[749+i*10,346+i*8,298,6],[742+i*13,352+i*12,295,3]], skin, 0, 1., 12)
+	if not voyager_seats:
+		_tube("Hand.L", [[855,374,242,7],[835,352,262,21],[806,344,269,27],[784,336,282,21],[767,338,289,11]], skin)
+		for i in 3:
+			_tube("Hand.L", [[794+i*5,329+i*5,285,3],[778+i*4,325+i*10,291,8],[760+i*6,333+i*9,297,7],
+				[749+i*10,346+i*8,298,6],[742+i*13,352+i*12,295,3]], skin, 0, 1., 12)
 	_tube("Elbow.R", [[503,585,201,15],[538,574,218,52],[568,557,236,61],[603,536,259,52],[641,529,283,46],
 		[675,515,315,42],[698,513,343,32],[715,514,353,15]], RUBBER, 0, 1.05, 24)
 	# Squared waterproof lockbox. Separate latch and finger bones leave the
@@ -635,12 +692,37 @@ func _fence() -> void:
 	_loft("Case", [[548,658,834,322,54],[552,647,858,322,66],[564,637,870,322,73],
 		[581,637,871,322,75],[586,637,870,322,75],[594,640,872,322,73],[616,643,866,322,70],
 		[623,651,857,322,64],[625,685,822,322,54]], RUBBER, METAL, .3, 36)
+	if voyager_seats:
+		_xylar_grip()
+		return
 	_tube("Hand.R", [[678,520,333,11],[701,511,356,29],[728,514,376,29],[754,525,383,21],[766,536,388,12]], skin)
 	for i in 4:
 		var x := 729 + i * 14
 		_tube("Finger%d" % i, [[x-9,513-i*3,389,5],[x,513,396,12],[x+14,530-i*3,400,11],
 			[x+24,550-i*2,410,11],[x+25,573-i*4,414,9],[x+22,581-i*5,411,5],
 			[x+20,583-i*5,408,2]], skin, METAL, 1., 16, "Tip%d" % i)
+
+func _xylar_grip() -> void:
+	# Opposing digit behind the transponder; two claw tips close over its edge.
+	_tube("Hand.L", [[858,385,232,15],[842,373,242,30],[811,352,252,31],[790,349,263,20],[775,354,270,9]], INK)
+	_tube("Hand.L", [[816,366,244,15],[787,390,243,12],[746,392,263,9],[731,383,272,4]], INK)
+	for i in 3:
+		var x := 736 + 17*i
+		_tube("Hand.L", [[817,341+i*5,250,11],[798,324+8*i,263,12],[x+12,316+11*i,281,8],
+			[x,327+10*i,297,7],[x+3,341+8*i,303,5]], INK)
+		_tube("Hand.L", [[x,332+10*i,300,6],[x+3,342+8*i,305,5],[x+8,350+7*i,301,.6]], INK, METAL)
+	_tube("Hand.R", [[675,524,321,17],[690,519,343,26],[711,517,362,29],
+		[726,520,369,27],[745,523,372,22],[763,529,373,10]], INK)
+	for i in 4:
+		var x := 695 + i*21
+		var end: int = [570,585,579,564][i]
+		var joint := "Finger%d" % i
+		var spread := (i-1)*4
+		_tube(joint, [[696+i*14,515,355,9],[x,517+i*2,370,14],[x+4,521+i*3,382,13],
+			[x+10+spread,531+i*2,390,9],[x+12+spread,540+i*2,398,11],[x+11+spread,end-15,403,7]],
+			INK, 0, .91, 16, "Tip%d" % i)
+		_tube("Tip%d" % i, [[x+11+spread,end-18,403,8],[x+8+spread,end-9,404,6],
+			[x+3+spread,end-3,401,4],[x-2+spread,end,395,.6]], INK, METAL)
 
 func _miner() -> void:
 	_body_bones([1226,350,96], [1263,273,146], [1270,338],
@@ -697,6 +779,9 @@ func _miner() -> void:
 	_tube("Elbow.R", [[1022,566,226,28],[1053,556,247,61],[1086,524,269,60],[1117,514,287,52],
 		[1146,506,303,44],[1182,479,323,40],[1208,453,343,42],[1222,435,361,31]], skin, 0, 1., 24)
 	_tube("Elbow.L", [[1483,548,144,31],[1464,550,177,66],[1438,551,205,57],[1407,550,264,44],[1386,538,298,42],[1366,531,306,29]], coat, 0, 1., 24)
+	if voyager_seats:
+		_roll_call_gloves()
+		return
 	_tube("Hand.R", [[1188,460,345,15],[1216,449,363,41],[1234,421,375,38],[1253,410,385,26],[1265,415,387,12]], skin)
 	_tube("Probe", [[1226,375,387,1],[1230,378,387,4],[1234,380,386,3],[1319,453,382,2.6],[1324,458,381,.8]], STEEL, METAL, 1., 12)
 	for i in 4:
@@ -714,6 +799,30 @@ func _miner() -> void:
 		var y := 502 - i * 5
 		_tube("Hand.L", [[x,y,388,4],[x+5,y+7,396,10],[x+24,y+22,401,11],[x+38,y+31,394,10],
 			[x+45,y+30,369,6]], skin, 0, .94, 12)
+
+func _roll_call_gloves() -> void:
+	_tube("Hand.L", [[1390,538,294,18],[1382,530,326,35],[1350,524,338,34],
+		[1326,519,343,29],[1292,514,349,19]], RUBBER, 0, .91, 20)
+	_tube("Hand.L", [[1389,534,308,22],[1393,504,325,17],[1392,477,347,13],
+		[1384,461,363,11],[1380,455,371,6]], RUBBER)
+	for i in 4:
+		var x := 1294 + 21*i
+		var h := 496 + absi(1-i)*5
+		_tube("Hand.L", [[x+9,531,345,10],[x,524,359,13],[x-4,515,379,12],
+			[x-5,505,387,10],[x-5,h,384,9],[x-3,h-5,379,4]], RUBBER, 0, .91, 16)
+		_tube("Hand.L", [[x-3,519,379,11],[x-5,510,389,9],[x-5,505,390,6]], STEEL, METAL, .45)
+	_tube("Hand.R", [[1196,467,329,23],[1209,460,341,30],[1225,449,347,32],
+		[1238,446,350,23],[1246,451,352,12]], RUBBER, 0, .87, 20)
+	_tube("Hand.R", [[1213,446,339,13],[1233,434,348,13],[1248,433,354,10],
+		[1261,434,357,9],[1274,437,359,8],[1282,439,359,7],[1287,440,359,3]], RUBBER, 0, .93, 20)
+	_tube("Hand.R", [[1231,426,347,6],[1240,424,352,9],[1251,426,356,5]], STEEL, METAL, .56)
+	for i in 3:
+		var h := 452 + i*15
+		var x := 1247-i*7
+		_tube("Hand.R", [[1200,h+4,343,8],[x-22,h-5,360,10],[x-5,h-3,372,10],
+			[x,h+2,371,9],[x+4,h+9,360,8],[x-7,h+13,353,6]], RUBBER)
+		_tube("Hand.R", [[x-20,h+1,370,5],[x-13,h-1,376,8],[x-4,h,379,5]], STEEL, METAL, .49)
+	_tube("Hand.R", [[1193,458,338,29],[1200,452,347,34],[1206,449,355,34]], STEEL, METAL)
 
 func _medic() -> void:
 	_body_bones([1764,338,33], [1766,230,75], [1801,268],
@@ -750,6 +859,9 @@ func _medic() -> void:
 	_tube("Elbow.L", [[1976,568,129,22],[1982,576,166,41],[1979,571,201,47],[1956,564,248,41],[1930,552,273,21]], RUBBER)
 	_loft("Slate", [[429,1968,1993,238,9],[433,1920,1997,241,12],[442,1877,2002,245,15],[455,1862,2000,250,19],
 		[512,1841,1978,269,19],[596,1809,1944,292,19],[609,1811,1939,295,19],[615,1812,1889,294,15]], STEEL, METAL, .27, 36)
+	if voyager_seats:
+		_slate_grip()
+		return
 	_tube("Hand.R", [[1762,581,313,19],[1790,565,331,33],[1813,558,338,38],[1836,549,349,24],[1854,554,348,11]], skin)
 	_tube("Hand.L", [[1976,565,243,18],[1962,566,276,32],[1949,567,304,27]], skin)
 	for i in 4:
@@ -760,3 +872,27 @@ func _medic() -> void:
 		var y2 := 540 + i * 16
 		_tube("Hand.L", [[1971,y2+6,302,5],[1958,y2+1,324,11],[1940,y2-2,334,9],
 			[x2+4,y2,335,8],[x2,y2+4,333,2]], skin, 0, 1., 12)
+
+func _slate_grip() -> void:
+	_tube("Hand.R", [[1767,578,320,26],[1787,567,315,31],[1804,557,312,33],
+		[1820,551,306,22],[1832,554,304,12]], RUBBER, METAL, .77, 22)
+	_tube("Hand.L", [[1968,570,254,22],[1968,564,274,31],[1958,556,286,29],[1945,547,297,13]], RUBBER, METAL, .81, 20)
+	_tube("Hand.R", [[1796,553,313,14],[1806,541,305,16],[1814,531,294,14],
+		[1826,527,294,11],[1832,527,299,8]], RUBBER, METAL, .84, 20)
+	_tube("Hand.L", [[1962,557,279,17],[1965,542,283,16],[1967,537,291,13],
+		[1961,534,298,9]], RUBBER, METAL, .86, 20)
+	for side in [-1,1]:
+		var bone := "Hand.L" if side > 0 else "Hand.R"
+		for i in 4:
+			var y: float = [527.,544.,561.,577.][i] + (6. if side > 0 else 0.)
+			var x := (1973. if side > 0 else 1835.) - (y - 527.)*.394
+			var z := 274.+(y-527.)*.275
+			var reach: float = [33.,46.,39.,23.][i]
+			var h: float = [3.,-4.,-6.,-4.][i]
+			var finger := [[x+side*19., y+7., z+4., 7.], [x+side*10., y, z+13., 9.],
+				[x+side*3., y-2., z+23., 9.], [x-side*9., y, z+30., 8.],
+				[x-side*(reach*.76), y+h, z+28., 7.], [x-side*reach,y+h+3.,z+25.,5.],
+				[x-side*(reach+3.),y+h+4.,z+23.,2.]]
+			_tube("Thumb" if side < 0 and i==0 else bone, finger, skin, 20, .88, 18, "", false)
+	_tube("Hand.R", [[1769,577,325,32],[1775,575,322,33],[1784,571,319,33]], RUBBER, METAL, .91, 20)
+	_tube("Hand.L", [[1972,571,246,29],[1972,571,256,32],[1970,571,266,30]], RUBBER, METAL, .93, 20)

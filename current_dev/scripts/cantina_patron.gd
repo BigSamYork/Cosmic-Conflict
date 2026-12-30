@@ -1,8 +1,8 @@
 extends Node3D
 ## A seated patron, in metres, facing local -Z. Their eyes, speech, posture
 ## and hands respond independently to proximity, conversation and service.
-const MODELS := [preload("res://assets/frontier/mara.scn"), preload("res://assets/frontier/knives.scn"),
-	preload("res://assets/frontier/fen.scn"), preload("res://assets/frontier/sable.scn")]
+const Voyager := preload("res://scripts/voyager_registry.gd")
+const Instrument := preload("res://scripts/cantina_instrument.gd")
 const Marks := preload("res://scripts/cantina_landmarks.gd")
 const House := preload("res://scripts/cantina_house.gd")
 const Face := preload("res://scripts/cantina_face.gd")
@@ -39,11 +39,18 @@ var _cadence := PackedFloat32Array()
 var _mouth := 0.
 var _tempo := 1.0
 var face: Face
+var voyager: Voyager
 var trunk: Trunk
 var android: Android
 var shadow_eyes: ShaderMaterial
 var hood_fabric: ShaderMaterial
 var item: MeshInstance3D
+var instrument: Instrument
+var guest: String
+var _cup_shadow: MeshInstance3D
+var _confirmed: MeshInstance3D
+var _validated := false
+var _graft: MeshInstance3D
 var _vowels := PackedFloat32Array()
 var _film := FlightKit.enabled()
 var _style := Vector3.ZERO
@@ -66,6 +73,7 @@ const DELIVERY := {
 
 func setup(index: int, house: House = House.new()) -> void:
 	role = index
+	guest = house.names[index]
 	if role == house.android_slot:
 		android = Android.new()
 		add_child(android)
@@ -78,8 +86,11 @@ func setup(index: int, house: House = House.new()) -> void:
 		_tempo = .87 + .045 * ((world * 3 + role) % 7)
 		clock = world * .83 + role * .41
 	name = "Patron_%d" % index
-	var model: PackedScene = MODELS[role]
-	if not house.story.is_empty():
+	var model: PackedScene
+	var traveller := house.traveller(role)
+	if traveller:
+		model = load("res://assets/voyagers/seat_%d.scn" % role)
+	else:
 		var folder := "xylo/" if house.story == "xylo" and role in [2, 3] else ""
 		model = load("res://assets/frontier/%sbody_%d.scn" % [folder, role])
 	rig = model.instantiate()
@@ -102,9 +113,12 @@ func setup(index: int, house: House = House.new()) -> void:
 	rig.get_node("Costume").material_override = costume
 	if _film:
 		_style = DELIVERY[house.story][role]
-		FlightKit.fit(rig, role, house.story)
+		if traveller != 18:
+			FlightKit.fit(rig, role, house.story)
 		costume.set_shader_parameter("flight_cut", true)
-	if not house.story.is_empty():
+	if traveller:
+		_fit_voyager(traveller)
+	elif not house.story.is_empty():
 		var mount := BoneAttachment3D.new()
 		mount.bone_name = "Head"
 		rig.add_child(mount)
@@ -120,10 +134,9 @@ func setup(index: int, house: House = House.new()) -> void:
 		else:
 			mount.add_child(face)
 		var gear := Headgear.fit(mount, role, house.story, house.jackets)
+		gear.set_shader_parameter("flight_cut", _film)
 		if Headgear.cover(role, house.story) != Headgear.Cover.OPEN:
 			hood_fabric = gear
-			if _film:
-				gear.set_shader_parameter("flight_cut", true)
 		else:
 			Props.collar(rig, role, house.story, house.jackets)
 		match Headgear.cover(role, house.story):
@@ -132,8 +145,53 @@ func setup(index: int, house: House = House.new()) -> void:
 			Headgear.Cover.EYES:
 				face.hide()
 				shadow_eyes = gear
-		item = Props.fit(rig, role, house.story)
+		if role != 2:
+			item = Props.fit(rig, role, house.story)
+	if role == 2:
+		instrument = Instrument.new()
+		_socket("Geode").add_child(instrument)
+		instrument.fit(guest, house.story)
+		item = instrument
 	_pose()
+
+func _socket(bone: String) -> BoneAttachment3D:
+	var socket := BoneAttachment3D.new()
+	socket.bone_name = bone
+	rig.add_child(socket)
+	return socket
+
+func _fit_voyager(id: int) -> void:
+	costume.set_shader_parameter("fine_grain", preload("res://assets/frontier/millinery.webp"))
+	if id == 18:
+		item = Props.manifest_key(_socket("Hand.L"))
+		_confirmed = Props.manifest_reader(_socket("Case"))
+	if role == 0:
+		costume.set_shader_parameter("outrider", true)
+	voyager = Voyager.new(id)
+	var torso := voyager.mount("Chest", _socket("Chest"), Vector3(0, -.276, .018), Basis.from_scale(Vector3(.73, .82, .8)))
+	var head := voyager.mount("Head", _socket("Head"), Vector3(0, -.124, .026), Basis.from_scale(Vector3.ONE * .82))
+	if id == 4:
+		head.scale = Vector3.ONE * .715
+		head.position += Vector3(0., .026, .065)
+	if id == 26:
+		head.scale = Vector3.ONE * .73
+		head.position += Vector3(0., .012, 0.)
+		_graft = Props.graft_scan(_socket("Slate"))
+	if role == 0:
+		voyager.fit_hood(rig, torso, head)
+	# The skinned hands stay on their tools. Fit the rigid sleeves to the two
+	# measured rest vectors, including the fence's raised left wrist.
+	for i in 2:
+		var side := ".R" if i == 0 else ".L"
+		var upper: Vector3 = rest["Elbow" + side]
+		var fore: Vector3 = rest["Hand" + side]
+		voyager.mount("Upper%d" % i, _socket("Arm" + side), Vector3.ZERO,
+			Basis(Quaternion(Vector3.DOWN, upper.normalized())).scaled_local(Vector3(.79, upper.length() / .298, .79)))
+		voyager.mount("Fore%d" % i, _socket("Elbow" + side), Vector3.ZERO,
+			Basis(Quaternion(Vector3.DOWN, fore.normalized())).scaled_local(Vector3(.84, fore.length() / .262, .84)))
+	voyager.finish(torso)
+	if role == 0:
+		_cup_shadow = StageArt.shadow(self, Vector3.ZERO, Vector2(.094, .093), .87)
 
 func engage(strength: float) -> void:
 	target = clampf(strength, 0., 1.)
@@ -154,6 +212,7 @@ func follow_guest(offset: Vector3) -> void:
 
 func react(gesture: String, duration := 1.95, line := "", articulation := PackedByteArray(), shape := PackedByteArray()) -> void:
 	event_time = 0.
+	_validated = false
 	speech_seconds = duration
 	action = gesture
 	if android != null:
@@ -231,6 +290,42 @@ func _shift(bone: String, right: float, up: float, front: float) -> void:
 	var position_delta := Vector3(-right, up, -front) / PX
 	rig.set_bone_pose_position(id, rig.get_bone_pose_position(id).lerp(rest[bone] + position_delta, _blend))
 
+func _reach_control(grip: Vector3) -> void:
+	var rest_arm: Vector3 = rest["Elbow.R"] + rest["Hand.R"]
+	_reach_wrist(".R", rest_arm + Vector3(-grip.x, grip.y, -grip.z) / PX, Quaternion.IDENTITY)
+
+func _reach_wrist(side: String, target: Vector3, wrist: Quaternion) -> void:
+	# Solve the two sleeves about the original elbow plane; translating the
+	# wrist alone leaves a gap at a cuff when reaching across a dial.
+	var upper: Vector3 = rest["Elbow" + side]
+	var fore: Vector3 = rest["Hand" + side]
+	var axis := target.normalized()
+	var d := clampf(target.length(), absf(upper.length() - fore.length()) + .001, upper.length() + fore.length() - .001)
+	var along := (upper.length_squared() - fore.length_squared() + d*d) / (2. * d)
+	var elbow := axis * along + upper.slide(axis).normalized() * sqrt(maxf(0., upper.length_squared() - along*along))
+	var arm := Quaternion(upper.normalized(), elbow.normalized())
+	var sleeve := Quaternion(fore.normalized(), (axis * d - elbow).normalized())
+	for bone: String in ["Arm", "Elbow", "Hand"]:
+		var rotation := arm if bone == "Arm" else arm.inverse() * sleeve if bone == "Elbow" else sleeve.inverse() * wrist
+		var joint: int = joints[bone + side]
+		rig.set_bone_pose_rotation(joint, rig.get_bone_pose_rotation(joint).slerp(rotation, _blend))
+
+func _validate_key(scan: float, phase: float) -> void:
+	var shoulder := rig.get_bone_global_pose(joints.Chest)
+	shoulder.origin = shoulder * rig.get_bone_pose_position(joints["Arm.L"])
+	var case_pose := rig.get_bone_global_pose(joints.Case)
+	var socket := case_pose * ((Props.READER + Vector3.UP * 43.) / PX)
+	var display: Vector3 = rest["Elbow.L"] + rest["Hand.L"]
+	var dock := shoulder.affine_inverse() * (socket - case_pose.basis * (Props.CHIP / PX))
+	var wrist := shoulder.basis.inverse() * case_pose.basis
+	_reach_wrist(".L", display.lerp(dock, scan), Quaternion.IDENTITY.slerp(wrist.get_rotation_quaternion(), scan))
+	var contact := rig.get_bone_global_pose(joints["Hand.L"]) * (Props.CHIP / PX)
+	if phase < .1 or phase >= 2.48 or reduce:
+		_validated = false
+	elif phase >= .98 and phase < 1.72 and contact.distance_to(socket) <= .004:
+		_validated = true
+	_confirmed.visible = _validated
+
 func _performance(t: float, breath: float, gesture: float, mood: float) -> Vector3:
 	# The eyes acquire a mark before the neck catches it. An inspection first
 	# looks down to the object, then back to the listener as the hand settles.
@@ -269,6 +364,12 @@ func _pose() -> void:
 	var down := action in ["late", "reject"]
 	var emphasis := action in ["accept", "serve"]
 	var show_item := answer if action == "inspect" else 0.
+	var scan_time := event_time if action in ["accept", "inspect"] else clock
+	scan_time = fmod(scan_time, 6.5)
+	var scan := 0.
+	if _confirmed and not reduce:
+		scan = smoothstep(.1, .85, scan_time) * (1. - smoothstep(1.72, 2.6, scan_time))
+		show_item = maxf(show_item, scan)
 	_prop_focus = lerpf(_prop_focus, maxf(show_item, .45 if pointed_at else 0.), _blend * .52)
 	var nod := sin(event_time * 8.) * beat * (4.7 if emphasis else 2.3)
 	var no := sin(event_time * 9.) * beat * 7. if down else 0.
@@ -287,6 +388,10 @@ func _pose() -> void:
 		(gaze * 2.2 + _turn.x * .28) * strength, 0.)
 	var glance := sin(.67 * t) * 2.3 * (1. - attention)
 	var look_down := _prop_focus * (9. if role < 2 else 6.)
+	if voyager and voyager.id == 4:
+		look_down += (1. - attention) * 9.
+	if voyager and voyager.id == 26:
+		look_down += (1. - attention) * 12.
 	var look_right := _prop_focus * (5. if role >= 2 else 1.5)
 	var stance := Vector3.ZERO
 	if face != null:
@@ -294,6 +399,12 @@ func _pose() -> void:
 		nod += _voice * face.expression * (sin(event_time * 5.6) * 1.45 + sin(t * 2.9) * .65)
 	var eye_mark := _eyes if live else gaze
 	var lower := _lower if live else _prop_focus
+	if voyager and voyager.id == 26:
+		lower = maxf(lower, .86 * (1. - attention))
+		eye_mark = lerpf(eye_mark, .62, lower)
+		look_right += 12. * lower
+	if voyager:
+		voyager.animate(t, phoneme, reduce, eye_mark, lower, eyes, scan)
 	stance += phrasing
 	_rotate("Head", (stance.x + nod - (1. - attention) * (1. if role < 2 else 5.2) + _turn.y * .65 - look_down) * strength,
 		(stance.y + gaze * 7. + glance + no + _turn.x * .72 + look_right) * strength,
@@ -338,6 +449,9 @@ func _pose() -> void:
 	costume.set_shader_parameter("attention", maxf(attention, speaking))
 	var pulse := .0
 	var inflect := _settle * (1. if not down else -.55) if live else 0.
+	var free := (1. - maxf(answer, _voice)) * (1. - .75 * attention) if not reduce else 0.
+	var fidget := sin(t * 1.46) * free
+	var pause := smoothstep(.35, .96, sin(t * .83)) * free
 	match role:
 		0:
 			# Wrist counter-rotates to keep the mug mostly upright.
@@ -347,32 +461,58 @@ func _pose() -> void:
 			_rotate("Hand.R", -6. * toast - inflect, -2. * toast + show_item * 7. * strength, toast * 3.)
 			_rotate("Tankard", 0., 0., toast * 3.)
 			_shift("Hand.R", 0., toast * 7., show_item * 35. * strength)
+			if _cup_shadow:
+				var cup := rig.get_bone_global_pose(joints.Tankard).origin
+				_cup_shadow.position = Vector3(cup.x, .845, cup.z)
+				_cup_shadow.transparency = clampf((cup.y - .92) * 7., 0., .82)
+			match guest:
+				"Mara Dun": _rotate("Elbow.L", 3. * pause, -5. * pause, 0.)
+				"Ada Slag": _rotate("Tankard", 0., 42. * fidget, 0.)
+				"Iris Rime": _rotate("Elbow.R", 8. * toast + inflect + 10. * pause, toast * 3., -11. * toast - 7. * pause)
+				"Juno Lux": _rotate("Hand.L", 6. * free * sin(t * 6.), 0., 0.)
+				"Nia Reed": _rotate("Tankard", 9. * fidget, 0., toast * 3. - 13. * fidget)
+				"Ola Keel": _rotate("Elbow.L", 0., 15. * pause, -7. * pause)
+				"Reva Sol": _rotate("Tankard", -14. * pause, 28. * pause, 0.)
 		1:
 			var tap := maxf(0., sin((event_time - .26) * 12.)) * beat
-			var drum := maxf(0., sin(t * 10.)) * smoothstep(.77, 1., idle) * (1. - beat)
-			_rotate("Knuckles", (tap * 8. + drum * 4.) * strength, 0., -tap * 4.)
-			_shift("Hand.R", 0., (tap * 4. + drum * 3.) * strength, 0.)
+			_rotate("Knuckles", tap * 8. * strength, 0., -tap * 4.)
+			_shift("Hand.R", 0., tap * 4. * strength, 0.)
 			# The fingers lift in sequence from the anchored case, then
 			# curl back under their rings. Inspecting it draws a second roll.
 			for digit in 4:
 				var phase := (event_time - .07 * digit) * 10.
 				var roll := maxf(0., sin(phase)) * maxf(beat, show_item)
-				var flex := (roll * 23. + drum * (3. + digit * 2.)) * strength
+				var flex := roll * 23. * strength
 				_rotate("Finger%d" % digit, flex, 0., -flex * .19)
 				_rotate("Tip%d" % digit, -flex * .58, 0., 0.)
-			_rotate("Elbow.L", beat * -1.7, -answer * 1.4, -answer * 4.)
-			_rotate("Hand.L", beat * 3.1 + 3. * inflect, -5. * inflect, answer * 8.)
+			if not _confirmed:
+				_rotate("Elbow.L", beat * -1.7, -answer * 1.4, -answer * 4.)
+				_rotate("Hand.L", beat * 3.1 + 3. * inflect, -5. * inflect, answer * 8.)
+			match guest:
+				"Xylar":
+					_validate_key(scan, scan_time)
+					_rotate("Knuckles", 4. * pause, -4. * fidget, 0.)
+				"Flashpoint": _rotate("Hand.L", 0., 0., answer * 8. + 48. * fidget)
+				"Whiteout": _shift("Hand.L", 0., -39. * pause, 19. * pause)
+				"Crosswire": _rotate("Elbow.L", -8. * fidget, 12. * fidget, 0.)
+				"Moth": _rotate("Hand.L", 0., 58. * pause, 0.)
+				"Undertow": _rotate("Knuckles", -12. * pause, 7. * fidget, 0.)
+				"Mirage": _shift("Hand.L", 24. * fidget, -12. * pause, 0.)
 			pulse = .4 + .6 * sin(t * 2.) + phoneme
 		2:
-			var strike := pow(maxf(0., cos((event_time - .96) * 6.)), 6.) * show_item
-			var tap := maxf(0., sin((t + .1) * 3.)) * (1. - answer)
-			var raise := (answer * (.42 if down else 1.1) + tap * .65 - strike * 1.07) * strength
-			_rotate("Elbow.R", raise * 3., 0., -raise * 5.)
-			_rotate("Hand.R", 0., 0., -raise * 6.)
-			_rotate("Probe", 2. * inflect, raise * 5. + 6. * inflect, -raise * 8.)
-			_rotate("Elbow.L", 0., 0., 8. * answer * strength)
-			_rotate("Geode", 0., answer * 14., -answer * 6.)
-			pulse = strength * (.14 + .55 * answer + strike + .7 * pow(maxf(0., -cos((t + .1) * 3.)), 14.))
+			_rotate("Geode", 0., answer * 8., -answer * 4.)
+			if instrument.activity == "CrewRoll":
+				instrument.tally(clock, reduce)
+				var wrist := rig.get_bone_global_pose(joints.Chest)
+				wrist.origin = wrist * rig.get_bone_pose_position(joints["Arm.R"])
+				var device := rig.get_bone_global_pose(joints.Geode)
+				var push := instrument.moving.position + Vector3.RIGHT * (7. + 10. * (1. - instrument.travel))
+				var fingertip := Vector3(-91., 27., -30.) / PX
+				_reach_wrist(".R", wrist.affine_inverse() * (device * (push / PX - fingertip)),
+					(wrist.basis.inverse() * device.basis).get_rotation_quaternion())
+			else:
+				_reach_control(instrument.work(t, free, show_item, reduce))
+			pulse = strength * show_item
 		3:
 			var raise := (answer * (1. if emphasis else -.28 if down else .74) + .09 * (1. + idle)) * strength
 			_rotate("Elbow.R", 3. * raise, 0., -4. * raise)
@@ -381,5 +521,22 @@ func _pose() -> void:
 			_rotate("Slate", raise * 6. + 3. * inflect, -raise * 2. + inflect, 2. * raise)
 			var swipe := show_item * sin((event_time - .35) * 5.)
 			_rotate("Thumb", swipe * 11. * strength, 0., (sin(t*6.) * 5. - answer * 10. + swipe * 15.) * strength)
+			match guest:
+				"Dr. Mira Vance":
+					var phase := 3. if reduce else fmod(clock, 4.25)
+					var sweep := _graft.get_node("Sweep") as MeshInstance3D
+					sweep.position.y = 4. + 83. * smoothstep(.18, 2.68, phase)
+					sweep.visible = phase < 2.7
+					_graft.get_node("Result").visible = phase >= 2.7
+					_graft.rotation.y = .32 * fidget
+					_rotate("Hand.R", -2. * pause, 2. * fidget, 0.)
+				"Dr. Ember": _rotate("Slate", 6. * raise + 14. * pause, 0., 0.)
+				"Dr. Neve": _shift("Hand.L", 0., 10. * raise + 21. * pause, -15. * pause)
+				"Dr. Lumen": _rotate("Slate", 6. * raise, 12. * fidget, -17. * fidget)
+				"Dr. Sorrel": _rotate("Hand.R", 0., 0., 14. * fidget)
+				"Dr. Brine": _rotate("Slate", 6. * raise, -29. * pause, 0.)
+				"Dr. Sirocco":
+					_rotate("Hand.L", 4. * pause, -11. * pause, 0.)
+					_rotate("Thumb", 8. * swipe, 0., free * 17. * maxf(0., sin(t * 8.)))
 			pulse = .08 + .41 * raise
 	costume.set_shader_parameter("accent", pulse)

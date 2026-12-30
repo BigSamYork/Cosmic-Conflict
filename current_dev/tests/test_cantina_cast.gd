@@ -4,6 +4,64 @@ const Atlas := preload("res://scripts/star_atlas.gd")
 var bar: Stage
 var failures := 0
 var folder := ""
+var activities := {}
+var idle_moves := {}
+
+func check_personal_moves() -> void:
+	# Compare local hand poses on the same clock, without the different
+	# faces, seating offsets or breathing rates disguising a repeated action.
+	for actor in bar.actors:
+		if actor.instrument or actor.android:
+			continue
+		var sample := []
+		var clock := actor.clock
+		for tick in 12:
+			actor.clock = tick * .33
+			actor._pose()
+			for bone in ["Elbow.R", "Hand.R", "Elbow.L", "Hand.L", Stage.PROPS[actor.role]]:
+				var pose := actor.rig.get_bone_pose(actor.joints[bone])
+				sample.append(pose.basis.get_euler().snapped(Vector3.ONE * .01))
+				sample.append((pose.origin - actor.rest[bone]).snapped(Vector3.ONE * .001))
+		var key := str(actor.role) + str(sample)
+		check(not idle_moves.has(key), actor.guest + " repeats " + str(idle_moves.get(key, "")))
+		idle_moves[key] = actor.guest
+		actor.clock = clock
+		actor._pose()
+
+func check_instrument() -> void:
+	var actor := bar.actors[2]
+	var tool := actor.instrument
+	check(tool != null and tool.is_visible_in_tree(), "Prospector's personal instrument is visible")
+	if not tool:
+		return
+	check(not activities.has(tool.activity), "Different work at each bar: " + actor.guest)
+	activities[tool.activity] = true
+	var rest := tool.moving.transform
+	var moved := false
+	for i in 35:
+		actor._process(1./60.)
+		moved = moved or not tool.moving.transform.is_equal_approx(rest)
+	check(moved, "Working mechanism: " + actor.guest)
+	if tool.activity == "CrewRoll":
+		actor.clock = 0.
+		var seen := []
+		var worst := 0.
+		for i in 270:
+			actor._process(1./60.)
+			if tool.confirmed not in seen:
+				seen.append(tool.confirmed)
+				if tool.confirmed:
+					var button := actor.rig.get_bone_global_pose(actor.joints.Geode) * ((tool.moving.position + Vector3.RIGHT*7.) / actor.PX)
+					var tip := actor.rig.get_bone_global_pose(actor.joints["Hand.R"]) * (Vector3(-91.,27.,-30.) / actor.PX)
+					worst = maxf(worst, tip.distance_to(button))
+		print("RIX_ROLL_CALL=", seen, " max_contact_mm=", worst * 1000.)
+		check(seen == [0,1,2,3,4,5,6] and worst < .005, "Confirm each of six miners within 5 mm of the index pad")
+	actor.reduce = true
+	actor._process(.05)
+	var still := tool.moving.transform
+	actor._process(.55)
+	check(still.is_equal_approx(tool.moving.transform), "Reduced effects stop the mechanism: " + actor.guest)
+	actor.reduce = false
 
 func _initialize() -> void:
 	call_deferred("test")
@@ -60,6 +118,8 @@ func test() -> void:
 		actor.clock = .32
 		actor._pose()
 	await capture("counter")
+	check_instrument()
+	check_personal_moves()
 	check(bar.texture == bar.stage.get_texture(), "Live cast takes over the counter")
 	var cup := bar._prop_center(0)
 	var case_at := bar._prop_center(1)
@@ -137,6 +197,9 @@ func test() -> void:
 		bar.size = Stage.DIMENSIONS
 		check(Atlas.has_pub(id), "Rescue dock always has a public bar: " + story)
 		bar.setup(true, false, story)
+		check_instrument()
+		check_personal_moves()
+		await capture(story + "_idle")
 		check(not rooms.has(bar.house.room.resource_path), "Distinct scenery: " + story)
 		rooms[bar.house.room.resource_path] = true
 		for i in 4:

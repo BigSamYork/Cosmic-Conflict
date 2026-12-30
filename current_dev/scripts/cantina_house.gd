@@ -1,12 +1,13 @@
 extends RefCounted
 ## Cast order is the contract and recorded voice order, not a save identifier.
+const Voyager := preload("res://scripts/voyager_registry.gd")
 
 const TITLES := {
 	"": "The Last Orbit", "ignis": "The Ladle", "cryo": "Blue Hour",
 	"vespera": "Night Line", "xylo": "The Reed Bed", "thalassa": "Lee Shore", "kharon": "Sun Dial"
 }
 const CAST := {
-	"": preload("res://scripts/cantina_jobs.gd").NAMES,
+	"": Voyager.CONTACTS,
 	"ignis": ["Ada Slag", "Flashpoint", "Kiln Ro", "Dr. Ember"],
 	"cryo": ["Iris Rime", "Whiteout", "Pax Berg", "Dr. Neve"],
 	"vespera": ["Juno Lux", "Crosswire", "Volt Hsu", "Dr. Lumen"],
@@ -21,6 +22,7 @@ const SEATING := {
 
 var story: String
 var draw: int
+var review := Voyager.review_id()
 var android_slot := -1
 var title: String
 var names: Array
@@ -62,6 +64,9 @@ func _init(sector := "", seating_draw := 0) -> void:
 		jackets = load(path + "jackets.webp")
 		profiles = load(path + "side.webp")
 		speech = load(path + "speech.webp")
+
+func traveller(role: int) -> int:
+	return Voyager.ASTRA[role] if story.is_empty() else 0
 
 func voice_bank(role: int) -> String:
 	return "ilex" if role == android_slot else story

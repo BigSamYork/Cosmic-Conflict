@@ -84,15 +84,20 @@ func setup(job: Job, sector := "", seating_draw := 0) -> void:
 	_service()
 	for i in Job.TABLES.size():
 		_booth(i)
+	var roster := Walker.Voyager.floor_cast(sector, seating_draw, job.guests.size(), house.review)
 	for i in job.guests.size():
 		var walker := Walker.new()
 		add_child(walker)
-		walker.setup(i, _surface)
+		walker.setup(i, _surface, roster[i])
 		_walkers.append(walker)
 	if job.contact_remaining(job.contact_index) > 0.0:
 		contact(job.contact_index, job.contact_load)
 	react(job.booth(), "greet")
 	refresh(job, 0.0)
+
+func guest_name(index: int) -> String:
+	var visitor := _walkers[index].visitor
+	return Walker.Voyager.CAST[visitor.id - 1][0] if visitor else ""
 
 func _nursery_pass() -> void:
 	# The pass between the galley pillar and its service unit is outside the

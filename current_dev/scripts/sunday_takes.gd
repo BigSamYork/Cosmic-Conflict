@@ -3,8 +3,11 @@ extends RefCounted
 const SPEAKERS := {
 	3: "Rill", 10: "Penny", 12: "Penny", 14: "Penny",
 	15: "Nell", 16: "Ilex-7", 20: "Sol", 24: "Jo",
+	9: "Mara Quill", 11: "Penny", 13: "Penny", 25: "Penny", 26: "Gant", 27: "Penny",
+	28: "Jo", 29: "Jo", 32: "Penny", 72: "Penny",
 	41: "Flashpoint", 42: "Whiteout", 43: "Crosswire", 44: "Moth", 45: "Undertow", 46: "Mirage",
 	47: "Kiln Ro", 48: "Pax Berg", 49: "Volt Hsu", 50: "Moss Ivo", 51: "Tarn Pike", 52: "Orr Flint",
+	53: "Dr. Ember", 54: "Dr. Neve", 55: "Dr. Lumen", 56: "Dr. Sorrel", 57: "Dr. Brine", 58: "Dr. Sirocco",
 	60: "Rill", 63: "Rill", 64: "Nell", 65: "Ilex-7", 67: "Sol", 71: "Jo", 73: "Ilex-7", 76: "Nell",
 	77: "Nine Knives", 78: "Dr. Sable", 79: "Mara Quill", 80: "Nine Knives",
 	85: "Rill", 86: "Rill", 87: "Rill", 88: "Rill"

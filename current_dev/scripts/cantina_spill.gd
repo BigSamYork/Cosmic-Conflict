@@ -100,6 +100,7 @@ func begin(walker: Walker, loadout: int, camera: Camera3D, tray: Transform3D, re
 	_plate = _tray * Vector3(-0.064 if pair else 0.0, 0, -0.015)
 	_jug = _tray * Vector3(0.124 if pair else 0.0, 0, -0.011)
 	if loadout != Job.EMPTIES:
+		_stain.set_shader_parameter("voyager", walker.visitor != null)
 		_stain.set_shader_parameter("stew", bool(loadout & Job.SOUP))
 		_stain.set_shader_parameter("ale", bool(loadout & Job.ALE))
 		_guest.stain(_stain)

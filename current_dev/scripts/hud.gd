@@ -1289,7 +1289,10 @@ func show_station_stats(state: CampaignState) -> void:
 	_show_persistent_station_nav(state)
 	var stack := _menu_stack(1832, 84, 44, 16, 10, true)
 	_build_station_header(stack, state)
-	_add_button(stack, "HALL OF FAME", _trigger_station_tab.bind("hall", state)).grab_focus()
+	var records := _row(stack)
+	_add_button(records, "HALL OF FAME", _trigger_station_tab.bind("hall", state)).grab_focus()
+	if sunday_pay and state.voyage.sunday != null and state.voyage.sunday.jo != null:
+		_add_button(records, "SUNDAY LINE    /    PHOTOS & STATEMENT", _trigger_station_tab.bind("sunday", state))
 	var tour := state.tour_totals()
 	var columns := _row(stack, 12)
 	_score_card(columns, state, tour)

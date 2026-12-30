@@ -152,7 +152,9 @@ func _collision(previous: int) -> void:
 		_talking_table = -1
 	sound.collision(job, index == previous)
 	room.speak(index, sound.last_mouth)
-	_speaker = Audio.GUESTS[index]
+	_speaker = room.guest_name(index)
+	if _speaker.is_empty():
+		_speaker = Audio.GUESTS[index]
 	_quote = sound.last_caption
 	_quote_time = maxf(1.65, sound.duration + 0.26)
 	_quote_tint = HOT if job.contact_load else GOLD

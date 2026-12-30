@@ -19,6 +19,7 @@ const FAMILY := ["Dax", "Lao", "Wren", "Kilroy", "Solis", "Kade", "Novik", "Reye
 const PASSENGERS := ["refugees", "a survey scientist", "a fugitive VIP"]
 const FREIGHT := ["grain", "machine tools", "medical supplies", "fusion cells"]
 var service: Array[int] = [0, 0]
+var lessons: Array[int] = []
 var navy := -1
 var elapsed := 0.0
 var started := 0.0
@@ -310,6 +311,9 @@ func settle(pilot, cleared := "", site := -1) -> void:
 	if fleet >= 0:
 		var prior := rank(fleet)
 		service[fleet] += 1
+		if (fleet == 0 and active.kind == "defense") or (fleet == 1 and active.kind == "recon"):
+			lessons.erase(fleet)
+			lessons.append(fleet)
 		v.change_standing(fleet, 1)
 		if rank(fleet) > prior:
 			v.change_standing(1 - fleet, -1)
@@ -326,7 +330,7 @@ func settle(pilot, cleared := "", site := -1) -> void:
 	v.message = summary + v.intel(pilot)
 
 func to_dict() -> Dictionary:
-	return {"service": service.duplicate(), "navy": navy, "elapsed": elapsed, "started": started,
+	return {"service": service.duplicate(), "lessons": lessons.duplicate(), "navy": navy, "elapsed": elapsed, "started": started,
 		"observed": observed, "tracked": tracked, "returning": returning, "completed": completed, "failed": failed,
 		"traffic": traffic, "source": active.get("source", -1), "kind": active.get("kind", ""),
 		"pay": active.get("pay", 0), "chapter": chapter, "leg": active.get("leg", 0)}
@@ -341,6 +345,14 @@ func restore(data: Variant, v) -> bool:
 		if not _number(level, 1000000000):
 			return false
 	service.assign(data.service)
+	var learned: Variant = data.get("lessons", [])
+	if not learned is Array or learned.size() > 2:
+		return false
+	lessons.clear()
+	for fleet in learned:
+		if not _number(fleet, 1) or int(fleet) in lessons or service[int(fleet)] == 0:
+			return false
+		lessons.append(int(fleet))
 	if data.get("navy") not in [-1, 0, 1] and data.get("navy") not in [-1.0, 0.0, 1.0]:
 		return false
 	navy = int(data.navy)

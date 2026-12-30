@@ -125,7 +125,7 @@ func restore(data: Variant, v, pilot, route) -> String:
 		return "Invalid freight ledger."
 	for raw in data.receipts:
 		var entry := _read(raw, v, pilot)
-		if entry.is_empty() or entry.sold != entry.prices.size() or not receipt(entry.sector).is_empty() or route.pin == entry.sector:
+		if entry.is_empty() or entry.sold != entry.prices.size() or not receipt(entry.sector).is_empty() or (route.jo == null and route.pin == entry.sector):
 			return "Invalid or duplicate freight receipt."
 		receipts.append(entry)
 	if route.stage == route.Stage.BUY:

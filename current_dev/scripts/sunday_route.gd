@@ -3,6 +3,7 @@ extends RefCounted
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Watch := preload("res://scripts/sunday_watch.gd")
 const Freight := preload("res://scripts/sunday_freight.gd")
+const Line := preload("res://scripts/sunday_line.gd")
 const CAPH := Atlas.HOME - 1
 const LOADS := {
 	"ignis": ["grain"], "cryo": ["machinery"], "vespera": ["grain"],
@@ -23,6 +24,7 @@ var photos: Array[String] = []
 var watch_good := ""
 var nell: Watch
 var sol: Freight
+var jo: Line
 var pin := ""
 var stage := Stage.BUY
 var flying := false
@@ -44,7 +46,17 @@ func clear_lot() -> void:
 	slot = -1
 
 func reserved() -> bool:
-	return nell == null and not pin.is_empty()
+	return jo.kit_bay() if jo != null else nell == null and not pin.is_empty()
+
+func locked() -> bool:
+	return jo != null and jo.locked()
+
+func begin_line(v) -> String:
+	if jo != null or sol == null or sol.receipts.size() != 6 or not pin.is_empty() or flying:
+		return "Bring Jo all six freight receipts first."
+	jo = Line.new()
+	v.message = "Jo: Rill paid for the boats. Nell found the hours. Sol found the wages. I need a wingmate."
+	return ""
 
 func begin_watch(v) -> String:
 	if nell != null or photos.size() != LOADS.size() or not pin.is_empty() or flying:
@@ -64,13 +76,18 @@ func begin_freight(v) -> String:
 func timing() -> bool:
 	return nell != null and sol == null
 
-func launch(elapsed: float) -> void:
+func launch(pilot) -> void:
 	flying = true
-	if timing():
-		nell.launch(pin, elapsed)
+	if jo != null:
+		jo.launch(pilot, pin)
+	elif timing():
+		nell.launch(pin, pilot.voyage.board.elapsed)
 
-func land(v) -> String:
+func land(pilot) -> String:
+	var v = pilot.voyage
 	flying = false
+	if jo != null:
+		return jo.land(pilot, self)
 	if timing():
 		if not nell.dock(v.board.elapsed, slot):
 			return "No time slip. Reload the assigned tonne and fly again."
@@ -87,6 +104,11 @@ func land(v) -> String:
 func choose(v, sector: String, ship: String) -> String:
 	if not lesson_done or flying:
 		return "Finish the current flight or trade lesson first."
+	if jo != null:
+		var error := jo.select_run(self, sector)
+		if error.is_empty():
+			v.message = instruction(v)
+		return error
 	if nell != null:
 		if not sector.is_empty():
 			if sector not in LOADS or sector == pin:
@@ -110,6 +132,8 @@ func choose(v, sector: String, ship: String) -> String:
 	return ""
 
 func eligible(item: String, system: int) -> bool:
+	if jo != null:
+		return false
 	if sol != null:
 		return Freight.accepts(pin, item, system)
 	if nell != null:
@@ -166,6 +190,8 @@ func sign_sale(v, item: String) -> String:
 	return "Kitchen signed. %d/6 photographs. Choose another under Jobs > Sunday Pay." % photos.size()
 
 func instruction(v) -> String:
+	if jo != null:
+		return jo.instruction(self)
 	if sol != null:
 		if pin.is_empty():
 			return "Six receipts signed. Kit's own account is complete." if sol.receipts.size() == 6 else "Pick an account, buy a legal lot, fly the local course and sell at the first port."
@@ -210,11 +236,15 @@ func to_dict() -> Dictionary:
 	if sol != null:
 		data.version = 3
 		data.sol = sol.to_dict()
+	if jo != null:
+		data.version = 4
+		data.jo = jo.to_dict()
 	return data
 
 func restore(data: Variant, v, pilot) -> String:
-	if not data is Dictionary or not v._whole(data.get("version"), 3, 1) or not v.work.registered \
-			or data.has("nell") != (data.version >= 2) or data.has("sol") != (data.version == 3) \
+	if not data is Dictionary or not v._whole(data.get("version"), 4, 1) or not v.work.registered \
+			or data.has("nell") != (data.version >= 2) or data.has("sol") != (data.version >= 3) \
+			or data.has("jo") != (data.version == 4) \
 			or not data.get("lesson") is bool or not data.get("photos") is Array or not data.get("flying") is bool \
 			or not data.get("pin") is String or not data.get("good") is String or not data.get("watch") is String \
 			or not v._whole(data.get("stage"), Stage.LANDED) or not v._whole(data.get("source"), Atlas.COUNT - 1, -1) \
@@ -244,8 +274,10 @@ func restore(data: Variant, v, pilot) -> String:
 	if photos.size() > pilot.stats.sorties or (watch_good not in LOADS.kharon if "kharon" in photos else not watch_good.is_empty()):
 		return "Invalid orchard watch record."
 	if data.has("nell"):
-		if photos.size() != LOADS.size() or (stage == Stage.LANDED and not data.has("sol")) or (not pin.is_empty() and (pin not in Watch.LOADS or pilot.ship.is_empty())):
+		if photos.size() != LOADS.size() or (stage == Stage.LANDED and not data.has("sol")) or (not pin.is_empty() and (pin not in Watch.LOADS or (pilot.ship.is_empty() and not data.has("jo")))):
 			return "Invalid handoff from Rill to Nell."
+		if data.has("jo"):
+			jo = Line.new()
 		if data.has("sol"):
 			sol = Freight.new()
 		nell = Watch.new()
@@ -258,6 +290,12 @@ func restore(data: Variant, v, pilot) -> String:
 			error = sol.restore(data.sol, v, pilot, self)
 			if not error.is_empty():
 				return error
+			if jo != null:
+				if sol.receipts.size() != 6 or stage != Stage.BUY:
+					return "Missing freight receipts for Jo."
+				error = jo.restore(data.jo, v, pilot, self)
+				if not error.is_empty():
+					return error
 	elif not pin.is_empty() and (pin not in LOADS or pin in photos or v.hold_used() >= v.capacity(pilot.ship)):
 		return "Invalid Sunday reservation."
 	if flying and (pin.is_empty() or not v.run.is_empty() or pilot.phase == "market" or pilot.sector != pin \

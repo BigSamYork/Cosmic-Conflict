@@ -143,6 +143,7 @@ func _initialize() -> void:
 		else:
 			check(p.voyage.trade(p, good, -1).is_empty() and p.voyage.sunday.nell.slip(sector).sale == price, "Separate signed market sale")
 	check(p.voyage.sunday.photos == original and p.voyage.sunday.watch_good == "firearms" and p.voyage.sunday.nell.slips.size() == 6, "Preserve both ledgers")
+	check(not p.voyage.sunday_order(p, "jo").is_empty(), "Cannot start the Line without all six receipts")
 	freight(p.copy())
 	var bad := p.to_dict()
 	bad.voyage.sunday.nell.slips[0].combat_end = 999999999

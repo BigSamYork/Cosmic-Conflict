@@ -94,13 +94,14 @@ static func cabin_limit(ship: String) -> int:
 	return 2 if ship in ["titan", "bastion"] else 1 if ship in ["rook", "hawk"] else 0
 
 func hold_used() -> int:
-	var total := 0
+	var total := int(sunday != null and sunday.jo != null and sunday.jo.kit_bay() and sunday.jo.patient == "Kit")
 	for count: int in cargo.values():
 		total += count
 	return total
 
 func free_hold(ship: String) -> int:
-	return capacity(ship) - hold_used() - int(sunday != null and sunday.reserved())
+	var reserved := sunday != null and sunday.reserved() and (sunday.jo == null or sunday.jo.patient != "Kit")
+	return capacity(ship) - hold_used() - int(reserved)
 
 func sunday_order(pilot, sector: String) -> String:
 	if not ready(pilot):
@@ -120,6 +121,15 @@ func sunday_order(pilot, sector: String) -> String:
 		return sunday.begin_watch(self)
 	if sector == "sol":
 		return sunday.begin_freight(self)
+	if sector == "jo":
+		return sunday.begin_line(self)
+	if sunday.jo != null and sector in ["signal", "pod", "guns", "clinic", "watch"]:
+		var error := sunday.jo.accept(pilot, sector)
+		if not error.is_empty():
+			return error
+		if sector in ["pod", "guns", "watch"]:
+			return pilot.depart(sunday.pin, true)
+		return ""
 	if sector == "language" and sunday.nell != null:
 		sunday.nell.english = not sunday.nell.english
 		message = "Contact audio: English." if sunday.nell.english else "Contact audio: local voices with English captions."
@@ -255,6 +265,8 @@ func authorized() -> bool:
 	return scanner or (board.remaining() > 0 and board.requested_encounter(system_id) == "fugitive")
 
 func intercept(pilot, kind: String) -> String:
+	if sunday != null and sunday.locked():
+		return "Finish Jo's distress call before intercepting another ship."
 	if not ready(pilot):
 		return "No available ship."
 	var job := board.requested_encounter(system_id)
@@ -346,6 +358,8 @@ func permit_error(id: int) -> String:
 	return "Transit requires the rank of %s in %s." % [Board.RANKS[Board.permit_rank(id)], Atlas.FACTIONS[Atlas.faction(id)]]
 
 func jump_error(pilot, id: int) -> String:
+	if sunday != null and sunday.locked():
+		return "Finish Jo's distress call at this port before jumping."
 	if not ready(pilot):
 		return "Dock with an active ship before plotting a jump."
 	if id < 0 or id >= Atlas.COUNT or id == system_id:
@@ -364,6 +378,8 @@ func ready(pilot) -> bool:
 	return enabled and work.registered and pilot.phase == "market" and not pilot.ship.is_empty() and pilot.tour_result.is_empty() and run.is_empty()
 
 func can_work(pilot, kind: String) -> bool:
+	if sunday != null and sunday.locked():
+		return false
 	return enabled and pilot.phase == "market" and (not work.registered or not pilot.ship.is_empty()) \
 		and pilot.tour_result.is_empty() and (run.is_empty() or run == kind) and work.unlocked(kind)
 
@@ -382,6 +398,8 @@ func seat_cantina() -> void:
 	cantina_draw = rng.randi_range(0, 119)
 
 func visit(pilot, index: int) -> String:
+	if sunday != null and sunday.locked():
+		return "Finish the Sunday Line transfer before changing ports."
 	if not ready(pilot) or index < 0 or index >= Atlas.planet_count(system_id):
 		return "Orbital transfer unavailable."
 	orbit = index
@@ -436,6 +454,8 @@ func _arrival(pilot, force_patrol := false) -> void:
 		visit(pilot, 0)
 
 func begin_run(pilot, kind: String) -> String:
+	if sunday != null and sunday.locked():
+		return "The Sunday Line crew is waiting here."
 	if not ready(pilot):
 		return "Launch requires a docked ship."
 	if kind == "mining":
@@ -541,7 +561,10 @@ func lost_ship() -> void:
 	if sunday != null:
 		sunday.clear_lot()
 		sunday.flying = false
-		sunday.pin = ""
+		if sunday.jo != null:
+			sunday.jo.lost(sunday)
+		else:
+			sunday.pin = ""
 		if sunday.nell != null:
 			sunday.nell.lost()
 	message = "Recovered at %s. Active hull, fittings and cargo lost." % here().port

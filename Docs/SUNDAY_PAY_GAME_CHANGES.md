@@ -233,7 +233,7 @@ $env:SUNDAY_PAY_CINEMA = (Resolve-Path '.\SundayPay\Playback').Path
 - `scripts/main.gd` starts `A1_out.ogv` (11 s, starting with the weld) only after the initial repair checkpoint succeeds. The film returns to the chart. Watching, skipping, later repairs and continuing a paid save never take another clearance fee. `scripts/sunday_cinema.gd` reads the external files directly, respects mute and offers immediate Skip, Esc, Back, Enter or Space. Missing or stalled media warns and continues. Headless and automated gameplay bypass playback.
 - The preview uses `user://sunday-pay.json` and its own named slots; ordinary operations still use `user://campaign.json`. The optional `voyage.work.grounded` field ends at clearance. A mid-film exit resumes from the saved gameplay state, not a video timestamp.
 
-**Limits:** 4.0.0 includes the repair break, dock dialogue, naval greetings, updated cantinas, the Sunday crew booth and the first twelve jobs below. The post-release development branch adds Sol's first playable freight loop. These rounds reuse the regional combat courses. Nell's local approach instruments and radio instructions are playable, not six new physical environments. The carrier, Jo's round and clinic finale are not implemented. Ordinary gameplay and manual replay of the original opener remain available.
+**Limits:** 4.0.0 includes the repair break, dock dialogue, naval greetings, updated cantinas, the Sunday crew booth and the first twelve jobs below. The post-release development branch adds Sol's freight accounts and Jo's crew trials and clinic finale. These rounds reuse the regional combat courses. Nell's local approach instruments and radio instructions are playable, not six new physical environments. The optional carrier is not implemented. Ordinary gameplay and manual replay of the original opener remain available.
 
 ### Rill's six kitchens
 
@@ -278,6 +278,16 @@ $engine = '.\.tools\godot\Godot_v4.7.2-stable_win64_console.exe'
 4. The sixth distinct completed sale triggers **C2 — The Sixth Sale** after the save. Watching or skipping films cannot create receipts. The optional `voyage.sunday` record becomes version 3 on accepting the chapter. Version 1 and 2 records remain loadable.
 
 The first pass uses the established regional flight courses and contact messages. It does not yet add bespoke new enemy encounters. For the extended automated tour use `--quit-after 360000` and `-- --sunday-pay --with-freight` with `test_voyage_tour.gd`. The same user flags on `test_station_work.gd` exercise C1/C2 and the checkout interface.
+
+### Jo's Sunday Line
+
+**Development branch only.** After six signed receipts, select **Jobs → Sunday Pay → Start Round IV / The Return Trip**. This creates a version 4 record. Back up your save before returning to 4.0.0.
+
+1. Pick an unsigned crew, travel to its first port and launch the trial. The crew carries the order. Each port pays a single 60 CR advance, not another payment for a retry. Protect the launch, clear the screen and hold the left-wing marker for 1.25 seconds.
+2. After the sixth return, the order is unloaded but only five crews have signed. Answer the distress call. **Take the guns** lets Jo collect Gant once the raiders are gone. **Take the pod** requires scoops and one free tonne. Pass through the right-hand beacon to recover him. A missed pass brings the beacon around again.
+3. Rejoin on the left and dock. **Trade → Release Gant to clinic** signs the final crew and records the one-credit Tuesday payment. The patient cannot be sold as cargo. Paid repeat watches are separate from this settlement.
+
+Run `tests/test_sunday_line.gd` with `-- --sunday-pay --with-line-takes` for the 36 role, port and service combinations, including a JSON checkpoint round trip. For the complete assisted flight through Jo's pickup, run `tests/test_voyage_tour.gd` with `--fixed-fps 60 --quit-after 480000` and `-- --sunday-pay --with-line`.
 
 ### Sunday crew and ship-aware replay
 

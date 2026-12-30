@@ -4,7 +4,8 @@ extends RefCounted
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Sites := preload("res://scripts/planet_sites.gd")
 const KINDS := ["delivery", "smuggling", "mining", "surface"]
-const NAMES := ["Mara Quill", "Nine Knives", "Old Fen", "Dr. Sable"]
+# Original recording credits. The house resolves the present-day contact names.
+const VOICE_CREDITS := ["Mara Quill", "Nine Knives", "Old Fen", "Dr. Sable"]
 const ROLES := ["Quartermaster", "Fence", "Prospector", "Field surgeon"]
 const TITLES := ["Cold chain", "Black manifest", "Iridium rush", "Dead channel"]
 const GOODS := ["Vaccine coolers", "Forged transponders", "Iridium ore", "Field report"]

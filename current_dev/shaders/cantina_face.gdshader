@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, fog_disabled;
 
 uniform sampler2D paint : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D tissue : repeat_enable, filter_linear_mipmap;
+uniform sampler2D portrait : filter_linear_mipmap, repeat_disable;
 uniform vec3 rim : source_color;
 uniform mat4 collar;
 uniform bool hood = false;
@@ -75,9 +76,25 @@ void fragment() {
 		n = normalize(n + vec3(-slope * (.95 / max(1., footprint * .48)), 0.));
 	}
 	vec3 pigment = sample_rgba.rgb;
+	vec4 bounce = texture(portrait, UV * vec2(2., 1.));
+	vec2 face_point = UV.yx * 1024. - vec2(491., 293.);
+	bool skin = UV2.x < .5 && UV.x < .5;
 	if (OUTPUT_IS_SRGB) { pigment = pow(pigment, vec3(2.2)); }
-	if (flight_cut && UV2.x < .5 && UV.x < .5) {
-		pigment = patron_wear(pigment, UV.yx * 1024. - vec2(491., 293.), patron_id, false);
+	if (skin) {
+		if (flight_cut) {
+			pigment = patron_wear(pigment, face_point, patron_id, false);
+		}
+		// Compress the station paintings' warm pigment range onto the UV island.
+		// The alpha channel is grain from Astra, not transparency.
+		float fleck = bounce.a - .50;
+		float stubble = mod(patron_id, 4.) == 2. ? .73 : mod(patron_id, 4.) == 1. ? .32 : .0;
+		float chin = smoothstep(50., 89., face_point.y + .31*abs(face_point.x));
+		float socket = length((vec2(abs(face_point.x), face_point.y) - vec2(48., 0.)) / vec2(39., 24.));
+		float crease = 1. - smoothstep(.48, 1.4, socket);
+		pigment *= mix(vec3(1.), vec3(.63,.51,.46), crease);
+		pigment = mix(pigment, pigment*vec3(.44,.56,.63), stubble*chin);
+		pigment *= clamp(1. + (.86 + stubble*chin) * fleck, .57, 1.5);
+		pigment *= vec3(.94, .86, .78);
 	}
 	float join = smoothstep(.059, .091, -height) * smoothstep(-.102, -.067, rest.z);
 	if (UV2.x < .5) {
@@ -118,7 +135,27 @@ void fragment() {
 	float sheen = max(0., dot(n, normalize(vec3(-.31, .36, .88))));
 	bool eyes = UV2.x > 1.5 && UV2.x < 2.5 && UV.x > .5;
 	vec3 light = vec3(.2, .16, .17) + vec3(1.32, .98, .77) * key + rim * fill * .65;
+	if (skin) {
+		float ao = smoothstep(.02, .99, bounce.r);
+		float lamplight = mix(.26, 1., bounce.g);
+		vec3 window = mix(vec3(.30,.56,.73),rim,.19);
+		light = vec3(.16,.119,.103)*(.48+.52*ao)
+			+ vec3(1.89,1.37,1.03) * pow(key,1.3) * lamplight
+			+ window * fill * (.10 + .59*bounce.b);
+		light *= .46 + .54*ao;
+	} else if (eyes) {
+		light *= vec3(.74,.66,.59);
+	} else if (UV2.x > 3.5 && UV2.x < 4.5) {
+		light *= vec3(.56,.46,.38);
+	}
 	vec3 col = pigment * light + rim * edge * fill * .32;
+	if (skin) {
+		float oil = pow(max(0.,dot(n,normalize(vec3(-.44,.47,.81)))),38.);
+		float sparkle = smoothstep(.50,.81,bounce.a);
+		col += vec3(1.,.70,.43)*oil*(.064 + .185*sparkle)*bounce.g;
+		col += vec3(.14,.25,.29)*pow(edge,.74)*bounce.b*max(n.x,0.);
+		col += vec3(.82,.38,.08)*pow(edge,.65)*max(-n.x,0.)*bounce.g;
+	}
 	float jaw = smoothstep(.059, .100, -height + .34 * abs(rest.x));
 	float contact = smoothstep(.091, .130, -height);
 	col *= (1. - .39 * jaw) * (1. - .43 * join) * (1. - .70 * contact);
@@ -156,7 +193,7 @@ void fragment() {
 		// reflected by the cornea, not painted onto lids or hair.
 		float brow = 1. - smoothstep(.032, .090, abs(height));
 		float wrap = max(0., dot(n, normalize(vec3(.16, .22, .96))));
-		float soft = (.09 + .13 * attention) * wrap * brow;
+		float soft = (.042 + .073 * attention) * wrap * brow;
 		float glancing = pow(1. - abs(n.z), 1.8) * max(n.x, 0.);
 		col *= .94;
 		col += vec3(.026,.175,.157) * glancing * (hood ? .24 : 1.);
@@ -167,7 +204,7 @@ void fragment() {
 			col *= 1. + .25 * attention;
 		} else if (UV2.x < .5) {
 			float occlusion = 1. - smoothstep(.054, .10, -height);
-			col += (pigment * soft + vec3(.034,.019,.012) * brow * wrap) * occlusion;
+			col += (pigment * soft + vec3(.012,.006,.004) * brow * wrap) * occlusion;
 			if (hood) { col += pigment * vec3(.11,.078,.048) * wrap * brow; }
 		}
 	}
