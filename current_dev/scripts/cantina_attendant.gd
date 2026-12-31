@@ -1,8 +1,12 @@
 extends Node3D
 ## Counter-mounted service units. The head follows the runner and the suction
 ## gripper presents the correct order or draws dirty dishes into the hatch.
+## Photorealistic Art-Deco PBR hospitality automatons by Atelier Solaris — Marcus Korr (Team 1).
 
 const Job := preload("res://scripts/cantina_shift_rules.gd")
+const GALLEY_BOT := "res://assets/voyagers/bar_bot_galley.glb"
+const BAR_BOT := "res://assets/voyagers/bar_bot_bar.glb"
+const HATCH_BOT := "res://assets/voyagers/bar_bot_hatch.glb"
 const LINEN := Color("#eedfc0")
 const INK := Color("#20303b")
 const COPPER := Color("#bd7540")
@@ -26,6 +30,8 @@ func setup(at: Vector2, material: Material) -> void:
 	torso.add_child(head)
 	head.position.y = 0.42
 	arms = HumanoidCrew.build_arms(self)
+	if _mount_glam_robot(at):
+		return
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		mesh.material_override = material
 	# The exposed palm has an inset pressure sensor and a vacuum seal.
@@ -69,6 +75,53 @@ func setup(at: Vector2, material: Material) -> void:
 		kit.rod(Vector3(0.132, 0.2, 0), Vector3(0.146, 0.38, 0.024), 0.006, COPPER)
 		kit.oval(Vector3(0.146, 0.38, 0.024), Vector3.ONE * 0.017, Color("#85f1fd"), kit.LIGHT)
 	head.add_child(kit.instance(material))
+
+func _mount_glam_robot(at: Vector2) -> bool:
+	var path := GALLEY_BOT if at == Job.GALLEY else BAR_BOT if at == Job.BAR else HATCH_BOT
+	if not ResourceLoader.exists(path):
+		return false
+	var packed := load(path) as PackedScene
+	if not packed:
+		return false
+	var bot := packed.instantiate() as Node3D
+	if not bot:
+		return false
+	# Hide legacy FleetArt block meshes while keeping torso, head, and arms hierarchy intact.
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		mesh.visible = false
+	_attach_part(bot, "Pedestal", self)
+	_attach_part(bot, "Torso", torso)
+	_attach_part(bot, "Head", head)
+	_optics = Node3D.new()
+	_optics.name = "Rangefinder"
+	head.add_child(_optics)
+	_attach_part(bot, "Optics", _optics)
+	var upper := bot.find_child("Upper", true, false) as Node3D
+	var piston := bot.find_child("Piston", true, false) as Node3D
+	var fore := bot.find_child("Fore", true, false) as Node3D
+	var hand := bot.find_child("Hand", true, false) as Node3D
+	for arm in arms:
+		_attach_arm_piece(upper, arm.uarm)
+		_attach_arm_piece(piston, arm.piston)
+		_attach_arm_piece(fore, arm.farm)
+		_attach_arm_piece(hand, arm.hand)
+	bot.free()
+	return true
+
+func _attach_part(bot: Node3D, part_name: String, parent: Node3D) -> void:
+	var node := bot.find_child(part_name, true, false) as Node3D
+	if not node:
+		return
+	node.owner = null
+	node.reparent(parent, false)
+	node.transform = Transform3D.IDENTITY
+
+func _attach_arm_piece(template: Node3D, parent: Node3D) -> void:
+	if not template or not parent:
+		return
+	var copy := template.duplicate() as Node3D
+	copy.transform = Transform3D.IDENTITY
+	parent.add_child(copy)
 
 func _fit_service_kit(material: Material) -> void:
 	# Recess the old welding strip behind a split brass binocular housing.

@@ -56,7 +56,7 @@ const CAST := [
 
 const ASTRA := [6, 18, 4, 26]
 const CONTACTS := [CAST[ASTRA[0]-1][0], CAST[ASTRA[1]-1][0], CAST[ASTRA[2]-1][0], CAST[ASTRA[3]-1][0]]
-const FLOOR := [1, 2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 21, 23, 24, 25, 30, 31, 32, 34, 35, 39, 44, 45, 47]
+const FLOOR := [1, 2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]
 const TURN := Basis(Vector3.UP, PI)
 const PREVIOUS_PORT := Vector2(.61, .45)
 const LAST_PORT := Vector2(.85, .79)
