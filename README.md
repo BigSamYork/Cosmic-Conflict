@@ -1,6 +1,6 @@
 # Cosmic Conflict
 
-Cosmic Conflict is a single-player 3D space trading and combat game built with Godot 4. You arrive at **Astra Station** with no money, no ship and one job offer at the sink. Earn the crew’s trust, buy your first scout and trade your way across a persistent star chart to reach the six evacuations of *Two Knocks Home* and their twelve voiced bosses.
+Cosmic Conflict is a single-player 3D space trading, station-life, and combat game built with Godot 4. You arrive at **Astra Station** with no money, no ship, and one job offer at the sink—working shifts behind a living cantina counter until you earn the crew’s trust, buy your first scout, and chart a 4,096-system frontier. Beyond the six evacuations of *Two Knocks Home* and their twelve voiced bosses—where Astra’s machines claim an uploaded mind counts as a rescue—the **24-mission *Sunday Pay — Operation Windfall* campaign** follows four chapters of working-class frontier solidarity with **Rill, Nell, Sol Brega, Jo Sayer, and Ilex-7**: proving the worth of a spare tonne of cargo space, exposing unpaid standby time and hidden freight losses, and flying six defended local launches to bring real people home. Featuring **50 photorealistic 2K PBR characters with flowing cloth** uniquely randomized across every station, glammed-up Art-Deco bar automatons, and eight voiced Flight Cut films.
 
 **[Download the latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest)** · **[Player Guide](Docs/FLIGHT_LAB.md)** · **[Visual Realism Review](Docs/ART_REVIEW.md)** · **[Illustrated Manual (DOCX)](Docs/Cosmic_Conflict_Player_Manual_v3.0.2.docx)** · **[The Second Manifest](Docs/HORROR_PASS.md)** · **[Development Outline](Docs/Cosmic_Conflict_Development_Outline.md)**
 
@@ -13,15 +13,17 @@ Cosmic Conflict is a single-player 3D space trading and combat game built with G
 - **macOS (Universal — Apple Silicon & Intel):** Download `CosmicConflict-<version>-macOS-universal.zip` from the [latest release](https://github.com/BigSamYork/Cosmic-Conflict/releases/latest), extract `Cosmic Conflict.app`, and launch it (the bundle is ad-hoc signed; use Finder **Open** on first launch if Gatekeeper prompts).
 - **Android (ARM64 & x86_64):** Touch thumbstick + multi-touch canopy aiming are built in; see [Android build & install notes](Docs/FLIGHT_LAB.md#android).
 
-**Version 4.0.0** keeps the original rescue campaign as the default. Astra Station’s 2.29 km harbour comes to life with a rotating ring and passing ships. Look for **Distress Signal** at an uncleared rescue system. The first five evacuations pay 1,000 CR each and the sixth pays 3,000 CR.
+**Version 4.11.0** includes both the original *Two Knocks Home* rescue campaign and the full four-chapter **24-mission *Sunday Pay — Operation Windfall* campaign**, plus all **50 photorealistic 2K PBR voyagers** (with flowing capes, hoods, and robes, timed visor reveals, and per-station randomized bar & dining-room casts across non-mission ports), **3 Art-Deco bar automatons** (Galley Chef, Bar Mixologist, and Hatch Steward), and photorealistic rebuilds of returning principals **Rill, Nell, Sol, and Jo**.
 
-### Sunday Pay — desktop preview
+### Sunday Pay — Operation Windfall (24-Mission Campaign)
 
 On Windows, choose **Cosmic Conflict - Sunday Pay** in the Start menu or run `SundayPay.cmd` in the portable folder. Sunday Pay uses a separate save. From a source checkout, bootstrap the engine as described below, then run [Play_Sunday_Pay.ps1](SundayPay/Play_Sunday_Pay.ps1) in PowerShell. With your own Godot 4.7.2, set `SUNDAY_PAY_CINEMA` to the absolute path of [SundayPay/Playback](SundayPay/Playback) and run `godot --path current_dev -- --sunday-pay`.
 
-Repair Kit's grounded Rook, take Rill's coin at **Jobs → Sunday Pay** and sign six kitchens. Choose **Start Round II → Two Clocks** to fly Nell Ardo's six timing runs. Ilex-7 tracks your actual flight time alongside the time Gant pays for. The [campaign guide](Docs/SUNDAY_PAY_GAME_CHANGES.md#8-current-implementation-status--opt-in-desktop-preview) distinguishes playable missions from later story previews.
-
-**After 4.0.0:** This development branch adds [Sol's freight accounts](Docs/SUNDAY_PAY_GAME_CHANGES.md#sols-freight-accounts) after Nell's sixth time slip. Keep a named Round II save for use with the released game. Jo's round remains a preview.
+Play all four chapters across the six frontier worlds with eight Flight Cut films and 93 campaign voice takes:
+1. **Round I — Six Kitchens (Rill):** Repair Kit's grounded Rook, take Rill's coin at **Jobs → Sunday Pay**, and supply the six orchard crews.
+2. **Round II — Clock Slips (Nell & Ilex-7):** Fly Nell Ardo's six timed approaches while Ilex-7 exposes the gap between actual flight hours and the standby time Gant pays for.
+3. **Round III — Freight Accounts (Sol Brega):** Track real purchase lots, fuel, repairs, and uncompensated losses to prove what a frontier run actually costs.
+4. **Round IV — The Sunday Line (Jo Sayer):** Fly six defended local launches, make the rescue call when Gant becomes the passenger who needs pulling out, and settle the clinic ledger.
 
 After the intro, choose **Training** for a non-lethal 75-second proving range, **New Operation** for the first shift at Astra, **Continue** for the automatic checkpoint, or **Load Game** for named saves. Existing pilots keep their ships and registration. See [Your first flight](Docs/FLIGHT_LAB.md#your-first-flight) for the jobs, your first trade and a rescue route.
 
@@ -97,7 +99,7 @@ See the [Stage Two development notes](Docs/STAGE_TWO.md) for the save format, un
 2. Run the automated headless test suite or compile a full Windows release installer (requires Inno Setup 6):
    ```powershell
    .\tools\build.ps1 -TestOnly
-   .\tools\build.ps1 -Version 4.0.0
+   .\tools\build.ps1 -Version 4.11.0
    ```
 
 The [game scripts](current_dev/scripts), [shaders](current_dev/shaders), and [automated test suites](current_dev/tests) live under [`current_dev/`](current_dev).
