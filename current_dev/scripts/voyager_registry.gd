@@ -56,7 +56,7 @@ const CAST := [
 
 const ASTRA := [6, 18, 4, 26]
 const CONTACTS := [CAST[ASTRA[0]-1][0], CAST[ASTRA[1]-1][0], CAST[ASTRA[2]-1][0], CAST[ASTRA[3]-1][0]]
-const FLOOR := [1, 2, 3, 5, 7, 8]
+const FLOOR := [1, 2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 21, 23, 24, 25, 30, 31, 32, 34, 35, 39, 44, 45, 47]
 const TURN := Basis(Vector3.UP, PI)
 const PREVIOUS_PORT := Vector2(.61, .45)
 const LAST_PORT := Vector2(.85, .79)
@@ -109,6 +109,19 @@ var keeper: Vector3
 var mandibles: Array[MeshInstance3D] = []
 var compass: MeshInstance3D
 var extras: Array[MeshInstance3D] = []
+var cloth_parts: Array[MeshInstance3D] = []
+var cloth_rest: Array[Vector3] = []
+var flaps: Array[MeshInstance3D] = []
+var visor: MeshInstance3D
+var visor_rest_x := 0.
+var irises: Array[MeshInstance3D] = []
+var beak: MeshInstance3D
+var tendrils: Array[MeshInstance3D] = []
+var tendril_rest: Array[Vector3] = []
+var walker_hood: MeshInstance3D
+var walker_hood_head: Node3D
+var _reveal_clock := 0.
+var _cloth_sway := 0.
 
 func _init(number: int) -> void:
 	id = number
@@ -121,16 +134,19 @@ func _init(number: int) -> void:
 		chart.set_shader_parameter("last_port", LAST_PORT)
 		chart_panel.material_override = chart
 		chart_panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if id in [5, 6, 26]:
-		var orbital := source.find_child("Orbital", true, false) as MeshInstance3D
+	var orbital := source.find_child("Orbital", true, false) as MeshInstance3D
+	if orbital:
 		var skin := orbital.get_active_material(0) as StandardMaterial3D
 		eyes = ShaderMaterial.new()
 		eyes.shader = preload("res://shaders/outrider_eyes.gdshader")
 		eyes.set_shader_parameter("dye", skin.albedo_texture)
-		eyes.set_shader_parameter("arborist", id in [5, 26])
+		eyes.set_shader_parameter("arborist", id != 6)
 		eyes.set_shader_parameter("cartographer", id == 5)
 		eyes.set_shader_parameter("tissue", preload("res://assets/frontier/millinery.webp"))
 		orbital.material_override = eyes
+
+func has_part(part: String) -> bool:
+	return source != null and source.find_child(part, true, false) != null
 
 func mount(part: String, parent: Node3D, origin := Vector3.ZERO, axes := Basis.IDENTITY) -> MeshInstance3D:
 	var piece := source.find_child(part, true, false) as MeshInstance3D
@@ -138,6 +154,8 @@ func mount(part: String, parent: Node3D, origin := Vector3.ZERO, axes := Basis.I
 	piece.owner = null
 	piece.reparent(parent, false)
 	piece.transform = Transform3D(axes * TURN, origin)
+	if part.begins_with("Flap"):
+		flaps.append(piece)
 	if part == "Head":
 		if eyes:
 			_accessory("Orbital", piece, 1.483)
@@ -146,6 +164,20 @@ func mount(part: String, parent: Node3D, origin := Vector3.ZERO, axes := Basis.I
 		elif id == 18:
 			for side in 2:
 				mandibles.append(_accessory("Mandible%d" % side, piece, 1.483))
+		_accessory("Portrait", piece, 1.483)
+		for side in 2:
+			var iris := _accessory("Iris%d" % side, piece, 1.483)
+			if iris:
+				irises.append(iris)
+		visor = _accessory("Visor", piece, 1.483)
+		if visor:
+			visor_rest_x = visor.rotation.x
+		beak = _accessory("Beak", piece, 1.483)
+		for idx in 8:
+			var arm := _accessory("Tendril%d" % idx, piece, 1.483)
+			if arm:
+				tendrils.append(arm)
+				tendril_rest.append(arm.position)
 		gaze = _accessory("Gaze", piece, 1.483)
 		lips = _accessory("Lips", piece, 1.483)
 		for index in piece.mesh.get_surface_count():
@@ -154,6 +186,12 @@ func mount(part: String, parent: Node3D, origin := Vector3.ZERO, axes := Basis.I
 				lamp = paint.duplicate()
 				piece.set_surface_override_material(index, lamp)
 	return piece
+
+func mount_walker_hood(chest_node: Node3D, head_node: Node3D) -> void:
+	if not has_part("Hood"):
+		return
+	walker_hood = mount("Hood", chest_node, Vector3.UP * .57)
+	walker_hood_head = head_node
 
 func _accessory(part: String, parent: MeshInstance3D, pivot: float) -> MeshInstance3D:
 	var piece := source.find_child(part, true, false) as MeshInstance3D
@@ -209,7 +247,12 @@ func finish(torso: MeshInstance3D) -> void:
 		lifeline = _accessory("Lifeline", torso, .913)
 		assert(lifeline.get_blend_shape_count() == 1)
 		keeper = snap.position
-	for part in ["Aux0", "Aux1", "Tail", "Veil", "Lamp"]:
+	for part in ["Cape", "Cloak", "Veil", "Sash"]:
+		var cloth := _accessory(part, torso, .913)
+		if cloth:
+			cloth_parts.append(cloth)
+			cloth_rest.append(cloth.rotation)
+	for part in ["Aux0", "Aux1", "Tail", "Lamp"]:
 		var extra := _accessory(part, torso, .913)
 		if extra:
 			extras.append(extra)
@@ -220,7 +263,9 @@ func offer_line(beat: float) -> void:
 	lifeline.set_blend_shape_value(0, amount)
 	snap.position = keeper + Vector3(-.109, .251, .251) * amount
 
-func animate(t: float, speech: float, reduced: bool, glance: float, focus: float, blink := 0., scan := 0.) -> void:
+func animate(t: float, speech: float, reduced: bool, glance: float, focus: float, blink := 0., scan := 0., walk_speed := 0., turn_rate := 0., dt := 0.) -> void:
+	if dt > 0. and not reduced:
+		_reveal_clock += dt
 	if chart:
 		chart.set_shader_parameter("progress", .5 if reduced else .5 - .5*cos(.6*t))
 	if eyes:
@@ -239,6 +284,64 @@ func animate(t: float, speech: float, reduced: bool, glance: float, focus: float
 		lips.scale.y = 1. + speech * 1.35
 	for side in mandibles.size():
 		mandibles[side].rotation.z = (1. if side else -1.) * speech * (.12 if reduced else .38)
+	# Flowing capes, cloaks, veils, sashes, and split robe panels react to stride and turn lag.
+	var target_sway := 0. if reduced else clampf(-turn_rate * .85 + .18 * sin(t + .6), -1.1, 1.1)
+	_cloth_sway = lerpf(_cloth_sway, target_sway, 1. - exp(-maxf(dt, .04) * 7.5)) if not reduced else 0.
+	for idx in cloth_parts.size():
+		var c := cloth_parts[idx]
+		var rest_rot := cloth_rest[idx]
+		var wave := 0. if reduced else sin(t * 1.05 + idx * 1.1)
+		var flow := 0. if reduced else clampf(.14 + .72 * walk_speed + .22 * wave, -.25, 1.25)
+		c.rotation = rest_rot + Vector3(.055 * walk_speed + .035 * wave, _cloth_sway * .09, _cloth_sway * .055)
+		if c.get_blend_shape_count() >= 1:
+			c.set_blend_shape_value(0, flow)
+		if c.get_blend_shape_count() >= 2:
+			c.set_blend_shape_value(1, _cloth_sway)
+	for idx in flaps.size():
+		var f := flaps[idx]
+		if f.get_blend_shape_count() >= 1:
+			var f_wave := 0. if reduced else sin(t + idx * PI)
+			f.set_blend_shape_value(0, 0. if reduced else clampf(.25 * walk_speed + .28 * absf(f_wave), 0., 1.))
+		if f.get_blend_shape_count() >= 2:
+			f.set_blend_shape_value(1, 0. if reduced else _cloth_sway * .55)
+	if walker_hood and walker_hood_head:
+		# Collar-anchored hood: follows 58% of head yaw and 45% of pitch so the hem drapes smoothly over the shoulders.
+		var hr := walker_hood_head.rotation
+		walker_hood.rotation = Vector3(-hr.x * .45, PI + hr.y * .58, -hr.z * .35)
+		if walker_hood.get_blend_shape_count() >= 1:
+			walker_hood.set_blend_shape_value(0, 0. if reduced else clampf(.18 * walk_speed, 0., .6))
+		if walker_hood.get_blend_shape_count() >= 2:
+			walker_hood.set_blend_shape_value(1, 0. if reduced else _cloth_sway * .4)
+	# Periodic visor reveals: #09 Theron (scarred darting eyes) and #25 Apex-7 (8 arms, 4.0s wiggle, full retract).
+	if visor and not tendrils.is_empty():
+		# Apex-7 cycle (10.5s total): 0..2.2s closed, 2.2..3.0s open visor, 3.0..3.6s extend,
+		# 3.6..7.6s wiggle 4.0s, 7.6..8.4s retract fully, 8.4..9.2s close visor, 9.2..10.5s closed.
+		var phase := 0. if reduced else fposmod(_reveal_clock, 10.5)
+		var open_amt := smoothstep(2.2, 3.0, phase) * (1. - smoothstep(8.4, 9.2, phase))
+		var ext_amt := smoothstep(3.0, 3.6, phase) * (1. - smoothstep(7.6, 8.4, phase))
+		var wig_amt := smoothstep(3.55, 3.85, phase) * (1. - smoothstep(7.35, 7.65, phase))
+		visor.rotation.x = visor_rest_x - 1.28 * open_amt
+		for k in tendrils.size():
+			var arm := tendrils[k]
+			arm.visible = open_amt > .04
+			var s_xy := lerpf(.28, 1., ext_amt)
+			var s_z := lerpf(.15, 1., ext_amt)
+			arm.scale = Vector3(s_xy, s_xy, s_z)
+			arm.position = tendril_rest[k] + Vector3(0., 0., -.065 * (1. - ext_amt))
+			if arm.get_blend_shape_count() >= 2:
+				var p_off := k * 1.17
+				arm.set_blend_shape_value(0, wig_amt * sin(_reveal_clock * 5.2 + p_off))
+				arm.set_blend_shape_value(1, wig_amt * cos(_reveal_clock * 4.1 - p_off * .8))
+	elif visor and not irises.is_empty():
+		# Theron Vance cycle (9.0s total): 0..2.5s closed, 2.5..3.3s raise visor,
+		# 3.3..6.8s reveal scarred face & rapid alternating bloodshot gaze, 6.8..7.6s close visor.
+		var phase := 0. if reduced else fposmod(_reveal_clock, 9.0)
+		var open_amt := smoothstep(2.5, 3.3, phase) * (1. - smoothstep(6.8, 7.6, phase))
+		visor.rotation.x = visor_rest_x - 1.15 * open_amt
+		var dart := 0. if open_amt < .2 else deg_to_rad(14.) * tanh(5. * sin(_reveal_clock * 4.8))
+		var dart_v := 0. if open_amt < .2 else deg_to_rad(4.5) * sin(_reveal_clock * 2.9)
+		for iris in irises:
+			iris.rotation = Vector3(dart_v, dart, 0.)
 	for piece in extras:
 		var swing := 0. if reduced else sin(2.1 * t + piece.position.x * 3.)
 		if piece.name == &"Lamp":
@@ -246,8 +349,6 @@ func animate(t: float, speech: float, reduced: bool, glance: float, focus: float
 			piece.rotation.x = .24 * focus + .12 * speech
 		elif piece.name == &"Tail":
 			piece.rotation.y = .23 * swing
-		elif piece.name == &"Veil":
-			piece.rotation.x = .045 * swing
 		elif id == 18:
 			var side := signf(piece.position.x)
 			var reach := smoothstep(.0, .78 if side > 0. else 1., scan)

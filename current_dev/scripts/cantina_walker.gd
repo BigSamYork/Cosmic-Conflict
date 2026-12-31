@@ -74,6 +74,7 @@ func setup(index: int, material: Material, traveller := 0) -> void:
 		head.position = Vector3.UP * .57
 		_jacket = visitor.mount("Chest", chest)
 		visitor.mount("Head", head)
+		visitor.mount_walker_hood(chest, head)
 	else:
 		var suit := StageCrew.new()
 		_jumpsuit(suit)
@@ -465,7 +466,7 @@ func _leg(s: float, material: Material) -> void:
 	if visitor:
 		# Turning the +Z imports around also reverses their left/right pivots.
 		var suffix := "1" if s < 0 else "0"
-		if visitor.id in [1, 3, 7]:
+		if visitor.has_part("Flap" + suffix):
 			_flaps.append(visitor.mount("Flap" + suffix, leg))
 		visitor.mount("Thigh" + suffix, leg)
 		visitor.mount("Shin" + suffix, knee)
@@ -502,7 +503,7 @@ func _arm(s: float, material: Material) -> void:
 		visitor.mount("Upper" + suffix, shoulder)
 		visitor.mount("Fore" + suffix, elbow)
 		visitor.mount("Palm" + suffix, palm)
-		if visitor.id in [1, 2, 3, 5, 7, 8]:
+		if visitor.has_part("Digits" + suffix):
 			var knuckle := _joint(palm, fingers, Vector3.DOWN * .076)
 			visitor.mount("Digits" + suffix, knuckle)
 			if s < 0 and visitor.id in [5, 7]:
@@ -707,7 +708,8 @@ func stride(at: Vector2, heading: float, distance: float, eye: Vector2, progress
 		(0.086 * swing + glance) * walk + turn * 0.144, stop * (0.096 - 0.28 * shake) * force)
 	var phrase := 0.
 	if visitor:
-		visitor.animate(cycle * TAU, _speech, reduced, glance, look_down)
+		var turn_vel := turn * (1. - stop) + (angle_difference(_turn, yaw) if _turning else 0.)
+		visitor.animate(cycle * TAU, _speech, reduced, glance, look_down, 0., 0., walk, turn_vel, delta if delta > 0. else 1. / 24.)
 		if not _film and not reduced:
 			head.rotation.x -= .062 * _speech
 	if _film and not reduced:

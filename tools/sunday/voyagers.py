@@ -8,6 +8,7 @@ from collections import defaultdict
 
 sys.path.insert(0, str(Path.cwd() / "packages"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path.cwd()))
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -68,7 +69,22 @@ a07342 a6997c d9ac6e b37753 9edcdd
 """.strip().splitlines()
 IRON, INK, HIDE, PEARL = "59616a", "151e29", "68442d", "eedeb5"
 N = 16
-DESIGNS = {8:"voyager_tavi",9:"voyager_theron",25:"voyager_apex"}
+DESIGNS = {8:"voyager_tavi",9:"voyager_theron",10:"voyager_leo",25:"voyager_apex"}
+
+
+def _resolve_design(index):
+    """Resolve per-character module: prefers voyager_cXX.py (team plugins), then DESIGNS."""
+    custom_name = f"voyager_c{index:02d}"
+    for mod_name in (custom_name, DESIGNS.get(index)):
+        if not mod_name:
+            continue
+        try:
+            return import_module(mod_name)
+        except ModuleNotFoundError as exc:
+            if exc.name == mod_name:
+                continue
+            raise
+    return None
 
 
 def rgb(hexcode):
@@ -1913,11 +1929,21 @@ class Sculpt:
         if i==7:
             colors[5:8]=["484454","242433","554438"]
             colors[11]="ba78cc"
-        if i in DESIGNS:
-            design=import_module(DESIGNS[i])
-            colors[:5]=design.PALETTE.split()
-            colors[5:5+len(design.FINISH)]=design.FINISH
-        mats=make_materials(colors,i)
+        design=_resolve_design(i)
+        if design is not None:
+            if hasattr(design,"PALETTE"):
+                colors[:5]=design.PALETTE.split()
+            if hasattr(design,"FINISH"):
+                colors[5:5+len(design.FINISH)]=design.FINISH
+            if hasattr(design,"TILE_OVERRIDES"):
+                for k,v in design.TILE_OVERRIDES.items():
+                    colors[int(k)]=v
+        try:
+            import voyager_pbr
+            mats=voyager_pbr.make_pbr_materials(colors,i,design=design)
+        except ModuleNotFoundError:
+            voyager_pbr=None
+            mats=make_materials(colors,i)
         root=bpy.data.objects.new("Voyager%02d"%i,None)
         root["traveller"]=title
         bpy.context.collection.objects.link(root)
@@ -1943,14 +1969,20 @@ class Sculpt:
             bpy.context.collection.objects.link(obj)
             obj.parent=root
             obj.location=self.pivots[group]
-            if group=="Lifeline":
+            if group=="Lifeline" and extension is not None:
                 obj.shape_key_add(name="Basis")
                 paid=obj.shape_key_add(name="PaidOut",from_mix=False)
                 points=np.asarray([p for part in extension for p in part[0]],dtype="f4")
                 assert points.shape==(len(vertices),3)
                 paid.data.foreach_set("co",points.ravel())
-            if group.startswith("Tendril"):
+            elif group.startswith("Tendril") and design is not None and hasattr(design,"wave_keys"):
                 design.wave_keys(obj,vertices,int(group[-1]))
+            elif design is not None and hasattr(design,"cloth_keys") and group in ("Cape","Cloak","Veil","Sash","Flap0","Flap1","Hood"):
+                design.cloth_keys(obj,vertices,group)
+            elif voyager_pbr is not None and group in ("Cape","Cloak","Veil","Sash","Flap0","Flap1"):
+                voyager_pbr.add_cloth_shape_keys(obj,vertices,group)
+        if design is not None and hasattr(design,"post_build"):
+            design.post_build(root,self)
         dst=Path("exports")/f"v{i:02d}"
         bpy.ops.wm.save_as_mainfile(filepath=str(dst.with_suffix(".blend").resolve()),compress=True)
         if bpy.ops.export_scene.gltf(filepath=str(dst.with_suffix(".glb").resolve()),export_format="GLB",export_extras=True,export_animations=False) != {"FINISHED"}:
@@ -1967,8 +1999,9 @@ if __name__ == "__main__":
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.preferences.filepaths.save_version=0
         actor=Sculpt(number)
-        if number in DESIGNS:
-            import_module(DESIGNS[number]).build(actor)
+        design=_resolve_design(number)
+        if design is not None:
+            design.build(actor)
         else:
             actor.torso()
             actor.limbs()

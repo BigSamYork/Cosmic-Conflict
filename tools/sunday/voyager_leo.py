@@ -12,10 +12,10 @@ for 10, without Index1/Probe1. The ordinary walker drives both wrists.
 from math import cos, exp, pi, sin, sqrt, tau
 
 
-PALETTE = "c8c7bd e4e1d5 a6a69f c78e6e 53c6e5"
+PALETTE = "d6d5cc efede4 aeb0aa e0ae90 53c6e5"
 TILE_OVERRIDES = {
-    5: "5c6062", 6: "252930", 7: "484745", 8: "38251e",
-    9: "20404a", 10: "999990", 11: "c78e6e",
+    5: "585d63", 6: "242830", 7: "43464b", 8: "332118",
+    9: "1d3f4d", 10: "9a9c97", 11: "e0ae90",
 }
 HEAD = (0, 0, 1.483)
 BRIDGE = 1.658
@@ -26,27 +26,27 @@ UV_SPAN = .307
 def lids(x):
     t = (abs(x) - 46) / 26
     opening = max(0, 1 - t*t)
-    mid = -6.4 - 1.6*t + .38*x/46
-    return mid - 7.1*opening*(1 - .16*t), mid + 5.9*opening
+    mid = -6.7 - 1.3*t
+    return mid - 7.1*opening*(1 - .14*t), mid + 5.9*opening
 
 
 def brow(x):
     a = abs(x)
-    return -27 - .26*(a - 16) + .64*max(a - 55, 0) + 1.45*sin(.034*x)
+    return -24.5 - .22*(a - 16) + .58*max(a - 56, 0)
 
 
 def mouth(x):
-    return 85.6 + 2.2*(x/39)**2 - 1.55*exp(-((abs(x)-14)/9)**2) - .032*x
+    return 85.8 + 1.8*(x/38)**2 - 1.3*exp(-((abs(x)-13)/8.5)**2)
 
 
 # Height from bridge, half width, half depth, sagittal centre, in mm.
 _SKULL = (
-    (-152, 21, 31, -87), (-148, 39, 49, -79), (-137, 58, 72, -65),
-    (-117, 83, 94, -42), (-101, 92, 108, -27), (-66, 99, 122, -16),
-    (-36, 110, 131, -9), (-17, 113, 135, -6), (7, 111, 137, -5),
-    (35, 114, 139, -4), (65, 114, 137, -1), (94, 108, 130, 3),
-    (119, 95, 113, 7), (141, 72, 91, 9), (152, 54, 70, 10),
-    (163, 32, 42, 12), (171, 2, 3, 12),
+    (-156, 30, 38, -74), (-148, 46, 54, -68), (-136, 65, 76, -56),
+    (-117, 86, 95, -38), (-101, 95, 108, -25), (-66, 101, 122, -15),
+    (-36, 108, 130, -9), (-17, 111, 134, -6), (7, 109, 136, -5),
+    (35, 111, 137, -4), (65, 111, 135, -1), (94, 105, 128, 3),
+    (119, 92, 111, 7), (141, 70, 90, 9), (152, 52, 69, 10),
+    (163, 31, 41, 12), (171, 2, 3, 12),
 )
 
 
@@ -66,23 +66,24 @@ def _relief(x, y):
 
     upper, lower = lids(x)
     corner = exp(-((a-46)/25)**6)
-    eye = (-12*pad(45, -5, 34, 21) + 7*pad(46, -7, 22, 14)
-           + 8*pad(44, brow(x), 39, 12) + 3*pad(10, -23, 18, 21))
+    eye = (-12.5*pad(45, -5, 34, 21) + 7.2*pad(46, -7, 22, 14)
+           + 9.2*pad(44, brow(x), 40, 12) + 3.4*pad(10, -23, 18, 20))
     # The palpebral folds are part of the moving surface. Nothing opaque
     # remains in front of a shut eye or sits across the speaking mouth.
     eye += corner*(2.4*pad(46, upper-2, 34, 2.6) - 1.8*pad(46, upper-6, 35, 2)
                    + 1.8*pad(46, lower+1, 30, 2.8) - 1.2*pad(43, lower+7, 24, 3))
-    nose = (8*pad(0, -5, 17, 29) + 25*pad(0, 23, 13, 30)
-            + 23*pad(0, 39, 16, 12) + 13*pad(17, 44, 9, 9)
-            - 4*pad(13, 49, 5, 3) + 6*pad(0, 49, 6, 7))
-    fold = 24 + .45*(y-48) + 5*sin((y-48)*.067) + .02*x
-    cheeks = (11*pad(64, 21, 34, 27) - 7*pad(79, 64, 19, 31)
-              - 2.6*pad(fold, 68, 4, 24) + 3.6*pad(fold+9, 63, 14, 23))
+    nose = (8.5*pad(0, -5, 16, 29) + 25.5*pad(0, 23, 12.5, 30)
+            + 23.5*pad(0, 39, 15.5, 12) + 12.5*pad(16.5, 44, 8.8, 9)
+            - 4.2*pad(12.8, 49, 4.8, 3) + 6.2*pad(0, 49, 5.8, 7))
+    fold = 24 + .45*(y-48) + 4.5*sin((y-48)*.067)
+    cheeks = (12.5*pad(64, 20, 33, 25) - 7.8*pad(79, 64, 19, 30)
+              - 2.2*pad(fold, 68, 4, 22) + 3.4*pad(fold+9, 63, 14, 22))
     lip = mouth(x)
-    jaw = (10*pad(0, 79, 49, 32) + 2.3*pad(6, 64, 4, 11)
-           + 4.6*pad(11, lip-5, 20, 5) + 6*pad(0, lip+6, 27, 6)
-           - 1.5*pad(0, lip, 33, 2) - 2*pad(0, 105, 25, 5)
-           + 9*pad(0, 130, 34, 17) - 2*pad(0, 130, 4, 8))
+    jaw = (11.5*pad(0, 80, 50, 32) + 2.4*pad(5.5, 64, 4, 11)
+           + 4.5*pad(11, lip-5, 20, 4.8) + 6.2*pad(0, lip+6, 26, 5.8)
+           - 1.6*pad(0, lip, 32, 2) - 2.4*pad(0, 105, 24, 5)
+           + 11.2*pad(0, 130, 36, 17) - 1.6*pad(0, 130, 4, 7)
+           + 5.5*pad(64, 108, 22, 24))
     return eye + nose + cheeks + jaw
 
 
@@ -95,7 +96,7 @@ def _depth(x, down):
 def _face(s):
     s.group("Orbital", HEAD)
     # Concentrate samples over the lids and lip rolls, not the occiput.
-    heights = (list(range(-152, -112, 4)) + list(range(-112, -66, 2))
+    heights = (list(range(-156, -112, 4)) + list(range(-112, -66, 2))
                + list(range(-66, -24, 3)) + list(range(-24, 27, 2))
                + list(range(28, 153, 4)))
     angles = [pi*i/42 for i in range(-42, -21)]
@@ -123,84 +124,122 @@ def _face(s):
             x += (side*.144-x)*min(1, 4*rear)
             uv.append((.5+x/UV_SPAN, .5+(h-.175)/UV_SPAN))
     s.group("Head", HEAD)
-    for sign in (-1, 1):
-        for j in range(13):
-            strand = []
-            for k in range(5):
-                x = sign*(14 + 4.55*j + k*2.3)
-                y = brow(x) + (3.7-1.55*k)*(.96-.04*j) + 1.6*sin(j*4)
-                strand.append((x*.001, (_depth(x, y)-.7)*.001, BRIDGE-y*.001))
-            s.line(strand, .00105, 8, .00025, 5)
+    # Contoured dark upper neck gaiter cuff sealing cleanly under the jaw.
+    s.form([(1.482, .078, .074), (1.515, .071, .068), (1.548, .066, .065)], 6, 32)
 
 
 def _hair_point(a, t, lift=0):
-    # Receded temples, a broken central peak and a left-to-right brush.
-    edge = (94 - 16*exp(-((a-.066)/.23)**2) - 44*sin(a)**4
-            - 74*(1-cos(a)) + 3*sin(11*a+.5) + 1.1*cos(23*a))
-    h = edge + (171-edge)*sin(t*pi/2)
+    # Neat cropped masculine pilot hairline matching concept #10: clean slightly
+    # squared forehead edge, natural temple taper, tucked cleanly inside helmet.
+    edge = (79 - 7*exp(-((abs(a)-.54)/.24)**2) - 44*sin(a)**4
+            - 72*(1-cos(a)) + 1.0*sin(11*a+.3) + .4*cos(19*a))
+    h = edge + (165-edge)*sin(t*pi/2)
     w, d, offset = _section(_SKULL, h)
-    bulk = min(1, 14*t)*(1-t)**.48
-    ridge = bulk*(8 + 1.6*sin(31*a-7*t) + 1.2*sin(19*a+5*t)) + lift
+    # Keep front hair nicely textured while tapering volume smoothly under the helmet crown.
+    front_zone = exp(-(a / 1.15)**4)
+    bulk = min(1, 14*t)*(1-t)**.58 * (0.45 + 0.55*front_zone)
+    ridge = bulk*(4.4 + .8*sin(25*a-5*t) + .5*sin(17*a+4*t)) + lift*front_zone
     front = cos(a)**.73 if cos(a)>0 else cos(a)
-    return ((w+ridge)*sin(a)*.001 + .009*sin(t*pi),
+    return ((w+ridge)*sin(a)*.001,
             (offset-(d+ridge)*front)*.001,
-            BRIDGE + (h + .74*ridge*sin(t*pi/2) + 6*t)*.001)
+            BRIDGE + (h + .45*ridge*sin(t*pi/2) + 2.0*t)*.001)
 
 
 def _hair(s):
     angles = [i*tau/112-pi for i in range(112)]
     cap = [[_hair_point(a, t/30) for a in angles] for t in range(31)]
     s.rings(cap, 8, True, False)
-    # Close only the crown; a bottom cap across a non-planar hairline
-    # would cut through the face. Embed the roots in the forehead.
     s.rings([cap[-1], [(x*.2, .012+(y-.012)*.2, z+.0003)
                        for x, y, z in cap[-1]]], 8)
-    for j in range(46):
-        root = -pi + tau*(j+.17*sin(3*j))/46
-        wave = .35*cos(root) - .19*sin(2*root)
+    # Neat short textured front pilot hair locks (strictly in front aperture, zero helmet clipping).
+    for j in range(36):
+        root = -1.12 + 2.24*(j + .14*sin(3*j))/35.0
+        wave = .16*cos(root) - .08*sin(2*root)
         rows = []
-        for k in range(13):
-            t = k/12
-            a = root + wave*sin(t*1.92)
-            height = (.57+.16*sin(13*j))*t
-            fan = (.085+.017*cos(j*7))*(.14+sin(pi*t)**.65)
-            lift = (3.8+1.7*cos(17*j))*sin(pi*t)
+        for k in range(10):
+            t = k/9
+            a = root + wave*sin(t*1.65)
+            height = (.38+.09*sin(13*j))*t
+            fan = (.064+.012*cos(j*7))*(.15+sin(pi*t)**.65)
+            lift = (1.6+.6*cos(17*j))*sin(pi*t)
             rows.append([_hair_point(a+u*fan, height, lift*(1-u*u)-.4)
                          for u in (-1, -.47, .1, .52, 1)])
         s.rings(rows, 8, True, False)
-        s.line([row[2] for row in rows], .00065, 8, .00027, 5)
+    # Groomed dark sideburns blending cleanly into the jaw under the ear pods.
     for sign in (-1, 1):
-        for j in range(5):
-            s.line([_hair_point(sign*(1.09+.042*j), .14),
-                    (sign*(.099+j*.002), -.069+.004*j, BRIDGE+.022),
-                    (sign*(.096+j*.002), -.069+.004*j, BRIDGE-.027-j*.004)],
-                   .0046, 8, .0008)
+        for j in range(6):
+            s.line([_hair_point(sign*(1.04+.038*j), .14),
+                    (sign*(.098+j*.0015), -.062+.005*j, BRIDGE+.022),
+                    (sign*(.095+j*.0014), -.063+.005*j, BRIDGE-.032-j*.004)],
+                   .0038, 8, .0009)
 
 
 def _comms(s):
     z = BRIDGE
+    # Open-face off-white aerospace flight helmet built directly around _SKULL so it
+    # wraps smoothly over the back/crown/sides with ZERO hair clipping anywhere!
+    # Parameterization: azimuth a in [-pi, pi] (0 = front center, ±pi = back center),
+    # t in [0, 1] from helmet open/bottom border up to crown apex (h = 171 mm).
+    def _helm_pt(a, t, pad_mm):
+        # Open front U-arch at |a| < 1.18 (stays at h = 122 mm across forehead above the hair,
+        # sweeps cleanly down to ear pods at |a| ~ 1.25 and down to nape h = -48 mm at back!).
+        front_arch = exp(-(a / 1.16)**6)
+        edge_h = -48.0 + 174.0 * front_arch - 14.0 * exp(-((abs(a) - 1.32) / 0.28)**2)
+        h = edge_h + (171.0 - edge_h) * sin(t * pi / 2.0)
+        w, d, offset = _section(_SKULL, h)
+        # Smooth outward clearance above hair cap (hair peak ridge is ~6 mm, helmet clears by +11..+19 mm)
+        r_out = pad_mm + 2.5 * sin(t * pi)
+        # Gentle dome roundness on crown
+        front = cos(a)**.78 if cos(a) > 0 else cos(a)
+        px = (w + r_out) * sin(a) * .001
+        py = (offset - (d + r_out) * front) * .001
+        pz = BRIDGE + (h + 0.85 * r_out * sin(t * pi / 2.0) + 4.5 * t) * .001
+        return (px, py, pz)
+
+    angles = [-pi + tau * k / 72.0 for k in range(73)]
+    # Dark padded inner liner (tile 6, +9.5 mm) + pearl-white composite outer shell (tile 1, +17.5 mm).
+    for tile, pad_mm in ((6, 9.5), (1, 17.5)):
+        rows = [[_helm_pt(a, j / 24.0, pad_mm) for a in angles] for j in range(25)]
+        s.rings(rows, tile, True, False)
+        # Close crown pole cleanly
+        pole = rows[-1]
+        cx = sum(p[0] for p in pole) / len(pole)
+        cy = sum(p[1] for p in pole) / len(pole)
+        cz = max(p[2] for p in pole) + .0006
+        s.rings([pole, [(cx + (p[0]-cx)*.12, cy + (p[1]-cy)*.12, cz) for p in pole]], tile)
+        # Crisp rim beading around the open front face arch & nape border
+        if tile == 6:
+            s.line(rows[0], .0068, 6, n=10)
+        else:
+            # Subtle stone-grey visor bezel strictly along the upper forehead arch
+            arch_pts = [rows[0][k] for k, a in enumerate(angles) if abs(a) <= 1.24]
+            s.line(arch_pts, .0042, 10, n=10)
+
+    # Flush subtle crown seam & low-profile top telemetry pad (never protrudes over forehead!).
+    seam_pts = [_helm_pt(pi, j / 10.0, 18.6) for j in range(4, 11)] + [_helm_pt(0.0, 1.0 - j / 10.0, 18.6) for j in range(1, 7)]
+    s.line(seam_pts, .0045, 10, .0045, n=8)
+    s.block((0, .008, z + .194), (.034, .030, .006), 1, .28)
+    s.block((0, .008, z + .199), (.020, .016, .0025), 5)
+
     for side in (-1, 1):
-        for a, b, r, tile in ((.104,.128,.057,6), (.126,.14,.053,5),
-                              (.139,.148,.048,1), (.147,.15,.03,10)):
-            s.bar((a*side,.002,z), (b*side,.002,z), r, tile, n=28)
-        s.block((side*.143, .003, z+.045), (.012,.023,.028), 5)
-        for h in (-.012, 0, .012):
-            s.block((side*.151, .002, z+h), (.002,.015,.002), 5)
-        s.line([(side*.134,-.031,z+.03), (side*.133,-.04,z-.046),
-                (side*.114,-.076,z-.081), (side*.066,-.118,z-.104)], .008, 6, .005)
-        s.line([(side*.136,-.038,z+.025), (side*.136,-.047,z-.043),
-                (side*.112,-.087,z-.08)], .003, 2)
-        s.block((side*.066,-.118,z-.104), (.009,.006,.008), 5)
-    # A narrow padded bridge leaves the swept forelock visible.
-    for tile, width, inner, outer in ((6,.036,0,.01), (1,.03,.009,.018)):
-        rows = []
-        for j in range(39):
-            a = .21 + (pi-.42)*j/38
-            rows.append([((.132+r)*cos(a), y+.016, z+(.185+r)*sin(a))
-                         for r,y in ((inner,-width), (outer,-.85*width),
-                                     (outer,.85*width), (inner,width))])
-        s.rings(rows, tile)
-    s.block((0,.016,z+.2), (.042,.037,.008), 1)
+        # Sculpted low-profile aerospace ear pods snug on helmet sides.
+        for a, b, r, tile in ((.110, .127, .051, 6), (.125, .137, .048, 5),
+                              (.136, .145, .043, 1), (.144, .148, .026, 10)):
+            s.bar((a*side, .002, z-.006), (b*side, .002, z-.006), r, tile, n=28)
+        s.block((side*.139, .002, z+.038), (.011, .019, .024), 5, .25)
+        for h in (-.010, 0, .010):
+            s.block((side*.148, .002, z-.006+h), (.002, .013, .002), 5)
+        # Iconic twin vertical short comm-antenna prongs rising cleanly at upper helmet temples.
+        s.bar((side*.132, -.016, z+.048), (side*.126, -.022, z+.144), .0042, 5, .0020, n=12)
+        s.orb((side*.126, -.022, z+.145), (.0032, .0032, .0048), 2)
+        # Clean continuous contoured dark chin-strap hugging OUTSIDE the lower jawline.
+        s.line([(side*.131, -.020, z-.012), (side*.126, -.040, z-.068),
+                (side*.104, -.080, z-.110), (side*.066, -.114, z-.132),
+                (side*.020, -.128, z-.142)], .0080, 6, .0058, n=10)
+        s.line([(side*.133, -.026, z-.016), (side*.127, -.045, z-.066),
+                (side*.106, -.084, z-.106)], .0026, 5, n=8)
+    s.block((0, -.129, z-.143), (.024, .006, .007), 5, .25)
+    s.block((.068, -.118, z-.122), (.008, .005, .006), 5)
 
 
 def _webbing(s, points, width, tile=7):
@@ -321,15 +360,15 @@ def _torso(s):
         for j in range(3):
             s.block((side*(.114+.005*j),-.139+.013*j,1.354+.021*j),
                     (.022,.008,.011), 7 if j!=1 else 2)
-    # The reference's recessed ice-blue mission roundel and opposite air port.
-    s.bar((.088,-.145,1.322), (.088,-.166,1.322), .036, 5, n=28)
-    s.gem(.088,-.171,1.322,.026,9)
-    s.orb((.088,-.19,1.328), (.009,.003,.006), 4)
-    s.block((-.095,-.152,1.326), (.018,.009,.016), 5)
+    # Flush recessed ice-blue mission roundel and opposite air port (no protruding dome).
+    s.bar((.088,-.144,1.322), (.088,-.163,1.322), .035, 5, n=28)
+    s.bar((.088,-.160,1.322), (.088,-.166,1.322), .027, 9, n=28)
+    s.bar((.088,-.164,1.322), (.088,-.168,1.322), .016, 4, n=24)
+    s.block((-.095,-.152,1.326), (.018,.008,.016), 5)
     for k in (-1,0,1):
-        s.block((-.095+.008*k,-.162,1.326), (.0018,.003,.011), 2)
-    s.form([(1.392,.123,.117), (1.445,.112,.099), (1.487,.091,.08),
-            (1.553,.077,.072)], 6, 36)
+        s.block((-.095+.008*k,-.161,1.326), (.0018,.0025,.011), 2)
+    s.form([(1.392,.123,.117), (1.445,.110,.097), (1.487,.086,.078),
+            (1.553,.072,.069)], 6, 36)
     for z,r,tile in ((1.38,.14,10), (1.405,.137,1), (1.43,.133,5), (1.445,.12,6)):
         s.form([(z,r*.96,r), (z+.009,r,r+.004), (z+.022,r*.96,r)],
                tile, 40, flare=.016)
@@ -372,7 +411,8 @@ def _guard(s, x, y, z, w, h, tile):
         rim = rows[0] + [r[-1] for r in rows[1:]] + rows[-1][-2::-1]
         s.line(rim + [r[0] for r in rows[-2::-1]], .005 if mat==6 else .003, 5)
     for side in (-1,1):
-        s.orb((x+side*w*.59,y+.003,z+.39*h), (.004,.003,.004), 5)
+        s.orb((x+side*w*.58,y+.003,z+.40*h), (.004,.003,.004), 5)
+        s.orb((x+side*w*.56,y+.004,z-.42*h), (.004,.003,.004), 5)
 
 
 def _boot(s, k, x, side):
@@ -423,15 +463,16 @@ def _leg(s, k, side):
                          for a in [j*tau/32 for j in range(32)]])
         s.rings(rows, 7)
         s.block((x-.058,-.089,.713), (.012,.008,.022), 5)
-        s.block((x-.102,-.007,.701), (.026,.063,.093), 6)
-        s.block((x-.127,-.007,.706), (.006,.051,.078), 7)
-        s.block((x-.132,-.005,.76), (.005,.024,.008), 2)
+        s.block((x-.098,-.007,.701), (.022,.056,.088), 6, .35)
+        s.block((x-.119,-.007,.706), (.006,.046,.074), 7, .3)
+        s.block((x-.124,-.005,.756), (.004,.022,.007), 2)
     else:
-        s.block((x+.091,-.044,.708), (.041,.055,.082), 10, .35)
-        s.block((x+.091,-.093,.701), (.039,.011,.072), 0)
-        s.block((x+.091,-.106,.751), (.04,.009,.028), 0)
-        s.block((x+.091,-.117,.734), (.011,.004,.01), 5)
-        s.line([(x+.065,-.105,.643), (x+.065,-.105,.728)], .003, 10)
+        # Tailored pleated flight-suit thigh cargo pocket hugging the outer thigh.
+        s.block((x+.086,-.032,.708), (.024,.048,.076), 10, .42)
+        s.block((x+.088,-.072,.702), (.022,.009,.068), 0, .35)
+        s.block((x+.089,-.080,.748), (.023,.008,.024), 0, .35)
+        s.block((x+.089,-.089,.735), (.009,.003,.008), 5)
+        s.line([(x+.074,-.081,.648), (x+.074,-.081,.726)], .0025, 10)
     s.group("Shin"+str(k), (x,0,.485))
     _sleeve(s,x, ((.25,.071,.079), (.286,.087,.099), (.342,.081,.09),
                    (.41,.075,.08), (.48,.072,.076), (.512,.065,.073)), .25)
@@ -477,20 +518,21 @@ def _arm(s, k, side):
     _sleeve(s,x, ((1.032,.063,.066), (1.112,.069,.074), (1.225,.073,.08),
                    (1.352,.085,.093), (1.412,.068,.071)), .19)
     rows = []
-    for z,w,d,slope in ((1.277,.084,.093,.043), (1.289,.093,.104,.043),
-                        (1.365,.095,.103,.024), (1.416,.076,.083,.012),
-                        (1.444,.049,.063,.005), (1.453,.024,.032,0)):
+    # Sleeker contoured aerospace shoulder pauldron hugging the deltoid.
+    for z,w,d,slope in ((1.280,.076,.084,.040), (1.292,.083,.092,.039),
+                        (1.362,.085,.092,.022), (1.410,.070,.077,.011),
+                        (1.436,.046,.058,.005), (1.445,.022,.029,0)):
         rows.append([(x+w*cos(a), d*sin(a), z-side*slope*cos(a))
                      for a in [j*tau/32 for j in range(32)]])
     s.rings(rows, 1)
-    s.line(rows[0]+rows[0][:1], .006, 7)
-    s.line(rows[1]+rows[1][:1], .0025, 10)
-    s.bar((x+side*.073,-.033,1.341), (x+side*.089,-.05,1.341), .024, 5, n=20)
-    s.bar((x+side*.088,-.05,1.341), (x+side*.093,-.055,1.341), .019, 9, n=20)
-    s.block((x+side*.056,-.042,1.203), (.022,.023,.037), 10)
-    s.block((x+side*.057,-.067,1.203), (.018,.004,.03), 0)
+    s.line(rows[0]+rows[0][:1], .0055, 7)
+    s.line(rows[1]+rows[1][:1], .0024, 10)
+    s.bar((x+side*.066,-.029,1.341), (x+side*.080,-.045,1.341), .022, 5, n=20)
+    s.bar((x+side*.079,-.044,1.341), (x+side*.083,-.049,1.341), .017, 9, n=20)
+    s.block((x+side*.054,-.040,1.203), (.020,.021,.035), 10, .3)
+    s.block((x+side*.055,-.062,1.203), (.016,.004,.028), 0)
     for j in (-1,0,1):
-        s.block((x+side*.058,-.073,1.203+.013*j), (.01,.002,.002), 5)
+        s.block((x+side*.056,-.067,1.203+.012*j), (.009,.002,.002), 5)
     s.group("Fore"+str(k), (x,0,1.06))
     _sleeve(s,x, ((.792,.045,.048), (.861,.057,.064), (.978,.072,.079),
                    (1.04,.064,.069), (1.088,.057,.06)), .66)
@@ -503,13 +545,13 @@ def _arm(s, k, side):
     s.form([(.796,.056,.06), (.806,.06,.063), (.837,.057,.064)], 10, 28, x=x)
     s.form([(.804,.061,.064), (.817,.06,.066)], 1, 28, x=x)
     if side>0:
-        s.form([(.864,.062,.071), (.893,.067,.075)], 7, 28, x=x)
-        s.block((x+.021,-.063,.901), (.034,.02,.066), 5)
-        s.block((x+.021,-.084,.901), (.026,.008,.058), 6)
-        s.block((x+.021,-.093,.906), (.018,.003,.044), 9)
-        s.block((x+.021,-.097,.909), (.012,.002,.033), 4)
+        s.form([(.864,.061,.069), (.893,.065,.073)], 7, 28, x=x)
+        s.block((x+.018,-.059,.901), (.030,.017,.062), 5, .28)
+        s.block((x+.018,-.077,.901), (.023,.006,.054), 6)
+        s.block((x+.018,-.084,.906), (.016,.003,.042), 9)
+        s.block((x+.018,-.087,.909), (.011,.002,.032), 4)
         for j in (-1,0,1):
-            s.block((x+.021+j*.011,-.095,.855), (.003,.002,.003), 2)
+            s.block((x+.018+j*.010,-.085,.858), (.0028,.002,.0028), 2)
     else:
         s.line([(x-.038,-.05,.826), (x-.049,-.054,.91),
                 (x-.059,-.041,.983)], .005, 10)

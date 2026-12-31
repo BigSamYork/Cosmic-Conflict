@@ -3,9 +3,10 @@
 from math import ceil, cos, exp, hypot, pi, sin, sqrt, tau
 
 
-UMBER, SKIN, CREASE, HAIR, SCLERA, IRIS, ROSE, PALE = 0, 3, 6, 7, 8, 9, 10, 11
-EYES = ((-41, 11), (41, 13))
-GLOBE_DEPTH, RADIUS, HALF_EYE = 95, 31, 23.5
+UMBER, SKIN, CREASE, HAIR, SCLERA, IRIS, ROSE, PALE = 7, 3, 6, 7, 8, 9, 10, 11
+STROMA = 0
+EYES = ((-33, 12), (33, 14))
+GLOBE_DEPTH, RADIUS, HALF_EYE = 91, 20.5, 16.5
 
 
 def _point(z, x, depth, h):
@@ -49,17 +50,17 @@ def _depth(x, h):
     def pair(cx, ch, rx, rh):
         return exp(-((u - cx) / rx)**2 - ((h - ch) / rh)**2)
 
-    brow = 31 + .22 * min(u, 47) - .36 * max(0, u - 47)
-    orbit = (12 * pair(36, brow, 35, 11) + 6 * pair(7, 29, 10, 17)
-             + 12 * pair(64, 8, 17, 28) - 5 * pair(40, 12, 22, 12)
-             - 6 * mound(41, 40, 8, 14) + 5 * mound(53, 47, 12, 9))
-    bridge = -3.8 * exp(-((h + 1) / 16)**2) + 1.5 * exp(-((h + 23) / 10)**2)
-    nose = (18 * mound(bridge, -7, 11.5, 39) + 13 * mound(2, -23, 14, 11)
-            + 10 * pair(14, -27, 7, 7) - 2.5 * pair(9, -32, 4, 3))
-    fold = 22 + .59 * max(0, -h - 30)
-    cheek = (14 * mound(-49, -13, 26, 19) + 16 * mound(47, -8, 22, 15)
-             - 7 * pair(61, -45, 17, 21) - 7 * mound(50, -32, 12, 20)
-             - 3.2 * pair(fold, -45, 3.8, 16) + 4 * pair(fold + 9, -42, 10, 17))
+    brow = 32 + .22 * min(u, 44) - .34 * max(0, u - 44)
+    orbit = (15 * pair(32, brow, 34, 11) + 8 * pair(7, 30, 10, 17)
+             + 13 * pair(58, 10, 16, 26) - 11.5 * pair(33, 13, 18, 11)
+             - 6 * mound(36, 40, 8, 14) + 5.5 * mound(49, 47, 12, 9))
+    bridge = -3.4 * exp(-((h + 1) / 16)**2) + 1.4 * exp(-((h + 23) / 10)**2)
+    nose = (19 * mound(bridge, -7, 11.2, 39) + 13.5 * mound(2, -23, 13.5, 11)
+            + 10 * pair(13.5, -27, 6.8, 7) - 3.0 * pair(8.5, -32, 3.8, 3))
+    fold = 22 + .56 * max(0, -h - 30)
+    cheek = (15 * mound(-46, -12, 26, 19) + 16.5 * mound(44, -8, 22, 15)
+             - 4.5 * pair(59, -45, 17, 21) - 5.5 * mound(48, -32, 12, 20)
+             - 3.0 * pair(fold, -45, 3.8, 16) + 4.0 * pair(fold + 9, -42, 10, 17))
     mouth = (9 * mound(-2, -53, 35, 24) + 2.6 * pair(5, -42, 3, 8)
              + 5 * mound(30, -46, 10, 11) - 3 * mound(-2, -69, 23, 5)
              + 8 * mound(-5, -89, 29, 16) - 2 * mound(-4, -92, 4, 7))
@@ -87,6 +88,11 @@ def _head(s, z):
             row.append(_point(z, x, side + (back - side) * sin(a), h))
         rows.append(row)
     s.rings(rows, SKIN)
+    # Cropped dark salt-and-pepper hairline framing the upper forehead inside the helmet.
+    cap = [row for h, row in zip(heights, rows) if h >= 86]
+    if len(cap) >= 2:
+        lifted = [[(p[0]*1.008, p[1]*1.008, p[2] + .0006) for p in row] for row in cap]
+        s.rings(lifted, HAIR)
 
 
 def _samples(path):
@@ -102,15 +108,15 @@ def _trace(s, z, path, tile=UMBER, width=.55, lift=.34):
 
 
 def _scar(s, z, path):
-    # Unequal banks of shiny, puckered collagen either side of a narrow darker seam.
-    profile = ((-1, -.65), (-.68, 1.7), (-.37, 2.9), (-.16, 1.7),
-               (-.04, 1.5), (.28, 3.1), (.53, 1.55), (.79, 1.9), (1, -.5))
+    # Unequal banks of healed puckered collagen either side of a narrow darker seam.
+    profile = ((-1, -.40), (-.68, 1.1), (-.37, 1.85), (-.16, 1.05),
+               (-.04, .95), (.28, 1.95), (.53, 1.0), (.79, 1.2), (1, -.35))
     rows = []
     for x, h, width in _samples(path):
         row = []
         for k, (u, lift) in enumerate(profile):
             offset = u + .049 * sin(.78*h + 1.8*k)
-            d = .45 + lift * min(1, width / 5) * (.88 + .2 * cos(.62*h + k))
+            d = .35 + lift * min(1, width / 5) * (.88 + .2 * cos(.62*h + k))
             row.append(_skin(z, x + width * offset, h, d))
         rows.append(row)
     for j, tile in enumerate((SKIN, SKIN, PALE, ROSE, PALE, SKIN, PALE, SKIN)):
@@ -191,14 +197,14 @@ def _weather(s, z):
         [(-43, -55), (-45, -64), (-41, -77)], [(-5, -87), (-4, -92), (-6, -95)],
     ):
         _trace(s, z, path)
-    for j in range(126):
-        h = -98 + (j*17 % 57) + sin(j*3.2)
-        x = (j*43 % 135) - 69 + 1.8*cos(j*1.2)
-        if abs(x) > _width(_section(h)[0], x, h) - 9 or (h > -72 and abs(x) < 42):
+    for j in range(96):
+        h = -102 + (j*17 % 38) + sin(j*3.2)
+        x = (j*43 % 128) - 64 + 1.8*cos(j*1.2)
+        if abs(x) > _width(_section(h)[0], x, h) - 10 or (h > -78 and abs(x) < 42):
             continue
-        if x > 23 and h > -88:
+        if x > 22 and h > -88:
             continue
-        _trace(s, z, [(x, h), (x + .028*x, h - 1.7 - .6*sin(j))], PALE if j % 6 == 0 else HAIR, .32)
+        _trace(s, z, [(x, h), (x + .024*x, h - 1.5 - .5*sin(j))], PALE if j % 5 == 0 else HAIR, .24)
 
 
 def _globe(z, eye, u, v, lift=0):
@@ -207,10 +213,11 @@ def _globe(z, eye, u, v, lift=0):
 
 
 def _opening(side, t, fraction):
-    # t runs from the tear duct to the temple. The scar lifts one outer canthus.
-    lean = 1.4*t + (3.1*max(t, 0)**2 if side > 0 else 0)
-    top = (11.8 if side > 0 else 10.2) + 1.1*t
-    bottom = 10 if side > 0 else 9
+    # t runs from tear duct to temple. Upper lid slightly overlaps top of iris for a hardened veteran gaze;
+    # contracture scar pulls the right outer canthus slightly wider/higher.
+    lean = .9*t + (2.1*max(t, 0)**2 if side > 0 else 0)
+    top = (7.2 if side > 0 else 6.1) + .65*t
+    bottom = 6.3 if side > 0 else 5.5
     return lean + fraction * (top if fraction > 0 else bottom) * max(0, 1 - t*t)**.72
 
 
@@ -227,16 +234,16 @@ def _eye(s, z, eye):
                 rim.append((u, v))
             edge = GLOBE_DEPTH + sqrt(RADIUS**2 - u*u - v*v)
             for row, (r, roll, blend) in zip(rows, (
-                (0, 1.1, 0), (1.35, 2.1, 0), (3.2, 2.4, .12),
-                (5.4, .8, .46), (7.4, 1, .78), (10, -.8, 1),
+                (0, .9, 0), (1.15, 1.7, 0), (2.7, 1.9, .14),
+                (4.6, .6, .48), (6.5, .8, .80), (9.2, -.7, 1),
             )):
                 x = eye[0] + u + r*cos(a)
-                h = eye[1] + v + r*sin(a)*(1.19 if upper else 1)
+                h = eye[1] + v + r*sin(a)*(1.18 if upper else 1)
                 row.append(_point(z, x, edge + roll + blend*(_depth(x, h) - edge), h))
         s.rings(rows[:2][::-1], CREASE if upper else ROSE, close=False)
         s.rings(rows[:0:-1], SKIN, close=False)
         if upper:
-            s.line(rows[3][4:-3], .00056, HAIR, .00015, n=5)
+            s.line(rows[3][4:-3], .00052, HAIR, .00014, n=5)
     s.rings([[_globe(z, eye, u*r, v*r) for u, v in rim]
              for r in (1, .9, .8, .7, .6, .5, .4, .3, .2, .1, .01)], SCLERA)
     _vessels(s, z, eye, side)
@@ -260,8 +267,8 @@ def _vessels(s, z, eye, side):
                 t *= bank
                 f += .075*sin(17*t + side*2 + bank)
                 v = _opening(side, t, f)
-                points.append(_globe(z, eye, side*HALF_EYE*t, v, .12))
-            s.line(points, .00041 if j in (0, 3) else .00026, ROSE, .000085, n=5)
+                points.append(_globe(z, eye, side*HALF_EYE*t, v, .10))
+            s.line(points, .00036 if j in (0, 3) else .00022, ROSE, .000075, n=5)
 
 
 def _iris(s, z, index, eye):
@@ -274,15 +281,17 @@ def _iris(s, z, index, eye):
                          for j in range(n)])
         s.rings(rows, tile)
 
-    disc(IRIS, (8.8, 7.3, 5.5, 3, .2), .63)
-    disc(HAIR, (7.3, 6.1, 4.6, 3, .2), .74)
-    for j in range(15):
-        a = tau*j/15
-        s.rings([[_globe(z, eye, r*cos(a+b), r*sin(a+b), .82) for b in (-w, w)]
-                 for r, w in ((7.1, .028), (5.1 + .45*sin(j), .1))], UMBER, close=False)
-    disc(IRIS, (4.95, 3.5, 1.8, .15), .92)
-    disc(SCLERA, (1.35, .15), 1.15, -2.7, 3.4, 12)
-    disc(PALE, (.56, .1), 1.06, 3.8, -2.6, 8)
+    # Dark limbal ring, haunted storm-blue iris stroma with radial flecks, glossy dark pupil & catchlight.
+    disc(IRIS, (6.0, 5.2, 4.0, 2.2, .2), .48)
+    disc(STROMA, (5.2, 4.4, 3.4, 2.2, .2), .58)
+    for j in range(16):
+        a = tau*j/16
+        tile = PALE if j % 3 == 0 else UMBER
+        s.rings([[_globe(z, eye, r*cos(a+b), r*sin(a+b), .65) for b in (-w, w)]
+                 for r, w in ((4.9, .032), (3.1 + .35*sin(j), .11))], tile, close=False)
+    disc(IRIS, (2.65, 1.9, 1.0, .12), .74)
+    disc(SCLERA, (.95, .12), .92, -1.65, 1.95, 12)
+    disc(PALE, (.44, .08), .85, 2.0, -1.55, 8)
 
 
 def build(s, z):

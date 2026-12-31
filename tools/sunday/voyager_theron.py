@@ -1,14 +1,60 @@
 """09 · Captain Theron Vance, Drift-Fleet Warden. Sculpt space, front at -Y."""
 
 from math import cos, exp, hypot, pi, sin, sqrt, tau
+import numpy as np
 import voyager_theron_face
 
 
-PALETTE = "42475a d9d4bf bda071 a76a50 67dcec"
-FINISH = ["575b5c","322631","4f362d","e4b9a6","142433","8e3438","d69779"]
-COAT, SHELL, TRIM, WEB, SIGNAL = 0, 1, 2, 3, 4
+PALETTE = "3e4656 dcd6c7 b8a684 b97e61 6be8f8"
+FINISH = ["5b6269", "322e2a", "583e2d", "e0dad0", "152638", "9c3737", "d9b49c"]
+COAT, SHELL, TRIM, SKIN, SIGNAL = 0, 1, 2, 3, 4
 IRON, INK, HIDE, CANVAS, GLASS = 5, 6, 7, 8, 9
+WEB = TRIM
 HELMET_Z = 1.633
+
+SURFACE_KINDS = {
+    0: "cloth", 1: "plate", 2: "canvas", 3: "skin", 4: "signal",
+    5: "metal", 6: "rubber", 7: "leather", 8: "canvas", 9: "glass",
+    10: "skin", 11: "skin",
+}
+
+
+def cloth_keys(obj, vertices, group_name):
+    """Custom 'Flow' (stride billow/knee-clear flare) and 'Sway' (turn-lag wave) for split greatcoat tails."""
+    if not vertices:
+        return
+    rest = np.asarray(vertices, dtype=np.float64)
+    z = rest[:, 2]
+    z_top = float(np.max(z))
+    z_bot = float(np.min(z))
+    span = max(z_top - z_bot, 0.05)
+    # Keep top 12% waistband strictly pinned under the belt; smoothstep release to free lower hem.
+    t = np.clip((z_top - z - 0.055) / max(span - 0.055, 0.05), 0.0, 1.0)
+    pin = t * t * (3.0 - 2.0 * t)
+    x = rest[:, 0]
+    y = rest[:, 1]
+    side = 1.0 if (group_name.endswith("1") or float(np.mean(x)) >= 0.0) else -1.0
+
+    obj.shape_key_add(name="Basis")
+
+    flow = obj.shape_key_add(name="Flow", from_mix=False)
+    flow.slider_min = -1.0
+    flow.slider_max = 1.5
+    ripple = (0.011 * np.sin(x * 15.0 + t * 4.8) + 0.007 * np.cos(y * 12.0 - t * 3.6)) * pin
+    dx = side * 0.044 * pin + 0.007 * np.sin(y * 13.0 + t * 4.2) * pin
+    dy = 0.082 * pin + ripple
+    dz = 0.022 * pin * t + 0.005 * np.cos(x * 13.0 + t * 4.0) * pin
+    flow_co = rest + np.column_stack((dx, dy, dz))
+    flow.data.foreach_set("co", flow_co.astype("f4").ravel())
+
+    sway = obj.shape_key_add(name="Sway", from_mix=False)
+    sway.slider_min = -1.2
+    sway.slider_max = 1.2
+    sx = 0.064 * pin * (0.78 + 0.22 * np.cos(t * 4.2))
+    sy = 0.032 * pin * np.sin(x * 11.0 + t * 4.8)
+    sz = 0.015 * pin * np.abs(np.sin(t * pi))
+    sway_co = rest + np.column_stack((sx, sy, sz))
+    sway.data.foreach_set("co", sway_co.astype("f4").ravel())
 
 
 def _between(a, b, t):
@@ -44,48 +90,50 @@ def _coat_tail(sc, k, side):
 
     def point(u, v, loft=0.):
         q = 1 - v
-        front = -1.257 + .143*q
-        a = front + u*(1.55 - .069*q - front)
-        # Pinched below the hand, released over the knee, with a box pleat aft.
-        pleat = .014*exp(-((a - .67 - .13*v)/.13)**2) - .011*exp(-((a - .86)/.12)**2)
-        fold = .006*sin(7*a + side*.48 + q*2) + .004*cos(13*a - 3*v + side)
-        ease = loft + (fold + pleat)*(.22 + .78*q)
-        width = .195 + .106*q**2.4 - .016*exp(-((q - .55)/.2)**2)
-        hem = .437 + .066*cos(a)**3 + .044*u**8 + .008*sin(5*a + side) - .009*k
-        return (side*(width + ease)*cos(a), .038*q*q + (.156 + .053*q + ease)*sin(a),
+        front = -1.245 + .148*q
+        a = front + u*(1.545 - .072*q - front)
+        # Generous upper-thigh clearance below the belt, fluid drape over the knee, box pleat aft.
+        pleat = .015*exp(-((a - .67 - .13*v)/.13)**2) - .010*exp(-((a - .86)/.12)**2)
+        fold = .0065*sin(7*a + side*.48 + q*2.2) + .0045*cos(13*a - 3.2*v + side)
+        ease = loft + (fold + pleat)*(.24 + .76*q)
+        width = .213 + .105*q**2.15 - .004*exp(-((q - .55)/.24)**2)
+        hem = .422 + .064*cos(a)**3 + .046*u**8 + .008*sin(5*a + side) - .008*k
+        return (side*(width + ease)*cos(a), .040*q*q + (.169 + .056*q + ease)*sin(a),
                 hem + (.987 - hem)*v)
 
-    # Separate faces for the turned lining and broad hem tape; the back vent
+    # Separate faces for the turned lining and broad khaki hem tape; the back vent
     # stays open all the way to the waistband, even with opposed thighs.
-    us = [0., .021] + [.021 + .979*j/32 for j in range(1, 33)]
-    vs = [0., .061] + [.061 + .939*j/18 for j in range(1, 19)]
+    us = [0., .026] + [.026 + .974*j/32 for j in range(1, 33)]
+    vs = [0., .068] + [.068 + .932*j/18 for j in range(1, 19)]
     face = [[point(u, v) for u in us] for v in vs]
     _panel(sc, [[point(u, v, -.004) for u in us] for v in vs], INK, -side)
-    _panel(sc, face[:2], WEB, side)
-    _panel(sc, [row[:2] for row in face[1:]], WEB, side)
+    _panel(sc, face[:2], TRIM, side)
+    _panel(sc, [row[:2] for row in face[1:]], TRIM, side)
     _panel(sc, [row[1:] for row in face[1:]], COAT, side)
-    sc.line(face[0], .0045, HIDE)
-    sc.line(face[1], .0022, TRIM)
-    for col, r, tile in ((0, .0045, TRIM), (1, .002, HIDE), (11, .002, INK),
+    sc.line(face[0], .0042, HIDE)
+    sc.line(face[1], .0022, INK)
+    for col, r, tile in ((0, .0042, HIDE), (1, .0022, INK), (11, .002, INK),
                          (24, .0025, INK), (-1, .004, HIDE)):
         sc.line([row[col] for row in face], r, tile, n=6)
 
-    # Hip retention loop, with both snaps on this leaf rather than on the belt.
-    sling = [point(.019 + .334*t, .91 - .113*sin(t*pi) - .048*t, .009 + .012*sin(pi*t))
-             for t in (j/16 for j in range(17))]
-    sc.line(sling, .011, HIDE, n=9)
+    # Corrugated hip retention hose loop, hugging the coat cleanly beneath the pouches.
+    sling = [point(.024 + .320*t, .932 - .108*sin(t*pi) - .042*t, .007 + .007*sin(pi*t))
+             for t in (j/18 for j in range(19))]
+    sc.line(sling, .0095, HIDE, n=9)
+    for j in range(2, len(sling) - 2, 2):
+        sc.bar(sling[j], _between(sling[j], sling[j + 1], .45), .0115, INK, n=8)
     for p in (sling[0], sling[-1]):
-        sc.orb(p, (.014, .013, .014), TRIM)
+        sc.orb(p, (.0125, .0115, .0125), IRON)
     if k == 0:
         # A snag closed with a short run of uneven sailmaker's herringbone.
         mend = [(.122, .238), (.139, .257), (.151, .246), (.16, .269), (.177, .26)]
         sc.line([point(u, v, .002) for u, v in mend], .003, INK)
         for u, v in mend:
             sc.bar(point(u - .003, v + .01, .004), point(u + .005, v - .007, .004),
-                   .0015, WEB, n=5)
+                   .0015, TRIM, n=5)
     else:
         for u, v, length in ((.08, .16, .027), (.088, .176, .012), (.277, .315, .032)):
-            sc.line([point(u, v, .002), point(u + .011, v + length, .002)], .002, WEB, .0006)
+            sc.line([point(u, v, .002), point(u + .011, v + length, .002)], .002, TRIM, .0006)
 
 
 def _jacket(sc):
@@ -93,18 +141,31 @@ def _jacket(sc):
     sc.form([(.789, .091, .092), (.848, .161, .122), (.923, .18, .135),
              (1.013, .166, .134), (1.102, .166, .141), (1.209, .188, .154, -.006),
              (1.312, .207, .153, -.005), (1.377, .206, .134), (1.433, .118, .099)], CANVAS, 36)
-    sc.form([(.784, .059, .029, -.101), (.802, .082, .04, -.102),
-             (.91, .074, .042, -.111), (.981, .063, .038, -.112)], SHELL, 20)
-    sc.line([(-.068, -.126, .816), (0, -.142, .807), (.068, -.126, .816)], .003, WEB)
-    sc.line([(0, -.137, 1.019), (0, -.144, 1.103), (0, -.162, 1.212)], .003, WEB)
+    # Tailored flat-front pale expedition tunic tab below the belt (clears striding thighs cleanly).
+    tab = []
+    for z, w, y in ((.785, .057, -.151), (.835, .059, -.150), (.895, .060, -.148),
+                    (.955, .062, -.145), (.995, .062, -.142)):
+        tab.append([(w*t, y + .013*t*t, z) for t in (-1., -.65, -.25, .25, .65, 1.)])
+    sc.rings(tab, CANVAS, close=False)
+    sc.rings([[(x, y + .009, z) for x, y, z in row[::-1]] for row in tab], INK, close=False)
+    sc.line(tab[0], .0055, TRIM)
+    sc.line([row[0] for row in tab], .005, TRIM)
+    sc.line([row[-1] for row in tab], .005, TRIM)
+    sc.line([(0, -.138, 1.019), (0, -.145, 1.103), (0, -.162, 1.212)], .003, TRIM)
+    # Pale pressure-suit upper chest yoke & angled rib panels peeking beneath the harness.
+    for side in (-1, 1):
+        sc.line([(side*.052, -.147, 1.028), (side*.055, -.154, 1.158), (side*.058, -.163, 1.235)],
+                .0055, TRIM)
+        sc.bar((side*.092, -.156, 1.245), (side*.158, -.134, 1.352), .024, SHELL, .020, n=10)
+        sc.bar((side*.078, -.166, 1.238), (side*.136, -.149, 1.135), .017, SHELL, .015, n=10)
 
     for side in (-1, 1):
         rows = []
-        for z, w, d, edge in ((.904, .2, .158, -1.18), (.973, .19, .155, -1.25),
-                              (1.049, .182, .152, -1.19), (1.073, .187, .156, -1.18),
-                              (1.115, .181, .154, -1.22), (1.194, .202, .175, -1.27),
-                              (1.302, .219, .173, -1.22), (1.38, .219, .153, -1.06),
-                              (1.437, .155, .111, -.94)):
+        for z, w, d, edge in ((.904, .206, .162, -1.17), (.973, .195, .158, -1.24),
+                              (1.049, .186, .155, -1.18), (1.073, .190, .159, -1.17),
+                              (1.115, .184, .157, -1.21), (1.194, .204, .176, -1.26),
+                              (1.302, .221, .174, -1.21), (1.38, .221, .154, -1.05),
+                              (1.437, .156, .112, -.94)):
             row = []
             for j in range(29):
                 a = edge + (pi/2 - edge)*j/28
@@ -113,7 +174,7 @@ def _jacket(sc):
                             z + .012*sin(2*a + z*8)*sin(pi*j/28)))
             rows.append(row)
         _panel(sc, rows, COAT, side)
-        sc.line([row[0] for row in rows], .008, WEB)
+        sc.line([row[0] for row in rows], .0085, TRIM)
         sc.line([row[1] for row in rows], .003, INK)
         sc.line([row[19] for row in rows], .003, INK)
         sc.line(rows[0], .004, HIDE)
@@ -122,15 +183,15 @@ def _jacket(sc):
     sc.form([(1.355, .109, .104), (1.413, .133, .119), (1.516, .106, .108),
              (1.554, .088, .095)], INK, 32)
     lock = []
-    for z, w, d in ((1.356, .166, .156), (1.377, .18, .16), (1.398, .175, .161),
-                    (1.408, .171, .158), (1.437, .157, .147), (1.443, .142, .133)):
+    for z, w, d in ((1.356, .168, .158), (1.377, .182, .162), (1.398, .177, .163),
+                    (1.408, .173, .160), (1.437, .158, .148), (1.444, .143, .134)):
         lock.append([(w*cos(a), d*sin(a), z + .025*(1 + sin(a)))
                      for a in (tau*j/40 for j in range(40))])
     sc.rings(lock, SHELL)
-    for j, r, tile in ((1, .006, WEB), (2, .004, IRON), (-1, .008, INK)):
+    for j, r, tile in ((1, .0055, TRIM), (2, .0045, IRON), (4, .0035, IRON), (-1, .008, INK)):
         _loop(sc, lock[j], r, tile)
-    sc.block((0, -.158, 1.4), (.028, .009, .023), IRON)
-    sc.block((0, -.168, 1.405), (.017, .004, .008), TRIM)
+    sc.block((0, -.160, 1.4), (.028, .009, .023), IRON)
+    sc.block((0, -.170, 1.405), (.017, .004, .008), TRIM)
 
 
 def _harness(sc, side):
@@ -165,21 +226,22 @@ def _harness(sc, side):
 
 
 def _belt(sc):
-    sc.form([(.947, .2, .17), (.957, .207, .173), (1.015, .205, .171),
-             (1.027, .196, .165)], HIDE, 36)
-    sc.block((0, -.174, .987), (.061, .015, .032), IRON)
-    sc.block((0, -.189, .987), (.044, .004, .021), INK)
-    sc.block((-.007, -.194, .987), (.033, .004, .014), WEB)
-    sc.bar((.024, -.201, .987), (.047, -.201, .987), .006, TRIM)
+    sc.form([(.947, .206, .173), (.957, .213, .176), (1.015, .211, .174),
+             (1.027, .202, .168)], HIDE, 36)
+    # Brushed-steel expedition H-buckle.
+    sc.block((0, -.177, .987), (.062, .016, .034), IRON, .22)
+    sc.block((0, -.193, .987), (.045, .005, .022), INK)
+    sc.block((0, -.196, .987), (.022, .006, .015), IRON)
     for side in (-1, 1):
-        x = side*.135
-        sc.block((side*.074, -.16, .987), (.009, .014, .043), WEB)
-        sc.block((x, -.13, .979), (.051, .041, .068), HIDE, .3)
-        sc.block((x, -.169, 1.001), (.051, .009, .037), WEB if side < 0 else HIDE)
-        sc.block((x, -.18, .983), (.013, .005, .043), HIDE if side < 0 else WEB)
-        sc.bar((x, -.183, .959), (x, -.191, .959), .009, TRIM)
-        sc.line([(x - .042, -.169, .966), (x - .039, -.169, .931),
-                 (x + .038, -.169, .929), (x + .042, -.169, .957)], .002, WEB)
+        sc.block((side*.044, -.196, .987), (.008, .007, .030), IRON)
+        x = side*.138
+        sc.block((side*.075, -.164, .987), (.009, .014, .043), HIDE)
+        sc.block((x, -.134, .979), (.052, .041, .068), HIDE, .3)
+        sc.block((x, -.173, 1.002), (.051, .009, .037), HIDE, .2)
+        sc.block((x, -.183, .984), (.013, .005, .043), TRIM)
+        sc.bar((x, -.186, .959), (x, -.194, .959), .0085, IRON)
+        sc.line([(x - .042, -.174, .966), (x - .039, -.174, .931),
+                 (x + .038, -.174, .929), (x + .042, -.174, .957)], .002, TRIM)
 
 
 def _dispatch(sc):
@@ -187,7 +249,7 @@ def _dispatch(sc):
     sc.block((0, -.172, 1.282), (.117, .033, .083), INK, .32)
     sc.block((0, -.202, 1.284), (.106, .013, .072), IRON)
     sc.block((0, -.214, 1.286), (.1, .008, .065), SHELL)
-    sc.block((-.031, -.223, 1.309), (.048, .004, .028), WEB)
+    sc.block((-.031, -.223, 1.309), (.048, .004, .028), IRON)
     for j in range(5):
         sc.block((-.065 + j*.012, -.228, 1.31), (.002, .002, .019), INK)
     sc.block((.052, -.222, 1.307), (.029, .007, .033), INK)
@@ -202,21 +264,26 @@ def _dispatch(sc):
         for z in (1.237, 1.335):
             sc.bar((x, -.22, z), (x, -.226, z), .004, IRON, n=6)
     sc.line([(-.081, -.222, 1.242), (-.073, -.222, 1.233), (-.058, -.222, 1.23)],
-            .002, WEB, .0006)
+            .002, IRON, .0006)
 
 
 def _relay_pack(sc):
     sc.block((0, .164, 1.258), (.164, .077, .221), HIDE, .29)
     sc.block((0, .222, 1.26), (.149, .041, .197), IRON, .31)
     sc.block((0, .258, 1.26), (.132, .011, .177), COAT)
+    # Pale pressure-pack upper shoulder cowlings peeking behind the collar (matches concept 09.jpg).
+    for side in (-1, 1):
+        sc.form([(1.385, .058, .052), (1.450, .060, .054), (1.498, .052, .046),
+                 (1.518, .034, .032)], SHELL, 20, x=side*.120, y=.152)
+        sc.bar((side*.120, .152, 1.488), (side*.120, .152, 1.502), .053, IRON, n=18)
     for side in (-1, 1):
         x = side*.148
         sc.line([(x, .151, 1.054), (x, .235, 1.079), (x, .239, 1.422),
-                 (x, .206, 1.469), (x, .129, 1.451)], .015, WEB, n=10)
+                 (x, .206, 1.469), (x, .129, 1.451)], .015, TRIM, n=10)
         sc.block((x, .244, 1.131), (.018, .015, .042), IRON)
     # Manual rescue-line reel, loose end captured in a fairlead.
     sc.bar((-.028, .26, 1.273), (-.028, .28, 1.273), .11, INK, n=32)
-    sc.hoop((-.028, .28, 1.273), .105, .008, WEB, n=32)
+    sc.hoop((-.028, .28, 1.273), .105, .008, TRIM, n=32)
     line = []
     for j in range(113):
         a = -tau*(112 - j)/28
@@ -227,7 +294,7 @@ def _relay_pack(sc):
     sc.bar((-.028, .305, 1.273), (-.081, .305, 1.226), .01, TRIM)
     sc.bar((-.081, .298, 1.226), (-.081, .322, 1.226), .014, HIDE)
     sc.block((.077, .28, 1.16), (.023, .015, .017), TRIM)
-    sc.block((.107, .268, 1.348), (.026, .02, .069), WEB)
+    sc.block((.107, .268, 1.348), (.026, .02, .069), IRON)
     sc.block((.107, .288, 1.364), (.018, .004, .027), INK)
     sc.block((.107, .293, 1.373), (.011, .002, .004), SIGNAL)
 
@@ -238,12 +305,13 @@ def _relay_pack(sc):
     sc.line([pivot, (.228, .173, 1.51), (.24, .167, 1.565), (.24, .156, 1.633)],
             .013, IRON, n=10)
     sc.bar((.24, .162, 1.588), (.24, .156, 1.624), .018, TRIM, n=12)
-    sc.block((.24, .152, 1.645), (.052, .039, .034), IRON, .32)
-    sc.block((.24, .115, 1.645), (.046, .012, .031), INK)
-    sc.block((.24, .102, 1.645), (.035, .004, .021), SIGNAL)
+    sc.block((.24, .152, 1.648), (.054, .040, .038), SHELL, .34)
+    sc.block((.24, .148, 1.648), (.057, .022, .040), IRON, .30)
+    sc.block((.24, .114, 1.648), (.047, .012, .033), INK)
+    sc.block((.24, .101, 1.648), (.037, .004, .023), SIGNAL)
     for x in (.214, .265):
-        sc.bar((x, .096, 1.62), (x, .096, 1.67), .003, WEB)
-    sc.block((.24, .134, 1.678), (.049, .04, .005), SHELL)
+        sc.bar((x, .095, 1.622), (x, .095, 1.674), .003, IRON)
+    sc.block((.24, .134, 1.686), (.050, .041, .005), SHELL)
 
 
 def _annulus(sc, rows, tile):
@@ -327,9 +395,6 @@ def _visor(sc):
     _annulus(sc, outer, GLASS)
     _annulus(sc, inner[::-1], GLASS)
     sc.rings([inner[-1], outer[-1]], GLASS)
-    glint = pane(.81, .0006)
-    sc.line(glint[14:19], .0018, 11, .0004, n=6)
-    sc.line(pane(.75, .0005)[17:19], .001, 11, .0004, n=5)
     for side in (-1, 1):
         sc.line([(side*x, y, HELMET_Z) for x, y in (
             (.132, -.148), (.151, -.136), (.173, -.105), (.181, -.054), (.181, 0))],
@@ -395,7 +460,7 @@ def _boot(sc, k, side):
     sole = [last(.012, .082, .144, -.059), last(.022, .087, .149, -.059),
             last(.038, .086, .147, -.059), last(.046, .082, .143, -.059)]
     sc.rings(sole, INK)
-    _loop(sc, sole[2], .003, WEB)
+    _loop(sc, sole[2], .003, HIDE)
     for y, w in ((-.18, .055), (-.15, .074), (-.119, .079), (-.088, .079),
                  (-.056, .073), (.004, .068), (.033, .059), (.061, .044)):
         sc.block((x, y, .011), (w, .011, .011), INK, .28)
@@ -404,14 +469,14 @@ def _boot(sc, k, side):
              last(.148, .063, .073, 0)]
     sc.rings(upper[2:], HIDE)
     sc.rings([row[30:] + row[:19] for row in upper[:3]], HIDE, close=False)
-    sc.rings([row[18:31] for row in upper[:3]], WEB, close=False, smooth=False)
-    sc.line(upper[2][18:31], .004, HIDE)
+    sc.rings([row[18:31] for row in upper[:3]], HIDE, close=False)
+    sc.line(upper[2][18:31], .004, INK)
     for j, (y, z) in enumerate(((-.148, .103), (-.124, .115), (-.102, .129))):
         w = .053 - .003*j
         sc.line([(x - w, y + .015, z - .015), (x, y, z),
                  (x + w, y + .015, z - .015)], .006, INK, n=8)
     if k == 1:
-        sc.line(upper[1][24:28], .0028, HIDE, .0008)
+        sc.line(upper[1][24:28], .0028, TRIM, .0008)
 
 
 def _shoulder(sc, x, side):
@@ -462,7 +527,10 @@ def _arm(sc, k, side):
     sc.form([(.821, .061, .067), (.832, .061, .067)], TRIM, 24, x=x)
     sc.form([(.834, .059, .064), (.856, .066, .073), (.971, .079, .085),
              (.995, .078, .084), (1.006, .073, .078)], SHELL, 28, x=x)
-    sc.form([(.976, .08, .086), (.996, .081, .087)], WEB, 28, x=x)
+    # Segmented dark pressure-cuff rib seams on the pale forearm gauntlet.
+    for z_rib, rw, rd in ((.874, .069, .076), (.908, .074, .080), (.942, .078, .084)):
+        sc.form([(z_rib - .003, rw, rd), (z_rib + .003, rw, rd)], INK, 28, x=x)
+    sc.form([(.976, .08, .086), (.996, .081, .087)], TRIM, 28, x=x)
     sc.line([(x + side*.065, 0, .851), (x + side*.078, 0, .965),
              (x + side*.08, 0, .995)], .004, IRON)
     if k == 1:
@@ -498,8 +566,11 @@ def _glove(sc, k, side):
     sc.orb((x, 0, .798), (.045, .043, .045), INK, 18, 10)
     sc.form([(.705, .04, .02), (.721, .053, .027), (.744, .052, .033, -.003),
              (.77, .046, .034, -.004), (.795, .04, .033), (.814, .035, .03)], HIDE, 24, x=x)
-    sc.orb((x - side*.028, -.021, .756), (.024, .019, .036), WEB, 16, 10, side*.29)
+    sc.orb((x - side*.028, -.021, .756), (.024, .019, .036), HIDE, 16, 10, side*.29)
     sc.orb((x + side*.023, -.024, .748), (.021, .012, .023), HIDE)
+    # Pale armored dorsal back-of-hand plate (matches concept 09.jpg).
+    sc.block((x, .031, .755), (.034, .007, .024), IRON, .25)
+    sc.block((x, .037, .755), (.027, .004, .018), SHELL, .2)
     _finger(sc, [(x - side*.027, -.012, .766), (x - side*.053, -.024, .747),
                  (x - side*.065, -.045, .723), (x - side*.061, -.061, .709)], .018)
     for j in range(4):
