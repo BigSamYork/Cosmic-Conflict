@@ -23,6 +23,7 @@ func fit(sector: String, role: int, rig: Skeleton3D, joints: Dictionary) -> void
 	collar_rest.origin.y += lift
 	face_material.shader = preload("res://shaders/cantina_face.gdshader")
 	face_material.set_shader_parameter("paint", load(path + ".webp"))
+	face_material.set_shader_parameter("portrait", load("res://assets/frontier/%s/portrait_%d.png" % [sector, role]))
 	face_material.set_shader_parameter("tissue", preload("res://assets/frontier/millinery.webp"))
 	face_material.set_shader_parameter("rim", SectorCatalog.ACCENTS[sector])
 	face_material.set_shader_parameter("hat", sector in ["ignis", "cryo", "kharon"])

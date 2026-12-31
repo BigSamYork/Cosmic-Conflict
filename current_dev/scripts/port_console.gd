@@ -28,6 +28,7 @@ const SHIP := {"services":"Service & fuel", "fleet":"Ships & fleet", "equipment"
 const JOBS := {"cantina":"Cantina", "bbs":"Bulletin board", "navy":"Naval office", "work":"Station shifts", "sunday":"Sunday Pay"}
 const PAGES := ["chart", "system", "exchange", "services", "equipment", "work", "cantina", "bbs", "navy", "sunday"]
 const Sunday := Voyage.Sunday
+const Line := Sunday.Line
 const EQUIPMENT := {
 	"drive": ["Hyperdrive", "Cross wider lanes. The drive license stays with you after ejection."],
 	"autopilot": ["Autopilot", "Maintains cruise and assists steering when engaged."],
@@ -362,7 +363,8 @@ func _render() -> void:
 	_update_audio()
 	# Preserve the active skeletons when an order updates the ledger.
 	if page in ["work", "cantina"] and is_instance_valid(bar) and bar.house.story == v.here().story \
-			and bar.house.draw == v.cantina_draw and bar.opened == Atlas.has_pub(v.system_id) and not (page == "work" and _viewing_rook):
+			and bar.house.draw == v.cantina_draw and bar.house.station_key == v.station_cast_key() \
+			and bar.opened == Atlas.has_pub(v.system_id) and not (page == "work" and _viewing_rook):
 		bar.get_parent().remove_child(bar)
 	else:
 		bar = null
@@ -416,6 +418,12 @@ func _message() -> String:
 
 func _sunday_sheet(base: Control) -> void:
 	var route := v.sunday
+	if route != null and route.jo != null:
+		_line_sheet(base, route)
+		return
+	if route != null and route.sol != null:
+		_sol_sheet(base, route)
+		return
 	if route != null and route.nell != null:
 		_nell_sheet(base, route)
 		return
@@ -492,6 +500,9 @@ func _sunday_sheet(base: Control) -> void:
 			_button(info, "Start Round II    /    Two Clocks", _order("sunday", "nell"), 0, 58, "CommandKey").name = "StartNell"
 		if not v.contract.is_empty() or not v.board.active.is_empty():
 			_body(info, "The mission diamond follows your signed contract until it closes.")
+	_sunday_links(info)
+
+func _sunday_links(info: Control) -> void:
 	_grow(info)
 	var links := _row(info)
 	_button(links, "Trade", navigate.emit.bind("exchange"))
@@ -546,16 +557,14 @@ func _nell_sheet(base: Control, route: Sunday) -> void:
 			elif v.route_to(route.target()) < 0:
 				_body(info, "No route with the current drive and permits.", ROSE)
 		_body(info, route.instruction(v), GOLD)
-	_grow(info)
+	if watch.slips.size() == 6:
+		_button(info, "Start Round III    /    The Last Tank", _order("sunday", "sol"), 0, 54, "CommandKey").name = "StartSol"
 	if not v.contract.is_empty() or not v.board.active.is_empty():
 		_body(info, "The mission diamond follows your signed contract until it closes.")
 	var dispatch := _row(info)
 	_button(dispatch, "Ilex-7's message", _play_ilex).name = "IlexMessage"
 	_button(dispatch, "Voices: English" if watch.english else "Voices: local + subtitles", _order("sunday", "language")).name = "WatchLanguage"
-	var links := _row(info)
-	_button(links, "Trade", navigate.emit.bind("exchange"))
-	_button(links, "Star chart", navigate.emit.bind("chart"))
-	_button(links, "Local planets", navigate.emit.bind("system"))
+	_sunday_links(info)
 
 func _play_ilex() -> void:
 	var line := "I punched the time she came in. And the time she left. What's in between, Nell?"
@@ -584,9 +593,208 @@ func _nell_receipt(info: Control, slip: Dictionary) -> void:
 	if slip.sector == "vespera":
 		_body(info, "Crosswire's archive: 06:14 local. The film shows the public dial, not your elapsed flight time.")
 
+func _sol_sheet(base: Control, route: Sunday) -> void:
+	var ledger := route.sol
+	var board := _well(base, 0, 12, 22)
+	var info := _well(base, 695, 12, 22)
+	_label(board, "SUNDAY PAY    /    III    The last tank", 28, GOLD)
+	_label(board, "Kit Mercer    /    %d of 6 signed receipts" % ledger.receipts.size(), 22, CYAN)
+	for sector: String in Sunday.Freight.LOADS:
+		var row := _row(board, 12)
+		var title := _stack(row, 4)
+		_label(title, "%s    /    %s" % [SectorCatalog.name_for(sector), Bar.House.CAST[sector][2]], 22)
+		var signed := ledger.receipt(sector)
+		if signed.is_empty():
+			var goods := PackedStringArray()
+			for item: String in Sunday.Freight.LOADS[sector]:
+				goods.append(Voyage.GOODS[item][0])
+			_label(title, " or ".join(goods), 18, SOFT)
+			var active := route.pin == sector
+			_button(row, "Release" if active else "Take account", _order("sunday", "" if active else sector),
+				186, 54, "SelectedKey" if active else "").name = "Freight_" + sector
+		else:
+			var net := Sunday.Freight.net(signed)
+			_label(title, "%d t %s    /    %+d CR cash" % [signed.sold, Voyage.GOODS[signed.good][0], net], 18, GREEN if net >= 0 else ROSE)
+			_button(row, "Review receipt", _show_slip.bind(sector), 186, 54).name = "Receipt_" + sector
+		_rule(board)
+	if ledger.receipts.size() == Sunday.Freight.LOADS.size():
+		var balance := 0
+		for record in ledger.receipts:
+			balance += Sunday.Freight.net(record)
+		_pair(board, "Six routes    /    Total cash result", "%+d CR" % balance, GREEN if balance >= 0 else ROSE)
+		_body(board, "Gant listed Kit's ship on all six departures. Not one invoice paid for the time Ilex recorded.", SOFT, 18)
+	else:
+		_body(board, "Buy one order after choosing an account. Fly with the entire lot, then sell it at the first port. A loss counts. Switching accounts, losing cargo or selling the lot elsewhere cancels the proof, not the cost.", SOFT, 18)
+	_label(info, "Sol Brega    /    Freight steward", 26, CYAN)
+	_pair(info, "Windfall    /    Orchard watch", Voyage.GOODS[route.watch_good][0], SOFT)
+	var review := ledger.receipt(_review_slip)
+	if review.is_empty() and route.pin.is_empty() and not ledger.receipts.is_empty():
+		review = ledger.receipts.back()
+	if not review.is_empty():
+		_sol_receipt(info, review)
+		if not _review_slip.is_empty():
+			_button(info, "Back to current account", _show_slip.bind(""))
+	elif route.pin.is_empty():
+		_body(info, "Sol: You choose the cargo. You pay for the fuel. Whatever's left belongs to you.", INK, 21)
+		_body(info, "Worked example at 33 Ceti, not a live quote: one tonne earned 33 CR against 23 CR stock and 18 CR fuel. That's an 8 CR loss. Three tonnes on that tank earned 99 CR against 70 CR stock and 18 CR fuel: 11 CR profit.")
+	else:
+		_label(info, SectorCatalog.name_for(route.pin), 22)
+		_body(info, Sunday.Freight.BRIEFS[route.pin], INK)
+		if ledger.lot.is_empty():
+			_sol_quotes(info, route)
+		else:
+			_sol_receipt(info, ledger.lot)
+		if v.system_id == route.target() and v.orbit == 0:
+			_sunday_action(info)
+	if ledger.receipts.size() == 6:
+		_button(info, "Start Round IV    /    The Return Trip", _order("sunday", "jo"), 0, 54, "CommandKey").name = "StartJo"
+	elif _review_slip.is_empty():
+		var cue := ledger.dispatch(v, route)
+		_button(info, "Play dispatch    /    " + cue[1], _play_freight.bind(cue)).name = "FreightMessage"
+	_body(info, route.instruction(v), GOLD, 18)
+	_sunday_links(info)
+
+func _play_freight(cue: Array) -> void:
+	status.text = "%s: %s" % [cue[1], cue[2]]
+	var take := Audio.SundayTakes.recording(cue[0], cue[1], cue[2])
+	if take == null:
+		status.text += "   /   Recording unavailable."
+		return
+	sound._play(take, 0., 0.)
+
+func _sol_quotes(info: Control, route: Sunday) -> void:
+	var destination := route.target()
+	var item: String = Sunday.Freight.LOADS[route.pin].back()
+	_rule(info)
+	for amount in [1, 3]:
+		var sale := v.quote(destination, item, -amount)
+		_pair(info, "%d t %s    /    destination bid" % [amount, Voyage.GOODS[item][0]], "%d CR" % sale)
+		if v.system_id != destination:
+			_pair(info, "Local stock    /    before fuel", "%d CR" % v.quote(v.system_id, item, amount))
+	if route.pin == "ignis":
+		_button(info, "Plot Alcor    /    Relic supplier", _order("plot", Sunday.Freight.ALCOR))
+	if route.pin == "cryo":
+		_body(info, "Known suppliers: 1 t plus direct fuel at departure price. Excludes positioning.")
+		var sources: Array[int] = []
+		for id: int in v.visited:
+			if id != destination and Atlas.distance(id, destination) <= v.jump_range() and v.board.has_permit(id):
+				sources.append(id)
+		sources.sort_custom(func(a: int, b: int) -> bool: return _freight_cost(a, destination, item) < _freight_cost(b, destination, item))
+		for id in sources.slice(0, 2):
+			_pair(info, Atlas.name_for(id), "%d CR incl. fuel" % _freight_cost(id, destination, item))
+		if sources.size() < 2:
+			_body(info, "Visit another supplier within jump range of Cryo to compare more offers.")
+
+func _freight_cost(id: int, destination: int, good: String) -> int:
+	return v.quote(id, good, 1) + Atlas.fuel_for(id, destination) * Voyage.fuel_price(id)
+
+func _sol_receipt(info: Control, lot: Dictionary) -> void:
+	var slip := v.sunday.nell.slip(lot.sector)
+	_pair(info, SectorCatalog.name_for(lot.sector) + "    /    Unpaid time", "%.1f s" % ((slip.combat_end - slip.out) * .001), GOLD)
+	_pair(info, "%s    /    %d t %s" % [Atlas.name_for(lot.source), lot.prices.size(), Voyage.GOODS[lot.good][0]],
+		"%d CR paid" % Sunday.Freight.paid(lot))
+	_pair(info, "Destination bid at purchase", "%d CR" % lot.estimate)
+	_pair(info, "Sold    /    %d of %d t" % [lot.sold, lot.prices.size()], "%d CR received" % lot.proceeds)
+	_pair(info, "Burned    /    %d fuel" % lot.fuel, "%d CR replacement estimate" % lot.replacement)
+	_pair(info, "Fuel purchases    /    Paid repairs", "%d CR    /    %d CR" % [lot.pump, lot.repairs])
+	var cash := Sunday.Freight.net(lot)
+	_pair(info, "Kit Mercer    /    Cash since purchase", "%+d CR" % cash, GREEN if cash >= 0 else ROSE)
+	_body(info, "Cash includes this lot's sales, purchase, fuel orders and repairs paid while carrying it. The fuel replacement estimate is not deducted again.", SOFT, 17)
+
+func _dispatch(parent: Control, number: int, label: String) -> void:
+	var line: Array = Line.RADIO[number]
+	_button(parent, label, _play_freight.bind([number, line[0], line[1]]))
+
+func _line_sheet(base: Control, route: Sunday) -> void:
+	var line := route.jo
+	var board := _well(base, 0, 10, 20)
+	var info := _well(base, 696, 12, 22)
+	_label(board, "SUNDAY PAY    /    IV    The return trip", 28, GOLD)
+	_label(board, "%d / 6 crews on call    /    Supper out, one tonne back" % line.crews.size(), 21, CYAN)
+	for sector: String in Line.LOADS:
+		var row := _row(board, 14)
+		var photo := TextureRect.new()
+		photo.custom_minimum_size = Vector2(135, 60)
+		photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		photo.texture = load("res://assets/frontier/%s/room.webp" % sector)
+		row.add_child(photo)
+		var title := _stack(row, 4)
+		_label(title, "%s    /    %s" % [SectorCatalog.name_for(sector), Line.CALLS[sector][1]], 22)
+		_label(title, "Return pickup    /    1 t " + Voyage.GOODS[Line.LOADS[sector]][0], 18, SOFT)
+		if sector in line.crews:
+			_label(row, "On call    /    %02d" % (line.crews.find(sector) + 1), 19, GREEN, 186)
+		elif line.locked():
+			_label(row, "Rescue pending", 19, GOLD, 186)
+		else:
+			var active := route.pin == sector
+			_button(row, "Release" if active else "Screen crew", _order("sunday", "" if active else sector),
+				186, 54, "SelectedKey" if active else "").name = "Crew_" + sector
+		_rule(board)
+	_label(info, "Jo Sayer    /    Sunday Line", 26, CYAN)
+	_body(info, route.instruction(v), INK, 20)
+	if line.phase == Line.Phase.TRIALS:
+		_body(board, "No cargo purchase or empty hold required. Report to the selected first port. Fly cover, clear both waves and hold the left rendezvous ring until the launch is safe.", SOFT, 18)
+		_pair(info, "Advance per trial    /    paid at launch", "%d CR" % Line.ADVANCE, GOLD)
+		if not route.pin.is_empty():
+			var slip := route.nell.slip(route.pin)
+			_pair(info, "Ilex-7    /    Unpaid time", "%.1f seconds" % ((slip.combat_end - slip.out) * .001))
+			_pair(info, "Sol    /    Freight result", "%+d CR" % Sunday.Freight.net(route.sol.receipt(route.pin)))
+			_pair(info, "Trial advance", "Already paid" if route.pin in line.advances else "On launch")
+			if v.here().story == route.pin:
+				_sunday_action(info)
+			elif v.route_to(route.target()) < 0:
+				_body(info, "No current route. Check your drive and permits.", ROSE)
+		_dispatch(info, 71, "Play Jo's briefing")
+		_dispatch(info, 9, "Play Mara Quill's escort recorder")
+	elif line.locked():
+		_pair(board, "Supper delivered    /    Return order unloaded", "JO    /    BAY FREE    /    1 t" if line.patient.is_empty() else "UNLOADED", CYAN)
+		if line.phase == Line.Phase.UNLOADED:
+			_body(info, "Two hunters are turning behind Gant's cutter. It's the same move they made on the original escort.")
+			_button(info, "Answer distress call", _order("sunday", "signal"), 0, 58, "CommandKey").name = "AnswerSignal"
+		elif line.phase == Line.Phase.CHOICE:
+			_body(info, "Gant is in one escape pod. A gunship has Jo locked. Choose a role; neither option has a countdown.")
+			var why := line.eligibility(v, pilot.ship)
+			var pod := _button(info, "Take the pod    /    Kit scoops Gant", _order("sunday", "pod"), 0, 56, "CommandKey")
+			pod.name = "TakePod"
+			pod.disabled = not why.is_empty()
+			if not why.is_empty():
+				_body(info, why, GOLD)
+			_button(info, "Take the guns    /    Cover Jo's pickup", _order("sunday", "guns"), 0, 56, "CommandKey").name = "TakeGuns"
+			var lesson := Line.lesson(v.board)
+			if lesson >= 0:
+				_dispatch(info, 11 if lesson == 0 else 13, "Review Union escort drill" if lesson == 0 else "Review Vanguard photograph")
+			else:
+				_body(info, "Ilex-7 has marked the return lane. Watch the left rendezvous ring.")
+		else:
+			_button(info, "Open Trade    /    Clinic", navigate.emit.bind("exchange"), 0, 58, "CommandKey")
+		_pair(info, "Crew safe", "CONFIRMED" if line.phase == Line.Phase.CLINIC else "PENDING", GREEN if line.phase == Line.Phase.CLINIC else GOLD)
+		_pair(info, "Survivor at clinic", "PENDING", GOLD)
+	else:
+		_label(info, "RELIEF CAPTAIN    /    KIT MERCER", 21, GOLD)
+		_pair(info, "Crew safe    /    Survivor at clinic", "CONFIRMED", GREEN)
+		_pair(info, "Gant's pickup", line.statement.carrier)
+		_pair(info, "Six advances already paid", "%d CR" % line.statement.fee)
+		_pair(info, "Standby, Tuesday", "+1 CR", GREEN)
+		_pair(info, "Paid watches completed", str(line.watches))
+		if v.here().story in line.crews:
+			var kind := line.watches % Line.WATCHES.size()
+			var length: String = ["30 s + rejoin", "10 s + rejoin", "Two waves + rejoin"][kind]
+			_body(info, "Next: %s    /    %s    /    %d CR on safe return" % [Line.WATCHES[kind], length, Line.WATCH_FEE])
+			_button(info, "Start paid watch", _order("sunday", "watch"), 0, 54, "CommandKey").name = "PaidWatch"
+		_dispatch(info, 72, "Play captain's confirmation")
+	_sunday_links(info)
+
 func _sunday_action(parent: Control) -> void:
+	if v.sunday.jo != null:
+		if v.sunday.locked():
+			_button(parent, "Sunday Line    /    Rescue", navigate.emit.bind("sunday"))
+		else:
+			_button(parent, "Launch crew trial", _order("relief", v.sunday.pin), 0, 54, "CommandKey").name = "LaunchTrial"
+		return
 	if v.sunday.stage == Sunday.Stage.LOADED:
-		_button(parent, "Launch timing run" if v.sunday.nell != null else "Launch relief flight", _order("relief", v.sunday.pin), 0, 54, "CommandKey").name = "LaunchRelief"
+		var title := "Launch freight flight" if v.sunday.sol != null else "Launch timing run" if v.sunday.timing() else "Launch relief flight"
+		_button(parent, title, _order("relief", v.sunday.pin), 0, 54, "CommandKey").name = "LaunchRelief"
 	elif v.sunday.stage == Sunday.Stage.LANDED:
 		_button(parent, "Open exchange", navigate.emit.bind("exchange"), 0, 54, "CommandKey")
 
@@ -689,7 +897,8 @@ func _details() -> void:
 	if current:
 		_pair(panel, "Location", "Docked", GREEN)
 	if v.sunday != null and not v.sunday.pin.is_empty() and id == v.sunday.target():
-		_label(panel, "Sunday Pay    /    Timing run" if v.sunday.nell != null else "Sunday Pay    /    Relief flight", 23, GOLD)
+		var job := "Sunday Line" if v.sunday.jo != null else "Freight" if v.sunday.sol != null else "Timing run" if v.sunday.timing() else "Relief flight"
+		_label(panel, "Sunday Pay    /    " + job, 23, GOLD)
 		_body(panel, v.sunday.instruction(v), INK)
 	elif known and id in Atlas.RESCUES:
 		var sector: String = Atlas.RESCUES[id]
@@ -786,7 +995,8 @@ func _planet() -> void:
 	_pair(panel, "Station", "Docked" if is_here else "Visited" if stamped & (1 << selection) else "Unvisited")
 	var kitchen: bool = v.sunday != null and spec.story != "" and spec.story == v.sunday.pin
 	if kitchen:
-		_body(panel, Sunday.Watch.BRIEFS[spec.story] if v.sunday.nell != null else Sunday.BRIEFS[spec.story], GOLD)
+		var briefs := Line.BRIEFS if v.sunday.jo != null else Sunday.Freight.BRIEFS if v.sunday.sol != null else Sunday.Watch.BRIEFS if v.sunday.timing() else Sunday.BRIEFS
+		_body(panel, briefs[spec.story], GOLD)
 		_body(panel, v.sunday.instruction(v), INK)
 	elif spec.story != "":
 		_body(panel, SectorCatalog.DISTRESS[spec.story], GOLD)
@@ -1056,9 +1266,14 @@ func _fuel(base: Control) -> void:
 
 func _cargo_summary(base: Control) -> void:
 	_pair(base, "Cargo hold", "%d / %d t" % [v.hold_used(), v.capacity(pilot.ship)], GOLD)
-	if v.sunday != null and v.sunday.reserved():
+	var clinic := v.sunday != null and v.sunday.jo != null and v.sunday.jo.phase == Line.Phase.CLINIC
+	if clinic:
+		_button(base, "Release Gant to clinic", _order("sunday", "clinic"), 0, 52, "CommandKey").name = "ReleaseGant"
+	elif v.sunday != null and v.sunday.reserved():
 		_label(base, "1 t reserved for Rill    /    %d t usable" % v.free_hold(pilot.ship), 17, INK)
 	var rows := PackedStringArray()
+	if clinic and v.sunday.jo.patient == "Kit":
+		rows.append("1 t   Gant / clinic only")
 	for good in v.cargo:
 		rows.append("%d t   %s" % [int(v.cargo[good]), Voyage.GOODS[good][0]])
 	_body(base, "Empty" if rows.is_empty() else "     ·     ".join(rows), INK, 17)
@@ -1174,8 +1389,8 @@ func _greeting() -> void:
 func _reply(gesture: String, event: String) -> void:
 	var id := Audio.recording(event, contact)
 	var length: float
-	if v.work.grounded and id in Audio.REPAIR_LINES and bar.house.names[contact] == Jobs.NAMES[contact]:
-		length = sound.say_repair(id, bar.house.names[contact])
+	if v.work.grounded and id in Audio.REPAIR_LINES and bar.house.story.is_empty():
+		length = sound.say_repair(id, Jobs.VOICE_CREDITS[contact])
 	else:
 		length = sound.say(event, contact, 0., 0., bar.house.voice_bank(contact))
 	_reply_text = sound.last_caption
@@ -1196,7 +1411,7 @@ func _cantina(base: Control) -> void:
 		bar = Bar.new()
 	clients.add_child(bar)
 	if entering:
-		bar.setup(pub, reduced_effects, story, v.cantina_draw)
+		bar.setup(pub, reduced_effects, story, v.cantina_draw, v.station_cast_key())
 		bar.chosen.connect(_talk)
 	if pub:
 		patrons = _row(clients, 8)
@@ -1419,7 +1634,7 @@ func _work_counter(left: VBoxContainer) -> void:
 		bar = Bar.new()
 	left.add_child(bar)
 	if entering:
-		bar.setup(pub, reduced_effects, story, v.cantina_draw)
+		bar.setup(pub, reduced_effects, story, v.cantina_draw, v.station_cast_key())
 		bar.chosen.connect(_talk)
 	if not pub:
 		_body(left, "The bar is closed. Report for your shift at the service door.", INK, 21)

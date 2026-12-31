@@ -88,6 +88,11 @@ func _station(state := {}) -> void:
 		check(Wash.valid_state(data) and Wash.valid_state(copy), "Valid dish checkpoint at stage %s" % data.stage)
 		saves.append(copy))
 	game.setup("dishes",2305,state)
+	for role in game.house.names.size():
+		var id := game.house.traveller(role)
+		if id:
+			check(game.visitor_portraits.has(role) and game.visitor_portraits[role].get_size() == Vector2(296,242),
+				"Galley portrait available for " + game.house.names[role])
 	job = game.job
 
 func _reopen() -> void:

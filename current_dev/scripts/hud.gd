@@ -847,7 +847,7 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 	if state.last_result == "completed":
 		status = SectorCatalog.name_for(state.sector).to_upper() + " COMPLETE"
 	elif state.last_result == "relief":
-		status = "RELIEF FLIGHT    /    " + SectorCatalog.name_for(state.sector).to_upper()
+		status = "SUNDAY PAY    /    " + SectorCatalog.name_for(state.sector).to_upper()
 	elif state.last_result == "escort_lost":
 		status = "CONVOY LOST"
 	elif state.last_result == "ejected":
@@ -1211,7 +1211,7 @@ func _evacuation_log(parent: HBoxContainer, state: CampaignState) -> void:
 	_add_label(title, "%d OF %d CLEARED" % [state.cleared_sectors.size(), state.required_sectors.size()], 16, WHITE)
 	var outcome := "Sector cleared" if state.last_result == "completed" else "Pilot recovered" if state.last_result == "ejected" else "Awaiting first launch"
 	if state.last_result == "relief":
-		outcome = "Kitchen relief flight"
+		outcome = "Sunday Pay flight"
 	if state.last_result == "escort_lost":
 		outcome = "Convoy lost"
 	_add_label(column, "Last sortie    /    %s    /    %s" % [SectorCatalog.name_for(state.sector), outcome], 17, AMBER)
@@ -1289,7 +1289,10 @@ func show_station_stats(state: CampaignState) -> void:
 	_show_persistent_station_nav(state)
 	var stack := _menu_stack(1832, 84, 44, 16, 10, true)
 	_build_station_header(stack, state)
-	_add_button(stack, "HALL OF FAME", _trigger_station_tab.bind("hall", state)).grab_focus()
+	var records := _row(stack)
+	_add_button(records, "HALL OF FAME", _trigger_station_tab.bind("hall", state)).grab_focus()
+	if sunday_pay and state.voyage.sunday != null and state.voyage.sunday.jo != null:
+		_add_button(records, "SUNDAY LINE    /    PHOTOS & STATEMENT", _trigger_station_tab.bind("sunday", state))
 	var tour := state.tour_totals()
 	var columns := _row(stack, 12)
 	_score_card(columns, state, tour)

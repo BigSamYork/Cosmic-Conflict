@@ -74,6 +74,10 @@ After the sixth sale choose **Jobs → Sunday Pay → Start Round II** for
 [Nell’s timing runs](SUNDAY_PAY_GAME_CHANGES.md#nells-six-timing-runs).
 Both approaches count. Bring the assigned tonne back to the first port;
 Ilex-7 punches the ticket on docking. Selling the cargo is separate.
+The post-4.0.0 development branch continues with [Sol’s freight
+accounts](SUNDAY_PAY_GAME_CHANGES.md#sols-freight-accounts). Keep a named
+Round II save before trying the new ledger. Round III requires a legal
+purchase, a local flight and a matching sale, even if you lose credits.
 
 1. Open **Trade**. With 18 CR left from eight perfect shifts, buy
    one tonne of grain. Leave two tonnes of cargo space free if you take
@@ -241,10 +245,10 @@ faction). This marks the operation assisted. Grants do not count as earnings.
 ### Cantina
 
 At **The Last Orbit**, select a patron or their name. Tap the flask,
-case, blue crystal or tablet to ask about it, or use **Ask for details**
-before taking the job. Mara Quill needs clinic supplies delivered.
-Nine Knives deals in forged transponders. Old Fen pays for fresh ore from
-a particular belt. Dr. Sable sends you to a specific landing site.
+case, crew roster or tablet to ask about it, or use **Ask for details**
+before taking the job. Mara Dun needs clinic supplies delivered.
+Xylar checks forged transponders against the lockbox reader. Commander Rix Halen pays for fresh ore from
+a particular belt. Dr. Mira Vance checks the orchard graft and sends you to a specific landing site.
 A successful job pays credits and can reveal coordinates. The four regulars
 speak their replies. Adjust **Crew, patrons and bosses** to change voice
 volume. Captions and facial animation still work with voices turned off.
@@ -254,8 +258,11 @@ local contacts and the visiting android, Ilex-7. The seats change on
 docking, not when you switch menus, work a shift or reload your save.
 The same crew appears on the work board, at the tables and at the sink.
 Turning voices off keeps captions and facial expressions synchronized.
-At rescue bars, tap a vaccine carrier, transponder token, assay tool
-or medical scanner to inspect it. Whiteout and Mirage speak from deep
+At rescue bars, tap a vaccine carrier, transponder token, prospector's
+instrument or medical scanner to inspect it. Identify the prospectors by
+their work, not their seats: Kiln Ro adjusts a valve, Pax Berg turns a cold
+trap, Volt Hsu tunes a radio, Moss Ivo tends a seedling, Tarn Pike spins an
+impeller and Orr Flint angles a sun mirror. Whiteout and Mirage speak from deep
 inside their hoods. At The Reed Bed, only Moth's blinking eyes are visible.
 Moss Ivo uses a prehensile trunk and Dr. Sorrel's large fan ears swivel
 as she listens. Both animations follow the reduced-effects setting.

@@ -58,7 +58,8 @@ func cantina_visits() -> void:
 				seats.append(bar.names[role])
 			lineups["|".join(seats)] = true
 		check(lineups.size() == 120, "Exactly four out of five with all seating orders: " + sector)
-	check(house.new("", 19).names == Jobs.NAMES, "Astra's original cast stays fixed")
+	var astra := house.new("", 19)
+	check(astra.names[0] == "Mara Dun" and astra.names == house.new("").names, "Astra's approved crew stays fixed across seating draws")
 
 func chart() -> void:
 	var names := {}

@@ -8,6 +8,9 @@ var fitting_cockpit := false
 const Atlas := preload("res://scripts/star_atlas.gd")
 const SundayCinema := preload("res://scripts/sunday_cinema.gd")
 const SundayWatch := preload("res://scripts/sunday_watch.gd")
+const SundayLine := preload("res://scripts/sunday_line.gd")
+const SundayEscort := preload("res://scripts/sunday_escort.gd")
+var line_escort: SundayEscort
 const PlanetExpedition := preload("res://scripts/planet_expedition.gd")
 const CargoManifest := preload("res://scripts/cargo_manifest.gd")
 const JumpTransit := preload("res://scripts/jump_transit.gd")
@@ -1122,8 +1125,11 @@ func _physics_process(delta: float) -> void:
 			flight.aim, flight.precision_hold, flight.autopilot_active or automated_session, flight.speed)
 		if not had_lock and is_instance_valid(director.tracked):
 			sound.play_cue("radar_ping")
-		if campaign.first_rescue() or campaign.voyage.encounter == "defense":
+		if campaign.first_rescue() or campaign.voyage.encounter == "defense" or line_escort != null:
 			_advance_rescue_flight(delta)
+		if line_escort != null:
+			line_escort.advance(campaign, flight, mission_world, director.frame, delta)
+			hud.objective = line_escort.prompt
 	if not is_campaign or campaign.phase.begins_with("ground"):
 		_stream_ground(flight.distance)
 		if is_campaign:
@@ -1257,6 +1263,9 @@ func _physics_process(delta: float) -> void:
 	if is_campaign and flight.hull <= 0.0:
 		mode = Mode.TRANSITION
 		_eject.call_deferred()
+	elif line_escort != null and rescue_convoy.destroyed:
+		mode = Mode.TRANSITION
+		_retry_line.call_deferred()
 	elif is_campaign and _phase_complete():
 		mode = Mode.TRANSITION
 		_finish_phase.call_deferred()
@@ -1295,8 +1304,48 @@ func _watch_call() -> void:
 		var seconds := computer_voice.sunday_line(call[0], call[1], call[2], "sunday_watch", campaign.voyage.sunday.nell.english)
 		hud.story_seconds = maxf(hud.story_seconds, seconds)
 
+func _line_radio(number: int) -> void:
+	var cue: Array = SundayLine.RADIO[number] if number in SundayLine.RADIO else SundayLine.CALLS[campaign.sector].slice(1)
+	hud.story_speaker = String(cue[0]).to_upper()
+	hud.story_caption = cue[1]
+	hud.story_seconds = maxf(4., hud.story_caption.length() / 14.)
+	if not automated_session and automation.is_empty():
+		var seconds := computer_voice.sunday_line(number, cue[0], cue[1], "sunday_line")
+		hud.story_seconds = maxf(hud.story_seconds, seconds)
+
+func _retry_line() -> void:
+	var checkpoint := CampaignStore.new(store.path)
+	if checkpoint.load_game() != OK or checkpoint.state.operation_id != campaign.operation_id \
+			or checkpoint.state.sortie_id != campaign.sortie_id or not checkpoint.state.line_run():
+		_save_error_line()
+		return
+	var next := checkpoint.state
+	if next.voyage.sunday.jo.phase == SundayLine.Phase.RESCUE:
+		next.voyage.sunday.jo.lost(next.voyage.sunday)
+		next.voyage.sunday.flying = false
+		next.phase = "market"
+		next.settled_sortie_id = next.sortie_id
+		next.last_result = "new"
+		next.voyage.message = "Launch lost. The unloaded order is safe. Choose a rescue role again."
+		if not _save_campaign(next, _retry_line):
+			return
+		_clear_stage()
+		_resume_checkpoint()
+		_on_station_tab_requested("sunday")
+		return
+	campaign = next
+	_resume_checkpoint()
+
+func _save_error_line() -> void:
+	mode = Mode.SAVE_ERROR
+	_set_pointer(false)
+	hud.show_notice("CANNOT RESTART THE WATCH", "The flight checkpoint is unavailable. Your last save has not been changed.",
+		[{"label":"RETRY", "action":_retry_line}, {"label":"TITLE", "action":show_title}])
+
 func _phase_complete() -> bool:
 	if campaign.phase == "orbit":
+		if line_escort != null:
+			return campaign.voyage.sunday.jo.covered and not rescue_convoy.destroyed
 		if campaign.voyage.encounter == "trader" and not mineral_pickups.is_empty():
 			return false
 		return mission_world != null and mission_world.orbit_cleared()
@@ -1508,7 +1557,10 @@ func _apply_pilot_damage(reason: String, damage: float = 18.0, direct_hull: bool
 			sound.play_cue("hull_critical")
 			_voice_event("hull_critical")
 		elif previous_shields > 0 and flight.shields <= 0:
-			_voice_event("shields_empty")
+			if campaign.line_run():
+				_line_radio(25)
+			else:
+				_voice_event("shields_empty")
 		elif flight.hull < previous_hull:
 			_voice_event("streak_break" if previous_multiplier > 1 else "hull_damage")
 	return damaged
@@ -1539,7 +1591,7 @@ func _advance_rescue_flight(delta: float) -> void:
 			_add_flash(beam, 0.15)
 			_spawn_burst(stopped.global_position, -stopped.direction)
 			sound.play_cue("tracking_jam")
-	if campaign.voyage.encounter == "defense":
+	if campaign.voyage.encounter == "defense" or line_escort != null:
 		return
 	if campaign.phase == "orbit" and campaign.sector == "cryo":
 		if orbit_story_beat == 0 and flight.elapsed >= 9:
@@ -1709,7 +1761,7 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 	var at: Vector3 = result["position"]
 	if collider is RescueConvoy and not collider.destroyed and is_campaign:
 		var remaining: int = collider.max_damage - collider.damage
-		var station := campaign.voyage.encounter == "defense"
+		var station := campaign.voyage.encounter == "defense" or line_escort != null
 		collider.apply_damage(damage * 8 if station else damage)
 		_confirm_impact(result, remaining, collider.destroyed)
 		_spawn_breakup(collider, collider.destroyed)
@@ -1722,7 +1774,8 @@ func _strike(result: Dictionary, damage: int, secondary_hit: bool = false, recor
 			hud.show_message(campaign.escort_hit(collider.destroyed))
 			if campaign.escort_lost():
 				hud.phase_title = "ESCORT LOST / SURVIVE TO RETRY"
-			_checkpoint_escort_hit()
+			if line_escort == null:
+				_checkpoint_escort_hit()
 		else:
 			campaign.break_combo()
 			hud.show_message("ESCORT LOST / POINT DEFENSE OFFLINE" if collider.destroyed else "FRIENDLY FIRE / WATCH YOUR AIM")
@@ -2735,13 +2788,13 @@ func _fire_enemy_laser(fighter: EnemyFighter) -> void:
 	if camera.global_position.distance_to(closest) <= flight.collision_radius and flight.roll_remaining <= 0 and flight.evade_remaining <= 0:
 		end = closest
 		_apply_pilot_damage("INTERCEPTOR LASER", fighter.pursuit.laser_damage if fighter.pursuit != null else 6.0)
-	elif campaign.voyage.encounter == "defense" and obstruction.get("collider") is RescueConvoy and not rescue_convoy.destroyed:
+	elif (campaign.voyage.encounter == "defense" or line_escort != null) and obstruction.get("collider") is RescueConvoy and not rescue_convoy.destroyed:
 		rescue_convoy.apply_damage(8)
 		campaign.voyage.defense_damage = rescue_convoy.damage
 		_spawn_burst(end, -direction)
 		if rescue_convoy.destroyed:
 			_spawn_breakup(rescue_convoy, true)
-			hud.show_message("CONTRACT FAILED / DESTROY REMAINING RAIDERS")
+			hud.show_message("JO LOST / RESTARTING SCREEN" if line_escort != null else "CONTRACT FAILED / DESTROY REMAINING RAIDERS")
 			_save_space_progress()
 		else:
 			hud.show_message("TENDER UNDER FIRE / DESTROY THE BOMBER")
@@ -2819,7 +2872,9 @@ func _update_transfer_guide() -> void:
 	hud.guide_radius = 0
 	if not is_campaign:
 		return
-	if campaign.phase == "ground" and ground_branch != null and is_instance_valid(ground_branch.rescue):
+	if line_escort != null:
+		line_escort.project(hud, _flight_view())
+	elif campaign.phase == "ground" and ground_branch != null and is_instance_valid(ground_branch.rescue):
 		var rescue := ground_branch.rescue
 		if rescue.wing_light != null:
 			hud.track_transfer(_flight_view(), rescue.wing_light.global_position, rescue.WING_RADIUS, rescue.formation / rescue.HOLD_SECONDS, rescue.in_formation)
@@ -3323,6 +3378,7 @@ func _clear_stage(preserve_boss_radio := false) -> void:
 		cabin_hazards.reset()
 	hud.guide_radius = 0
 	rescue_convoy = null # Parented to world; world owns its lifetime.
+	line_escort = null
 	hud.friendly_aim = false
 	hud.story_seconds = 0
 	victory_reply = ""
@@ -3912,6 +3968,9 @@ func _commit_port(next: CampaignState, action: String, fitting := "") -> void:
 	if not _save_campaign(next, _commit_port.bind(next, action, fitting)):
 		return
 	var v := campaign.voyage
+	if action == "sunday" and next.line_run():
+		_resume_checkpoint()
+		return
 	if action == "sunday":
 		hud.first_ship_tip = false
 		if is_instance_valid(hud.port_console):
@@ -3961,6 +4020,10 @@ func _commit_port(next: CampaignState, action: String, fitting := "") -> void:
 		station.set_player_hull_damage(1.0 - campaign.hull / campaign.hull_capacity())
 	if action in ["buy", "fuel", "trade", "accept", "sign", "shift"]:
 		SynthAudio.play_ui(get_tree(), "market_purchase")
+	if action == "sunday" and previous_route != null and previous_route.jo != null and v.sunday.jo != null \
+			and previous_route.jo.phase == SundayLine.Phase.UNLOADED and v.sunday.jo.phase == SundayLine.Phase.CHOICE \
+			and not automated_session and automation.is_empty():
+		computer_voice.sunday_line(27, "Penny", SundayLine.RADIO[27][1], "sunday_line")
 	if action == "buy":
 		if fitting in ["shield", "armor", "cooling", "tractor", "headlight"]:
 			_voice_event("upgrade")
@@ -3971,10 +4034,23 @@ func _commit_port(next: CampaignState, action: String, fitting := "") -> void:
 			code = "A2"
 		elif action == "sunday" and previous_route.nell == null and v.sunday.nell != null:
 			code = "B1"
+		elif action == "sunday" and previous_route.sol == null and v.sunday.sol != null:
+			code = "C1"
+		elif action == "trade" and previous_route.sol != null and previous_route.sol.receipts.size() == 5 and v.sunday.sol.receipts.size() == 6:
+			code = "C2"
+		elif action == "sunday" and previous_route.jo == null and v.sunday.jo != null:
+			code = "D1"
+		elif action == "sunday" and previous_route.jo != null and previous_route.jo.phase == SundayLine.Phase.CLINIC \
+				and v.sunday.jo.phase == SundayLine.Phase.COMPLETE:
+			code = "D2"
+			_on_station_tab_requested("chart")
 		if code.is_empty():
 			return
 		computer_voice.stop_speech(true)
 		await SundayCinema.new().play_film(self, code, campaign.ship, bool(settings.mute))
+		if code == "D2" and is_instance_valid(hud.port_console):
+			hud.port_console.status.text = "Penny: Captain. We appear to be making a living.    /    Tuesday standby +1 CR"
+			computer_voice.sunday_line(32, "Penny", SundayLine.RADIO[32][1], "sunday_line")
 
 func _start_installation(item: String) -> void:
 	if item not in Installation.PARTS or not station is StationHangar or station.player_berth_ship == null:
@@ -4045,9 +4121,9 @@ func _begin_shift(kind: String) -> void:
 	shift.pause_requested.connect(_pause_shift)
 	shift.checkpoint.connect(_shift_checkpoint.bind(kind))
 	if kind == "dishes":
-		shift.setup(kind, v.shift_seed(), v.shift, v.here().story, v.cantina_draw)
+		shift.setup(kind, v.shift_seed(), v.shift, v.here().story, v.cantina_draw, v.station_cast_key())
 	elif kind == "tables":
-		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift, v.here().story, v.cantina_draw)
+		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift, v.here().story, v.cantina_draw, v.station_cast_key())
 	else:
 		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift)
 
@@ -4447,7 +4523,7 @@ func _snapshot() -> CampaignState:
 	return next
 
 func _can_checkpoint_space() -> bool:
-	return is_campaign and campaign.voyage.enabled and mission_world != null and flight.hull > 0.0 and (campaign.phase == "orbit" or campaign.voyage.run == "mining")
+	return is_campaign and campaign.voyage.enabled and line_escort == null and mission_world != null and flight.hull > 0.0 and (campaign.phase == "orbit" or campaign.voyage.run == "mining")
 
 func _save_space_progress() -> void:
 	# An in-flight checkpoint must not replace the live arrays used by
@@ -4623,7 +4699,12 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 			scene.health_scale = campaign.health_multiplier()
 			if campaign.voyage.enabled and (campaign.phase == "orbit" or campaign.voyage.run == "mining"):
 				scene.defeated = campaign.voyage.defeated
-			if campaign.voyage.run == "skirmish":
+			if campaign.line_run() and campaign.phase == "orbit":
+				var line := campaign.voyage.sunday.jo
+				scene.encounter = "defense"
+				scene.callsign = "JO SAYER / KITCHEN LAUNCH"
+				scene.wave_limit = (0 if line.watches % 3 != 2 else 2) if line.watch else 2
+			elif campaign.voyage.run == "skirmish":
 				scene.encounter = campaign.voyage.encounter
 				scene.callsign = campaign.voyage.callsign
 				scene.scanner = campaign.voyage.scanner
@@ -4693,9 +4774,11 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 			computer_voice.start_boss_radio(campaign.sector, boss.orbital)
 	elif campaign.flying_relief():
 		if campaign.phase == "ground":
-			hud.phase_title = ("NIGHT LINE / " if campaign.timing_run() else "KITCHEN RELIEF / ") + SectorCatalog.name_for(campaign.sector).to_upper()
-			hud.story_speaker = "NELL" if campaign.timing_run() else "RILL"
-			hud.story_caption = campaign.voyage.sunday.instruction(campaign.voyage)
+			var route := campaign.voyage.sunday
+			var title := "SUNDAY LINE" if route.jo != null else "OWN ACCOUNT" if route.sol != null else "NIGHT LINE" if route.timing() else "KITCHEN RELIEF"
+			hud.phase_title = title + " / " + SectorCatalog.name_for(campaign.sector).to_upper()
+			hud.story_speaker = "JO" if route.jo != null else "SOL" if route.sol != null else "NELL" if route.timing() else "RILL"
+			hud.story_caption = route.instruction(campaign.voyage)
 			hud.story_seconds = 5.
 		elif campaign.timing_run() and campaign.phase == "asteroids":
 			hud.story_speaker = "ILEX-7"
@@ -4707,7 +4790,21 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 		_voice_event(campaign.sector + "_arrival")
 	elif campaign.phase == "asteroids" and campaign.sector == "xylo":
 		_voice_event("xylo_hive")
-	if campaign.voyage.encounter == "defense":
+	if campaign.line_run() and campaign.phase == "orbit":
+		rescue_convoy = mission_world.convoy
+		line_escort = SundayEscort.new()
+		mission_world.add_child(line_escort)
+		line_escort.radio.connect(_line_radio)
+		line_escort.notice.connect(hud.show_message)
+		line_escort.breakup.connect(_spawn_burst)
+		line_escort.setup(campaign, mission_world, director.frame)
+		hud.phase_title = "SUNDAY LINE / " + SectorCatalog.name_for(campaign.sector).to_upper()
+		var line := campaign.voyage.sunday.jo
+		if line.phase == SundayLine.Phase.RESCUE:
+			_line_radio(26)
+		elif not line.watch and campaign.sector != "cryo":
+			_line_radio(SundayLine.CALLS[campaign.sector][0])
+	elif campaign.voyage.encounter == "defense":
 		rescue_convoy = mission_world.convoy
 		rescue_convoy.apply_damage(campaign.voyage.defense_damage)
 	elif campaign.voyage.encounter == "trader" and mission_world.orbit_cleared():
@@ -4758,6 +4855,14 @@ func _finish_phase() -> void:
 		_begin_passage()
 		return
 	next.voyage.reset_encounter()
+	if previous_phase == "orbit" and next.line_run():
+		next.phase = "docking"
+		next.shields = next.shield_capacity()
+		if not _save_campaign(next, _finish_phase):
+			return
+		_disarm_primary()
+		_enter_phase(true)
+		return
 	var index: int = CampaignState.PHASES.find(previous_phase)
 	if previous_phase == "orbit_boss" and next.timing_run():
 		next.voyage.sunday.nell.cleared(next.voyage.board.elapsed)
@@ -5339,6 +5444,7 @@ func _complete_docking() -> void:
 	var next: CampaignState = _snapshot()
 	var relief := next.flying_relief()
 	var timing := next.timing_run()
+	var line := next.line_run()
 	var before := next.voyage.sunday.nell.slips.size() if timing else 0
 	next.dock(true, automation.is_empty(), flight.hull)
 	if not _save_campaign(next, _complete_docking):
@@ -5350,7 +5456,7 @@ func _complete_docking() -> void:
 	_reset_hangar_overview()
 	print("DOCKING_COMPLETE local_position=", station.to_local(camera.global_position))
 	_show_market()
-	if timing:
+	if timing or line:
 		_on_station_tab_requested("sunday")
 	elif relief:
 		_on_station_tab_requested("exchange")
@@ -5362,7 +5468,7 @@ func _complete_docking() -> void:
 		return
 	if not campaign.tour_result.is_empty():
 		SynthAudio.play_ui(get_tree(), "tour_complete")
-	if mode == Mode.MARKET: _voice_event("docking")
+	if mode == Mode.MARKET and not line: _voice_event("docking")
 
 func _eject() -> void:
 	credit_hoops.clear()

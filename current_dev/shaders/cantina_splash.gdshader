@@ -6,11 +6,13 @@ render_mode depth_draw_never, diffuse_burley, specular_schlick_ggx;
 uniform float seconds = 0.0;
 uniform bool stew = false;
 uniform bool ale = false;
+uniform bool voyager = false;
 uniform sampler2D flecks : repeat_enable, filter_linear;
 varying vec3 coat;
 
 void vertex() {
-	coat = VERTEX;
+	// Voyager garments face +Z before their attachment to the walking rig.
+	coat = voyager ? VERTEX * vec3(-1., 1., -1.) : VERTEX;
 }
 
 float hash(vec2 v) {

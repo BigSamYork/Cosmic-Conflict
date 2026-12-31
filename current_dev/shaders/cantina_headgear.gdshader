@@ -82,6 +82,12 @@ void fragment() {
 	col += vec3(.21, .36, .51) * edge * max(0., n.x) * finish;
 	if (UV.x > .8) { col = pigment * 1.4; }
 	if (!FRONT_FACING) { col *= .09; }
+	if (!seam && !undershirt && UV.x < .7) {
+		float stitching = smoothstep(.74,.96,texture(grain, weave * 3.7).b);
+		col *= (.78 + .31 * relief) * vec3(1.,.96,.89);
+		col += vec3(.34,.16,.046)*edge*max(0.,-n.x) + vec3(.075,.12,.135)*edge*max(0.,n.x);
+		col += vec3(.12,.082,.054)*stitching*key*(soft ? .36 : .82);
+	}
 	if (flight_cut && drape && UV.x < .7) {
 		float thread = 1. - smoothstep(.6, 2.3, abs(length(vec2(local.x*.84,local.y+27.))-58.));
 		col += (vec3(.074,.225,.196) * max(0., n.x) * edge

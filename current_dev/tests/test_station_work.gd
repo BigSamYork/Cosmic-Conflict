@@ -368,7 +368,7 @@ func sunday_navigation() -> void:
 	game._on_station_tab_requested("sunday")
 	await settle("rill-signed")
 	check(ui().find_child("Kitchen_ignis", true, false) == null, "No duplicate kitchen signatures")
-	if "--with-time-slips" in OS.get_cmdline_user_args():
+	if "--with-time-slips" in OS.get_cmdline_user_args() or "--with-freight" in OS.get_cmdline_user_args():
 		await night_line()
 
 func skip_watch_film(path_suffix: String) -> void:
@@ -434,3 +434,48 @@ func night_line() -> void:
 	game._continue_campaign()
 	await settle()
 	check(game.can_process() and pilot().voyage.sunday.nell.slips.size() == 6, "Continue never repeats B2")
+	if "--with-freight" in OS.get_cmdline_user_args():
+		await freight_accounts()
+
+func freight_accounts() -> void:
+	game._on_station_tab_requested("sunday")
+	if not click("Start Round III    /    The Last Tank"):
+		return
+	check(read_slot().voyage.sunday.sol != null, "Open Sol's ledger before C1")
+	skip_watch_film("Theater/hawk/C1.ogv")
+	await settle("sol-board")
+	ui().find_child("Freight_cryo", true, false).pressed.emit()
+	await settle("sol-suppliers")
+	ui().find_child("FreightMessage", true, false).pressed.emit()
+	check(ui().status.text.begins_with("Pax Berg:"), "The contact for the active freight route speaks")
+	var p := read_slot()
+	var v := p.voyage
+	for sector in ["cryo", "kharon", "ignis", "thalassa", "xylo", "vespera"]:
+		if sector != "cryo":
+			check(v.sunday_order(p, sector).is_empty(), "Choose " + sector)
+		var good: String = v.Sunday.Freight.LOADS[sector].back()
+		check(v.trade(p, good, 1).is_empty(), "Buy the freight for " + sector)
+		v.system_id = CampaignState.Atlas.RESCUES.find_key(sector)
+		check(v.visit(p, 0).is_empty() and p.depart(sector, true).is_empty(), "Launch " + sector)
+		p.phase = "docking"
+		p.dock(true)
+		if sector != "vespera":
+			check(v.trade(p, good, -int(v.cargo[good])).is_empty(), "Settle " + sector)
+	if not check(game.store.save_game(p) == OK, "Save last freight landing: " + game.store.message):
+		return
+	game._continue_campaign()
+	game._on_station_tab_requested("sunday")
+	await settle("sol-landed")
+	check(pilot().voyage.sunday.sol.receipts.size() == 5, "Landing never signs or triggers C2")
+	if not click("Open exchange"):
+		return
+	ui().find_child("Good_grain", true, false).pressed.emit()
+	ui().find_child("TradeQuantity", true, false).item_selected.emit(0)
+	ui().find_child("SellOrder", true, false).pressed.emit()
+	check(read_slot().voyage.sunday.sol.receipts.size() == 6, "Sixth sale persisted before C2")
+	skip_watch_film("Theater/hawk/C2.ogv")
+	game._on_station_tab_requested("sunday")
+	await settle("sol-signed")
+	game._continue_campaign()
+	await settle()
+	check(game.can_process() and pilot().voyage.sunday.sol.receipts.size() == 6, "Continue does not replay the sixth sale")

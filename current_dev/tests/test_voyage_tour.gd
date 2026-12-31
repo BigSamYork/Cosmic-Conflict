@@ -6,6 +6,8 @@ extends SceneTree
 ## transaction methods directly to skip animations. Gunnery is automated.
 ## Add -- --sunday-pay to fly Rill's six relief sorties instead of the rescue tour.
 ## Add --with-time-slips and use --quit-after 240000 to continue through Nell's six runs.
+## Add --with-freight and use --quit-after 360000 for all three rounds.
+## Add --with-line and use --quit-after 480000 for full clinic settlement.
 
 const Atlas := preload("res://scripts/star_atlas.gd")
 const Voyage := preload("res://scripts/star_voyage.gd")
@@ -22,6 +24,7 @@ var game: Node3D
 var errors := 0
 var skirmishes := 0
 var sunday := "--sunday-pay" in OS.get_cmdline_user_args()
+var full_line := "--with-line" in OS.get_cmdline_user_args()
 var checkpoint_path := "user://voyage-tour-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
 
 func _initialize() -> void:
@@ -117,11 +120,18 @@ func tour() -> void:
 	if sunday:
 		if not errors:
 			await kitchens()
-		if not errors and "--with-time-slips" in OS.get_cmdline_user_args():
+		if not errors and ("--with-time-slips" in OS.get_cmdline_user_args() or "--with-freight" in OS.get_cmdline_user_args() or full_line):
 			game._on_station_tab_requested("sunday")
 			if not press("Start Round II    /    Two Clocks"): return
 			verify_checkpoint()
-			await kitchens(true)
+			await kitchens(2)
+		if not errors and ("--with-freight" in OS.get_cmdline_user_args() or full_line):
+			game._on_station_tab_requested("sunday")
+			if not press("Start Round III    /    The Last Tank"): return
+			verify_checkpoint()
+			await kitchens(3)
+		if not errors and full_line:
+			await return_trip()
 		return
 	var trade_income := pilot().earned
 	verify_checkpoint()
@@ -137,18 +147,34 @@ func tour() -> void:
 	check(pilot().earned == trade_income + 8000, "Five regular rescues plus the final 3,000 CR award")
 	await debrief()
 
-func kitchens(timing := false) -> void:
+func kitchens(chapter := 1) -> void:
+	var timing := chapter == 2
+	var freight := chapter == 3
 	for goal: int in Atlas.RESCUES:
 		var sector: String = Atlas.RESCUES[goal]
 		var good: String = Voyage.Sunday.Watch.LOADS[sector] if timing else Voyage.Sunday.LOADS[sector].back()
+		if freight:
+			good = Voyage.Sunday.Freight.LOADS[sector].back()
+		var tonnes := 3 if freight and sector in ["vespera", "xylo"] else 1
 		var before := pilot().voyage.sunday.photos.size()
 		game._on_station_tab_requested("sunday")
-		var key := game.hud.port_console.find_child(("Time_" if timing else "Kitchen_") + sector, true, false) as Button
+		var key := game.hud.port_console.find_child(("Freight_" if freight else "Time_" if timing else "Kitchen_") + sector, true, false) as Button
 		if not check(key != null and not key.disabled, "Kitchen choice for " + sector): return
 		key.pressed.emit()
 		game._on_station_tab_requested("exchange")
-		order("trade", good, 1)
-		if not check(pilot().voyage.sunday.stage == Voyage.Sunday.Stage.LOADED, "Buy relief cargo for " + sector): return
+		if freight:
+			# The tractor has collected salvage across the earlier twelve flights.
+			# Sell it at the local bid before measuring this account's cash flow.
+			for salvage in ["ore", "scrap"]:
+				var held := int(pilot().voyage.cargo.get(salvage, 0))
+				if held > 0:
+					order("trade", salvage, -held)
+					if not check(not pilot().voyage.cargo.has(salvage), "Unload " + salvage): return
+					print("SOL_YARD ", sector, " sold=", held, " t ", salvage)
+		var start := pilot().credits
+		order("trade", good, tonnes)
+		if not check(pilot().voyage.sunday.stage == Voyage.Sunday.Stage.LOADED,
+				"Buy cargo for %s: %s / %d CR / hold %s" % [sector, game.hud.port_console.error_text, start, pilot().voyage.cargo]): return
 		for step in 32:
 			var v := pilot().voyage
 			if v.system_id == goal: break
@@ -159,7 +185,7 @@ func kitchens(timing := false) -> void:
 			repair()
 		game._on_station_tab_requested("system")
 		var wallet := pilot().credits
-		if not press("Launch timing run" if timing else "Launch relief flight"): return
+		if not press("Launch freight flight" if freight else "Launch timing run" if timing else "Launch relief flight"): return
 		await fly(RESCUE_LEGS)
 		if errors: return
 		var arrival := pilot().voyage
@@ -179,6 +205,17 @@ func kitchens(timing := false) -> void:
 			repair()
 			continue
 		if not check(game.hud.station_page() == "exchange", "Return to the exchange"): return
+		if freight:
+			if not check(arrival.sunday.sol.receipt(sector).is_empty(), "No receipt before exchange"): return
+			order("trade", good, -tonnes)
+			verify_checkpoint()
+			var receipt := pilot().voyage.sunday.sol.receipt(sector)
+			if not check(not receipt.is_empty() and receipt.sold == tonnes, "Receipt for " + sector): return
+			var net := Voyage.Sunday.Freight.net(receipt)
+			check(net == pilot().credits - start, "Sol's cash result matches Kit's actual transactions")
+			print("SOL_RECEIPT ", sector, " tonnes=", tonnes, " fuel=", receipt.fuel, " cash=", net)
+			repair()
+			continue
 		order("trade", good, -1)
 		verify_checkpoint()
 		if not check(pilot().voyage.sunday.photos.size() == before + 1 and pilot().voyage.sunday.photos.back() == sector,
@@ -188,6 +225,52 @@ func kitchens(timing := false) -> void:
 	check(pilot().tour_result.is_empty() and pilot().voyage.sunday.watch_good == "silk", "No legacy campaign award")
 	if timing:
 		check(pilot().voyage.sunday.nell.slips.size() == 6 and pilot().voyage.sunday.photos.size() == 6, "Both rounds persist")
+	if freight:
+		check(pilot().voyage.sunday.sol.receipts.size() == 6 and pilot().voyage.sunday.nell.slips.size() == 6, "Six signed freight accounts")
+
+func return_trip() -> void:
+	game._on_station_tab_requested("sunday")
+	if not press("Start Round IV    /    The Return Trip"): return
+	verify_checkpoint()
+	for goal: int in Atlas.RESCUES:
+		var sector: String = Atlas.RESCUES[goal]
+		game._on_station_tab_requested("sunday")
+		var key := game.hud.port_console.find_child("Crew_" + sector, true, false) as Button
+		if not check(key != null, "Crew choice " + sector): return
+		key.pressed.emit()
+		for step in 32:
+			var v := pilot().voyage
+			if v.system_id == goal: break
+			var via := v.recommend()
+			if not check(via >= 0 and via != v.system_id, "Legal crew route to " + sector): return
+			await jump(via)
+			if errors: return
+			repair()
+		game._on_station_tab_requested("sunday")
+		var cash := pilot().credits
+		if not press("Launch crew trial"): return
+		await fly(["ground", "ground_boss", "orbit"])
+		if errors: return
+		verify_checkpoint()
+		var line := pilot().voyage.sunday.jo
+		if not check(pilot().credits == cash + line.ADVANCE and sector in line.advances, "One advance only"): return
+		print("LINE_TRIAL ", sector, " signatures=", line.crews.size(), " phase=", line.phase)
+		if line.phase == line.Phase.UNLOADED:
+			if not check(line.crews.size() == 5 and press("Answer distress call"), "Only five lights before rescue"): return
+			if not press("Take the guns    /    Cover Jo's pickup"): return
+			await fly(["orbit"])
+			if errors: return
+			verify_checkpoint()
+			if not check(pilot().voyage.sunday.jo.patient == "Jo", "Jo recovered the patient"): return
+			if not press("Open Trade    /    Clinic") or not press("Release Gant to clinic"): return
+			verify_checkpoint()
+			check(pilot().credits == cash + line.ADVANCE + 1 and pilot().voyage.sunday.jo.crews.size() == 6,
+				"Tuesday credit and final signature")
+			print("LINE_COMPLETE ", pilot().voyage.sunday.jo.statement)
+		else:
+			check(sector in line.crews, "Trial assigned to actual crew")
+			game._on_station_tab_requested("exchange")
+			repair()
 
 func earn_ship() -> bool:
 	if not check((pilot().ship == "rook" if sunday else pilot().ship.is_empty()) and not pilot().voyage.work.registered and pilot().credits == 0, "Start unknown"):
@@ -408,7 +491,9 @@ func fly_leg() -> void:
 		field.crossing_clock = field.event_rng.randf_range(8, 15)
 		field.next_meteor = field.event_rng.randf() < 0.5
 	while game.mode == game.Mode.FLIGHT and flight == game.flight:
-		if flight.elapsed > 160 or Engine.get_physics_frames() >= 230_000:
+		if flight.elapsed > 160 or Engine.get_physics_frames() >= (480_000 if full_line else 230_000):
+			if game.line_escort != null:
+				print("LINE_STALL ", game.line_escort.prompt, " offset=", flight.offset, " target=", flight.steering_target())
 			check(false, "Stalled in %s / %s" % [state.sector, state.phase])
 			break
 		if state.phase.begins_with("ground"):
@@ -421,6 +506,13 @@ func fly_leg() -> void:
 			Input.action_press("strafe_right", maxf(0.0, stick))
 			Input.action_press("strafe_up", 0.38)
 		game._automated_aim()
+		if game.line_escort != null and game.line_escort.tracking:
+			Input.action_release("primary")
+			# The orbital stick is progressive: .21 gives 3.04 m, .38 overshoots the ring.
+			var scooping: bool = is_instance_valid(game.line_escort.pod)
+			Input.action_press("strafe_left", 0. if scooping else .21)
+			Input.action_press("strafe_right", .24 if scooping else 0.)
+			Input.action_press("strafe_up", .115 if scooping else .06)
 		if is_instance_valid(game.rescue_convoy):
 			game._track_escort(game._flight_view())
 			if game.hud.friendly_aim:

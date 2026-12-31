@@ -252,6 +252,79 @@ alpha channel stores relief; hair cards and corneas retain their cutouts.
 and lower hood follow the chest as the head turns. Collar facings sample
 the corresponding work coat, not the original portrait's chin or beard.
 The new inspection items attach to existing hand and prop joints.
+The prospector's two legacy sockets now position a personal instrument and
+the working hand. Its moving part and grip follow the guest, not the seating
+draw. The blue assay strip preserves the iridium inspection cue. Reduced
+effects stop the moving parts without changing contracts or hit testing.
+Mara Dun, Xylar, Commander Rix Halen and Dr. Mira Vance serve as quartermaster,
+fence, prospector and surgeon at Astra's counter, dining booth and sink. The transponder's
+green check appears only after the key reaches the reader. It does not
+accept a job. Rix checks six miners on a two-sided roll-call display.
+Mira's diagnostic ring scans an orchard graft and reports its condition.
+The original voice credits and Mara Quill's historical escort recording are
+unchanged. Zephyr Vance projects a four-stop route from her belt. The
+marker follows her stride. After a spill she glances down and traces the
+last leg in reverse, pausing at the previous star before returning to
+the conversation. Reduced effects hold the marker still and skip the
+trace. Her slung laser rifle stays attached to the rear harness; it is a
+costume piece and does not change combat or inventory.
+Silas Vane listens for air leaks. He brings two fingers to a shoulder
+receiver and turns his head toward the sound. This visual response is
+suppressed in reduced effects and does not trigger a mission or alarm.
+Tavi Korr offers her tether after a spill. The hook stays in her glove
+while the braided line pays out, then returns to the belt. Reduced effects
+leave the hook secured. The gesture does not change the shift or inventory.
+Unapproved replacements stay out of normal play. Use
+`-- --sunday-pay --review-voyager=5` to put Zephyr in the first walking slot.
+The floor draws only reviewed visitors, once each, using the saved seating
+draw. Unfilled walking slots retain the station crew. The review option
+reserves one slot for inspection without modifying a pilot's save.
+
+Mara's hood is separate from the rigid respirator. The lower edge follows
+the torso and the crown follows her head, with a blended section between.
+To reproduce the contact study, run the following from the repository root
+with Godot 4.7.2 and a Python environment with NumPy and SciPy:
+
+```powershell
+$review = (New-Item -ItemType Directory -Force '.\current_dev\.godot\mara-review').FullName
+godot --headless --path .\current_dev --script ..\tools\sunday\sample_mara.gd -- --sunday-pay --review-voyager=6 "--capture-dir=$review"
+python .\tools\sunday\mara_contact.py --poses "$review\poses.json" --summary
+godot --path .\current_dev --script res://tests/test_cantina_flight_cut.gd -- --sunday-pay --review-voyager=6
+```
+
+The first two commands sample recorded speech, reactions and guest tracking
+at 25 Hz, then check hood triangles and radial penetration against the shirt
+and cowl. The native test compares Godot's skinned positions against the
+study on three poses and separately checks sleeve clearance. These are
+discrete measurements, not a guarantee for arbitrary motion between samples.
+To regenerate Mara's material, run `tools/sunday/mara_paint.py` with an
+existing output directory. Append `--mira` or `--zephyr` for the corresponding
+version. Supply `mara_dye.png`, `mira_dye.png` or `zephyr_dye.png` beside
+`names.json` in the Blender helper job before rebuilding #06, #26 or #05.
+
+For each traveller, generate an individual comparison plate in an existing
+directory (the example uses Kaelen). The upper row uses the imported
+model; the lower row exercises the real counter or walking rig. Walking
+captures also include `turn_-1.jpg` and `turn_1.jpg` for both side reactions.
+For #05 and #07 the same commands produce `Details.jpg` with the mask,
+equipment and a four-frame gesture sequence. The Flight Cut test measures
+Zephyr's extended index against the last route segment through the hold
+(4.5 mm target clearance in chart coordinates), and both of Silas's
+fingertips against the grille (less than 3 mm from its face in receiver
+coordinates). Use a native renderer, not headless mode, and
+Python with Pillow on Windows.
+
+```powershell
+$proof = (New-Item -ItemType Directory -Force '.\current_dev\.godot\kaelen-review').FullName
+godot --path .\current_dev --audio-driver Dummy --script ..\tools\sunday\review_voyager.gd -- --sunday-pay --review-voyager=1 "--capture-dir=$proof"
+python .\tools\sunday\review_plate.py 1 "$proof"
+```
+
+Assess the silhouette, contact and material detail against the supplied
+design separately from the in-game gesture and movement pass. A completed
+capture is not approval. Add a walker to `Voyager.FLOOR` only after both
+checks pass; the seated IDs must not appear in that list.
+
 On Xylo, Moss Ivo's trunk is extruded from the nose boundary and skinned
 to fifteen joints with a fixed skull bind. Dr. Sorrel's ears are an
 extension of her head topology; the shader flexes them outward from the

@@ -79,6 +79,11 @@ var shift: Dictionary = {}
 func shift_seed() -> int:
 	return Atlas.roll(system_id, 303 + shift_count, 10000000)
 
+func station_cast_key() -> int:
+	if (system_id == Atlas.HOME and orbit == 0) or not here().story.is_empty():
+		return 0
+	return system_id * 16 + orbit + 1
+
 static func capacity(ship: String) -> int:
 	return CAPACITY.get(ship, 0)
 
@@ -94,13 +99,14 @@ static func cabin_limit(ship: String) -> int:
 	return 2 if ship in ["titan", "bastion"] else 1 if ship in ["rook", "hawk"] else 0
 
 func hold_used() -> int:
-	var total := 0
+	var total := int(sunday != null and sunday.jo != null and sunday.jo.kit_bay() and sunday.jo.patient == "Kit")
 	for count: int in cargo.values():
 		total += count
 	return total
 
 func free_hold(ship: String) -> int:
-	return capacity(ship) - hold_used() - int(sunday != null and sunday.reserved())
+	var reserved := sunday != null and sunday.reserved() and (sunday.jo == null or sunday.jo.patient != "Kit")
+	return capacity(ship) - hold_used() - int(reserved)
 
 func sunday_order(pilot, sector: String) -> String:
 	if not ready(pilot):
@@ -118,6 +124,17 @@ func sunday_order(pilot, sector: String) -> String:
 		return "Meet Rill at Astra Station first."
 	if sector == "nell":
 		return sunday.begin_watch(self)
+	if sector == "sol":
+		return sunday.begin_freight(self)
+	if sector == "jo":
+		return sunday.begin_line(self)
+	if sunday.jo != null and sector in ["signal", "pod", "guns", "clinic", "watch"]:
+		var error := sunday.jo.accept(pilot, sector)
+		if not error.is_empty():
+			return error
+		if sector in ["pod", "guns", "watch"]:
+			return pilot.depart(sunday.pin, true)
+		return ""
 	if sector == "language" and sunday.nell != null:
 		sunday.nell.english = not sunday.nell.english
 		message = "Contact audio: English." if sunday.nell.english else "Contact audio: local voices with English captions."
@@ -150,7 +167,7 @@ func remove_cargo(good: String, quantity: int, sale := false) -> bool:
 		return false
 	cargo[good] -= quantity
 	if sunday != null:
-		sunday.removed(good, quantity)
+		sunday.removed(self, good, quantity, sale)
 		if sunday.nell != null:
 			sunday.nell.removed(self, good, quantity, sale)
 	if cargo_prices.has(good):
@@ -245,12 +262,16 @@ func route_to(target: int) -> int:
 	return Atlas.next_hop(system_id, target, jump_range(), _can_route.bind(target))
 
 func _can_route(id: int, target: int) -> bool:
+	if sunday != null and sunday.sol != null and not sunday.sol.allows(self, id):
+		return false
 	return board.has_permit(id) and (id == target or not encounters.get(str(id), "").ends_with(LOST_APPROACH))
 
 func authorized() -> bool:
 	return scanner or (board.remaining() > 0 and board.requested_encounter(system_id) == "fugitive")
 
 func intercept(pilot, kind: String) -> String:
+	if sunday != null and sunday.locked():
+		return "Finish Jo's distress call before intercepting another ship."
 	if not ready(pilot):
 		return "No available ship."
 	var job := board.requested_encounter(system_id)
@@ -342,6 +363,8 @@ func permit_error(id: int) -> String:
 	return "Transit requires the rank of %s in %s." % [Board.RANKS[Board.permit_rank(id)], Atlas.FACTIONS[Atlas.faction(id)]]
 
 func jump_error(pilot, id: int) -> String:
+	if sunday != null and sunday.locked():
+		return "Finish Jo's distress call at this port before jumping."
 	if not ready(pilot):
 		return "Dock with an active ship before plotting a jump."
 	if id < 0 or id >= Atlas.COUNT or id == system_id:
@@ -352,12 +375,16 @@ func jump_error(pilot, id: int) -> String:
 		return "Beyond drive range. Follow the plotted hops or upgrade your drive."
 	if fuel < Atlas.fuel_for(system_id, id):
 		return "Buy more hyperspace fuel under Trade or Ship."
+	if sunday != null and sunday.sol != null and not sunday.sol.allows(self, id):
+		return "Sol requires legal freight at every stop. Reroute or release the account before jumping."
 	return ""
 
 func ready(pilot) -> bool:
 	return enabled and work.registered and pilot.phase == "market" and not pilot.ship.is_empty() and pilot.tour_result.is_empty() and run.is_empty()
 
 func can_work(pilot, kind: String) -> bool:
+	if sunday != null and sunday.locked():
+		return false
 	return enabled and pilot.phase == "market" and (not work.registered or not pilot.ship.is_empty()) \
 		and pilot.tour_result.is_empty() and (run.is_empty() or run == kind) and work.unlocked(kind)
 
@@ -376,6 +403,8 @@ func seat_cantina() -> void:
 	cantina_draw = rng.randi_range(0, 119)
 
 func visit(pilot, index: int) -> String:
+	if sunday != null and sunday.locked():
+		return "Finish the Sunday Line transfer before changing ports."
 	if not ready(pilot) or index < 0 or index >= Atlas.planet_count(system_id):
 		return "Orbital transfer unavailable."
 	orbit = index
@@ -390,7 +419,10 @@ func jump(pilot, id: int) -> String:
 	var error := jump_error(pilot, id)
 	if not error.is_empty():
 		return error
-	fuel -= Atlas.fuel_for(system_id, id)
+	var units := Atlas.fuel_for(system_id, id)
+	if sunday != null and sunday.sol != null:
+		sunday.sol.record_jump(self, units)
+	fuel -= units
 	board.elapsed += ceilf(30.0 + 8.0 * Atlas.distance(system_id, id))
 	# Settle deadlines on docking, after any inspection or encounter, so
 	# arrival text cannot erase a failed contract notice.
@@ -427,6 +459,8 @@ func _arrival(pilot, force_patrol := false) -> void:
 		visit(pilot, 0)
 
 func begin_run(pilot, kind: String) -> String:
+	if sunday != null and sunday.locked():
+		return "The Sunday Line crew is waiting here."
 	if not ready(pilot):
 		return "Launch requires a docked ship."
 	if kind == "mining":
@@ -532,7 +566,10 @@ func lost_ship() -> void:
 	if sunday != null:
 		sunday.clear_lot()
 		sunday.flying = false
-		sunday.pin = ""
+		if sunday.jo != null:
+			sunday.jo.lost(sunday)
+		else:
+			sunday.pin = ""
 		if sunday.nell != null:
 			sunday.nell.lost()
 	message = "Recovered at %s. Active hull, fittings and cargo lost." % here().port
@@ -764,6 +801,8 @@ func refuel(pilot, units: int) -> String:
 	if cost > pilot.credits:
 		return "Not enough credits. The cantina hires kitchen hands."
 	fuel += units
+	if sunday != null and sunday.sol != null and not sunday.sol.lot.is_empty():
+		sunday.sol.lot.pump += cost
 	pilot.credits -= cost
 	pilot.spent += cost
 	message = "Loaded %d %s of hyperspace fuel for %d CR." % [units, "unit" if units == 1 else "units", cost]

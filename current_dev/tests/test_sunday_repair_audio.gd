@@ -16,7 +16,7 @@ func check(ok: bool, why: String) -> void:
 		push_error(why)
 
 func actor(id: String) -> String:
-	return Cast.NAMES[int(id.get_slice("_", 1))]
+	return Cast.VOICE_CREDITS[int(id.get_slice("_", 1))]
 
 func check_takes(synthetic: bool) -> void:
 	for i in IDS.size():

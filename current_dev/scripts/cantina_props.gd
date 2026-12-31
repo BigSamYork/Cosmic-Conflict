@@ -4,6 +4,7 @@ const Art := preload("res://scripts/industrial_art.gd")
 const PX := preload("res://scripts/cantina_landmarks.gd").PX
 const COPPER := Color("#af7742")
 const CHIP := Vector3(91., -9., -41.)
+const READER := Vector3(-67., 50., 0.)
 
 static func collar(rig: Skeleton3D, role: int, sector: String, jacket: Texture2D) -> void:
 	var art := Art.new()
@@ -117,11 +118,10 @@ static func collar(rig: Skeleton3D, role: int, sector: String, jacket: Texture2D
 static func fit(rig: Skeleton3D, role: int, sector: String) -> MeshInstance3D:
 	var art := Art.new()
 	var light: Color = SectorCatalog.ACCENTS[sector]
-	var bone: String = ["Tankard", "Hand.L", "Probe", "Slate"][role]
+	var bone: String = ["Tankard", "Hand.L", "", "Slate"][role]
 	match role:
 		0: _carrier(art, sector, light)
 		1: _key(art, sector, light)
-		2: _analyzer(art, sector, light)
 		3: _locator(art, sector, light)
 	var joint := BoneAttachment3D.new()
 	joint.bone_name = bone
@@ -157,6 +157,74 @@ static func _carrier(art: Art, sector: String, light: Color) -> void:
 	art.rod(Vector3.UP * 98, Vector3.UP * 110, 18, Art.SEAL, Art.FRAME, 12)
 	art.rod(Vector3.UP * 110, Vector3.UP * 113, 17, light, Art.LIGHT)
 
+static func graft_scan(socket: BoneAttachment3D) -> MeshInstance3D:
+	var art := Art.new()
+	var mint := Color("#69ffcc")
+	var stem := Vector3.ZERO
+	for i in 5:
+		var next := Vector3(5.*sin(i), 14.*(i+1), 0.)
+		art.rod(stem, next, 1.8, mint, Art.LIGHT)
+		stem = next
+		var axis := Vector3(1. if i%2 else -1., .67, 0.).normalized()
+		var tip := stem + axis * (28. - i*2.)
+		art.rod(stem, tip, 1.1, mint, Art.LIGHT)
+		var side := Vector3(-axis.y, axis.x, 0.)
+		for sign: float in [-1., 1.]:
+			var mid := stem.lerp(tip,.56) + side*sign*6.
+			art.rod(stem, mid, 1.2, mint, Art.LIGHT)
+			art.rod(mid, tip, 1.2, mint, Art.LIGHT)
+	art.hoop(Vector3.ZERO, Vector3.UP, 25., 1.5, mint, Art.LIGHT)
+	var sprout := art.instance(preload("res://scripts/cantina_headgear.gd").finish())
+	sprout.position = Vector3(-47, 115, 28) / PX
+	sprout.scale = Vector3.ONE / PX
+	socket.add_child(sprout)
+	var ring := Art.new()
+	ring.hoop(Vector3.ZERO, Vector3.UP, 32., 1.9, Color("#ffb859"), Art.LIGHT)
+	var sweep := ring.instance(sprout.material_override)
+	sweep.name = "Sweep"
+	sprout.add_child(sweep)
+	var result := Label3D.new()
+	result.name = "Result"
+	result.text = "GRAFT OK"
+	result.modulate = mint
+	result.pixel_size = .47
+	result.font_size = 34
+	result.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	result.position = Vector3(0, 104, 0)
+	sprout.add_child(result)
+	return sprout
+
+static func manifest_key(socket: BoneAttachment3D) -> MeshInstance3D:
+	var art := Art.new()
+	_key(art, "vespera", Color("#59e6cd"))
+	var token := art.instance(preload("res://scripts/cantina_headgear.gd").finish())
+	token.scale = Vector3.ONE / PX
+	socket.add_child(token)
+	return token
+
+static func manifest_reader(socket: BoneAttachment3D) -> MeshInstance3D:
+	var art := Art.new()
+	art.box(Vector3(0, 4, 0), Vector3(66, 10, 38), Art.IRON, 3.)
+	for side in [-1, 1]:
+		art.box(Vector3(0, 12, 10 * side), Vector3(63, 9, 9), COPPER, 2.)
+	art.box(Vector3(0, -10, -75), Vector3(53, 19, 5), Art.SEAL, 2.)
+	for x in [-20, -10, 0, 10, 20]:
+		art.box(Vector3(x, -10, -79), Vector3(6, 6, 3), Art.SAFETY, 1., Basis.IDENTITY, Art.LIGHT)
+	var reader := art.instance(preload("res://scripts/cantina_headgear.gd").finish())
+	reader.position = READER / PX
+	reader.scale = Vector3.ONE / PX
+	socket.add_child(reader)
+	var checkmark := Art.new()
+	checkmark.rod(Vector3(-15,-9,-82),Vector3(-5,-16,-82),3.,Art.WHITE)
+	checkmark.rod(Vector3(-5,-16,-82),Vector3(15,-3,-82),3.,Art.WHITE)
+	var green := StandardMaterial3D.new()
+	green.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	green.albedo_color = Color("#5affac")
+	var confirmed := checkmark.instance(green)
+	reader.add_child(confirmed)
+	confirmed.hide()
+	return confirmed
+
 static func _key(art: Art, sector: String, light: Color) -> void:
 	if sector in ["kharon", "xylo", "ignis"]:
 		art.rod(CHIP, CHIP + Vector3.FORWARD * 6, 32, COPPER, Art.STEEL, 16)
@@ -169,23 +237,6 @@ static func _key(art: Art, sector: String, light: Color) -> void:
 			art.box(CHIP + Vector3((i - 2) * 8, -29, -6), Vector3(5, 10, 2), COPPER)
 		for i in 3:
 			art.box(CHIP + Vector3(0, 4 - i * 7, -7), Vector3(31 - i * 6, 3, 2), light, 0., Basis.IDENTITY, Art.LIGHT)
-
-static func _analyzer(art: Art, sector: String, light: Color) -> void:
-	var tip := Vector3(-57, -47, 6)
-	var grip := Vector3(35, 31, -5)
-	var lens := Vector3(52, 44, -6)
-	art.rod(grip, tip, 5, Art.ALLOY, Art.STEEL, 12, 2)
-	art.rod(grip, Vector3(-19, -14, 0), 10, Art.SEAL)
-	art.rod(tip, tip + Vector3(6, 5, 0), 4, light, Art.LIGHT)
-	if sector in ["cryo", "vespera", "thalassa"]:
-		art.box(lens, Vector3(46, 34, 18), Art.IRON, 5.)
-		for i in 5:
-			art.box(lens + Vector3(-13 + i * 6, -2, -10), Vector3(3, 5 + i * 3, 2), light, 0., Basis.IDENTITY, Art.LIGHT)
-	else:
-		art.hoop(lens, Vector3.FORWARD, 25, 6, COPPER)
-		art.hoop(lens, Vector3.FORWARD, 19, 2, light, Art.LIGHT)
-		art.box(lens, Vector3(3, 42, 3), Art.ALLOY)
-		art.box(lens, Vector3(42, 3, 3), Art.ALLOY)
 
 static func _locator(art: Art, sector: String, light: Color) -> void:
 	var up := Vector3(-.32, .91, .24).normalized()
