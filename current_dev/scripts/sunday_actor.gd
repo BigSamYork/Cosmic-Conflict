@@ -18,19 +18,23 @@ func setup(key: String, reduced: bool) -> void:
 	if key not in CAST or _actor:
 		push_error("Invalid Sunday actor setup: " + key)
 		return
-	var scene := load("res://assets/sunday/%s.scn" % key) as PackedScene
+	var glb_path := "res://assets/sunday/%s.glb" % key
+	var use_glb := ResourceLoader.exists(glb_path)
+	var scene := load(glb_path if use_glb else "res://assets/sunday/%s.scn" % key) as PackedScene
 	if scene == null:
 		push_error("Missing Sunday actor: " + key)
 		return
 	_actor = scene.instantiate()
 	add_child(_actor)
+	if use_glb:
+		_actor.rotation.y = PI
 	_key = key
 	_reduced = reduced
-	_head = _actor.get_node("Head")
+	_head = _actor.find_child("Head", true, false) as Node3D
 	for side in 2:
-		_eyes.append(_head.get_node("Eye%d" % side))
+		_eyes.append(_head.find_child("Eye%d" % side, true, false) as Node3D)
 	if key == "sol":
-		_trunk = _head.get_node("Trunk")
+		_trunk = _head.find_child("Trunk", true, false) as MeshInstance3D
 	if key == "ilex":
 		_actor.position.y = .12
 	elif key in ["rill", "jo"]:
@@ -67,37 +71,44 @@ func _process(delta: float) -> void:
 		if _key != "ilex":
 			eye.scale.y = 1. - blink * .85
 	if _key in ["rill", "jo", "nell"]:
-		var mouth: Node3D = _head.get_node("Mouth")
-		mouth.scale.y = 1. + _voice * 1.35
-		mouth.scale.x = 1. - _voice * .14
+		var mouth: Node3D = _head.find_child("Mouth", true, false) as Node3D
+		if mouth:
+			mouth.scale.y = 1. + _voice * 1.35
+			mouth.scale.x = 1. - _voice * .14
 	match _key:
 		"rill":
 			for i in 6:
-				var arm: Node3D = _actor.get_node("Arm%d" % i)
-				var beat := sin(t * (1.65 + .12 * i) + i * 1.84)
-				var side := 1. if i % 2 == 0 else -1.
-				arm.rotation = Vector3(.082 * beat, side * .044 * cos(t * 2. + i),
-					side * (.06 + .054 * beat + _voice * .048)) * motion
+				var arm: Node3D = _actor.find_child("Arm%d" % i, true, false) as Node3D
+				if arm:
+					var beat := sin(t * (1.65 + .12 * i) + i * 1.84)
+					var side := 1. if i % 2 == 0 else -1.
+					arm.rotation = Vector3(.082 * beat, side * .044 * cos(t * 2. + i),
+						side * (.06 + .054 * beat + _voice * .048)) * motion
 		"jo":
 			for i in 2:
-				var fin: Node3D = _head.get_node("Fin%d" % i)
-				fin.rotation.y = (1. if i == 0 else -1.) * motion * (.079 * sin(t * 2.31 + i) + _voice * .065)
+				var fin: Node3D = _head.find_child("Fin%d" % i, true, false) as Node3D
+				if fin:
+					fin.rotation.y = (1. if i == 0 else -1.) * motion * (.079 * sin(t * 2.31 + i) + _voice * .065)
 		"nell":
 			for i in 2:
 				var side := 1. if i == 0 else -1.
-				var feeler: Node3D = _head.get_node("Feel%d" % i)
-				feeler.rotation.z = side * motion * (.125 * sin(3.65 * t + i) + .057 * sin(5.4 * t))
-				var jaw: Node3D = _head.get_node("Jaw%d" % i)
-				jaw.rotation.z = side * _voice * .235
+				var feeler: Node3D = _head.find_child("Feel%d" % i, true, false) as Node3D
+				if feeler:
+					feeler.rotation.z = side * motion * (.125 * sin(3.65 * t + i) + .057 * sin(5.4 * t))
+				var jaw: Node3D = _head.find_child("Jaw%d" % i, true, false) as Node3D
+				if jaw:
+					jaw.rotation.z = side * _voice * .235
 		"ilex":
 			articulate_ilex(_head, _voice, motion * .25 * sin(t * 3.))
-			var token: Node3D = _actor.get_node("Token")
-			token.rotation.z = .094 * sin(t * 2.71) * motion
+			var token: Node3D = _actor.find_child("Token", true, false) as Node3D
+			if token:
+				token.rotation.z = .094 * sin(t * 2.71) * motion
 		"sol":
 			for i in 2:
-				var ear: Node3D = _head.get_node("Ear%d" % i)
-				ear.rotation.y = (1. if i == 0 else -1.) * motion * (.11 * sin(t * 2.1 + i) + .06 * _voice)
-			if not _reduced:
+				var ear: Node3D = _head.find_child("Ear%d" % i, true, false) as Node3D
+				if ear:
+					ear.rotation.y = (1. if i == 0 else -1.) * motion * (.11 * sin(t * 2.1 + i) + .06 * _voice)
+			if not _reduced and _trunk and _trunk.get_blend_shape_count() >= 43:
 				_gesture = fmod(_gesture + delta * (.74 + .52 * _voice), 9.5)
 				_curl(_gesture)
 

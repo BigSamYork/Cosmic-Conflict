@@ -61,20 +61,49 @@ const TURN := Basis(Vector3.UP, PI)
 const PREVIOUS_PORT := Vector2(.61, .45)
 const LAST_PORT := Vector2(.85, .79)
 
-static func floor_cast(sector: String, draw: int, count: int, review: int) -> PackedInt32Array:
+static func bar_cast(station_key: int) -> PackedInt32Array:
+	if station_key == 0:
+		return PackedInt32Array(ASTRA)
+	var pool := FLOOR.duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(station_key) * 2654435761 + 1013904223
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: int = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	var result := PackedInt32Array()
+	result.resize(4)
+	for i in 4:
+		result[i] = pool[i]
+	return result
+
+static func floor_cast(sector: String, draw: int, count: int, review: int, station_key := 0, seated := PackedInt32Array()) -> PackedInt32Array:
 	var result := PackedInt32Array()
 	result.resize(count)
-	var start := (SectorCatalog.AVAILABLE.find(sector) + 1) * count + draw
-	if review and review not in ASTRA:
+	var excluded := PackedInt32Array(seated)
+	if excluded.is_empty():
+		excluded = PackedInt32Array(ASTRA)
+	var pool: Array[int] = []
+	for id: int in FLOOR:
+		if id not in excluded and id != review:
+			pool.append(id)
+	var sector_idx := SectorCatalog.AVAILABLE.find(sector) + 1
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(station_key) * 1103515245 + sector_idx * 97531 + int(draw) * 19381 + 424242
+	for i in range(pool.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: int = pool[i]
+		pool[i] = pool[j]
+		pool[j] = tmp
+	if review and review not in excluded:
 		result[0] = review
 	var slot := 1 if result[0] else 0
-	for offset in FLOOR.size():
-		if slot >= count:
-			break
-		var id: int = FLOOR[(start + offset) % FLOOR.size()]
-		if id != review:
-			result[slot] = id
-			slot += 1
+	var p := 0
+	while slot < count and p < pool.size():
+		result[slot] = pool[p]
+		slot += 1
+		p += 1
 	return result
 
 static func review_id() -> int:

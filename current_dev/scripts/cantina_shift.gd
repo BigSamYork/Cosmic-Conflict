@@ -54,7 +54,7 @@ var _next_checkpoint := 5.0
 var _leave_after := 2.1
 var _arrows := Vector4.ONE
 
-func setup(_kind: String, seed_value: int, reduced_effects := false, state := {}, sector := "", seating_draw := 0) -> void:
+func setup(_kind: String, seed_value: int, reduced_effects := false, state := {}, sector := "", seating_draw := 0, station_key := 0) -> void:
 	reduce = reduce or reduced_effects
 	job = Job.new(seed_value, state)
 	_next_checkpoint = job.elapsed + 5.0
@@ -80,7 +80,7 @@ func setup(_kind: String, seed_value: int, reduced_effects := false, state := {}
 	room = Room.new()
 	room.reduce = reduce
 	world.add_child(room)
-	room.setup(job, sector, seating_draw)
+	room.setup(job, sector, seating_draw, station_key)
 	sound.room = room
 	add_child(sound)
 	sound.open_floor(job)

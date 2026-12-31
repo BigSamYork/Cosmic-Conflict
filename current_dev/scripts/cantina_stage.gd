@@ -25,8 +25,8 @@ var sightline := 0.
 var house: House
 var seat_offsets := PackedFloat32Array([0., 0., 0., 0.])
 
-func setup(pub: bool, reduced: bool, sector := "", seating_draw := 0) -> void:
-	house = House.new(sector, seating_draw)
+func setup(pub: bool, reduced: bool, sector := "", seating_draw := 0, station_key := 0) -> void:
+	house = House.new(sector, seating_draw, station_key)
 	opened = pub
 	low = reduced
 	name = "LastOrbit"

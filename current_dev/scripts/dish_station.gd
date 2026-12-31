@@ -54,13 +54,14 @@ var _saved_at := 0.0
 var _waiting := false
 var _suspended := false
 
-func setup(_kind: String, seed_value: int, state := {}, sector := "", seating_draw := 0) -> void:
-	house = House.new(sector, seating_draw)
+func setup(_kind: String, seed_value: int, state := {}, sector := "", seating_draw := 0, station_key := 0) -> void:
+	house = House.new(sector, seating_draw, station_key)
 	visitor_portraits.clear()
 	for role in house.names.size():
 		var id := house.traveller(role)
-		if id:
-			visitor_portraits[role] = load("res://assets/voyagers/v%02d_contact.webp" % id)
+		var portrait_path := "res://assets/voyagers/v%02d_contact.webp" % id
+		if id and ResourceLoader.exists(portrait_path):
+			visitor_portraits[role] = load(portrait_path)
 	if house.android_slot >= 0:
 		conductor_portrait = load("res://assets/frontier/%s/ilex.webp" % sector)
 	job = Wash.new(seed_value,state)

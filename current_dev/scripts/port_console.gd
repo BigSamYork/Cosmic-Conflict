@@ -363,7 +363,8 @@ func _render() -> void:
 	_update_audio()
 	# Preserve the active skeletons when an order updates the ledger.
 	if page in ["work", "cantina"] and is_instance_valid(bar) and bar.house.story == v.here().story \
-			and bar.house.draw == v.cantina_draw and bar.opened == Atlas.has_pub(v.system_id) and not (page == "work" and _viewing_rook):
+			and bar.house.draw == v.cantina_draw and bar.house.station_key == v.station_cast_key() \
+			and bar.opened == Atlas.has_pub(v.system_id) and not (page == "work" and _viewing_rook):
 		bar.get_parent().remove_child(bar)
 	else:
 		bar = null
@@ -1410,7 +1411,7 @@ func _cantina(base: Control) -> void:
 		bar = Bar.new()
 	clients.add_child(bar)
 	if entering:
-		bar.setup(pub, reduced_effects, story, v.cantina_draw)
+		bar.setup(pub, reduced_effects, story, v.cantina_draw, v.station_cast_key())
 		bar.chosen.connect(_talk)
 	if pub:
 		patrons = _row(clients, 8)
@@ -1633,7 +1634,7 @@ func _work_counter(left: VBoxContainer) -> void:
 		bar = Bar.new()
 	left.add_child(bar)
 	if entering:
-		bar.setup(pub, reduced_effects, story, v.cantina_draw)
+		bar.setup(pub, reduced_effects, story, v.cantina_draw, v.station_cast_key())
 		bar.chosen.connect(_talk)
 	if not pub:
 		_body(left, "The bar is closed. Report for your shift at the service door.", INK, 21)

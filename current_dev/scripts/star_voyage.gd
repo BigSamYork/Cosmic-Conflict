@@ -79,6 +79,11 @@ var shift: Dictionary = {}
 func shift_seed() -> int:
 	return Atlas.roll(system_id, 303 + shift_count, 10000000)
 
+func station_cast_key() -> int:
+	if (system_id == Atlas.HOME and orbit == 0) or not here().story.is_empty():
+		return 0
+	return system_id * 16 + orbit + 1
+
 static func capacity(ship: String) -> int:
 	return CAPACITY.get(ship, 0)
 

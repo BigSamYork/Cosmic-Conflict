@@ -4121,9 +4121,9 @@ func _begin_shift(kind: String) -> void:
 	shift.pause_requested.connect(_pause_shift)
 	shift.checkpoint.connect(_shift_checkpoint.bind(kind))
 	if kind == "dishes":
-		shift.setup(kind, v.shift_seed(), v.shift, v.here().story, v.cantina_draw)
+		shift.setup(kind, v.shift_seed(), v.shift, v.here().story, v.cantina_draw, v.station_cast_key())
 	elif kind == "tables":
-		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift, v.here().story, v.cantina_draw)
+		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift, v.here().story, v.cantina_draw, v.station_cast_key())
 	else:
 		shift.setup(kind, v.shift_seed(), settings.reduced_effects, v.shift)
 

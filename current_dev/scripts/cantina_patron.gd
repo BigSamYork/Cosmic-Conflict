@@ -165,7 +165,7 @@ func _fit_voyager(id: int) -> void:
 	if id == 18:
 		item = Props.manifest_key(_socket("Hand.L"))
 		_confirmed = Props.manifest_reader(_socket("Case"))
-	if role == 0:
+	if role == 0 and id == 6:
 		costume.set_shader_parameter("outrider", true)
 	voyager = Voyager.new(id)
 	var torso := voyager.mount("Chest", _socket("Chest"), Vector3(0, -.276, .018), Basis.from_scale(Vector3(.73, .82, .8)))
@@ -177,7 +177,7 @@ func _fit_voyager(id: int) -> void:
 		head.scale = Vector3.ONE * .73
 		head.position += Vector3(0., .012, 0.)
 		_graft = Props.graft_scan(_socket("Slate"))
-	if role == 0:
+	if role == 0 and voyager.has_part("Hood"):
 		voyager.fit_hood(rig, torso, head)
 	# The skinned hands stay on their tools. Fit the rigid sleeves to the two
 	# measured rest vectors, including the fence's raised left wrist.
@@ -190,7 +190,7 @@ func _fit_voyager(id: int) -> void:
 		voyager.mount("Fore%d" % i, _socket("Elbow" + side), Vector3.ZERO,
 			Basis(Quaternion(Vector3.DOWN, fore.normalized())).scaled_local(Vector3(.84, fore.length() / .262, .84)))
 	voyager.finish(torso)
-	if role == 0:
+	if role == 0 and id == 6:
 		_cup_shadow = StageArt.shadow(self, Vector3.ZERO, Vector2(.094, .093), .87)
 
 func engage(strength: float) -> void:
