@@ -4,8 +4,8 @@ extends RefCounted
 
 const Atlas := preload("res://scripts/star_atlas.gd")
 const JOBS := ["dishes", "tables", "hallway", "hangar"]
-const LABELS := ["Wash dishes", "Bus tables", "Clean hallways", "Work the hangar", "Buy a Rook Scout"]
-const POSTS := ["Galley", "Dining room", "Concourse", "Freight deck", "Crew sale"]
+const LABELS := ["Wash dishes", "Bus tables", "Clean hallways", "Work the hangar", "Repair your Rook Scout"]
+const POSTS := ["Galley", "Dining room", "Concourse", "Freight deck", "Rook repair"]
 const TITLES := ["Kitchen hand", "Server", "Station porter", "Deckhand", "Cleared to fly"]
 const BRIEFINGS := ["unknown", "server", "porter", "rigger", "dealer"]
 const TASKS := ["plates stacked", "orders cleared", "bays cleaned", "loads secured"]
@@ -27,7 +27,7 @@ var registered := true
 var reputation := SIGNATURE
 var grounded := false
 
-func start(owned_rook := false) -> void:
+func start(owned_rook := true) -> void:
 	registered = false
 	reputation = 0
 	grounded = owned_rook
@@ -36,7 +36,7 @@ func clearance_item() -> String:
 	return "repair" if grounded else "rook"
 
 func post(i: int) -> String:
-	return "Rook repair" if grounded and i == JOBS.size() else POSTS[i]
+	return "Crew sale" if not grounded and i == JOBS.size() else POSTS[i]
 
 func grade() -> int:
 	return reputation / STEP

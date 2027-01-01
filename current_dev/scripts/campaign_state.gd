@@ -110,19 +110,19 @@ var accuracy_bonus_credits: int = 0
 var debrief: Dictionary = EMPTY_DEBRIEF.duplicate()
 
 ## Neither a new worker nor a grounded owner can claim an ejection skiff.
-func start_voyage(sunday_pay := false) -> void:
+func start_voyage(grounded_rook := true) -> void:
 	voyage.enabled = true
-	voyage.work.start(sunday_pay)
+	voyage.work.start(grounded_rook)
 	phase = "market"
 	settled_sortie_id = sortie_id
-	ship = "rook" if sunday_pay else ""
-	hull = Voyage.Work.GROUNDED_HULL if sunday_pay else 0.0
+	ship = "rook" if grounded_rook else ""
+	hull = Voyage.Work.GROUNDED_HULL if grounded_rook else 0.0
 	shields = 0.0
 	voyage.fuel = 0
 	voyage.visits[str(Atlas.HOME)] = 1
 	voyage.message = "Start at the sink. A good shift earns a reference for the next job."
-	if sunday_pay:
-		voyage.message = "Your Rook is grounded. Start at the sink and earn the deck chief's signature for a full repair."
+	if grounded_rook:
+		voyage.message = "Your Rook is grounded at Berth 4. Start at the sink and earn the deck chief's signature for a 60 CR mount repair."
 
 func shield_capacity() -> float:
 	if voyage.enabled and not legacy_deflector:
@@ -576,7 +576,7 @@ func purchase(item: String) -> String:
 		voyage.fuel = Voyage.Work.TANK_FILL
 		voyage.message = "Rook registered. Load grain at the exchange and sell it at Caph. Need cash? The station still hires crew."
 		if item == "repair":
-			voyage.message = "Rook repaired and cleared to fly. 20 units of fuel aboard. Load grain at the exchange and sell it at Caph."
+			voyage.message = "Rook repaired and cleared to fly. 20 units of fuel aboard. Check Rill's offer under Jobs > Sunday Pay, or load Grain in Trade for Caph."
 	hull = clampf(hull, 0.0, hull_capacity())
 	shields = shield_capacity()
 	return ""

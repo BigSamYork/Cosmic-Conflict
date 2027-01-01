@@ -5,7 +5,7 @@ const Room := preload("res://scripts/cantina_room.gd")
 const Job := preload("res://scripts/cantina_shift_rules.gd")
 const Stage := preload("res://scripts/cantina_stage.gd")
 const Walker := preload("res://scripts/cantina_walker.gd")
-var film := "--sunday-pay" in OS.get_cmdline_user_args()
+var film := preload("res://scripts/cantina_flight_kit.gd").enabled()
 var folder := ""
 var failures := 0
 

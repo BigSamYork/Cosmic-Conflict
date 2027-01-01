@@ -1,122 +1,122 @@
 {
   "ambush_0": {
     "text": "Unknown contacts closing fast!",
-    "audio": "8d66c2f78d736f39dfd78a0f83bc799f7229ee9393465abfa78bef400a726217"
+    "audio": "452227e936117ca6c905faaca46a9a202b58d4c42de8d1a04f591f2557305b3c"
   },
   "ambush_1": {
     "text": "New contacts, coming right at us.",
-    "audio": "627a44b7d186905a453e0b1a91463fd02885b759005ff0742c6b6d93bb62bdd7"
+    "audio": "44d0dc369c2a7a0b785d5ef860f3be8200d15c9ec0cef6601611d4dd015bf2bc"
   },
   "ambush_2": {
     "text": "That wing's closing on us.",
-    "audio": "f606d0d0217b9997d78d18a85514333f99531754c1cc1e4f10c30634b084e31e"
+    "audio": "7c1d404cebf19e5f70a92dbf403575e34087117958e7e70609f07bd7af3d57e7"
   },
   "mining_0": {
     "text": "You're clear for the belt.",
-    "audio": "9941fc8853d120147bc251519a97b34513a77b6a5fd54df6549e1516b5b10ad6"
+    "audio": "d0d3cc8f5d2f5ef50cf32230ed4640045c50de2516ff49e71ea7124499d2c822"
   },
   "mining_1": {
     "text": "Outbound clearance granted.",
-    "audio": "4a546d45763dd027079f1e9014640b7c17f1c79a3f6cb499d58272a534c88edb"
+    "audio": "0ebe0461d4b3ee5364d0abbb6fce84722417097c14ec947019fd3e73b44def90"
   },
   "mining_2": {
     "text": "Outbound to the belt, you're clear.",
-    "audio": "5179997455f1a73c2b007910e65dd70380ce08319c81433fea003b7d1088c10d"
+    "audio": "655fc9c7d19f59c81b971bcdc45b4ca75250b030cc43c8449b27f1e1ab3542d0"
   },
   "berth_0": {
     "text": "Dock control. Cleared to approach.",
-    "audio": "730f8f33654523fc8b300cf40ef3a07d49f1000e5821eb711eb127e8c30bf307"
+    "audio": "1e6a945b07f7d48c9e224a04d02e826486d032ea1a59e02a7a9855a40175b9ba"
   },
   "berth_1": {
     "text": "You're clear to come in.",
-    "audio": "5983af1b935f4e5d032ad44e09919516050a19b68fabe1c56b9555588c6fbbd2"
+    "audio": "39821ab0e23cb328fa5a653db60cfcc97be18012ebf43c890b6fac0d5e7d22c1"
   },
   "berth_2": {
     "text": "Berth assigned. Approach approved.",
-    "audio": "c45ad04f73b4ba6124eea1a02a0647c3ec0caa7abf5a04134306d674327317e9"
+    "audio": "7d9ff726d8e05b101964b42d89300807404f0737f193759f9bc6e27e5a986c83"
   },
   "escort_0": {
     "text": "Tender on your wing. Cover us.",
-    "audio": "cc9d754696162025b6310e68f5e0dac25a596fe13413145025073c95d9fcf011"
+    "audio": "39932c7f2a06331f31e2291575bb45976aeb09c20cab2e9340a6da8354e2a5ed"
   },
   "escort_1": {
     "text": "We're in formation. Watch our six.",
-    "audio": "98717961e9792a34e8947a07a54ab0fc4d46ac99562021b6bc63cf788d53cb81"
+    "audio": "4531fbfd082118f661be6576fe61ab72fd7a81f21e15e67cef1c3d40e95a95d3"
   },
   "escort_2": {
     "text": "We're with you. Keep us covered.",
-    "audio": "6b02adf841bd8b88c79c6bb08d75ecef1783bdcb6c888c93459ffc8c303347fe"
+    "audio": "3a17b1da6eea79364d23ec5115c68eaad933fa769de7be36174cd32a87372e11"
   },
   "escorted_0": {
     "text": "Thanks, escort. Breaking for port.",
-    "audio": "acce0b263bebc9adc6d6f146957c69daf68a79020706add708a76a02b3a03c51"
+    "audio": "b64ef9a2d2622243299fac9fe5a67eb94357f8f2603f5402b4bbf296e3279865"
   },
   "escorted_1": {
     "text": "Turning for home. Thanks, pilot.",
-    "audio": "3aedba6659bfaf2d3ae5311b7523a47195f4d00d6842cf4564cb4ae6c6f750d2"
+    "audio": "479669bf933520d2720befdc640815f97a949dd9da31da105e9d1042c77e1abe"
   },
   "escorted_2": {
     "text": "Heading in. Thanks for the cover.",
-    "audio": "a7e7beeadc4c83126b37da880845232db1f01071ad6e22b8fe0ca8243c0edc92"
+    "audio": "d8e8ddd32a0c0d94de34185816b4910166880eb743b6daf6e99590593b6c5c61"
   },
   "lost_0": {
     "text": "Tender lost. You're clear to return.",
-    "audio": "e8aa5e2ab6e6ef2201e8892aeaac27b9522ea214ea7a36c931b4062edbe99303"
+    "audio": "efca44edad8a5933c0a9dab3f955c94533e615b342af916b87f2c44930907bee"
   },
   "lost_1": {
     "text": "We lost the tender. Come home.",
-    "audio": "a915b6840b8dc2da8066997bb56a0edc27204a9dae20d54c0fcb6c001db8fcaa"
+    "audio": "477c5de0b6eaee01531d99a55fb53907c02c5517e62ff445fd1977b417c3998d"
   },
   "lost_2": {
     "text": "Tender destroyed. Return to port.",
-    "audio": "d9809a9da0f185b332fb43ac90c46ec0f317ca066f4cddd4cd37d91243aa7b48"
+    "audio": "c13dd7c90e68224be0fb2339b6386b81cbbe1235fd341ff1438c0824bd49920c"
   },
   "patrol_0": {
     "text": "Patrol, clear the approach of raiders.",
-    "audio": "19f3fcf06a7bc9951f77ab4e1bb92678fc04471f0e5cf920b405f03e600b5fdc"
+    "audio": "265084739d1c8f30a6d06305f2c1c5178607ceb79df81274643b2eb1c79cd2e1"
   },
   "patrol_1": {
     "text": "Get those raiders off the station.",
-    "audio": "872f28fffec286cd3cf0913f34ef3d30bbf4f6228be96ec318762cd8a3c6953e"
+    "audio": "2370a879b9ca3f20df2c233f4a1b2966caa0192feb7af3c8b1f40eabf4bd0b8d"
   },
   "patrol_2": {
     "text": "Raiders inbound. Clear the approach.",
-    "audio": "219c5c3dd116e2753a8f95144866cbba98f8959b0f9a1d01e71ffe6c11d19167"
+    "audio": "6db2162fa462d61b60bbe515f9fe9742ced853866c553f0c6a64d6d1b98d639e"
   },
   "arrest_0": {
     "text": "Pilot, you're under arrest.",
-    "audio": "afe9ae460ca516d2d80883cd6c00435f43c7ad904c6d85cef2e7cb4f978d6b90"
+    "audio": "7f7c9a297943d83ab0a225d0bbd59a29e738e1052692bfbd11c4b4250a25174e"
   },
   "arrest_1": {
     "text": "Customs violation. Take them in.",
-    "audio": "682c82fb8a9e489e36bbb1c766941dd254c3d8dff557711be9a6b69b3ffb777b"
+    "audio": "14c514fd9370bdb80395f52a1e0aca8d804cacf11896f2329a8c112941be4374"
   },
   "arrest_2": {
     "text": "Got you. You're coming with us.",
-    "audio": "4308910b485b5d5b0fd5f101beb63bdb9646f4ff47c67d26e0433cc0f5f42939"
+    "audio": "a14fb8411f4e2748f32444cc8008410ccaa1d1e8a8924d6c4a34db5d13ffcb0e"
   },
   "warrant_0": {
     "text": "Warrant confirmed. Take them down!",
-    "audio": "ca95c2e42a32732ea96bcd7efd9b10482b2b23af5b4819ac747a38dcfd3172d6"
+    "audio": "c849d17f7fc85a70da341e57fa367270d804624514e2114ff6e692729f693abf"
   },
   "warrant_1": {
     "text": "Patrol, that's our fugitive!",
-    "audio": "bdb3f3b123906b4ee02cc1b1c09900eb27c417a2633fd6cf9937f0f99d3db711"
+    "audio": "5d3ba897f46336d6fc596764c886a8b5c8c6169b2ccc7510226bf67d96a5c124"
   },
   "warrant_2": {
     "text": "All units, box that ship in!",
-    "audio": "d31a9e277123ebc4f5534033ae9d64dbac7ed7d1a289a34d55b54ace00bd0379"
+    "audio": "91be2b04cd0ecad5b6850ee67f10f27b55794cba872892bc5726997127f63bc4"
   },
   "blockade_0": {
     "text": "All flights, close the net!",
-    "audio": "83b3723571909864a0a44fa2a34e4d04cb9c5045b3bf3a7261f9f301f6a488fa"
+    "audio": "68d86e969073ab4fd0c637b7a7445e3af6562a1a2749e75ede411a2754ac4ec9"
   },
   "blockade_1": {
     "text": "Guns free! Cut off their escape!",
-    "audio": "b4e457a6fdbc48f50f9d13da34aa512a4e77b62aa529b988adef308aec1c3090"
+    "audio": "2f66af3398b675473c984384f74f70d2f19f1f035b16d8dd027cddf6872eb935"
   },
   "blockade_2": {
     "text": "Fleet command. Engage the intruder.",
-    "audio": "e2d59da0af82ceef78c27727756b6aadcda81dca31ce0753a0bc0232464fa35f"
+    "audio": "37a3c13a3680a8456c01579cf2b389469d7351e27686101742132391ba91cd7a"
   }
 }

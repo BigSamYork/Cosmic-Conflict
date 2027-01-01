@@ -1,19 +1,19 @@
 {
-  "model": "ResembleAI/chatterbox-turbo",
-  "revision": "749d1c1a46eb10492095d68fbcf55691ccf137cd",
+  "model": "hexgrad/Kokoro-82M",
+  "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb",
   "voice": "Vespera boarding cast",
-  "catalog_sha256": "3c1ac46a063c8f490773e89cc03e3c017db6c9f967f99b648fec04319ee4100c",
   "rate": 24000,
   "channels": 1,
+  "catalog_sha256": "3c1ac46a063c8f490773e89cc03e3c017db6c9f967f99b648fec04319ee4100c",
   "clips": [
     {
       "id": "clearance",
       "speaker": "lark",
       "event": "",
       "text_sha256": "15b167c28a4a01203336e78f255d8edbae4e651bc844af7415225b83f027723e",
-      "audio_sha256": "66227495a16de461d16e7f75af5338afd8f211dde5fd61ad26399ed41d291548",
-      "seconds": 3.087,
-      "bytes": 148214,
+      "audio_sha256": "379575eea53aa3d8352c43848be2776c028d34bff37e9af2acf2d58ccafce307",
+      "seconds": 4.148,
+      "bytes": 199134,
       "model": "hexgrad/Kokoro-82M",
       "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
@@ -22,18 +22,20 @@
       "speaker": "attendant",
       "event": "",
       "text_sha256": "5b20a07e16987b76a01c28409afb5f90f7d377b43ce5e845afc9246a6dc4a329",
-      "audio_sha256": "ee2a5c7eda8c7d47344430738c7ccac6cd878c1ee1b0d7e2ae027dffd0f68204",
-      "seconds": 3.378,
-      "bytes": 162194
+      "audio_sha256": "7da6fdf1434fb46463d98bf42fc4e787ba173e4b2f472131d495646069a04058",
+      "seconds": 3.766,
+      "bytes": 180824,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "handoff",
       "speaker": "lark",
       "event": "",
       "text_sha256": "944a30591aed350e08347aa9274aed313d00307c2b340290acef21959009f1d1",
-      "audio_sha256": "cc49bbbb79dcfeae711f236466be16ea33e9389c2210e7d7e5c434cce1f07edc",
-      "seconds": 2.53,
-      "bytes": 121482,
+      "audio_sha256": "6cb176fa3f1d7fc58018e27551fd542af344a2dbc5ec555d734138169099473e",
+      "seconds": 3.141,
+      "bytes": 150792,
       "model": "hexgrad/Kokoro-82M",
       "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
@@ -42,27 +44,33 @@
       "speaker": "attendant",
       "event": "",
       "text_sha256": "d8d33e4d2b245cef4b0d727cea53a34bf23464433018b051222169657e7329b3",
-      "audio_sha256": "7f67e5831c9394678b6abe60de8b91110f381cf088dcf3da860da13321c2c251",
-      "seconds": 3.73,
-      "bytes": 179074
+      "audio_sha256": "72ab6764ec7be447ae4679a78d2c25cd272e16e00fc10dc1118a126511fc97c2",
+      "seconds": 4.5,
+      "bytes": 216042,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "divert",
       "speaker": "attendant",
       "event": "",
       "text_sha256": "81f78b30838a2d26b5e81ba1875f808e6b93769ead29d5767335b83318c5aa63",
-      "audio_sha256": "8f5ead221b5f9deab8339f189122b3e1fc7aeef78766a0d5ddef341f1d2e51d0",
-      "seconds": 4.394,
-      "bytes": 210950
+      "audio_sha256": "61b1f349d6f45bbcb2f3fa7d9bce9076ca56c510289c52b2ed6cb762ea264c1f",
+      "seconds": 4.344,
+      "bytes": 208548,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     },
     {
       "id": "last_car",
       "speaker": "attendant",
       "event": "",
       "text_sha256": "38827d6fc6bbc0a8daacf031e701f9e6ceca7d5f71640b11a0c576bfabea40db",
-      "audio_sha256": "c87d51e23b52cbeea02ff886fc3ee0fccc5a709df802444fb7f5cddeff47de2d",
-      "seconds": 2.842,
-      "bytes": 136454
+      "audio_sha256": "a9817eb0a6208d8ad1347e0332797696f4b31b3b0ca1d7049ad77ea4518f6775",
+      "seconds": 3.239,
+      "bytes": 155500,
+      "model": "hexgrad/Kokoro-82M",
+      "revision": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
     }
   ]
 }

@@ -39,7 +39,7 @@ func run() -> void:
 	root.unfocusable = true
 	root.mouse_passthrough = true
 	if not with_takes:
-		OS.unset_environment("SUNDAY_PAY_CINEMA")
+		OS.set_environment("SUNDAY_PAY_CINEMA", "__none__")
 	game = load("res://main.tscn").instantiate()
 	game.settings_path = ""
 	game.settings.mute = true
@@ -55,6 +55,7 @@ func run() -> void:
 	voice.line_started.connect(func(id: String, text: String, event: String) -> void:
 		if event == "sunday_enlistment":
 			calls.append([id, text]))
+	check(game.sunday_pay, "Unified Sunday naval greetings enabled by default")
 	if game.sunday_pay:
 		test_joins(voice)
 	game.sunday_pay = false
@@ -62,6 +63,7 @@ func run() -> void:
 	check(game.campaign.voyage.board.navy == 0 and calls.is_empty() and not caption().contains("Penny:"), "Default commission has no Sunday call")
 	await preload("res://tests/native_render.gd").close_game(game)
 	DirAccess.remove_absolute(path)
+	OS.unset_environment("SUNDAY_PAY_CINEMA")
 	print("SUNDAY_NAVAL_FAILURES=", failures)
 	quit(mini(1, failures))
 
@@ -87,6 +89,7 @@ func test_joins(voice: ComputerVoice) -> void:
 	game.show_title()
 	game._continue_campaign()
 	check(calls.is_empty() and not caption().contains("Penny:"), "Continue never replays a greeting")
+	voice.stop_speech(true)
 	game._port_order("enlist", 0, 0)
 	verify_join(14, with_takes)
 	check(not caption().contains("Cadet") and game.campaign.voyage.board.service[0] == 1, "Even a returning cadet gets the old-rank line")
@@ -101,7 +104,7 @@ func test_joins(voice: ComputerVoice) -> void:
 		game._port_order("resign", "", 0)
 		voice.set_level(setting[0], setting[1])
 		if voice.enabled():
-			OS.unset_environment("SUNDAY_PAY_CINEMA")
+			OS.set_environment("SUNDAY_PAY_CINEMA", "__none__")
 		game._port_order("enlist", 1, 0)
 		verify_join(14, false)
 	game._port_order("resign", "", 0)

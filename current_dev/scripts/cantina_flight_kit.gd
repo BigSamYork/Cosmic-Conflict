@@ -16,7 +16,7 @@ const SHOULDERS := [Vector3(16, -10, -38), Vector3(9, -13, -31),
 const RADII := [78., 70., 77., 65.]
 
 static func enabled() -> bool:
-	return "--sunday-pay" in OS.get_cmdline_user_args()
+	return "--no-sunday-pay" not in OS.get_cmdline_user_args()
 
 static func _shell_point(radius: float, angle: float, row: float, role: int) -> Vector3:
 	var outer := radius * (1. - .26 * pow(maxf(0., 1. - row * 2.8), 2.))

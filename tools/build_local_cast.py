@@ -3,9 +3,18 @@
 import argparse
 import base64
 import json
+import re
 from pathlib import Path
 
 from build_cantina_voice import BANK, BOOK, FLOOR, RATE, VOICE, articulation, digest
+from voice_pronunciation import (
+    clause_has_sibilant_end,
+    clean_kokoro_clause_tail,
+    enforce_true_peak,
+    expand_text_guards,
+    kokoro_phonemes,
+    kokoro_studio_eq,
+)
 
 
 RECEIPT = VOICE / "generated-cantina-locals.json"
@@ -90,15 +99,94 @@ def reed_bed_voice(key, wav):
     from scipy import signal
 
     if key.endswith("_3"):
-        # Sorrel: lift the formants as well as the pitch, without racing the line.
-        return signal.resample_poly(wav, 100, 115)
-    # Ivo's trunk adds a low, moving resonance behind the consonants.
-    dry = signal.resample_poly(wav, 112, 100)
+        # Dr. Sorrel: clean af_bella + bf_isabella blend at natural formant height (no 100/115 chipmunk shift).
+        return wav
+    # Moss Ivo: subtle trunk warmth behind the consonants (reduced ring-mod 0.22->0.07 & resonance 0.38->0.16).
+    dry = signal.resample_poly(wav, 108, 100)
     throat = signal.sosfilt(signal.butter(2, [95, 780], fs=RATE, btype="bandpass", output="sos"), dry)
     t = np.arange(len(dry)) / RATE
     delay = .021 + .002 * np.sin(2 * np.pi * 2.4 * t)
     resonance = np.interp(t - delay, t, throat, left=0)
-    return dry + .38 * resonance + .22 * throat * np.sin(2 * np.pi * 41 * t)
+    return (dry + .16 * resonance + .07 * throat * np.sin(2 * np.pi * 41 * t)).astype(np.float32)
+
+
+def trim_utterance(wav, single_word=False, sibilant_end=True, extra_cut_ms=0.0):
+    import numpy as np
+    from scipy import signal
+
+    wav = signal.sosfilt(signal.butter(2, 72, fs=RATE, btype="high", output="sos"), wav).astype(np.float32)
+    active = np.flatnonzero(np.abs(wav) > (0.014 if single_word else 0.005))
+    if not len(active):
+        return wav
+    if single_word:
+        # Tight 14ms pre-pad on Spotless./Finally. prevents pre-sibilant glottal 'A spotless'
+        start = max(0, int(active[0]) - int(RATE * 0.014))
+        wav = wav[start:]
+        pre_s = 0.0
+    else:
+        pre_s = 0.045
+    post_s = 0.045 if single_word else 0.060
+    return clean_kokoro_clause_tail(
+        wav,
+        sr=RATE,
+        sibilant_end=sibilant_end,
+        pre_s=pre_s,
+        post_s=post_s,
+        extra_cut_ms=extra_cut_ms,
+    )
+
+
+def synthesize_line(model, text, style, speed, british):
+    import numpy as np
+
+    expanded = expand_text_guards(text)
+    expanded = (expanded
+                .replace("Fine. There's", "Fine; there's")
+                .replace("Two tonnes. Leave", "Two tonnes; leave"))
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", expanded) if s.strip()]
+    single_word = len(re.findall(r"[A-Za-z0-9]+", expanded)) == 1
+    parts = []
+    for idx, sent in enumerate(sentences):
+        if idx > 0:
+            parts.append(np.zeros(round(RATE * 0.145), dtype=np.float32))
+        words_in_sent = re.findall(r"[A-Za-z0-9']+", sent)
+        spoken_sent = sent
+        extra_cut = 0.0
+        if len(words_in_sent) < 5 and re.search(r"\bsponge[.!]+$", sent, flags=re.IGNORECASE):
+            spoken_sent = re.sub(r"[.!]+$", "", sent)
+            extra_cut = 105.0
+        elif len(words_in_sent) < 5 and re.search(r"\bscratch[.!]+$", sent, flags=re.IGNORECASE):
+            spoken_sent = re.sub(r"[.!]+$", "", sent)
+            extra_cut = 25.0 if style == "am_puck" else 0.0
+        elif len(words_in_sent) < 5 and re.search(r"\btalk[.!]+$", sent, flags=re.IGNORECASE):
+            spoken_sent = re.sub(r"[.!]+$", "", sent)
+            extra_cut = 25.0
+        elif sent.strip() == "Leave the case.":
+            spoken_sent = "Leave the case"
+
+        phones = kokoro_phonemes(model.tokenizer, spoken_sent, british=british)
+        if sent.strip() == "Spotless.":
+            eff_speed = 1.04
+        elif sent.strip() in ("Leave the case.", "Lift between stains."):
+            eff_speed = 0.91
+        elif len(words_in_sent) < 5 and re.search(r"\bscratch[.!]+$", sent, flags=re.IGNORECASE):
+            eff_speed = 0.96
+        elif len(words_in_sent) <= 4:
+            eff_speed = min(speed, 1.00)
+        else:
+            eff_speed = speed
+        seg, rate = model.create(phones, voice=style, is_phonemes=True, speed=eff_speed)
+        if rate != RATE:
+            raise ValueError(f"Unexpected sample rate: {rate}")
+        parts.append(
+            trim_utterance(
+                seg,
+                single_word=single_word,
+                sibilant_end=clause_has_sibilant_end(sent),
+                extra_cut_ms=extra_cut,
+            )
+        )
+    return np.pad(np.concatenate(parts), (240, 600)).astype(np.float32)
 
 
 def render(model_dir, only):
@@ -124,36 +212,40 @@ def render(model_dir, only):
         if reed:
             if key.endswith("_3"):
                 style = .56 * model.get_voice_style("af_bella") + .44 * model.get_voice_style(voice)
-                speed = .93
+                speed = .98
             else:
                 style = .68 * model.get_voice_style(voice) + .32 * model.get_voice_style("bm_george")
-                speed = 1.00 if key == "xylo/details_2" else 1.06
-        wav, rate = model.create(text, voice=style, speed=speed, lang="en-gb" if voice.startswith("b") else "en-us")
+                speed = .98 if key == "xylo/details_2" else 1.02
+        wav = synthesize_line(model, text, style, speed, british=voice.startswith("b"))
         if reed:
             wav = reed_bed_voice(key, wav)
         if voice == "am_adam":
-            # A short resonant double and mild modulator retain intelligibility.
-            wav = wav * (1 + .115 * np.sin(np.arange(len(wav)) * 2 * np.pi * 43 / rate))
-            wav[337:] += .18 * wav[:-337].copy()
-        if rate != RATE or len(wav) < RATE // 4 or not np.isfinite(wav).all() or abs(wav).max() < .02:
+            # Mild conductor modulator retains crisp alveolar consonants.
+            wav = wav * (1 + .042 * np.sin(np.arange(len(wav)) * 2 * np.pi * 43 / RATE))
+            wav[337:] += .09 * wav[:-337].copy()
+        wav = kokoro_studio_eq(wav, RATE, mud_cut_db=-2.5, presence_db=3.0)
+        if len(wav) < RATE // 4 or not np.isfinite(wav).all() or np.abs(wav).max() < .02:
             raise ValueError(f"Invalid voice output: {key}")
-        wav *= min(.86 / abs(wav).max(), .14 / np.sqrt(np.mean(wav[abs(wav) > .01] ** 2)))
+        wav *= min(.84 / np.abs(wav).max(), .142 / np.sqrt(np.mean(wav[np.abs(wav) > .01] ** 2)))
+        wav = enforce_true_peak(wav, ceiling_dbtp=-1.15)
         file = BANK / f"{key}.ogg"
-        file.parent.mkdir(exist_ok=True)
-        # Lossy decoding can create new intersample peaks. Leave headroom
-        # before the voice is mixed with crowd, music and room effects.
-        for _ in range(3):
-            sf.write(file, wav, rate, format="OGG", subtype="VORBIS", compression_level=.8)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        # Lossy decoding can create new intersample peaks. Guarantee decoded true peak <= -1.0 dBFS (~0.891).
+        for _ in range(4):
+            sf.write(file, wav, RATE, format="OGG", subtype="VORBIS", compression_level=.8)
             decoded, _ = sf.read(file, dtype="float32")
-            peak = abs(decoded).max()
-            if peak <= .98:
+            decoded_tp = enforce_true_peak(decoded, ceiling_dbtp=0.0)
+            from scipy import signal as _sig
+            tp_lin = float(np.max(np.abs(_sig.resample_poly(decoded, 4, 1, window=("kaiser", 9.0)))))
+            pk_lin = max(float(np.abs(decoded).max()), tp_lin)
+            if pk_lin <= 0.885:
                 break
-            wav *= .83 / peak
+            wav *= 0.84 / pk_lin
         else:
             raise ValueError(f"Clipped recording: {key}")
         clips[key] = {"text": text, "voice": voice, "audio": digest(file.read_bytes()),
                       "mouth": articulation(decoded), "shape": lip_shape(decoded)}
-        if len(clips) % 22 == 0:
+        if len(clips) % 25 == 0:
             print(key, voice, len(clips), flush=True)
     RECEIPT.write_text(json.dumps(clips, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 

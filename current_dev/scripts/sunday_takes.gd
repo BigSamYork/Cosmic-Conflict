@@ -14,19 +14,34 @@ const SPEAKERS := {
 }
 
 const LOCAL := {
-	42: ["Rime cant", "Sha veer, nok tal. Suun kai, vela nor.", "bb5a86be97d91391fb7a857c705a1051efbb565d268dcb74936dd1dae9540f2d"],
-	44: ["Reed cant", "Ii, shika. Ko vel. Ii! Shika.", "8e9f6c9b345fb997b0f96f83a5c47b0982b088153290c1bbff8d3b71cbd95b3f"],
-	45: ["Sounding cant", "Doh rum vey. Konna sa, loh maru.", "308b832df3004d20c2feba02d535f67452956b39b90022ec748c06bb036d8fe5"],
-	46: ["Dune cant", "Reh tal, sahri en. Saal nuri, saal.", "b85faa2042e22bbe4f1589bbf56bb9d905b7ce527f8342b34b15aa9ce312365a"]
+	42: ["Rime cant", "Sha veer, nok tal. Suun kai, vela nor.", "e1af5470b483c58048c9bd9434f9038939e81add067e8e8a7298b54a638d9994"],
+	44: ["Reed cant", "Ii, shika. Ko vel. Ii! Shika.", "2e93b36446a4f905c1dec53b4001c1eae02509cf62bd5e4eb5ca4deca1e97f1e"],
+	45: ["Sounding cant", "Doh rum vey. Konna sa, loh maru.", "3bc2a5f1ba31e1c54b9d1c6b779277f858f7b0d3a376e6c9867d273fae63487f"],
+	46: ["Dune cant", "Reh tal, sahri en. Saal nuri, saal.", "cce98740935039a4fab3a4eec359968e2f12ed46e854b2529ffacd634160ba67"]
 }
 
-static func recording(number: int, actor: String, caption: String, english := false) -> AudioStreamWAV:
-	if "--sunday-pay" not in OS.get_cmdline_user_args() or SPEAKERS.get(number) != actor:
-		return null
+static func _voice_directory() -> String:
 	var cinema := OS.get_environment("SUNDAY_PAY_CINEMA").strip_edges().replace("\\", "/").trim_suffix("/")
-	if not cinema.is_absolute_path() or cinema.contains("://"):
+	if not cinema.is_empty():
+		if not cinema.is_absolute_path() or cinema.contains("://"):
+			return ""
+		return cinema.simplify_path().get_base_dir().path_join("Voice")
+	for candidate: String in [
+		OS.get_executable_path().get_base_dir().path_join("SundayPay/Voice"),
+		OS.get_executable_path().get_base_dir().path_join("../SundayPay/Voice"),
+		ProjectSettings.globalize_path("res://../SundayPay/Voice"),
+	]:
+		var clean: String = candidate.simplify_path().replace("\\", "/")
+		if FileAccess.file_exists(clean.path_join("Takes.json")):
+			return clean
+	return ""
+
+static func recording(number: int, actor: String, caption: String, english := false) -> AudioStreamWAV:
+	if SPEAKERS.get(number) != actor:
 		return null
-	var folder := cinema.simplify_path().get_base_dir().path_join("Voice")
+	var folder := _voice_directory()
+	if folder.is_empty():
+		return null
 	var manifest := folder.path_join("Takes.json")
 	var book := JSON.new()
 	if not FileAccess.file_exists(manifest) or book.parse(FileAccess.get_file_as_string(manifest)) != OK or not book.data is Array:

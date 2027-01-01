@@ -41,7 +41,7 @@ func catalog() -> void:
 	for event in cases:
 		check(Audio.lines.has(event),"Missing walker reaction " + event)
 	for event: String in Audio.lines:
-		var cast := Job.GUEST_COUNT if event in cases else Regulars.NAMES.size()
+		var cast := Job.GUEST_COUNT if event in cases else Regulars.VOICE_CREDITS.size()
 		check(Audio.lines[event].size() == cast,"Every patron has a line for " + event)
 		for role in cast:
 			var id := Audio.recording(event,role)

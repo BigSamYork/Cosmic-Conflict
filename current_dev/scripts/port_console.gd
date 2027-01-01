@@ -63,6 +63,7 @@ var conversation: Label
 var patrons: HBoxContainer
 var job_panel: VBoxContainer
 var reduced_effects := false
+var sunday_pay := true
 var job_kind := "bulk"
 var panel: VBoxContainer
 var dock: VBoxContainer
@@ -96,7 +97,7 @@ func _counter_controls(row: Control) -> void:
 	jukebox = _button(row, "", _order("next_tune"), 365, 45)
 	jukebox.name = "Jukebox"
 	jukebox.hide()
-	if "--sunday-pay" in OS.get_cmdline_user_args() and (page == "cantina" or v.system_id == Atlas.HOME):
+	if sunday_pay and (page == "cantina" or v.system_id == Atlas.HOME):
 		_button(row, "Sunday crew", _open_booth, 170, 50, "CommandKey").name = "SundayCrew"
 
 func _open_booth() -> void:
@@ -389,7 +390,7 @@ func _render() -> void:
 	var bottom := _row(self, 18)
 	bottom.custom_minimum_size.y = 57
 	if first_ship_tip and page == "chart" and v.mission_system() < 0 and error_text.is_empty():
-		var offer := "--sunday-pay" in OS.get_cmdline_user_args() and v.sunday == null
+		var offer := sunday_pay and v.sunday == null
 		status = _body(bottom, "Rill has a paying offer at Astra. Take her coin before you buy Grain." if offer else "Your Rook is ready. Meet clients in Jobs or buy grain in Trade and sell it at Caph.", GOLD, 19)
 		if offer:
 			_button(bottom, "Rill's offer", navigate.emit.bind("sunday"), 154)
@@ -1525,7 +1526,7 @@ const BRIEF := [
 	"Follow the map to collect orders. Serve the guests and take the empties to the return hatch.",
 	"Sweep three bays. Hold the scrubber on the stains, release to cool down and watch the freight lanes.",
 	"Steer the crane over each marked crate. Let the hook settle, lift and lower it on the matching berth.",
-	"The deck chief sells one surplus scout to each new pilot. Your registration includes a tank with 20 units of fuel."
+	"Replace the fused starboard mount and restore all 12 hull points. Flight clearance includes 20 units of fuel in your 42-unit tank."
 ]
 const PAY := ["2 CR per plate", "1 CR to serve, 1 CR to clear", "3 CR per bay", "6 CR per load"]
 const PROMOTION := ["Stack at least two plates", "Clear at least two tables", "Clean at least two bays", "Secure at least two loads"]
@@ -1587,8 +1588,8 @@ func _work_board() -> void:
 		line.offset_bottom = 0
 		_label(line, "%02d" % (i + 1), 18, GOLD if i == posting else CYAN if available else SOFT)
 		var duty: String = "Hangar crane" if i == 3 else Work.LABELS[i]
-		if career.grounded and i == Work.JOBS.size():
-			duty = "Repair your Rook Scout"
+		if not career.grounded and i == Work.JOBS.size():
+			duty = "Buy a Rook Scout"
 		_label(line, duty, 23, INK if available else SOFT).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var badge := "%d REP" % (Work.STEP * i)
 		if available:
@@ -1603,7 +1604,7 @@ func _work_board() -> void:
 	var repair := clearance and career.grounded
 	var terms := "Full repair" if repair else "One per pilot"
 	_pair(side, career.post(posting).to_upper(), terms if clearance else PAY[posting], GOLD)
-	var brief: String = "Replace the broken mount and restore all 12 hull points. Flight clearance includes 20 units of fuel." if repair else BRIEF[posting]
+	var brief: String = "The deck chief sells one surplus scout to each new pilot. Your registration includes a tank with 20 units of fuel." if clearance and not career.grounded else BRIEF[posting]
 	_body(side, brief, INK, 21).custom_minimum_size.y = 91
 	if not clearance:
 		_button(side, "Start shift    /    " + Work.LABELS[posting], _order("shift", Work.JOBS[posting]), 0, 68, "CommandKey")
@@ -1657,13 +1658,14 @@ func _work_counter(left: VBoxContainer) -> void:
 func _inspect_rook(left: VBoxContainer, price: int) -> void:
 	var repair := v.work.grounded
 	_label(left, "Rook Scout", 32)
-	_body(left, "YOUR SHIP   /   GROUNDED" if repair else "SURPLUS   /   HANGAR 01", GOLD)
+	_body(left, "YOUR SHIP   /   BERTH 04 GROUNDED" if repair else "SURPLUS   /   HANGAR 01", GOLD)
 	var ship := Preview.new()
 	ship.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(ship)
 	ship.exhibit("rook", 0, _ship_frames, 1.0 - pilot.hull / pilot.hull_capacity() if repair else 0.0)
 	_pair(left, "Hold", "4 t")
 	_pair(left, "Hull", "%d / %d" % [pilot.hull, pilot.hull_capacity()] if repair else "100 / 100")
+	_pair(left, "Fuel on clearance", "20 / 42 units")
 	_pair(left, "Flight systems", "Manual throttle    ·    No shields")
 	var balance := pilot.credits - price
 	var after := "After repair" if repair else "After purchase"

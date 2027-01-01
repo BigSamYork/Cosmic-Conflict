@@ -21,29 +21,35 @@ RATE = 24000
 FLOOR = {"bump", "again", "stew", "ale", "both", "broken"}
 
 # All source voices are synthetic. Pitch in semitones, tempo and EQ are
-# baked into the takes. The second regular and the engineer wear a vocoder.
+# baked into the takes. Single room slapback lives in master() — no stacked per-actor aecho!
 REGULARS = [
-    ("lark", -1.55, 1.035, "equalizer=f=270:t=o:w=1:g=2.2"),
-    ("vale", -2.75, 0.965, "highpass=f=165,lowpass=f=4900,equalizer=f=980:t=o:w=1:g=3,aecho=0.92:0.94:23:0.17"),
-    ("vale", -1.30, 0.927, "equalizer=f=205:t=o:w=1:g=2.5,equalizer=f=3200:t=o:w=1:g=2.5"),
-    ("stock", 0.10, 0.974, "equalizer=f=360:t=o:w=1:g=-1.8"),
+    ("lark", -1.55, 1.035, "equalizer=f=270:t=o:w=1:g=2.0,equalizer=f=3100:t=o:w=1:g=2.2"),
+    ("vale", -2.35, 0.975, "highpass=f=150,lowpass=f=5600,equalizer=f=1150:t=o:w=1:g=2.2,equalizer=f=3200:t=o:w=1:g=2.6"),
+    ("vale", -1.30, 0.935, "equalizer=f=205:t=o:w=1:g=2.0,equalizer=f=3200:t=o:w=1:g=2.6"),
+    ("stock", 0.10, 0.980, "equalizer=f=360:t=o:w=1:g=-1.8,equalizer=f=3100:t=o:w=1:g=2.2"),
 ]
 WALKERS = [
-    ("deck", -0.55, 1.05, "equalizer=f=180:t=o:w=1:g=3"),
-    ("crew", 1.15, 1.08, "equalizer=f=1400:t=o:w=1:g=2"),
-    ("deck", 1.05, 0.98, "highpass=f=225,lowpass=f=4600,tremolo=f=39:d=0.28,aecho=0.94:0.92:17:0.25"),
-    ("crew", -1.95, 0.975, "equalizer=f=280:t=o:w=1:g=3"),
-    ("crew", 0.0, 1.02, "highpass=f=150,lowpass=f=6800"),
-    ("deck", -2.10, 1.04, "equalizer=f=440:t=o:w=1:g=3"),
-    ("deck", -3.85, 0.96, "equalizer=f=260:t=o:w=1:g=2,aecho=0.90:0.95:36:0.11"),
+    ("deck", -0.55, 1.05, "equalizer=f=180:t=o:w=1:g=2.4,equalizer=f=3000:t=o:w=1:g=2.0"),
+    ("crew", 1.15, 1.08, "equalizer=f=1400:t=o:w=1:g=2.0,equalizer=f=3200:t=o:w=1:g=2.0"),
+    ("deck", 0.95, 0.99, "highpass=f=185,lowpass=f=5600,tremolo=f=39:d=0.10,equalizer=f=2800:t=o:w=1:g=2.4"),
+    ("crew", -1.95, 0.985, "equalizer=f=280:t=o:w=1:g=2.2,equalizer=f=3100:t=o:w=1:g=2.4"),
+    ("crew", 0.0, 1.02, "highpass=f=150,lowpass=f=6800,equalizer=f=3000:t=o:w=1:g=2.0"),
+    ("deck", -2.05, 1.04, "equalizer=f=440:t=o:w=1:g=2.2,equalizer=f=3100:t=o:w=1:g=2.4"),
+    ("deck", -2.30, 0.98, "equalizer=f=260:t=o:w=1:g=1.6,equalizer=f=3200:t=o:w=1:g=2.8"),
 ]
 
 # Explicit alternate takes keep an auditioned performance reproducible.
 RETAKES = {
     "greet_1": (1, ""), "inspect_0": (1, ""), "details_2": (1, ""),
     "declined_2": (1, ""), "busy_0": (1, ""), "busy_2": (1, ""),
-    "late_2": (1, ""), "request_1": (1, ""),
+    "rigger_2": (2, ""),
+    "late_2": (1, "[angry] "), "request_1": (1, "[angry] "),
+    "broken_2": (2, "[angry] "), "both_0": (5, "[angry] "),
 }
+
+IMPATIENT_EVENTS = {"late", "request", "slow"}
+BRISK_KEYS = {"broken_6": 1.12, "stew_5": 1.09, "both_0": 1.07, "glaze_2": 1.06}
+COLD_MENACE_KEYS = {"again_5", "again_6"}
 
 
 def digest(data):
@@ -79,31 +85,55 @@ def verify(lines):
     print(f"Verified {len(clips)} cantina voice lines")
 
 
-def perform(model, key, event, text):
+def perform(model, key, event, text, *, temperature_override=None):
     import numpy as np
     import torch
+    from voice_pronunciation import spoken_form
 
     shout = event in FLOOR - {"bump"} or event == "scratch"
-    direction = "[angry] " if shout or event == "bump" else ""
+    impatient = event in IMPATIENT_EVENTS or key == "glaze_2"
+    cold = key in COLD_MENACE_KEYS
+    direction = "" if cold else ("[angry] " if (shout or event == "bump" or impatient) else "")
     take, direction = RETAKES.get(key, (0, direction))
     seed = int(digest(f"{key}/{take}/{text}".encode())[:8], 16)
     torch.manual_seed(seed)
-    delivery = direction + text.replace("’", "'")
-    wav = model.generate(delivery, temperature=0.84 if shout else 0.70).flatten().numpy()
+    delivery = direction + spoken_form(text)
+    temp = temperature_override if temperature_override is not None else (
+        0.65 if cold else (0.83 if shout else (0.78 if impatient else 0.70))
+    )
+    wav = model.generate(delivery, temperature=temp).flatten().numpy()
     active = np.flatnonzero(np.abs(wav) > 0.009)
     if not len(active) or not np.isfinite(wav).all():
         raise ValueError(f"Invalid speech for {key}")
-    return wav[max(0, active[0] - RATE // 32):active[-1] + RATE // 16]
+    pre = int(RATE * 0.075)
+    post = int(RATE * 0.090)
+    seg = wav[max(0, int(active[0]) - pre):min(len(wav), int(active[-1]) + post + 1)].astype(np.float32, copy=True)
+    if key == "rigger_2":
+        # Tighten inter-sentence stall so mastered pause stays <= 450 ms
+        gaps = np.flatnonzero(np.diff(np.flatnonzero(np.abs(seg) > 0.008)) > int(RATE * 0.30))
+        act_seg = np.flatnonzero(np.abs(seg) > 0.008)
+        if len(gaps):
+            g_start = int(act_seg[gaps[0]]) + int(RATE * 0.03)
+            g_end = int(act_seg[gaps[0] + 1]) - int(RATE * 0.03)
+            keep_gap = int(RATE * 0.24)
+            if (g_end - g_start) > keep_gap:
+                seg = np.concatenate([
+                    seg[:g_start],
+                    np.zeros(keep_gap, dtype=np.float32),
+                    seg[g_end:],
+                ])
+    return seg
 
 
-def master(wav, profile):
+def master(wav, profile, *, room_echo=True):
     import numpy as np
+    from voice_pronunciation import enforce_true_peak
 
     _, shift, speed, eq = profile
     ratio = 2 ** (shift / 12)
+    tail_fx = ",apad=pad_dur=0.02,aecho=0.96:0.94:29|51:0.055|0.032" if room_echo else ",apad=pad_dur=0.015"
     effects = (f"asetrate={round(RATE * ratio)},aresample={RATE},atempo={speed / ratio:.6f},"
-               f"highpass=f=78,{eq},acompressor=threshold=0.11:ratio=2.5:attack=5:release=70,"
-               "apad=pad_dur=0.02,aecho=0.96:0.94:29|51:0.062|0.037")
+               f"highpass=f=78,{eq},acompressor=threshold=0.11:ratio=2.4:attack=5:release=70{tail_fx}")
     result = subprocess.run(
         ["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "pipe:0",
          "-af", effects, "-f", "f32le", "-ar", str(RATE), "-ac", "1", "pipe:1"],
@@ -112,11 +142,11 @@ def master(wav, profile):
     if len(out) < RATE // 4 or not np.isfinite(out).all() or np.max(np.abs(out)) < 0.025:
         raise ValueError("Missing or invalid mastered audio")
     audible = out[np.abs(out) > 0.012]
-    out *= min(0.81 / np.max(np.abs(out)), 0.149 / np.sqrt(np.mean(audible ** 2)))
-    fade = np.linspace(0, 1, 144)
-    out[:len(fade)] *= fade
-    out[-len(fade):] *= fade[::-1]
-    return out
+    out *= min(0.81 / np.max(np.abs(out)), 0.145 / np.sqrt(np.mean(audible ** 2)))
+    fade = np.linspace(0, 1, 192, dtype=np.float32)
+    out[:len(fade)] *= fade[:len(out)]
+    out[-len(fade):] *= fade[:len(out)][::-1]
+    return enforce_true_peak(out, ceiling_dbtp=-1.15)
 
 
 def articulation(wav):
@@ -132,13 +162,15 @@ def articulation(wav):
 
 
 def render(lines, model_path, only):
+    import numpy as np
+    from scipy import signal
     import soundfile as sf
     import torch
     from chatterbox.tts_turbo import ChatterboxTurboTTS
 
     if only and not set(only) <= lines.keys():
         raise ValueError(f"Unknown IDs: {sorted(set(only) - lines.keys())}")
-    torch.set_num_threads(min(6, os.cpu_count() or 1))
+    torch.set_num_threads(min(3, os.cpu_count() or 1))
     device = os.getenv("COSMIC_TTS_DEVICE") or ("cuda" if torch.cuda.is_available() else "cpu")
     if not model_path:
         from huggingface_hub import snapshot_download
@@ -154,7 +186,12 @@ def render(lines, model_path, only):
         for key, (event, text, profile) in lines.items():
             if only and key not in only:
                 continue
-            source = profile[0]
+            source, shift, speed, eq = profile
+            if key in BRISK_KEYS:
+                speed = BRISK_KEYS[key]
+            elif event in IMPATIENT_EVENTS:
+                speed = round(speed * 1.04, 4)
+            eff_profile = (source, shift, speed, eq)
             if source not in profiles:
                 reference = VOICE / f"profiles/{source}.wav"
                 if source in ("deck", "crew"):
@@ -162,12 +199,19 @@ def render(lines, model_path, only):
                 model.prepare_conditionals(str(reference))
                 profiles[source] = model.conds
             model.conds = profiles[source]
-            wav = master(perform(model, key, event, text), profile)
+            wav = master(perform(model, key, event, text), eff_profile)
             path = Path(tmp) / f"{key}.ogg"
-            sf.write(path, wav, RATE, format="OGG", subtype="VORBIS", compression_level=0.8)
+            for _ in range(4):
+                sf.write(path, wav, RATE, format="OGG", subtype="VORBIS", compression_level=0.8)
+                decoded, _ = sf.read(path, dtype="float32")
+                tp = float(np.max(np.abs(signal.resample_poly(decoded, 4, 1, window=("kaiser", 9.0)))))
+                pk = max(float(np.max(np.abs(decoded))), tp)
+                if pk <= 0.885:
+                    break
+                wav *= 0.84 / pk
             clips[key] = {"text": digest(text.encode()), "audio": digest(path.read_bytes())}
-            clips[key]["mouth"] = articulation(wav)
-            print(f"{key} {len(wav) / RATE:.2f}s", flush=True)
+            clips[key]["mouth"] = articulation(decoded)
+            print(f"{key} {len(decoded) / RATE:.2f}s", flush=True)
         if lines != script():
             raise RuntimeError("Dialogue changed while recording")
         for take in Path(tmp).glob("*.ogg"):

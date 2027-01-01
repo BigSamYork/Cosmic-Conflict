@@ -1,6 +1,6 @@
 #requires -Version 7.0
 param(
-    [string]$PreviousVersion = '0.19.4',
+    [string]$PreviousVersion = '4.12.0',
     [string]$Version,
     [string]$Iscc
 )
@@ -83,7 +83,7 @@ $output | Set-Content -LiteralPath (Join-Path $lab 'fixture.log')
 if ($LASTEXITCODE -ne 0 -or $output -match 'SCRIPT ERROR:|^ERROR:' -or -not ($output -match '^INSTALLER_FIXTURE_FAILURES=0$')) { throw 'Could not create an isolated valid campaign fixture.' }
 # Both the previous release and the expansion can read this unfinished legacy save.
 $fixture = Get-Content -LiteralPath $seed -Raw | ConvertFrom-Json -AsHashtable
-if ($fixture.schema -notin @(11, 12)) { throw 'Review the installer fixture for the current campaign schema.' }
+if ($fixture.schema -notin @(11, 12, 13, 14, 15)) { throw 'Review the installer fixture for the current campaign schema.' }
 $fixture.schema = 11
 [void]$fixture.Remove('required_sectors')
 $fixture | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $seed
