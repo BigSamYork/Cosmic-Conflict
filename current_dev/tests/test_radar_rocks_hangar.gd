@@ -224,6 +224,125 @@ func verify_departure(station: StationHangar, hoist_zones: Array[AABB]) -> void:
 	station.apply_graphics_quality(saved_quality)
 	crew.advance_to(saved_age, StationHangar.reduced_effects)
 
+func verify_hangar_voyagers(station: StationHangar) -> void:
+	const VoyagerReg := preload("res://scripts/voyager_registry.gd")
+	var hv := station.hangar_voyagers
+	check(hv != null and hv.platform_workers.size() == 14 and hv.lower_walkers.size() == 3,
+		"Hangar deploys 14 platform ship-maintenance Voyagers and 3 lower-deck Voyagers")
+	if hv == null:
+		return
+	var seen := {}
+	var floor_valid := true
+	for id: int in hv.assigned_ids:
+		seen[id] = true
+		floor_valid = floor_valid and (id in VoyagerReg.FLOOR)
+	check(seen.size() == 17 and floor_valid, "All 17 hangar Voyagers are unique FLOOR cast members")
+
+	var deck := FleetArt.mesh_for("astra_terminal", "ground").generate_triangle_mesh()
+	var parked_count := 0
+	var repair_bays := {}
+	var grounded_ok := true
+	var facing_ok := true
+	var clear_ok := true
+	var initial_palms: Array[Transform3D] = []
+	for w: Dictionary in hv.platform_workers:
+		var rig: Node3D = w["rig"]
+		var hit := deck.intersect_segment(rig.position + Vector3.UP * 0.4, rig.position + Vector3.DOWN * 0.4)
+		grounded_ok = grounded_ok and not hit.is_empty() and absf(hit.position.y - float(w["deck_y"])) < 0.04
+		var hull_pt: Vector3 = w["hull_point"]
+		var to_hull := Vector3(hull_pt.x - rig.position.x, 0.0, hull_pt.z - rig.position.z).normalized()
+		facing_ok = facing_ok and (-rig.basis.z).dot(to_hull) > 0.85
+		var gap_2d := Vector2(hull_pt.x - rig.position.x, hull_pt.z - rig.position.z).length()
+		clear_ok = clear_ok and gap_2d >= 0.50 and gap_2d <= 1.85
+		if w["kind"] == "parked":
+			parked_count += 1
+		else:
+			repair_bays[w["bay_name"]] = true
+			var slip: Node3D = w["slip"]
+			var cart: Vector3 = slip.get_meta("cart")
+			var chalf: Vector2 = slip.get_meta("cart_half")
+			var local_p := rig.position - slip.position
+			if absf(local_p.x - cart.x) < chalf.x + 0.5 and absf(local_p.z - cart.z) < chalf.y + 0.5:
+				clear_ok = false
+		initial_palms.append((rig.palms[1] as Node3D).global_transform)
+	check(parked_count == 8 and repair_bays.size() == 6 and not repair_bays.has("RepairBay_Port_3") and not repair_bays.has("SupplyBay_Stbd_3"),
+		"One Voyager works on each of the 8 parked platforms and 6 non-robot repair slips")
+	check(grounded_ok and facing_ok and clear_ok,
+		"Every platform Voyager stands grounded on deck beside their ship, facing the hull and clear of carts")
+	check(hv.apron_stanchions.size() == 9, "Nine grounded diagnostic stanchions equip the three lower-deck patrol routes")
+
+	var saved_age := station.age
+	station.advance(0.65)
+	var animated := 0
+	var tool_aim_ok := true
+	var finger_curl_ok := true
+	var material_ok := true
+	for i in hv.platform_workers.size():
+		var rig: Node3D = hv.platform_workers[i]["rig"]
+		var palm_r := rig.palms[1] as Node3D
+		if not palm_r.global_transform.is_equal_approx(initial_palms[i]):
+			animated += 1
+		var tool_axis := (-palm_r.global_basis.y).normalized()
+		var hull_pt_w: Vector3 = station.to_global(hv.platform_workers[i]["hull_point"] as Vector3)
+		var to_target := palm_r.global_position.direction_to(hull_pt_w)
+		if int(hv.platform_workers[i]["task"]) != HangarVoyagers.TaskKind.DATAPAD and (tool_axis.dot(to_target) < 0.85 or tool_axis.y > 0.78):
+			tool_aim_ok = false
+		if rig.wrench_prop != null and rig.wrench_prop.material_override == null:
+			material_ok = false
+		if rig.scanner_prop != null and (rig.scanner_prop.get_child(0) as MeshInstance3D).material_override == null:
+			material_ok = false
+		if rig.wrench_prop != null and rig.scanner_prop != null and rig.wrench_prop.visible and rig.scanner_prop.visible:
+			material_ok = false
+		for f_node: Node3D in rig.fingers:
+			if f_node.rotation.x > 0.001:
+				finger_curl_ok = false
+	check(animated == 14 and tool_aim_ok and finger_curl_ok and material_ok,
+		"All 14 platform Voyagers animate painted single tools aimed at their ships with inward finger curl")
+
+	var walk_ok := true
+	var stops_seen := 0
+	var walks_seen := 0
+	for w: Dictionary in hv.lower_walkers:
+		var rig: Node3D = w["rig"]
+		var saw_walk := false
+		var saw_stop := false
+		var prev := Vector3.INF
+		for step in 160:
+			hv.advance(0.05, step * 0.45, false)
+			var p := rig.position
+			var floor_hit := deck.intersect_segment(p + Vector3.UP * 0.35, p + Vector3.DOWN * 0.35)
+			if floor_hit.is_empty() or absf(floor_hit.position.y - StationHangar.APRON) > 0.04:
+				walk_ok = false
+			if absf(p.x) < 15.2 or absf(p.x) > 19.2:
+				walk_ok = false
+			if p.z > -16.0 and p.z < 24.0:
+				walk_ok = false
+			if absf((rig.head as Node3D).rotation.x) > 0.285:
+				walk_ok = false
+			for bot in station.berth_repair_bots:
+				var bp: Vector3 = (bot["standby"] as Vector3)
+				if Vector2(p.x - bp.x, p.z - bp.z).length() < 3.0:
+					walk_ok = false
+			for leak in station.oil_leaks:
+				var lp: Vector3 = (leak["holder"] as Node3D).position
+				if Vector2(p.x - lp.x, p.z - lp.z).length() < 3.2:
+					walk_ok = false
+			if prev.is_finite():
+				var spd := p.distance_to(prev) / 0.45
+				if spd > 0.7:
+					saw_walk = true
+				elif spd < 0.001:
+					saw_stop = true
+			prev = p
+		if saw_walk:
+			walks_seen += 1
+		if saw_stop:
+			stops_seen += 1
+	station.age = saved_age
+	station.advance(0.0)
+	check(walk_ok and walks_seen == 3 and stops_seen == 3,
+		"All 3 lower-deck Voyagers walk flat clear apron routes and pause at task stations to work")
+
 func verify_cranes(station: StationHangar) -> void:
 	var girder := FleetArt.mesh_for("hangar_bridge_girder", "ground").generate_triangle_mesh()
 	var winch := FleetArt.mesh_for("hangar_crane_trolley", "ground").generate_triangle_mesh()
@@ -1010,6 +1129,7 @@ func run() -> void:
 	await verify_rig("field_rover", &"Patrol", 8, ["Panorama", "Wheel_-1_0", "Wheel_1_2"])
 	verify_side_gantries(station)
 	verify_cranes(station)
+	verify_hangar_voyagers(station)
 
 	# Hangar Motion Study: 300 frames (60s @ 5Hz) across all playable hulls (2.0x Rook/Hawk/Skiff + 3.0x Titan + 3.2x Bastion)
 	station.apply_graphics_quality(2)

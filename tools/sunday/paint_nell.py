@@ -151,104 +151,123 @@ def _hex_ommatidia_grid(u, v, scale_u=26.0):
 
 
 def _make_compound_eye_tile(n=TILE):
-    """Tile 3: Deeply faceted hexagonal compound eye ommatidia with emerald perimeter,
-    warm amber-gold central optical cluster, and realistic biological obsidian pseudopupil."""
+    """Tile 3: Ultra-fine (68+ across!) deeply faceted hexagonal compound eye ommatidia
+    matching nell_nano.png (golden-olive cluster -> slate-emerald perimeter -> deep obsidian pseudopupil)."""
     rng = np.random.default_rng(7703)
     y, x = np.mgrid[0:n, 0:n]
     u = x / float(n)
     v = y / float(n)
 
-    # 36 hexagonal facets across eye width -> ultra-crisp, fine macro-photographic mantis ommatidia!
-    hex_d, rad_d, cu, cv, chash = _hex_ommatidia_grid(u, v, scale_u=36.0)
+    # 68 hexagonal facets across eye width (exceeds Clara's 60+ ultra-fine golden-olive ommatidia spec!)
+    hex_d, rad_d, cu, cv, chash = _hex_ommatidia_grid(u, v, scale_u=68.0)
 
-    # Smooth convex corneal lenslet dome inside each hex cell + crisp dark inter-ommatidial seam
-    seam = np.clip((hex_d - 0.82) / 0.18, 0.0, 1.0)
-    dome = np.sqrt(np.clip(1.0 - 0.82 * (rad_d ** 2), 0.0, 1.0)) * (1.0 - 0.55 * seam)
+    seam = np.clip((hex_d - 0.80) / 0.20, 0.0, 1.0)
+    dome = np.sqrt(np.clip(1.0 - 0.84 * (rad_d ** 2), 0.0, 1.0)) * (1.0 - 0.58 * seam)
 
-    # Center of forward-facing optical zone on the eye UV dome: (0.50, 0.51)
-    # Using cell-center coordinates (cu, cv) makes color transitions step cleanly BY INDIVIDUAL HEX FACET!
-    du = (cu - 0.50) / 0.29
-    dv = (cv - 0.51) / 0.35
+    du = (cu - 0.50) / 0.34
+    dv = (cv - 0.51) / 0.40
     ellip_r = np.sqrt(du * du + dv * dv)
 
-    # Continuous distance for deep smooth optical pseudopupil + inner amber iris depth
-    pu = (u - 0.50) / 0.145
-    pv = (v - 0.51) / 0.165
+    pu = (u - 0.50) / 0.135
+    pv = (v - 0.51) / 0.155
     pupil_r = np.sqrt(pu * pu + pv * pv)
 
-    # Subtle biological emerald-teal base palette (rich, deep, NOT cartoon neon)
-    deep_em = _rgb("092f2d")
-    mid_em = _rgb("14584f")
-    irid_em = _rgb("258476")
-    # Warm golden-amber cluster palette (honoring Nell's iconic golden facets!)
-    amber_deep = _rgb("c87618")
-    amber_mid = _rgb("f0a328")
-    amber_bright = _rgb("ffd452")
-    # Pseudopupil obsidian & warm bronze optical rim
-    obs_dark = _rgb("03090a")
-    iris_gold = _rgb("f4aa30")
-    seam_col = _rgb("031010")
+    # Exact gritty golden-olive & muted slate-emerald palette from nell_nano.png!
+    deep_em = _rgb("142b29")
+    mid_em = _rgb("2d4c46")
+    irid_em = _rgb("4a6e60")
+    amber_deep = _rgb("7e7328")
+    amber_mid = _rgb("b8a23c")
+    amber_bright = _rgb("dec862")
+    obs_dark = _rgb("060a09")
+    iris_gold = _rgb("c8ae42")
+    seam_col = _rgb("0c1614")
 
-    # Organic radial blend into warm amber-gold ommatidia cluster (stepped by hex cell + organic jitter!)
-    jitter = (chash - 0.5) * 0.24
-    amber_mask = np.clip(1.0 - (ellip_r + jitter - 0.58) / 0.44, 0.0, 1.0)
+    jitter = (chash - 0.5) * 0.22
+    amber_mask = np.clip(1.0 - (ellip_r + jitter - 0.56) / 0.46, 0.0, 1.0)
 
-    # Base per-facet emerald iridescence modulated by facet dome curvature & per-cell hash
     em_col = (
         deep_em * (1.0 - 0.55 * dome[..., None])
         + mid_em * (0.45 * dome[..., None])
         + irid_em * (0.28 * (chash * dome)[..., None])
     )
-    # Warm amber facet color with rich crystalline center highlight
     amb_col = (
-        amber_deep * (1.0 - 0.65 * dome[..., None])
-        + amber_mid * (0.45 * dome[..., None])
-        + amber_bright * (0.35 * (dome * dome * (0.6 + 0.4 * chash))[..., None])
+        amber_deep * (1.0 - 0.62 * dome[..., None])
+        + amber_mid * (0.48 * dome[..., None])
+        + amber_bright * (0.30 * (dome * dome * (0.6 + 0.4 * chash))[..., None])
     )
 
     color = em_col * (1.0 - amber_mask[..., None]) + amb_col * amber_mask[..., None]
 
-    # Deep optical pseudopupil (the real mantis "dark spot" optical depth effect!)
-    # Smoothly darkens the interior of central ommatidia while keeping the hex corneal grid subtly visible!
-    pseudo_core = np.clip(1.0 - (pupil_r / 0.58) ** 3.2, 0.0, 1.0)
-    # Delicate luminous golden-amber inner optical iris ring around the pseudopupil
-    iris_ring = np.exp(-(((pupil_r - 0.72) / 0.14) ** 2)) * (0.72 + 0.28 * dome)
-    # Outer dark optical halo around iris ring for soulful contrast & readability
-    outer_halo = np.exp(-(((pupil_r - 0.96) / 0.16) ** 2)) * 0.48
+    pseudo_core = np.clip(1.0 - (pupil_r / 0.56) ** 3.0, 0.0, 1.0)
+    iris_ring = np.exp(-(((pupil_r - 0.72) / 0.15) ** 2)) * (0.68 + 0.32 * dome)
+    outer_halo = np.exp(-(((pupil_r - 0.96) / 0.16) ** 2)) * 0.44
 
     color = color * (1.0 - outer_halo[..., None]) + deep_em * (outer_halo[..., None] * 0.35)
-    color = color * (1.0 - 0.72 * iris_ring[..., None]) + iris_gold * (0.85 * iris_ring[..., None])
-    # Inside pseudopupil: deep glossy obsidian with faint emerald-gold sub-facet glint
+    color = color * (1.0 - 0.65 * iris_ring[..., None]) + iris_gold * (0.75 * iris_ring[..., None])
     color = color * (1.0 - 0.92 * pseudo_core[..., None]) + obs_dark * (0.92 * pseudo_core[..., None])
 
-    # Crisp micro-catchlight specular glint inside corneal dome (upper-right of pseudopupil, biological wet eye!)
-    g1 = np.exp(-(((u - 0.455) / 0.022) ** 2 + ((v - 0.545) / 0.024) ** 2))
-    g2 = np.exp(-(((u - 0.515) / 0.012) ** 2 + ((v - 0.475) / 0.013) ** 2)) * 0.45
-    glint = np.clip(g1 + g2, 0.0, 1.0)
-    color = np.clip(color + glint[..., None] * np.array([0.85, 0.92, 0.88]), 0.0, 1.0)
+    # Subtle realistic wet-cornea catchlight (low-glare, photographic)
+    g1 = np.exp(-(((u - 0.455) / 0.020) ** 2 + ((v - 0.555) / 0.020) ** 2)) * 0.52
+    g2 = np.exp(-(((u - 0.520) / 0.011) ** 2 + ((v - 0.475) / 0.011) ** 2)) * 0.24
+    color = np.clip(color + (g1 + g2)[..., None] * _rgb("ebe8d5"), 0.0, 1.0)
 
-    # Darken inter-ommatidial hex grooves (slightly softer right over pseudopupil so pupil feels deep)
-    seam_vis = seam * (1.0 - 0.45 * pseudo_core)
-    color = color * (1.0 - 0.78 * seam_vis[..., None]) + seam_col * (0.78 * seam_vis[..., None])
+    seam_vis = seam * (1.0 - 0.40 * pseudo_core)
+    color = color * (1.0 - 0.80 * seam_vis[..., None]) + seam_col * (0.80 * seam_vis[..., None])
 
-    # Subtle outer orbital darkening near UV border so eyes blend organically into chitin eye-rim sockets
     edge_r = np.sqrt(((u - 0.5) / 0.49) ** 2 + ((v - 0.5) / 0.49) ** 2)
-    rim_ao = np.clip(1.0 - 0.48 * np.clip((edge_r - 0.78) / 0.24, 0.0, 1.0), 0.46, 1.0)
+    rim_ao = np.clip(1.0 - 0.52 * np.clip((edge_r - 0.76) / 0.24, 0.0, 1.0), 0.42, 1.0)
     color = np.clip(color * rim_ao[..., None], 0.0, 1.0)
 
-    # Heightfield: crisp convex hexagonal ommatidia domes (slightly smoothed over pseudopupil cornea)
-    fine_n = _blur_wrap(rng.normal(0.0, 0.008, (n, n)), 0.6)
-    height = np.clip(0.18 + 0.76 * dome * (1.0 - 0.35 * pseudo_core) + fine_n, 0.0, 1.0)
+    fine_n = _blur_wrap(rng.normal(0.0, 0.006, (n, n)), 0.5)
+    height = np.clip(0.18 + 0.78 * dome * (1.0 - 0.32 * pseudo_core) + fine_n, 0.0, 1.0)
+    ao = np.clip((0.98 - 0.44 * seam_vis) * rim_ao, 0.40, 1.0)
+    rough = np.clip(0.09 + 0.28 * seam_vis - 0.03 * pseudo_core + 0.03 * chash, 0.06, 0.42)
+    metal = np.clip(0.20 + 0.16 * amber_mask - 0.12 * seam_vis - 0.10 * pseudo_core, 0.05, 0.42)
+    return color, np.dstack((ao, rough, metal)), _height_to_normal(height, strength=4.5)
 
-    ao = np.clip((0.98 - 0.42 * seam_vis) * rim_ao, 0.42, 1.0)
-    # Glossy biological corneal facets (very low roughness on domes, rougher in inter-facet seams)
-    rough = np.clip(0.10 + 0.28 * seam_vis - 0.04 * pseudo_core + 0.03 * chash, 0.06, 0.44)
-    # Structural biological iridescence metallic component on emerald & amber facets
-    metal = np.clip(0.24 + 0.16 * amber_mask - 0.14 * seam_vis - 0.12 * pseudo_core, 0.06, 0.46)
 
-    orm = np.dstack((ao, rough, metal))
-    nrm = _height_to_normal(height, strength=4.2)
-    return color, orm, nrm
+def _make_nell_nano_face_tile(n=TILE):
+    """Tile 0: Direct frontal photographic mantis chitin projection from nell_nano.png!
+    Preserves battle-pitted slate-teal (#5a7878) -> muted-olive (#7b8464) sclerites,
+    dark-umber suture AO, micro-scratches, and roughness breakup 0.24..0.74."""
+    p = NANO_DIR / "nell_nano.png"
+    rng = np.random.default_rng(7700)
+    if p.is_file():
+        raw = np.asarray(Image.open(p).convert("RGB"), dtype=np.float64) / 255.0
+        # Crop central chitin head between compound eyes & hood (x=472..936, y=82..652 in 1408x768)
+        crop = raw[82:652, 472:936, :]
+        face_top = cv2.resize(crop.astype(np.float32), (n, n), interpolation=cv2.INTER_LANCZOS4).astype(np.float64)
+        # Flip vertically so row 0 = V=0 (labrum bottom), row n-1 = V=1 (vertex top)!
+        col = face_top[::-1, :, :].copy()
+
+        # De-light very low frequency studio falloff slightly while keeping 100% of suture AO, pits & color!
+        luma = 0.299 * col[:, :, 0] + 0.587 * col[:, :, 1] + 0.114 * col[:, :, 2]
+        very_low = cv2.GaussianBlur(luma.astype(np.float32), (0, 0), 64.0).astype(np.float64)
+        col = np.clip(col * (0.85 + 0.15 * (float(np.mean(luma)) / np.maximum(very_low, 0.12)))[..., None], 0.0, 1.0)
+
+        # Multi-scale photographic relief extraction for crisp sclerite sutures, pits & scratches!
+        luma2 = 0.299 * col[:, :, 0] + 0.587 * col[:, :, 1] + 0.114 * col[:, :, 2]
+        mid_b = cv2.GaussianBlur(luma2.astype(np.float32), (0, 0), 12.0).astype(np.float64)
+        fine_b = cv2.GaussianBlur(luma2.astype(np.float32), (0, 0), 2.4).astype(np.float64)
+        hi_det = (luma2 - fine_b) / (float(np.std(luma2 - fine_b)) + 1e-5)
+        mid_det = (fine_b - mid_b) / (float(np.std(fine_b - mid_b)) + 1e-5)
+
+        suture_dark = np.clip((0.36 - luma2) / 0.28, 0.0, 1.0)
+        pit_mask = np.clip(-hi_det - 0.55, 0.0, 2.2) * 0.45
+        ridge_crest = np.clip(mid_det * 0.5 + 0.35, 0.0, 1.0) * (1.0 - suture_dark)
+
+        height = np.clip(0.54 + 0.16 * np.clip(mid_det, -2.2, 2.2) + 0.11 * np.clip(hi_det, -2.5, 2.5) - 0.20 * suture_dark, 0.0, 1.0)
+        ao = np.clip(0.98 - 0.48 * suture_dark - 0.18 * pit_mask, 0.42, 1.0)
+        # Clara spec: chitin roughness breakup 0.24 (burnished sclerite crests) .. 0.74 (dusty pitted sutures)!
+        rough = np.clip(0.46 - 0.22 * ridge_crest + 0.26 * suture_dark + 0.18 * pit_mask, 0.24, 0.74)
+        metal = np.clip(0.10 + 0.12 * ridge_crest - 0.08 * suture_dark, 0.03, 0.24)
+        return col, np.dstack((ao, rough, metal)), _height_to_normal(height, strength=3.6)
+
+    # Fallback if missing
+    y, x = np.mgrid[0:n, 0:n]
+    col = np.broadcast_to(_rgb("5a7878"), (n, n, 3)).copy()
+    return col, np.dstack((np.ones((n, n)), np.full((n, n), 0.48), np.full((n, n), 0.10))), _height_to_normal(np.full((n, n), 0.5), 2.0)
 
 
 def _make_dial_and_timetable_tile(n=TILE):
@@ -386,126 +405,107 @@ def _make_tile(tile_id: int, nanos: dict, n: int = TILE):
     wo_rgb, wo_det = nanos["wool"]
 
     if tile_id == 0:
-        # Tile 0: Primary Iridescent Teal-Jade Mantis Chitin (Head Carapace, Cheeks & Ventral Scutes)
-        # Authentic biological insectoid cuticle: mottled jade-teal depth, microscopic polygonal cells,
-        # fine sensory pore micro-pitting, and delicate organic growth contours — ZERO zebra stripes or plastic!
-        teal_base = _rgb("2d9180")
-        jade_deep = _rgb("175b53")
-        seafoam_hi = _rgb("52bca4")
-        bronze_irid = _rgb("588868")
-
-        # Organic cellular mottling + ultra-fine biological cuticular micro-pitting (like real mantis pronotum)
-        mottle = _tile_noise(rng, n, (3, 6, 12))
-        micro_cell = _tile_noise(rng, n, (18, 36, 56))
-        subtle_growth = np.sin(2.0 * pi * (v * 5.0 + 0.45 * macro + 0.25 * mottle)) * 0.32
-        # Irregular organic sensory micro-pits via thresholded multi-octave noise
-        pit_field = _tile_noise(rng, n, (28, 48, 72))
-        pores = np.clip((-pit_field - 0.38) / 0.42, 0.0, 1.0) ** 1.8
-        # Fine biological pebble grain from Nano Banana leather micro-relief (subtly blended at 22%!)
-        bio_grain = le_det * 0.22 if le_det is not None else micro_cell * 0.25
-
-        hi_w = np.clip(0.32 + 0.24 * mottle + 0.16 * subtle_growth + 0.14 * macro, 0.0, 0.65)
-        deep_w = np.clip(0.34 * np.maximum(0.0, -mottle) + 0.22 * np.maximum(0.0, -macro) + 0.42 * pores, 0.0, 0.72)
-        irid_w = np.clip(0.22 * np.maximum(0.0, macro) * (0.5 + 0.5 * mottle), 0.0, 0.30)
-
-        color = teal_base * (1.0 - deep_w[..., None]) + jade_deep * deep_w[..., None]
-        color = color * (1.0 - 0.28 * hi_w[..., None]) + seafoam_hi * (0.28 * hi_w[..., None])
-        color = color * (1.0 - irid_w[..., None]) + bronze_irid * irid_w[..., None]
-        color *= (0.97 + 0.05 * micro_cell[..., None] + 0.03 * bio_grain[..., None] + 0.02 * fine[..., None])
-
-        height = np.clip(
-            0.52 + 0.08 * subtle_growth + 0.11 * mottle + 0.10 * bio_grain + 0.07 * micro_cell - 0.22 * pores + 0.015 * micro,
-            0.0, 1.0,
-        )
-        ao = np.clip(0.96 + 0.04 * mottle - 0.28 * pores - 0.08 * np.maximum(0.0, -macro), 0.58, 1.0)
-        color = np.clip(color * ao[..., None], 0.0, 1.0)
-        # Organic matte-satin chitin roughness (0.44..0.64 — tactile biological exoskeleton, ZERO plastic glare!)
-        rough = np.clip(0.50 - 0.06 * hi_w + 0.14 * pores + 0.04 * np.abs(med) + 0.02 * fine, 0.38, 0.68)
-        # Subtle biological structural iridescence metallic response
-        metal = np.clip(0.08 + 0.08 * hi_w - 0.05 * pores, 0.03, 0.18)
-        nstr = 2.8
+        return _make_nell_nano_face_tile(n)
 
     elif tile_id == 1:
-        # Tile 1: Deep Emerald-Obsidian Chitin (Orbital Eye-Rim Sockets, Oral Cavity, Neck Scutes & Shoulder Plates)
-        dark_base = _rgb("113c38")
-        dark_crev = _rgb("061c1b")
-        teal_rim = _rgb("24685f")
+        # Tile 1: Pitted & Scratched Slate-Teal (#5a7878) -> Muted Olive (#7b8464) Chitin Sclerites
+        # Used on cranial rear/sides, articulated orbital lids (UpperLid/LowerLid), forearms & 3-fingered hands!
+        slate_teal = _rgb("5a7878")
+        muted_olive = _rgb("7b8464")
+        umber_suture = _rgb("252218")
+        scratch_hi = _rgb("8f9d94")
 
-        mottle = _tile_noise(rng, n, (4, 8, 16))
-        scute = np.sin(2.0 * pi * (v * 9.0 + 0.28 * macro)) * 0.55
-        bio_grain = le_det * 0.26 if le_det is not None else med * 0.28
-        pit_field = _tile_noise(rng, n, (26, 46, 68))
-        pores = np.clip((-pit_field - 0.36) / 0.44, 0.0, 1.0) ** 1.7
+        mottle = _tile_noise(rng, n, (3, 6, 12))
+        pit_field = _tile_noise(rng, n, (26, 48, 72))
+        pores = np.clip((-pit_field - 0.32) / 0.42, 0.0, 1.0) ** 1.6
+        bio_grain = le_det * 0.28 if le_det is not None else med * 0.30
 
-        hi_w = np.clip(0.28 * np.maximum(0.0, scute) + 0.24 * np.maximum(0.0, mottle), 0.0, 0.46)
-        crev_w = np.clip(0.32 * np.maximum(0.0, -scute) + 0.36 * pores + 0.18 * np.maximum(0.0, -mottle), 0.0, 0.76)
+        # Battle micro-scratches across chitin plates
+        scratches = np.zeros((n, n), dtype=np.float64)
+        for _ in range(34):
+            su, sv = rng.uniform(0, n, 2)
+            ang = rng.uniform(-pi, pi)
+            du = ((x - su + n * 0.5) % n) - n * 0.5
+            dv = ((y - sv + n * 0.5) % n) - n * 0.5
+            along = du * cos(ang) + dv * sin(ang)
+            across = -du * sin(ang) + dv * cos(ang)
+            scratches += np.exp(-(along / rng.uniform(18.0, 62.0)) ** 2 - (across / rng.uniform(0.7, 1.4)) ** 2) * rng.uniform(0.4, 0.9)
+        scratches = np.clip(scratches, 0.0, 1.0)
 
-        color = dark_base * (1.0 - hi_w[..., None]) + teal_rim * hi_w[..., None]
-        color = color * (1.0 - crev_w[..., None]) + dark_crev * crev_w[..., None]
+        # Dark-umber bevel suture border near tile perimeter for overlapping sclerite definition
+        edge_d = np.minimum(np.minimum(u, 1.0 - u), np.minimum(v, 1.0 - v))
+        suture_w = np.clip(1.0 - edge_d / 0.055, 0.0, 1.0) ** 1.5
 
-        height = np.clip(0.52 + 0.12 * scute + 0.12 * bio_grain + 0.07 * mottle - 0.22 * pores + 0.018 * micro, 0.0, 1.0)
-        ao = np.clip(0.95 - 0.18 * np.maximum(0.0, -scute) - 0.26 * pores + 0.04 * mottle, 0.48, 1.0)
+        grad_olive = np.clip(0.45 + 0.35 * (1.0 - v) + 0.24 * mottle, 0.0, 1.0)
+        color = slate_teal * (1.0 - grad_olive[..., None]) + muted_olive * grad_olive[..., None]
+        color = color * (1.0 - 0.22 * scratches[..., None]) + scratch_hi * (0.22 * scratches[..., None])
+        dust = np.clip(0.38 * pores + 0.20 * np.maximum(0.0, -macro), 0.0, 0.55)
+        color = color * (1.0 - 0.55 * dust[..., None]) + umber_suture * (0.55 * dust[..., None])
+        color = color * (1.0 - 0.78 * suture_w[..., None]) + umber_suture * (0.78 * suture_w[..., None])
+
+        height = np.clip(0.55 + 0.11 * mottle + 0.10 * bio_grain - 0.24 * pores - 0.18 * scratches - 0.28 * suture_w + 0.015 * micro, 0.0, 1.0)
+        ao = np.clip(0.96 - 0.32 * pores - 0.42 * suture_w - 0.12 * scratches, 0.44, 1.0)
         color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(0.42 + 0.16 * pores + 0.08 * crev_w - 0.06 * hi_w, 0.28, 0.68)
-        metal = np.clip(0.14 + 0.09 * hi_w - 0.07 * pores, 0.04, 0.26)
-        nstr = 3.0
+        # Clara spec: roughness 0.24 (burnished chitin crests) .. 0.74 (dusty pitted crevices & sutures)
+        crest = np.clip(0.45 + 0.35 * mottle - 0.6 * dust - 0.8 * suture_w, 0.0, 1.0)
+        rough = np.clip(0.50 - 0.26 * crest + 0.24 * dust + 0.22 * suture_w, 0.24, 0.74)
+        metal = np.clip(0.10 + 0.12 * crest - 0.07 * dust, 0.03, 0.22)
+        nstr = 3.2
 
     elif tile_id == 2:
-        # Tile 2: Calcified Pale-Jade / Seafoam Mandible & Lateral Crest-Horn Chitin
-        pale_base = _rgb("98d6bc")
-        jade_root = _rgb("42927d")
-        ivory_edge = _rgb("d4efe2")
-        groove_col = _rgb("2d6659")
+        # Tile 2: Muted-Olive & Dark-Umber Serrated Mandible, Maxillary Palp & Hinged Labium Chitin
+        olive_base = _rgb("7b8464")
+        slate_root = _rgb("4f635e")
+        dark_serr = _rgb("1d1e16")
+        inlay_slit = _rgb("363522")
 
-        # Subtle organic keratin/chitin longitudinal fiber grain + calcified mottling (NOT uniform stripes!)
-        fiber = _tile_noise(rng, n, (6, 14, 28)) * 0.45 + np.sin(2.0 * pi * (u * 11.0 + 0.42 * macro)) * 0.30
+        fiber = _tile_noise(rng, n, (6, 14, 28)) * 0.45 + np.sin(2.0 * pi * (u * 14.0 + 0.35 * macro)) * 0.28
         mottle = _tile_noise(rng, n, (3, 7, 15))
-        bio_grain = le_det * 0.18 if le_det is not None else med * 0.20
-        root_grad = np.clip(1.0 - v * 1.12, 0.0, 1.0) ** 1.4
-        tip_grad = np.clip((v - 0.35) / 0.65, 0.0, 1.0)
+        # Flush-inlaid sensory slit groove at u=0.5 (replaces floating gold tubes per Clara spec!)
+        slit_g = np.exp(-(((u - 0.50) / 0.035) ** 2)) * np.clip(1.0 - np.abs(v - 0.52) / 0.34, 0.0, 1.0)
+        tip_dark = np.clip((1.0 - v) * 1.25 - 0.35, 0.0, 1.0) ** 1.4
 
-        color = pale_base * (1.0 - 0.60 * root_grad[..., None]) + jade_root * (0.60 * root_grad[..., None])
-        color = color * (1.0 - 0.36 * tip_grad[..., None]) + ivory_edge * (0.36 * tip_grad[..., None])
-        groove_w = np.clip(-fiber * 0.24 + 0.14 * np.maximum(0.0, -mottle), 0.0, 0.34)
-        color = color * (1.0 - groove_w[..., None]) + groove_col * groove_w[..., None]
-        color *= (0.97 + 0.045 * mottle[..., None] + 0.025 * bio_grain[..., None] + 0.02 * fine[..., None])
+        color = olive_base * (1.0 - 0.45 * v[..., None]) + slate_root * (0.45 * v[..., None])
+        color = color * (1.0 - 0.78 * tip_dark[..., None]) + dark_serr * (0.78 * tip_dark[..., None])
+        color = color * (1.0 - 0.70 * slit_g[..., None]) + inlay_slit * (0.70 * slit_g[..., None])
+        color *= (0.96 + 0.05 * mottle[..., None] + 0.03 * fiber[..., None])
 
-        height = np.clip(0.52 + 0.11 * fiber + 0.09 * bio_grain + 0.07 * mottle + 0.015 * micro, 0.0, 1.0)
-        ao = np.clip(0.96 + 0.04 * fiber - 0.10 * root_grad, 0.66, 1.0)
+        height = np.clip(0.54 + 0.12 * fiber + 0.08 * mottle - 0.26 * slit_g + 0.015 * micro, 0.0, 1.0)
+        ao = np.clip(0.95 - 0.36 * slit_g - 0.14 * tip_dark, 0.48, 1.0)
         color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(0.36 + 0.12 * root_grad - 0.08 * tip_grad + 0.04 * np.abs(med), 0.22, 0.56)
-        metal = np.clip(0.08 + 0.06 * tip_grad, 0.03, 0.18)
-        nstr = 2.3
+        rough = np.clip(0.36 + 0.22 * slit_g + 0.12 * np.abs(med) - 0.08 * tip_dark, 0.24, 0.70)
+        metal = np.clip(0.09 + 0.08 * tip_dark, 0.04, 0.20)
+        nstr = 2.8
 
     elif tile_id == 3:
         return _make_compound_eye_tile(n)
 
     elif tile_id == 4:
-        # Tile 4: Luminous Pale-Mint Ocelli Forehead Jewels & Antenna Sensory Club Tips (Mat 1 Emissive)
-        mint_core = _rgb("e6fff4")
-        mint_mid = _rgb("98ecd0")
-        mint_rim = _rgb("42ac8e")
+        # Tile 4: Subtle Translucent Smoked-Amber / Muted-Jade Median Ocellus Inlay (low controlled sheen!)
+        oc_core = _rgb("a8b878")
+        oc_mid = _rgb("6c7c58")
+        oc_rim = _rgb("2b3428")
 
         rr = np.sqrt((u - 0.5) ** 2 + (v - 0.5) ** 2) * 2.0
-        glow_w = np.clip(1.0 - rr * 0.85, 0.0, 1.0)
+        glow_w = np.clip(1.0 - rr * 0.90, 0.0, 1.0)
         organic_var = _tile_noise(rng, n, (4, 8, 16))
 
-        color = mint_rim * (1.0 - glow_w[..., None]) + mint_mid * glow_w[..., None]
-        color = color * (1.0 - 0.55 * (glow_w * glow_w)[..., None]) + mint_core * (0.55 * (glow_w * glow_w)[..., None])
-        color = np.clip(color * (0.98 + 0.035 * organic_var[..., None]), 0.0, 1.0)
+        color = oc_rim * (1.0 - glow_w[..., None]) + oc_mid * glow_w[..., None]
+        color = color * (1.0 - 0.50 * (glow_w * glow_w)[..., None]) + oc_core * (0.50 * (glow_w * glow_w)[..., None])
+        color = np.clip(color * (0.98 + 0.03 * organic_var[..., None]), 0.0, 1.0)
 
-        height = np.clip(0.50 + 0.16 * glow_w + 0.03 * organic_var, 0.0, 1.0)
-        ao = np.clip(0.92 + 0.08 * glow_w, 0.78, 1.0)
-        rough = np.clip(0.14 + 0.08 * (1.0 - glow_w), 0.08, 0.28)
-        metal = np.full((n, n), 0.04, dtype=np.float64)
-        nstr = 1.2
+        height = np.clip(0.50 + 0.18 * glow_w + 0.03 * organic_var, 0.0, 1.0)
+        ao = np.clip(0.90 + 0.10 * glow_w, 0.72, 1.0)
+        rough = np.clip(0.18 + 0.14 * (1.0 - glow_w), 0.14, 0.38)
+        metal = np.full((n, n), 0.06, dtype=np.float64)
+        nstr = 1.4
 
     elif tile_id == 5:
-        # Tile 5: Weathered Sage-Slate Woven Wool-Twill Timekeeper Work Coat (Nano Banana pbr_wool_twill!)
-        sage_base = _rgb("586c63")
-        sage_light = _rgb("788c82")
-        sage_fold = _rgb("36453f")
-        stitch_col = _rgb("8f9b8c")
+        # Tile 5: Frayed Weathered Charcoal Wool-Twill Navigator Hood & Flowing Cloak (matching nell_nano.png!)
+        sage_base = _rgb("2b2f33")
+        sage_light = _rgb("42484e")
+        sage_fold = _rgb("16191c")
+        stitch_col = _rgb("5e6462")
 
         twill = (
             0.50 * np.sin(2.0 * pi * (u * 62.0 + v * 16.0))
@@ -544,26 +544,28 @@ def _make_tile(tile_id: int, nanos: dict, n: int = TILE):
         nstr = 2.8
 
     elif tile_id == 6:
-        # Tile 6: Ribbed Dark-Charcoal Pressure Collar & Layered Inner Work Vest (pbr_wool_twill + ribbed pleating)
-        char_base = _rgb("252c31")
-        char_hi = _rgb("3d4850")
-        char_crev = _rgb("12171b")
+        # Tile 6: Weathered Woven Charcoal-Olive Neck-Wrap Scarf & Layered Inner Work Vest (pbr_wool_twill + fine weave, ZERO loud barrel stripes!)
+        char_base = _rgb("2c322e")
+        char_hi = _rgb("464e47")
+        char_crev = _rgb("161a18")
 
-        rib = np.sin(2.0 * pi * (v * 24.0 + 0.06 * macro))
-        weave = wo_det if wo_det is not None else np.sin(2.0 * pi * u * 54.0) * np.cos(2.0 * pi * v * 54.0)
+        # Soft natural cloth fold undulation + fine cross-woven linen/wool threads (replaces harsh 24x horizontal barrel stripes!)
+        fold_wave = 0.55 * np.sin(2.0 * pi * (v * 5.0 + 0.14 * macro)) + 0.45 * macro
+        fine_warp = 0.5 * np.sin(2.0 * pi * (u * 58.0 + v * 12.0)) + 0.5 * np.cos(2.0 * pi * (v * 52.0 - u * 10.0))
+        weave = (0.65 * wo_det + 0.35 * fine_warp) if wo_det is not None else fine_warp
 
-        hi_w = np.clip(0.38 * np.maximum(0.0, rib) + 0.14 * np.maximum(0.0, weave), 0.0, 0.48)
-        crev_w = np.clip(-0.48 * rib, 0.0, 0.56)
+        hi_w = np.clip(0.24 * np.maximum(0.0, fold_wave) + 0.18 * np.maximum(0.0, weave), 0.0, 0.42)
+        crev_w = np.clip(-0.28 * fold_wave + 0.12 * np.maximum(0.0, -weave), 0.0, 0.44)
 
         color = char_base * (1.0 - hi_w[..., None]) + char_hi * hi_w[..., None]
         color = color * (1.0 - crev_w[..., None]) + char_crev * crev_w[..., None]
 
-        height = np.clip(0.50 + 0.20 * rib + 0.10 * weave + 0.05 * macro + 0.015 * micro, 0.0, 1.0)
-        ao = np.clip(0.92 + 0.10 * rib + 0.03 * weave, 0.54, 1.0)
+        height = np.clip(0.50 + 0.16 * weave + 0.12 * fold_wave + 0.015 * micro, 0.0, 1.0)
+        ao = np.clip(0.93 + 0.08 * fold_wave + 0.04 * weave, 0.62, 1.0)
         color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(0.66 - 0.10 * hi_w + 0.14 * crev_w + 0.03 * np.abs(fine), 0.46, 0.88)
-        metal = np.clip(0.08 + 0.05 * hi_w, 0.03, 0.16)
-        nstr = 3.2
+        rough = np.clip(0.84 - 0.06 * hi_w + 0.08 * crev_w + 0.02 * np.abs(fine), 0.72, 0.95)
+        metal = np.full((n, n), 0.01, dtype=np.float64)
+        nstr = 2.8
 
     elif tile_id == 7:
         # Tile 7: Stitched Frontier Saddle-Leather Harness Straps (Nano Banana pbr_saddle_leather!)
@@ -603,18 +605,18 @@ def _make_tile(tile_id: int, nanos: dict, n: int = TILE):
         nstr = 3.1
 
     elif tile_id == 8:
-        # Tile 8: Burnished Hammered Antique Brass (Gorget Ring, Triple Buckles, Chronometer, Rivets — pbr_hammered_brass!)
-        brass_base = _rgb("c89143")
-        brass_hi = _rgb("e6ba6c")
-        brass_patina = _rgb("5c3f1c")
+        # Tile 8: Tarnished Antique Brass (Twin-D-Ring Collar Clasp, Chronometer, Buckles — nell_nano.png + pbr_hammered_brass!)
+        brass_base = _rgb("8f763d")
+        brass_hi = _rgb("bfa25c")
+        brass_patina = _rgb("2d2413")
 
         ham = br_det if br_det is not None else _tile_noise(rng, n, (12, 24, 36))
-        patina = np.clip(0.32 * np.maximum(0.0, -ham) + 0.22 * np.maximum(0.0, -macro), 0.0, 0.56)
-        hi_w = np.clip(0.32 * np.maximum(0.0, ham) + 0.16 * np.maximum(0.0, macro), 0.0, 0.44)
+        patina = np.clip(0.38 * np.maximum(0.0, -ham) + 0.28 * np.maximum(0.0, -macro), 0.0, 0.65)
+        hi_w = np.clip(0.30 * np.maximum(0.0, ham) + 0.16 * np.maximum(0.0, macro), 0.0, 0.44)
 
         if br_rgb is not None:
             br_luma = 0.299 * br_rgb[:, :, 0] + 0.587 * br_rgb[:, :, 1] + 0.114 * br_rgb[:, :, 2]
-            br_norm = np.clip(br_luma / max(float(np.mean(br_luma)), 1e-4), 0.60, 1.38)
+            br_norm = np.clip(br_luma / max(float(np.mean(br_luma)), 1e-4), 0.56, 1.38)
             color = np.clip(brass_base * br_norm[..., None], 0.0, 1.0)
         else:
             color = np.broadcast_to(brass_base, (n, n, 3)).copy()
@@ -623,17 +625,17 @@ def _make_tile(tile_id: int, nanos: dict, n: int = TILE):
         color = color * (1.0 - hi_w[..., None]) + brass_hi * hi_w[..., None]
 
         height = np.clip(0.52 + 0.20 * ham + 0.06 * macro + 0.02 * micro, 0.0, 1.0)
-        ao = np.clip(0.95 + 0.06 * ham - 0.18 * patina, 0.62, 1.0)
+        ao = np.clip(0.94 + 0.06 * ham - 0.24 * patina, 0.56, 1.0)
         color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(0.28 + 0.22 * patina - 0.08 * hi_w + 0.03 * np.abs(fine), 0.16, 0.56)
-        metal = np.clip(0.89 - 0.24 * patina + 0.05 * hi_w, 0.55, 0.96)
-        nstr = 2.6
+        rough = np.clip(0.32 + 0.26 * patina - 0.08 * hi_w + 0.03 * np.abs(fine), 0.20, 0.64)
+        metal = np.clip(0.88 - 0.26 * patina + 0.05 * hi_w, 0.50, 0.95)
+        nstr = 2.8
 
     elif tile_id == 9:
-        # Tile 9: Segmented Amber-Bronze Sensory Antennae & Gold-Bronze Facial Chevron Chitin
-        bronze_base = _rgb("bf7730")
-        bronze_hi = _rgb("e5a44d")
-        bronze_joint = _rgb("573110")
+        # Tile 9: Segmented Dark-Umber & Slate-Olive Swept Antennae (matching nell_nano.png!)
+        bronze_base = _rgb("545842")
+        bronze_hi = _rgb("7c8266")
+        bronze_joint = _rgb("202218")
 
         # Fine insectoid flagellomere segmentation rings along V + subtle longitudinal striation
         seg_wave = np.sin(2.0 * pi * v * 28.0)

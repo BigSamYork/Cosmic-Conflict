@@ -20,11 +20,11 @@ func check_markers() -> void:
 		return
 	var path := directory.path_join("FlightCut_v2.txt")
 	check(Cinema.seconds_for(directory, Cinema.INTRO) == 22, "Unmarked original pack")
-	for value in ["WIND_FALL_34_11", "\ufeffWIND_FALL_34_11\r\n", "WIND_FALL_34_11-extra", "wind_fall_34_11", ""]:
+	for value in ["WIND_FALL_34_11", "\ufeffWIND_FALL_34_11\r\n", "WIND_FALL_46_11", "WIND_FALL_34_11-extra", "wind_fall_34_11", ""]:
 		var marker := FileAccess.open(path, FileAccess.WRITE)
 		marker.store_string(value)
 		marker.close()
-		var expected := 34 if value in ["WIND_FALL_34_11", "\ufeffWIND_FALL_34_11\r\n"] else 22
+		var expected := 46 if value == "WIND_FALL_46_11" else (34 if value in ["WIND_FALL_34_11", "\ufeffWIND_FALL_34_11\r\n"] else 22)
 		check(Cinema.seconds_for(directory, Cinema.INTRO) == expected, "Local marker must match the full version")
 		check(Cinema.seconds_for(directory, Cinema.CLEARANCE) == 11, "Both packs keep the weld after payment")
 	DirAccess.remove_absolute(path)
@@ -64,7 +64,7 @@ func run() -> void:
 			fixtures = arg.trim_prefix("--film-fixtures=")
 		elif arg.begins_with("--expect-intro-seconds="):
 			expected_intro = arg.trim_prefix("--expect-intro-seconds=").to_int()
-			check(expected_intro in [22, 34], "Expected 22 or 34 seconds")
+			check(expected_intro in [22, 34, 46], "Expected 22, 34 or 46 seconds")
 	check(expected_intro == 0 or not fixtures.is_empty(), "Timed checks require --film-fixtures")
 	OS.set_environment("SUNDAY_PAY_CINEMA", ProjectSettings.globalize_path("res://.godot/missing-sunday-cinema"))
 	if DisplayServer.get_name() == "headless" or "--sunday-pay" not in OS.get_cmdline_user_args():
@@ -103,7 +103,7 @@ func run() -> void:
 		skipped.skip.pressed.emit()
 		check(host.can_process() and not skipped.player.is_playing(), "Skip button stops the paid clip")
 		await process_frame
-		if expected_intro in [22, 34]:
+		if expected_intro in [22, 34, 46]:
 			await watch(Cinema.INTRO, expected_intro, true)
 		await watch(Cinema.CLEARANCE, 11, expected_intro != 0)
 	print("SUNDAY_CINEMA_FAILURES=", failures)

@@ -115,6 +115,7 @@ func _nursery_pass() -> void:
 	_rill.rotation.y = PI + .28
 	add_child(_rill)
 	_rill.call("setup", "rill", reduce)
+	_rill.set_process(false)
 	var planter := IndustrialArt.new()
 	var base := Vector3(-5.34, 1.057, -6.66)
 	planter.rod(base, base + Vector3.UP * .192, .087, Color("#943e29"), planter.PAINT, 18)
@@ -571,7 +572,8 @@ func refresh(job: Job, delta: float) -> void:
 	camera.position = Vector3(job.position.x, 1.62 + 0.019 * step, job.position.y)
 	camera.rotation = Vector3(job.pitch, -job.yaw, sway * 0.005)
 	if _rill:
-		_rill.process_mode = Node.PROCESS_MODE_DISABLED if job.awaiting_input else Node.PROCESS_MODE_INHERIT
+		if not job.awaiting_input and delta > 0.:
+			_rill.call("_process", delta)
 		if not job.awaiting_input and not reduce:
 			var runner := camera.position - PASS_CENTER
 			var bearing := clampf(atan2(runner.x, runner.z), -.24, .46)

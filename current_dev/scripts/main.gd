@@ -4046,8 +4046,7 @@ func _commit_port(next: CampaignState, action: String, fitting := "") -> void:
 			_on_station_tab_requested("chart")
 		if code.is_empty():
 			return
-		computer_voice.stop_speech(true)
-		await SundayCinema.new().play_film(self, code, campaign.ship, bool(settings.mute))
+		await _play_sunday_cinema(code, true, campaign.ship)
 		if code == "D2" and is_instance_valid(hud.port_console):
 			hud.port_console.status.text = "Penny: Captain. We appear to be making a living.    /    Tuesday standby +1 CR"
 			computer_voice.sunday_line(32, "Penny", SundayLine.RADIO[32][1], "sunday_line")
@@ -5463,8 +5462,7 @@ func _complete_docking() -> void:
 	sound.play_cue("docking_latch")
 	if timing and before == 5 and campaign.voyage.sunday.nell.slips.size() == 6 \
 			and not automated_session and automation.is_empty() and SundayCinema.enabled():
-		computer_voice.stop_speech(true)
-		await SundayCinema.new().play_film(self, "B2", campaign.ship, bool(settings.mute))
+		await _play_sunday_cinema("B2", true, campaign.ship)
 		return
 	if not campaign.tour_result.is_empty():
 		SynthAudio.play_ui(get_tree(), "tour_complete")
@@ -5905,9 +5903,9 @@ func _market_purchase(item: String) -> void:
 		_show_market()
 		if not first_ship:
 			hud.restore_station_focus()
-		elif item == "repair" and not automated_session and automation.is_empty() and SundayCinema.enabled():
-			computer_voice.stop_speech(true)
-			await SundayCinema.new().play(self, SundayCinema.CLEARANCE, bool(settings.mute))
+		elif item == "repair" and not automated_session and automation.is_empty() \
+				and (SundayCinema.enabled() or SundayCinema.default_intro_enabled()):
+			await _play_sunday_cinema(SundayCinema.CLEARANCE, false)
 			return
 		SynthAudio.play_ui(get_tree(), "market_purchase")
 		if first_ship:
@@ -5975,7 +5973,26 @@ func _toggle_debug() -> void:
 		var cur_ship := campaign.ship if (is_campaign and campaign != null) else cockpit_skin
 		hud.show_debug(god_mode, zero_heat, infinite_ammo, one_hit_kill, cur_ship)
 
+func _play_sunday_cinema(clip_or_code: String, theater: bool, hull := "") -> void:
+	computer_voice.stop_speech(true)
+	var was_music_paused := music.paused if music != null else false
+	if music != null:
+		music.set_paused(true)
+	var muted := bool(settings.get("mute", false))
+	if theater:
+		await SundayCinema.new().play_film(self, clip_or_code, hull, muted)
+	else:
+		await SundayCinema.new().play(self, clip_or_code, muted)
+	if music != null:
+		music.set_paused(was_music_paused)
+
 func _play_starting_sequence() -> void:
+	if (SundayCinema.enabled() or SundayCinema.default_intro_enabled()) and Engine.get_main_loop().get_script() == null and not automated_session:
+		sound.stop_all()
+		if mode != Mode.TITLE:
+			show_title()
+		await _play_sunday_cinema(SundayCinema.INTRO, false)
+		return
 	var result := get_tree().change_scene_to_file("res://opening.tscn")
 	if result != OK:
 		push_error("Cannot replay opening: " + error_string(result))

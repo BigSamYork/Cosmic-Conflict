@@ -5,10 +5,11 @@ signal closed
 const INTRO := "A1_in.ogv"
 const CLEARANCE := "A1_out.ogv"
 const SECONDS := {INTRO: 22, CLEARANCE: 11}
-const FILM_SECONDS := {"A1": 45, "A2": 21, "B1": 22, "B2": 23, "C1": 23, "C2": 24, "D1": 24, "D2": 35}
+const FILM_SECONDS := {"A1": 57, "A2": 21, "B1": 22, "B2": 23, "C1": 23, "C2": 24, "D1": 24, "D2": 35}
 const HULLS := ["rook", "hawk", "titan", "bastion", "emergency"]
 const FLIGHT_MARKER := "FlightCut_v2.txt"
 const FLIGHT_VERSION := "WIND_FALL_34_11"
+const BUNDLED_DIR := "res://assets/sunday/playback"
 var player := VideoStreamPlayer.new()
 var skip := Button.new()
 var deadline := 0
@@ -18,14 +19,26 @@ static func enabled() -> bool:
 	return "--sunday-pay" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless" \
 		and not OS.has_feature("mobile") and not OS.has_feature("web")
 
+static func default_intro_enabled() -> bool:
+	var loop := Engine.get_main_loop()
+	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile") or OS.has_feature("web") or loop == null or loop.get_script() != null:
+		return false
+	for arg: String in OS.get_cmdline_user_args():
+		if arg != "--sunday-pay" and arg.begins_with("--"):
+			return false
+	return true
+
 static func seconds_for(directory: String, clip: String) -> int:
 	# A packed folder may be renamed. Only the selected pack's marker changes the watchdog.
 	if clip == INTRO and not directory.is_empty():
 		var marker := FileAccess.open(directory.path_join(FLIGHT_MARKER), FileAccess.READ)
 		if marker != null and marker.get_length() <= 64:
 			var version := marker.get_as_text().trim_prefix("\ufeff").trim_suffix("\n").trim_suffix("\r")
-			if version == FLIGHT_VERSION:
-				return 34
+			var parts := version.split("_")
+			if parts.size() == 4 and parts[0] == "WIND" and parts[1] == "FALL" and parts[3] == "11" and parts[2].is_valid_int():
+				var intro_len := int(parts[2])
+				if intro_len in [34, 46]:
+					return intro_len
 	return SECONDS[clip]
 
 static func theater_clip(code: String, hull: String) -> String:
@@ -38,14 +51,30 @@ static func theater_clip(code: String, hull: String) -> String:
 	return "Theater/%s/%s.ogv" % [hull, code]
 
 static func _directory() -> String:
-	return OS.get_environment("SUNDAY_PAY_CINEMA").strip_edges().replace("\\", "/")
+	var env_dir := OS.get_environment("SUNDAY_PAY_CINEMA").strip_edges().replace("\\", "/")
+	if not env_dir.is_empty():
+		return env_dir
+	if "--sunday-pay" in OS.get_cmdline_user_args():
+		for candidate: String in [
+			OS.get_executable_path().get_base_dir().path_join("SundayPay/Playback"),
+			OS.get_executable_path().get_base_dir().path_join("../SundayPay/Playback"),
+			ProjectSettings.globalize_path("res://../SundayPay/Playback"),
+		]:
+			var clean: String = candidate.simplify_path().replace("\\", "/")
+			if FileAccess.file_exists(clean.path_join(INTRO)):
+				return clean
+	if FileAccess.file_exists(BUNDLED_DIR.path_join(INTRO)) or ResourceLoader.exists(BUNDLED_DIR.path_join(INTRO)):
+		return BUNDLED_DIR
+	return ""
 
 func play_film(host: Node, code: String, hull: String, muted: bool) -> void:
 	var directory := _directory()
 	var clip := theater_clip(code, hull)
-	if seconds_for(directory, INTRO) != 34:
+	var intro_seconds := seconds_for(directory, INTRO)
+	if intro_seconds < 34:
 		clip = ""
-	await _show(host, directory, clip, FILM_SECONDS.get(code, 0), muted)
+	var length: int = (intro_seconds + SECONDS[CLEARANCE]) if code == "A1" else int(FILM_SECONDS.get(code, 0))
+	await _show(host, directory, clip, length, muted)
 
 func play(host: Node, clip: String, muted: bool) -> void:
 	var directory := _directory()
@@ -81,13 +110,19 @@ func _show(host: Node, directory: String, clip: String, seconds: int, muted: boo
 	skip.pressed.connect(_finish)
 	skip.grab_focus()
 	var path := directory.path_join(clip)
+	var exists := not directory.is_empty() and (FileAccess.file_exists(path) or (path.begins_with("res://") and ResourceLoader.exists(path)))
 	if clip.is_empty():
 		_warn("Film unavailable. Check the Flight Cut version and selected ship.")
-	elif directory.is_empty() or not FileAccess.file_exists(path):
+	elif not exists:
 		_warn("Missing %s. Check SUNDAY_PAY_CINEMA." % clip)
 	else:
-		var stream := VideoStreamTheora.new()
-		stream.file = path
+		var stream: VideoStream = null
+		if path.begins_with("res://") and ResourceLoader.exists(path):
+			stream = load(path) as VideoStream
+		if stream == null:
+			var theora := VideoStreamTheora.new()
+			theora.file = path
+			stream = theora
 		player.stream = stream
 		player.finished.connect(_finish, CONNECT_DEFERRED)
 		deadline = Time.get_ticks_msec() + (seconds + 5) * 1000

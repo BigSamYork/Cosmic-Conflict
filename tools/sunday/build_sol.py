@@ -28,34 +28,34 @@ sys.path.insert(0, str(Path.cwd()))
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 import numpy as np
 
 from trunk_motion import COUNTS, FPS, quads as trunk_quads, surface as trunk_surface
 
 # 4x3 (2048x1536) PBR Atlas Tile Indices from paint_sol.py
-T_HIDE = 0       # Hero Pachyderm Head & Cheek Dermis
+T_HIDE = 0       # Registered sol_nano.png Frontal Hide, Merged Brows & Trunk-Bridge X-Scars
 T_TRUNK = 1      # Hero Trunk Transverse-Fold Dermis
-T_BRASS = 2      # Hammered Aged Freight-Steward Brass
-T_EAR = 3        # Weathered Ear Pinna Vascular Dermis
-T_EYE = 4        # Hero Soulful Amber-Gold Elephant Eye (Mat 1 - Wet Cornea)
-T_STEEL = 5      # Weathered Brushed Dark Titanium / Steel
-T_BROW = 6       # Heavy Weathered Brow Ridge / Eyelid / Lip-Sheath Dermis
-T_LEATHER = 7    # Stitched Weathered Saddle-Leather Freight Harness
-T_COAT = 8       # Tailored Dark-Charcoal Freight-Steward Work Coat Wool-Twill
-T_COLLAR = 9     # Ribbed Dark-Slate Pressure Collar & Fluted Shoulder-Mantle
-T_IVORY = 10     # Aged Striated Elephant Ivory Tusks
-T_LEDGER = 11    # Engraved Brass Freight-Steward Manifest Plate
+T_BRASS = 2      # Tarnished Hammered Freight-Steward Brass
+T_EAR = 3        # Battle-Nicked Ear Pinna Dermis (60%-thinned veins + scars)
+T_EYE = 4        # Recessed Soulful Amber-Gold Elephant Eye (Mat 1 - Wet Cornea)
+T_STEEL = 5      # Scratched Dark Titanium / Gunmetal Steel
+T_BROW = 6       # Seamless Ash-Charcoal (#625e59) Directional Pachyderm Hide (skull back, lids, hands)
+T_LEATHER = 7    # Stitched Weathered Saddle-Leather Freight Bandolier
+T_COAT = 8       # Weathered Dark-Charcoal Freight-Steward Work Coat Wool-Twill
+T_COLLAR = 9     # Heavy Tattered Taupe-Brown Nomad Travel Hood, Mantle & Cloak Weave
+T_IVORY = 10     # Cracked Striated Aged Elephant Ivory Tusks
+T_LEDGER = 11    # Stamped Brass Freight-Steward Manifest Clasp & Tally Plate
 
 NECK_Z = 0.62
-EYE_X = 0.158
-EYE_Y = -0.238
+EYE_X = 0.156
+EYE_Y = -0.228
 EYE_Z = 0.985
-EYE_R = 0.051
+EYE_R = 0.044
 
-EAR_ROOT_X = 0.225
-EAR_ROOT_Y = 0.020
-EAR_ROOT_Z = 0.953
+EAR_ROOT_X = 0.248
+EAR_ROOT_Y = 0.015
+EAR_ROOT_Z = 0.968
 
 
 def _load_image(path: Path, label: str, linear: bool = False):
@@ -128,7 +128,10 @@ def make_sol_materials():
     return [m0, m1]
 
 
-def _atlas_uv(tile: int, u: float, v: float, pad: float = 0.028):
+PAD_UV = 16.0 / 512.0  # Exact 480x480 seamless core alignment with paint_sol.py!
+
+
+def _atlas_uv(tile: int, u: float, v: float, pad: float = PAD_UV):
     tx, ty = tile % 4, tile // 4
     span = 1.0 - 2.0 * pad
     return ((tx + pad + span * u) / 4.0, (ty + pad + span * v) / 3.0)
@@ -147,22 +150,159 @@ def _smoothstep(a: float, b: float, x: float) -> float:
     return t * t * (3.0 - 2.0 * t)
 
 
+def _attach_sol_cloth_keys(obj, is_hood: bool = False):
+    """Attach 'Flow' and 'Sway' shape keys to Cloak or Hood while keeping Hood strictly <= 0.205 m lateral X!"""
+    n_v = len(obj.data.vertices)
+    if n_v == 0:
+        return
+    rest = np.empty((n_v, 3), dtype=np.float64)
+    obj.data.vertices.foreach_get("co", rest.ravel())
+    x, y, z = rest[:, 0], rest[:, 1], rest[:, 2]
+    if is_hood:
+        # Only billow/sway the lower rear nape drape (y > 0.14, z_loc < 0.26) OUTWARD (+Y) so
+        # Hood NEVER approaches Ear0/Ear1 or the skull dome!
+        rear_nape = np.clip((y - 0.14) / 0.12, 0.0, 1.0) * np.clip((0.28 - z) / 0.24, 0.0, 1.0)
+        pin = rear_nape * rear_nape * (3.0 - 2.0 * rear_nape)
+        flow_d = np.column_stack((0.004 * np.sign(x) * pin, 0.020 * pin, 0.004 * pin))
+        sway_d = np.column_stack((0.018 * pin, 0.008 * pin * np.sin(x * 8.0), np.zeros_like(z)))
+    else:
+        z_top, z_bot = float(np.max(z)), float(np.min(z))
+        t = np.clip((z_top - z) / max(z_top - z_bot, 0.08), 0.0, 1.0)
+        pin = t * t * (3.0 - 2.0 * t)
+        ripple = np.sin(x * 14.0 + t * 5.0) * 0.014 * pin
+        flow_d = np.column_stack((
+            0.022 * np.sign(x) * pin,
+            0.062 * pin * (0.45 + 0.55 * np.maximum(0.0, y / 0.28)) + ripple,
+            0.014 * pin * t,
+        ))
+        sway_d = np.column_stack((
+            0.052 * pin,
+            0.018 * pin * np.sin(x * 9.0 + t * 4.0),
+            0.008 * pin * t,
+        ))
+    obj.shape_key_add(name="Basis")
+    fk = obj.shape_key_add(name="Flow", from_mix=False)
+    fk.slider_min, fk.slider_max = -1.0, 1.5
+    fk.data.foreach_set("co", (rest + flow_d).astype("f4").ravel())
+    sk = obj.shape_key_add(name="Sway", from_mix=False)
+    sk.slider_min, sk.slider_max = -1.2, 1.2
+    sk.data.foreach_set("co", (rest + sway_d).astype("f4").ravel())
+
+
+def _attach_sol_ear_keys(obj, side_sign: float):
+    """Attach 'Flare' (forward attentive pinna cup) and 'Fold' (relaxed outer margin curl) to Ear0/Ear1."""
+    n_v = len(obj.data.vertices)
+    if n_v == 0:
+        return
+    rest = np.empty((n_v, 3), dtype=np.float64)
+    obj.data.vertices.foreach_get("co", rest.ravel())
+    x, y, z = rest[:, 0], rest[:, 1], rest[:, 2]
+    reach = np.clip(np.abs(x) / 0.34, 0.0, 1.0)
+    pin = reach * reach * (3.0 - 2.0 * reach)
+    # Flare cups outer pinna forward (-Y in Blender) & lifts upper crest slightly
+    flare_d = np.column_stack((
+        side_sign * 0.012 * pin,
+        -0.048 * pin * (0.65 + 0.35 * np.clip((z + 0.20) / 0.45, 0.0, 1.0)),
+        0.018 * pin,
+    ))
+    fold_d = np.column_stack((
+        -side_sign * 0.010 * pin,
+        0.022 * pin,
+        -0.006 * pin,
+    ))
+    obj.shape_key_add(name="Basis")
+    fl = obj.shape_key_add(name="Flare", from_mix=False)
+    fl.slider_min, fl.slider_max = 0.0, 1.2
+    fl.data.foreach_set("co", (rest + flare_d).astype("f4").ravel())
+    fo = obj.shape_key_add(name="Fold", from_mix=False)
+    fo.slider_min, fo.slider_max = 0.0, 1.0
+    fo.data.foreach_set("co", (rest + fold_d).astype("f4").ravel())
+
+
 class SolBuilder:
-    """High-resolution organic & tailored costume sculptural builder for Sol Brega."""
+    """High-resolution organic, nomad-cloth & FreeCAD hard-surface sculptural builder for Sol Brega."""
 
     def __init__(self):
         self.groups = defaultdict(list)
         self.part = "Body"
+        self.origin = Vector((0.0, 0.0, 0.0))
         self.tusk_points = []
+        self.skull_verts_world = []
+        self._cad_cache = {}
 
-    def group(self, name: str):
+    def group(self, name: str, origin=(0.0, 0.0, 0.0)):
         self.part = name
+        self.origin = Vector(origin)
 
-    def _add(self, verts, faces, uvs, tile, smooth=True, recalc=True, mat_idx=0, pad=0.028):
+    def _add(self, verts, faces, uvs, tile, smooth=True, recalc=True, mat_idx=0, pad=PAD_UV):
+        ox, oy, oz = self.origin.x, self.origin.y, self.origin.z
+        if abs(ox) > 1e-7 or abs(oy) > 1e-7 or abs(oz) > 1e-7:
+            verts = [(p[0] - ox, p[1] - oy, p[2] - oz) for p in verts]
         self.groups[self.part].append((verts, faces, uvs, tile, smooth, recalc, mat_idx, pad))
 
+    def add_cad_obj(self, filename: str, pos, rot_euler=(0.0, 0.0, 0.0), scale=1.0, tile=T_BRASS, smooth=True, track_tusk_z_offset=None):
+        if filename not in self._cad_cache:
+            candidates = [Path("cad") / filename, Path(__file__).resolve().parent / "cad" / filename]
+            obj_path = next((p for p in candidates if p.is_file()), None)
+            if obj_path is None:
+                raise FileNotFoundError(f"Missing FreeCAD OBJ: {filename}")
+            vs, fs = [], []
+            for line in obj_path.read_text(encoding="utf-8").splitlines():
+                if line.startswith("v "):
+                    _, xs, ys, zs = line.split()[:4]
+                    vs.append(Vector((float(xs), float(ys), float(zs))))
+                elif line.startswith("f "):
+                    fs.append(tuple(int(tok.split("/")[0]) - 1 for tok in line.split()[1:]))
+            self._cad_cache[filename] = (vs, fs)
+
+        raw_v, raw_f = self._cad_cache[filename]
+        rot = Euler(rot_euler, "XYZ").to_matrix() if isinstance(rot_euler, tuple) else rot_euler
+        sc = Vector(scale) if isinstance(scale, (tuple, list)) else Vector((scale, scale, scale))
+        tr = Vector(pos)
+
+        verts = []
+        min_v, max_v = Vector((1e9, 1e9, 1e9)), Vector((-1e9, -1e9, -1e9))
+        for v in raw_v:
+            lv = Vector((v.x * sc.x, v.y * sc.y, v.z * sc.z))
+            min_v = Vector((min(min_v.x, lv.x), min(min_v.y, lv.y), min(min_v.z, lv.z)))
+            max_v = Vector((max(max_v.x, lv.x), max(max_v.y, lv.y), max(max_v.z, lv.z)))
+            wp = tr + (rot @ lv)
+            verts.append((wp.x, wp.y, wp.z))
+            if track_tusk_z_offset is not None:
+                self.tusk_points.append((wp.x, wp.y, wp.z + track_tusk_z_offset))
+
+        span = Vector((max(max_v.x - min_v.x, 1e-4), max(max_v.y - min_v.y, 1e-4), max(max_v.z - min_v.z, 1e-4)))
+        uvs = []
+        for poly in raw_f:
+            p0, p1, p2 = raw_v[poly[0]], raw_v[poly[1]], raw_v[poly[2]]
+            nrm = (p1 - p0).cross(p2 - p0)
+            ax, ay, az = abs(nrm.x), abs(nrm.y), abs(nrm.z)
+            for idx in poly:
+                lv = Vector((raw_v[idx].x * sc.x, raw_v[idx].y * sc.y, raw_v[idx].z * sc.z))
+                ux, uy, uz = (lv.x - min_v.x) / span.x, (lv.y - min_v.y) / span.y, (lv.z - min_v.z) / span.z
+                uvs.append((ux, uz) if ay >= ax and ay >= az else ((uy, uz) if ax >= az else (ux, uy)))
+        self._add(verts, list(raw_f), uvs, tile, smooth=smooth, recalc=False)
+
+    def sheet(self, outer_rows, inner_rows, outer_tile, inner_tile):
+        nr, nc = len(outer_rows), len(outer_rows[0])
+        verts_o = [tuple(p) for row in outer_rows for p in row]
+        verts_i = [tuple(p) for row in inner_rows for p in row]
+        fo, uo, fi, ui = [], [], [], []
+        for r in range(nr - 1):
+            v0, v1 = r / float(nr - 1), (r + 1) / float(nr - 1)
+            for c in range(nc - 1):
+                u0, u1 = c / float(nc - 1), (c + 1) / float(nc - 1)
+                a, b = r * nc + c, r * nc + c + 1
+                d, e = (r + 1) * nc + c + 1, (r + 1) * nc + c
+                fo.append((a, b, d, e))
+                uo.extend([(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+                fi.append((a, e, d, b))
+                ui.extend([(u0, v0), (u0, v1), (u1, v1), (u1, v0)])
+        self._add(verts_o, fo, uo, outer_tile, smooth=True, recalc=True)
+        self._add(verts_i, fi, ui, inner_tile, smooth=True, recalc=True)
+
     def rings(self, rows, tile, smooth=True, cap_bottom=True, cap_top=True, closed_u=True,
-              u_repeat=1.0, v_repeat=1.0, mat_idx=0, pad=0.028):
+              u_repeat=1.0, v_repeat=1.0, mat_idx=0, pad=PAD_UV):
         m = len(rows) - 1
         n = len(rows[0])
         verts = [tuple(p) for row in rows for p in row]
@@ -237,7 +377,7 @@ class SolBuilder:
             right.normalize()
             prev_right = right
             up = tang.cross(right).normalized()
-            rr = r0 + (r1 - r0) * t
+            rr = float(r0[i]) if isinstance(r0, (list, tuple)) else (r0 + (r1 - r0) * t)
             row = []
             for j in range(segs):
                 a = tau * j / segs
@@ -413,128 +553,32 @@ class SolBuilder:
             ]
             self.tube(lapel_pts, 0.008, T_COLLAR, 0.006, segs=10)
 
-        # Reinforced Shoulder Yoke Mantle Bolsters (base anchor for the fluted shoulder-mantle lapels!)
-        for s in (-1.0, 1.0):
-            bolster_pts = [
-                (s * 0.195, -0.085, 0.545),
-                (s * 0.305, -0.055, 0.518),
-                (s * 0.418, -0.015, 0.478),
-                (s * 0.495,  0.045, 0.432),
-            ]
-            self.tube(bolster_pts, 0.034, T_COLLAR, 0.028, segs=16, rx_scale=1.15, ry_scale=0.85)
-            # Riveted hammered-brass trim bar along shoulder bolster base
-            brass_pts = [(p[0], p[1] - 0.026, p[2] + 0.008) for p in bolster_pts]
-            self.tube(brass_pts, 0.0085, T_BRASS, 0.007, segs=12)
-
-        # --- B. Cohesive Layered Fluted Dark-Leather & Brushed-Steel Shoulder-Mantle Lapels ---
-        # Honors Sol's iconic fanned wing-like shoulder silhouette from sol.png as a continuous sculpted
-        # accordion-pleated dark-slate freight-steward mantle with brushed-steel structural spine ribs!
-        for s in (-1.0, 1.0):
-            n_u_fan = 45   # 9 deep pleated flutes across the wing width (zero gaps!)
-            n_v_fan = 12   # bottom bolster anchor -> sweeping upper crest
-            fan_front, fan_back, fan_uv = [], [], []
-            for iv in range(n_v_fan):
-                v = iv / float(n_v_fan - 1)  # 0 = anchored in shoulder bolster, 1 = upper scalloped wing crest
-                f_row, b_row, uv_row = [], [], []
-                for iu in range(n_u_fan):
-                    u = iu / float(n_u_fan - 1)  # 0 = inner near collar, 1 = outer shoulder tip
-                    # Base anchor sweeps along top of shoulder bolster
-                    bx = s * (0.205 + 0.245 * u)
-                    by = 0.020 + 0.048 * u - 0.015 * sin(u * pi)
-                    bz = 0.532 - 0.080 * u
-                    # Scalloped wing crest sweeping proudly upward & outward (z ~ 0.66..0.77, x ~ 0.30..0.57)
-                    pleat_wave = cos(u * 8.0 * tau)  # 9 crisp sculptural flutes!
-                    scallop = 0.014 * (0.5 + 0.5 * pleat_wave) * (v ** 1.4)
-                    tx = s * (0.298 + 0.275 * u)
-                    ty = 0.070 + 0.060 * u
-                    tz = 0.658 + 0.106 * (u ** 0.72) - 0.016 * max(0.0, u - 0.85) * 5.5 + scallop
-                    # Quadratic curve sweeping gracefully outward & slightly back
-                    mx = 0.5 * (bx + tx) + s * 0.012 * sin(u * pi)
-                    my = 0.5 * (by + ty) - 0.020
-                    mz = 0.5 * (bz + tz) + 0.016
-
-                    p0, p1, p2 = Vector((bx, by, bz)), Vector((mx, my, mz)), Vector((tx, ty, tz))
-                    c = (1 - v) ** 2 * p0 + 2 * (1 - v) * v * p1 + v ** 2 * p2
-                    # Accordion pleat relief perpendicular to wing surface
-                    pleat_depth = 0.016 * pleat_wave * (0.35 + 0.65 * v)
-                    half_th = 0.011 * (1.0 - 0.45 * v)
-                    fwd = Vector((-s * 0.18, -0.96, 0.20)).normalized()
-                    pf = c + fwd * (pleat_depth + half_th)
-                    pb = c + fwd * (pleat_depth - half_th)
-                    f_row.append((pf.x, pf.y, pf.z))
-                    b_row.append((pb.x, pb.y, pb.z))
-                    uv_row.append((u, v))
-                fan_front.append(f_row)
-                fan_back.append(b_row)
-                fan_uv.append(uv_row)
-
-            # Stitch watertight solid pleated mantle wing
-            n_pts = n_v_fan * n_u_fan
-            v_fan = [pt for row in fan_front for pt in row] + [pt for row in fan_back for pt in row]
-            f_fan, u_fan = [], []
-            def ff(iv, iu): return iv * n_u_fan + iu
-            def fb(iv, iu): return n_pts + iv * n_u_fan + iu
-            for iv in range(n_v_fan - 1):
-                for iu in range(n_u_fan - 1):
-                    f_fan.append((ff(iv, iu), ff(iv, iu + 1), ff(iv + 1, iu + 1), ff(iv + 1, iu)))
-                    u_fan.extend([fan_uv[iv][iu], fan_uv[iv][iu + 1], fan_uv[iv + 1][iu + 1], fan_uv[iv + 1][iu]])
-                    f_fan.append((fb(iv, iu), fb(iv + 1, iu), fb(iv + 1, iu + 1), fb(iv, iu + 1)))
-                    u_fan.extend([fan_uv[iv][iu], fan_uv[iv + 1][iu], fan_uv[iv + 1][iu + 1], fan_uv[iv][iu + 1]])
-            # Perimeter edges (top crest, bottom base, inner & outer edges)
-            for iu in range(n_u_fan - 1):
-                f_fan.append((ff(n_v_fan - 1, iu), ff(n_v_fan - 1, iu + 1), fb(n_v_fan - 1, iu + 1), fb(n_v_fan - 1, iu)))
-                u_fan.extend([fan_uv[n_v_fan - 1][iu], fan_uv[n_v_fan - 1][iu + 1], fan_uv[n_v_fan - 1][iu + 1], fan_uv[n_v_fan - 1][iu]])
-                f_fan.append((ff(0, iu + 1), ff(0, iu), fb(0, iu), fb(0, iu + 1)))
-                u_fan.extend([fan_uv[0][iu + 1], fan_uv[0][iu], fan_uv[0][iu], fan_uv[0][iu + 1]])
-            for iv in range(n_v_fan - 1):
-                f_fan.append((ff(iv + 1, 0), ff(iv, 0), fb(iv, 0), fb(iv + 1, 0)))
-                u_fan.extend([fan_uv[iv + 1][0], fan_uv[iv][0], fan_uv[iv][0], fan_uv[iv + 1][0]])
-                f_fan.append((ff(iv, n_u_fan - 1), ff(iv + 1, n_u_fan - 1), fb(iv + 1, n_u_fan - 1), fb(iv, n_u_fan - 1)))
-                u_fan.extend([fan_uv[iv][n_u_fan - 1], fan_uv[iv + 1][n_u_fan - 1], fan_uv[iv + 1][n_u_fan - 1], fan_uv[iv][n_u_fan - 1]])
-            self._add(v_fan, f_fan, u_fan, T_COLLAR, smooth=True, recalc=True)
-
-            # Slim brushed-titanium reinforcement ribs running cleanly along the 9 raised flute crests + brass base rivets
-            for k in range(9):
-                iu_crest = int(round(k * (n_u_fan - 1) / 8.0))
-                rib_pts = [fan_front[iv][iu_crest] for iv in range(0, n_v_fan, 2)]
-                self.tube(rib_pts, 0.0042, T_STEEL, 0.0022, segs=8)
-                p_riv = fan_front[1][iu_crest]
-                self.orb((p_riv[0], p_riv[1] - 0.006, p_riv[2]), (0.0065, 0.005, 0.0065), T_BRASS, segs=10, rings_n=6)
-
-        # --- C. Thick Ribbed Pressure Neck-Collar with Hammered-Brass Ring (z = 0.535 .. 0.688) ---
-        # Lower ribbed slate collar flange
+        # --- B. Heavy Nomad Collar Scarf & Throat Stem (outer shoulder crest strictly z <= 0.600 m!) ---
+        # Replaces old 0.77m sci-fi accordion wings so Ear0/1 (z_world >= 0.728 m) have >120 mm vertical clearance!
         self.lathe([
-            (0.530, 0.232, 0.215, 0.005),
-            (0.548, 0.228, 0.210, 0.002),
-            (0.562, 0.212, 0.198, 0.000),
-            (0.576, 0.218, 0.204, 0.000),
-            (0.592, 0.204, 0.192, 0.000),
-        ], T_COLLAR, segs=48, u_repeat=2.0)
-        # Sculpted rubberized/leather lower collar rib torus
-        self.torus((0.0, 0.000, 0.574), (0.0, 0.0, 1.0), 0.209, 0.017, T_COLLAR, segs=48, tube_segs=14, sx=1.03, sy=0.96)
+            (0.515, 0.218, 0.202, 0.004),
+            (0.562, 0.196, 0.184, 0.002),
+            (0.610, 0.178, 0.168, 0.000),
+            (0.658, 0.164, 0.156, -0.002),
+        ], T_BROW, segs=44)
+        for j in range(2):
+            sc_rows = []
+            for t in np.linspace(0.0, 1.0, 9):
+                bulge = sin(pi * t)
+                ring = []
+                for k in range(48):
+                    a = tau * k / 48
+                    ca, sa = cos(a), sin(a)
+                    front = max(0.0, -sa)
+                    rx = 0.232 - 0.016 * j + 0.010 * bulge
+                    ry = 0.214 - 0.014 * j + 0.010 * bulge
+                    zh = min(0.600, 0.508 + 0.032 * j + 0.045 * t - 0.036 * (front ** 1.3) * (1.0 - 0.4 * t))
+                    ring.append((rx * ca, ry * sa - 0.005 * front, zh))
+                sc_rows.append(ring)
+            self.rings(sc_rows, T_COLLAR if j == 0 else T_COAT, smooth=True, cap_bottom=True, cap_top=True, u_repeat=2.0)
 
-        # Signature Central Hammered-Brass Neck-Collar Ring (z = 0.594 .. 0.630)
-        self.lathe([
-            (0.590, 0.198, 0.188, -0.002),
-            (0.598, 0.214, 0.202, -0.002),
-            (0.612, 0.218, 0.206, -0.002),
-            (0.624, 0.214, 0.202, -0.002),
-            (0.632, 0.196, 0.186, -0.002),
-        ], T_BRASS, segs=48, u_repeat=2.0)
-        # Recessed brushed-titanium clamp bolts around the brass pressure ring
-        for b_i in range(12):
-            ba = tau * (b_i + 0.5) / 12.0
-            bx = 0.218 * cos(ba)
-            by = -0.002 + 0.206 * sin(ba)
-            self.orb((bx, by, 0.612), (0.0075, 0.0075, 0.0075), T_STEEL, segs=10, rings_n=6)
-
-        # Upper ribbed dark-slate pressure gasket collar tucking cleanly under Sol's jaw & throat folds
-        self.torus((0.0, -0.002, 0.646), (0.0, 0.0, 1.0), 0.194, 0.016, T_COLLAR, segs=48, tube_segs=14, sx=1.03, sy=0.96)
-        self.torus((0.0, -0.002, 0.672), (0.0, 0.0, 1.0), 0.184, 0.014, T_COLLAR, segs=48, tube_segs=14, sx=1.03, sy=0.96)
-        self.lathe([
-            (0.630, 0.186, 0.178, -0.002),
-            (0.688, 0.172, 0.166, -0.002),
-        ], T_COLLAR, segs=44)
+        # Tarnished brass collar seal ring at z = 0.568 (strictly <= 0.600 m!)
+        self.torus((0.0, 0.000, 0.568), (0.0, 0.0, 1.0), 0.214, 0.012, T_BRASS, segs=48, tube_segs=12, sx=1.03, sy=0.96)
 
         # --- D. Stitched Saddle-Leather Freight Harness Straps w/ Triple Brass Buckles ---
         # Matches sol.png's iconic twin chest harness straps + triple brass horizontal buckle bars + outer steel clasps!
@@ -636,14 +680,244 @@ class SolBuilder:
             # Secondary lower outer brass tension lug
             self.orb((s * 0.465, -0.228, 0.320), (0.011, 0.008, 0.011), T_STEEL, segs=10, rings_n=6)
 
-        # --- E. Engraved Hammered-Brass Freight-Steward Ledger / Manifest Clasp (Center Chest) ---
-        self.box((0.0, -0.348, 0.422), (0.056, 0.012, 0.044), T_LEATHER, bevel=0.004, rot_euler=(0.14, 0.0, 0.0))
-        self.box((0.0, -0.356, 0.422), (0.046, 0.008, 0.034), T_LEDGER, bevel=0.003, rot_euler=(0.14, 0.0, 0.0))
-        # Top brass clasp hinge bar + corner brass rivets
-        self.box((0.0, -0.360, 0.454), (0.036, 0.009, 0.008), T_BRASS, bevel=0.003, rot_euler=(0.14, 0.0, 0.0))
-        for rx in (-0.037, 0.037):
-            for rz in (0.396, 0.446):
-                self.orb((rx, -0.362, rz), (0.005, 0.004, 0.005), T_BRASS, segs=8, rings_n=6)
+        # --- E. Diagonal Freight-Ledger Bandolier + FreeCAD Manifest Clasp ---
+        band_pts = [
+            (-0.335, -0.255, 0.145),
+            (-0.185, -0.345, 0.275),
+            ( 0.000, -0.362, 0.398),
+            ( 0.175, -0.315, 0.495),
+            ( 0.255, -0.145, 0.535),
+        ]
+        self.tube(band_pts, 0.022, T_LEATHER, 0.020, segs=12, rx_scale=1.6, ry_scale=0.55)
+        self.add_cad_obj(
+            "principal_sol_manifest_clasp.obj",
+            pos=(0.0, -0.365, 0.402),
+            rot_euler=(0.14, 0.0, -0.46),
+            scale=0.88,
+            tile=T_BRASS,
+            smooth=False,
+        )
+
+    def build_cloak_and_hood(self):
+        """Heavy tattered taupe-brown nomad travel Cloak (shoulder crest <= 0.595 m) + narrow vertical
+        inboard Hood (|x| <= 0.198 m, strictly inside Ear0/1 roots so ears have >= 40 mm full clearance!)."""
+        # 1. Cloak (pivot (0, 0, 0)): heavy tattered nomad travel cloak & shoulder mantle
+        self.group("Cloak", origin=(0.0, 0.0, 0.0))
+        co_o, co_i = [], []
+        n_v, n_u = 22, 46
+        for iv in range(n_v):
+            v = iv / float(n_v - 1)  # 0 = lower tattered hem, 1 = shoulder/collar seam (<= 0.585 m!)
+            ro, ri = [], []
+            for iu in range(n_u):
+                u = iu / float(n_u - 1)
+                a = -0.34 * pi + u * (1.68 * pi)
+                ca, sa = cos(a), sin(a)
+                back_w = max(0.0, sa)
+                flank_w = abs(ca)
+
+                arm_arch = 0.22 * (max(0.0, flank_w - 0.65) / 0.35) ** 1.5 * (1.0 - 0.65 * back_w)
+                tatter = 0.018 * sin(u * 31.0 + 0.7) * ((1.0 - v) ** 1.7)
+                z_bot = 0.015 + arm_arch + 0.08 * max(0.0, -sa) + tatter
+                # Strictly clamp shoulder mantle outer crest <= 0.585 m (well below 0.615 m limit!)
+                z_top = min(0.585, 0.555 + 0.022 * back_w - 0.038 * flank_w)
+                z_pt = z_bot + (z_top - z_bot) * v
+
+                pleat = (0.015 * sin(u * 20.0 + v * 1.4) + 0.008 * cos(u * 35.0)) * ((1.0 - 0.55 * v) ** 0.8)
+                rx = (0.245 + 0.325 * (1.0 - 0.42 * v)) * (0.85 + 0.15 * flank_w) + pleat
+                ry = (0.225 + 0.155 * (1.0 - 0.38 * v)) + pleat
+                px = rx * ca
+                py = ry * sa + 0.032 * back_w * (1.0 - 0.25 * v)
+                ro.append((px, py, z_pt))
+                ri.append((px * 0.975, py - 0.008 * (1.0 if sa >= 0 else -1.0), z_pt + 0.002))
+            co_o.append(ro)
+            co_i.append(ri)
+        self.sheet(co_o, co_i, T_COLLAR, T_COAT)
+
+        # Front vertical tattered nomad cloak panels draping down Sol's outer chest (|x| = 0.175..0.385, z <= 0.580 m!)
+        # Matches sol_nano.png's iconic vertical brown cloak folds framing his tusks & trunk!
+        for s in (-1.0, 1.0):
+            fo_o, fo_i = [], []
+            for iv in range(16):
+                v = iv / 15.0  # 0 = bottom hem (z=0.02), 1 = collar/temple join (z=0.575)
+                ro, ri = [], []
+                for iu in range(12):
+                    u = iu / 11.0  # 0 = inner frayed edge (|x|~0.175), 1 = outer shoulder drape (|x|~0.365)
+                    px = s * (0.172 + u * (0.195 - 0.045 * v))
+                    zh = 0.020 + v * (0.560 - 0.035 * u)
+                    pleat = 0.010 * sin(u * pi * 3.0 + v * 2.0)
+                    py = -0.345 + 0.065 * (u ** 1.3) + 0.095 * (v ** 1.6) + pleat
+                    ro.append((px, py, zh))
+                    ri.append((px, py + 0.010, zh + 0.002))
+                fo_o.append(ro)
+                fo_i.append(ri)
+            self.sheet(fo_o, fo_i, T_COLLAR, T_COAT)
+
+        # 2. Hood (pivot (0, 0, NECK_Z)): 100% Closed Top & Rear Nomad Cowl w/ Wide Open Lateral Ear Archways!
+        # Covers crown & rear occiput cleanly down into Cloak nape (r_inner >= r_skull + 0.028 m, r_outer >= r_skull + 0.046 m)
+        # while arching >= 55 mm clear around Ear0 & Ear1 so ears sit 100% outside and flap freely!
+        self.group("Hood", origin=(0.0, 0.0, NECK_Z))
+
+        # Build rotated skull envelope (rest + relative head turns since Hood tracks ~55% of Head in sunday_actor.gd)
+        base_sk = np.asarray(self.skull_verts_world[::2], dtype=np.float64)
+        env_clouds = [base_sk]
+        piv_np = np.array([0.0, 0.0, NECK_Z], dtype=np.float64)
+        rel = base_sk - piv_np
+        for dyaw in (-0.20, 0.20):
+            cy_r, sy_r = cos(dyaw), sin(dyaw)
+            rx = rel[:, 0] * cy_r - rel[:, 1] * sy_r
+            ry = rel[:, 0] * sy_r + rel[:, 1] * cy_r
+            env_clouds.append(piv_np + np.column_stack((rx, ry, rel[:, 2])))
+        for dpitch in (-0.11, 0.11):
+            cp_r, sp_r = cos(dpitch), sin(dpitch)
+            ry = rel[:, 1] * cp_r - rel[:, 2] * sp_r
+            rz = rel[:, 1] * sp_r + rel[:, 2] * cp_r
+            env_clouds.append(piv_np + np.column_stack((rel[:, 0], ry, rz)))
+        skull_env = np.vstack(env_clouds)[::2]
+
+        ns, naz = 26, 84
+        z_apex_in = 1.340
+        y_apex = 0.010
+        wall_th = 0.0195
+
+        inner_grid = np.zeros((ns, naz, 3), dtype=np.float64)
+        outer_grid = np.zeros((ns, naz, 3), dtype=np.float64)
+
+        for j in range(naz):
+            az = tau * j / float(naz)
+            ca, sa = cos(az), sin(az)
+
+            # Rear cowl sweep (sa > 0.22 -> y > +0.08 m, >= 52 mm behind Ear0/1!) drops smoothly to z=0.545 m
+            # so by sa >= 0.42 (y >= +0.135 m) the ENTIRE rear occiput & neck are 100% covered down into Cloak nape!
+            back_w = _smoothstep(0.22, 0.43, sa)
+            front_w = max(0.0, -sa)
+            temple_flap = 0.215 * (front_w ** 1.65) * _gauss(abs(ca), 0.52, 0.22)
+            center_brow = 0.088 * (front_w ** 1.80) * _gauss(ca, 0.0, 0.36)
+            z_rim_open = 1.284 - center_brow - temple_flap
+            tatter_back = 0.008 * sin(az * 13.0 + 0.6) * back_w
+            z_hem = z_rim_open * (1.0 - back_w) + (0.545 + tatter_back) * back_w
+
+            # Base target horizontal radii at hem (before exact 3D skull clearance enforcement)
+            rx_hem = 0.215 * (1.0 - back_w) + 0.308 * back_w
+            ry_hem = (0.268 if sa < 0 else 0.265) * (1.0 - back_w) + 0.278 * back_w
+
+            for ir in range(ns):
+                s = ir / float(ns - 1)
+                if ir == 0:
+                    p_in = np.array([0.0, y_apex, z_apex_in], dtype=np.float64)
+                    n_out = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+                else:
+                    r_frac = sin(s * pi * 0.5)
+                    # Dome stays high across top crown before curving down rear occiput / brow
+                    z_pow = 1.55 * (1.0 - 0.25 * back_w)
+                    pz = z_apex_in - (z_apex_in - z_hem) * (s ** z_pow)
+                    # Gentle outward rear drape flare near collar nape
+                    nape_flare = 1.0 + 0.10 * back_w * (_smoothstep(0.76, 0.55, pz))
+                    px = rx_hem * r_frac * ca * nape_flare
+                    py = y_apex * (1.0 - r_frac) + (ry_hem * r_frac * sa * nape_flare) + 0.026 * back_w * (s ** 1.4)
+                    p_in = np.array([px, py, pz], dtype=np.float64)
+
+                    c_ref = np.array([0.0, -0.008, min(1.065, max(0.635, pz))], dtype=np.float64)
+                    diff = p_in - c_ref
+                    n_len = float(np.linalg.norm(diff))
+                    n_out = diff / max(n_len, 1e-6)
+
+                inner_grid[ir, j] = p_in
+                outer_grid[ir, j] = p_in + n_out * wall_th
+
+        # Enforce strict 3D ray-cone clearance: r_hood_inner >= r_skull + 0.029 m and r_hood_outer >= r_skull + 0.0485 m!
+        c_sk_all = np.column_stack((np.zeros(len(skull_env)), np.full(len(skull_env), -0.008), np.clip(skull_env[:, 2], 0.64, 0.96)))
+        r_sk_all = np.linalg.norm(skull_env - c_sk_all, axis=1)
+        u_sk_all = (skull_env - c_sk_all) / np.maximum(r_sk_all[:, None], 1e-6)
+
+        def _clamp_sol_hood_inner(grid_3d, min_margin):
+            flat = grid_3d.reshape(-1, 3)
+            dists_e = np.sqrt(((flat[:, None, :] - skull_env[None, :, :]) ** 2).sum(axis=2))
+            min_de = dists_e.min(axis=1)
+            for k in range(len(flat)):
+                cz = min(0.96, max(0.64, float(flat[k, 2])))
+                c_ref = np.array([0.0, -0.008, cz], dtype=np.float64)
+                diff = flat[k] - c_ref
+                r_cur = float(np.linalg.norm(diff))
+                n_dir = diff / max(r_cur, 1e-6) if r_cur > 1e-5 else np.array([0.0, 0.0, 1.0])
+                cone = (u_sk_all @ n_dir > 0.972) & (np.abs(c_sk_all[:, 2] - cz) < 0.045)
+                r_req = (float(r_sk_all[cone].max()) + min_margin) if np.any(cone) else 0.0
+                push = max(0.0, min_margin - float(min_de[k]), r_req - r_cur)
+                if push > 0.0:
+                    flat[k] = flat[k] + n_dir * push
+
+        _clamp_sol_hood_inner(inner_grid, 0.0300)
+        for _ in range(2):
+            inner_grid[1:-1] = 0.60 * inner_grid[1:-1] + 0.20 * np.roll(inner_grid[1:-1], 1, axis=1) + 0.20 * np.roll(inner_grid[1:-1], -1, axis=1)
+            inner_grid[0] = inner_grid[0].mean(axis=0)
+        _clamp_sol_hood_inner(inner_grid, 0.0285)
+
+        flat_in = inner_grid.reshape(-1, 3)
+        for k in range(len(flat_in)):
+            cz = min(0.96, max(0.64, float(flat_in[k, 2])))
+            c_ref = np.array([0.0, -0.008, cz], dtype=np.float64)
+            diff = flat_in[k] - c_ref
+            nl = float(np.linalg.norm(diff))
+            n_dir = diff / max(nl, 1e-6) if nl > 1e-5 else np.array([0.0, 0.0, 1.0])
+            az_k = tau * (k % naz) / float(naz)
+            ir_k = k // naz
+            s_k = ir_k / float(ns - 1)
+            pleat = (0.0055 * sin(az_k * 9.0 + s_k * 3.0) + 0.003 * cos(az_k * 17.0)) * sin(s_k * pi) * max(0.25, sin(az_k))
+            outer_grid[ir_k, k % naz] = flat_in[k] + n_dir * (wall_th + max(0.0, pleat))
+        outer_grid[0] = outer_grid[0].mean(axis=0)
+
+        # Stitch closed watertight manifold: single apex vertex + rings 1..ns-1 for outer & inner + rolled hem!
+        verts_hood = [tuple(outer_grid[0, 0])]
+        for ir in range(1, ns):
+            for j in range(naz):
+                verts_hood.append(tuple(outer_grid[ir, j]))
+        in_apex_idx = len(verts_hood)
+        verts_hood.append(tuple(inner_grid[0, 0]))
+        for ir in range(1, ns):
+            for j in range(naz):
+                verts_hood.append(tuple(inner_grid[ir, j]))
+
+        def _h_out(ir, j):
+            return 0 if ir == 0 else 1 + (ir - 1) * naz + (j % naz)
+
+        def _h_in(ir, j):
+            return in_apex_idx if ir == 0 else in_apex_idx + 1 + (ir - 1) * naz + (j % naz)
+
+        def _dome_uv(ir, j):
+            r_uv = 0.46 * (ir / float(ns - 1))
+            a_uv = tau * (j % naz) / float(naz)
+            return (0.5 + r_uv * cos(a_uv), 0.5 + r_uv * sin(a_uv))
+
+        faces_out, uvs_out = [], []
+        faces_in, uvs_in = [], []
+        for j in range(naz):
+            jn = (j + 1) % naz
+            faces_out.append((_h_out(0, 0), _h_out(1, j), _h_out(1, jn)))
+            uvs_out.extend([(0.5, 0.5), _dome_uv(1, j), _dome_uv(1, jn)])
+            faces_in.append((_h_in(0, 0), _h_in(1, jn), _h_in(1, j)))
+            uvs_in.extend([(0.5, 0.5), _dome_uv(1, jn), _dome_uv(1, j)])
+
+        for ir in range(1, ns - 1):
+            for j in range(naz):
+                jn = (j + 1) % naz
+                faces_out.append((_h_out(ir, j), _h_out(ir + 1, j), _h_out(ir + 1, jn), _h_out(ir, jn)))
+                uvs_out.extend([_dome_uv(ir, j), _dome_uv(ir + 1, j), _dome_uv(ir + 1, jn), _dome_uv(ir, jn)])
+                faces_in.append((_h_in(ir, j), _h_in(ir, jn), _h_in(ir + 1, jn), _h_in(ir + 1, j)))
+                uvs_in.extend([_dome_uv(ir, j), _dome_uv(ir, jn), _dome_uv(ir + 1, jn), _dome_uv(ir + 1, j)])
+
+        # Stitch outer-to-inner hem around s=1 (ir = ns - 1)
+        for j in range(naz):
+            jn = (j + 1) % naz
+            u0, u1 = j / float(naz), (j + 1) / float(naz)
+            faces_out.append((_h_out(ns - 1, j), _h_in(ns - 1, j), _h_in(ns - 1, jn), _h_out(ns - 1, jn)))
+            uvs_out.extend([(u0, 0.04), (u0, 0.08), (u1, 0.08), (u1, 0.04)])
+
+        self._add(verts_hood, faces_out, uvs_out, T_COLLAR, smooth=True, recalc=True)
+        self._add(verts_hood, faces_in, uvs_in, T_COAT, smooth=True, recalc=True)
+
+        # Rolled frayed cloth rim along the entire perimeter hem (closed loop)
+        hem_loop = [tuple(0.55 * outer_grid[ns - 1, j] + 0.45 * inner_grid[ns - 1, j]) for j in range(naz)]
+        hem_loop.append(hem_loop[0])
+        self.tube(hem_loop, 0.0085, T_COLLAR, 0.0085, segs=10, cap=False)
 
     # =========================================================================
     # 2. HEAD: Sculpted Weathered Pachyderm Cranium + Integrated Brow Ridges +
@@ -746,124 +1020,80 @@ class SolBuilder:
                 ) * (front ** 1.35)
                 y -= trunk_flare
 
-                # 7. Seamless Muscular Temporal Ear-Root Collars at (x = +-0.225, y = +0.02, z = 0.953)
-                # Broadens gently around the ear-root hinge so flapping ears NEVER expose a seam or gap!
-                ear_root = _gauss2(y, zw, EAR_ROOT_Y, EAR_ROOT_Z, 0.085, 0.165) * _smoothstep(0.14, 0.24, abs_x)
+                # 6b. Sculpted Trunk-Bridge X-Scars matching sol_nano.png!
+                if front > 0.45 and 0.88 < zw < 1.02 and abs_x < 0.085:
+                    d_x1 = abs((x - 0.005) * 0.72 + (zw - 0.945) * 0.69)
+                    d_x2 = abs((x + 0.008) * 0.68 - (zw - 0.938) * 0.73)
+                    x_scar = (exp(-((d_x1 / 0.0055) ** 2)) + exp(-((d_x2 / 0.0055) ** 2))) * _gauss2(x, zw, 0.0, 0.942, 0.048, 0.042)
+                    y += 0.0055 * x_scar * front
+
+                # 7. Seamless Muscular Temporal Ear-Root Collars at (x = +-EAR_ROOT_X, y = EAR_ROOT_Y, z = EAR_ROOT_Z)
+                ear_root = _gauss2(y, zw, EAR_ROOT_Y, EAR_ROOT_Z, 0.085, 0.155) * _smoothstep(0.14, 0.24, abs_x)
                 x += (1.0 if x >= 0 else -1.0) * 0.026 * ear_root
-                # Subtle concentric vertical skin folds right in front of the ear root (temple-to-ear softening!)
-                pre_ear_fold = 0.0055 * sin((y + 0.05) * 95.0) * _gauss2(y, zw, -0.055, 0.94, 0.048, 0.135) * _smoothstep(0.18, 0.25, abs_x)
-                x += (1.0 if x >= 0 else -1.0) * pre_ear_fold
+                # 7. Seamless Muscular Temporal Ear-Root Collars at (x = +-EAR_ROOT_X, y = EAR_ROOT_Y, z = EAR_ROOT_Z)
+                ear_root = _gauss2(y, zw, EAR_ROOT_Y, EAR_ROOT_Z, 0.085, 0.155) * _smoothstep(0.14, 0.24, abs_x)
+                x += (1.0 if x >= 0 else -1.0) * 0.026 * ear_root
 
-                # 8. Sculpted Lower Throat / Chin Dewlap Folds tapering smoothly into pressure collar
-                if zw < 0.77 and front > 0.15:
-                    chin_fold = 0.0065 * sin((zw - 0.64) * 145.0) * _smoothstep(0.77, 0.72, zw) * _smoothstep(0.63, 0.67, zw) * front
-                    y -= chin_fold
-
-                # Store in Head-local coords (subtract NECK_Z)
                 row.append((x, y, z - NECK_Z))
+                self.skull_verts_world.append((x, y, z))
             rows.append(row)
 
-        # Build cranium mesh with per-face tile assignment:
-        # Brow ridge crest faces use T_BROW (darker heavy charcoal-plum hide) smoothly contoured along the brow arch,
-        # while the rest of the head uses T_HIDE!
+        # Map central facial window (brows, eye sockets, X-scars, nasal bridge) 1:1 onto registered Tile 0
+        # (where outer 90px border IS already pure TL elephant hide!), and map cranium, outer cheeks, neck
+        # & occiput seamlessly onto Tile 6 (identical TL elephant hide) — ZERO brow/cheek seam!
+        sx_uv = EYE_X / 0.3515          # 0.4438 m
+        sz_uv = 0.4450
+        z0_uv = EYE_Z - 0.5556 * sz_uv  # 0.7378 m
+
         verts_h = [pt for row in rows for pt in row]
-        faces_hide, uvs_hide = [], []
-        faces_brow, uvs_brow = [], []
+        faces_front, uvs_front = [], []
+        faces_back, uvs_back = [], []
         m_h = n_v - 1
         for r in range(m_h):
-            v0, v1 = r / float(m_h), (r + 1) / float(m_h)
+            v0 = (r / float(m_h)) * 2.0 % 1.0
+            v1 = ((r + 1) / float(m_h)) * 2.0 % 1.0
+            if v1 <= v0:
+                v1 = 1.0
             for j in range(n_u):
                 jn = (j + 1) % n_u
-                u0 = (j / float(n_u)) * 2.0
-                u1 = ((j + 1) / float(n_u)) * 2.0
-                u0w = u0 % 1.0
-                u1w = u1 % 1.0
-                if u1w <= u0w and u1 > u0:
-                    u1w = 1.0
                 a, b = r * n_u + j, r * n_u + jn
                 c, d = (r + 1) * n_u + jn, (r + 1) * n_u + j
-                faces_hide.append((a, b, c, d))
-                uvs_hide.extend([(u0w, v0), (u1w, v0), (u1w, v1), (u0w, v1)])
-        # Top and bottom caps
+                q = [verts_h[a], verts_h[b], verts_h[c], verts_h[d]]
+                cx = 0.25 * sum(p[0] for p in q)
+                cy = 0.25 * sum(p[1] for p in q)
+                cz_w = 0.25 * sum(p[2] for p in q) + NECK_Z
+                if cy < -0.105 and 0.770 <= cz_w <= 1.150 and abs(cx) <= 0.195:
+                    faces_front.append((a, b, c, d))
+                    for vx, vy, vz_loc in q:
+                        zw_q = vz_loc + NECK_Z
+                        uf = max(0.02, min(0.98, 0.5 + vx / sx_uv))
+                        vf = max(0.02, min(0.98, (zw_q - z0_uv) / sz_uv))
+                        uvs_front.append((uf, vf))
+                elif cz_w > 1.245:
+                    # Planar top-dome projection onto seamless Tile 6 so crown has zero polar pinching!
+                    faces_back.append((a, b, c, d))
+                    for vx, vy, _ in q:
+                        uvs_back.append((max(0.02, min(0.98, 0.5 + vx * 2.1)), max(0.02, min(0.98, 0.5 + vy * 2.1))))
+                else:
+                    u0 = (j / float(n_u)) * 2.0 % 1.0
+                    u1 = ((j + 1) / float(n_u)) * 2.0 % 1.0
+                    if u1 <= u0:
+                        u1 = 1.0
+                    faces_back.append((a, b, c, d))
+                    uvs_back.extend([(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
         bot = list(reversed(range(n_u)))
-        faces_hide.append(tuple(bot))
-        uvs_hide.extend([(0.5 + 0.42 * cos(tau * j / n_u), 0.5 + 0.42 * sin(tau * j / n_u)) for j in bot])
+        faces_back.append(tuple(bot))
+        uvs_back.extend([(0.5 + 0.35 * cos(tau * j / n_u), 0.5 + 0.35 * sin(tau * j / n_u)) for j in bot])
         top = list(range(m_h * n_u, (m_h + 1) * n_u))
-        faces_hide.append(tuple(top))
-        uvs_hide.extend([(0.5 + 0.42 * cos(tau * j / n_u), 0.5 + 0.42 * sin(tau * j / n_u)) for j in top])
-        self._add(verts_h, faces_hide, uvs_hide, T_HIDE, smooth=True, recalc=True)
+        faces_back.append(tuple(top))
+        uvs_back.extend([(0.5 + verts_h[k][0] * 2.1, 0.5 + verts_h[k][1] * 2.1) for k in top])
+        self._add(verts_h, faces_front, uvs_front, T_HIDE, smooth=True, recalc=True, pad=PAD_UV)
+        self._add(verts_h, faces_back, uvs_back, T_BROW, smooth=True, recalc=True, pad=PAD_UV)
 
-        # --- B. Organic Sculpted Heavy Brow Ridge Cushion Folds (seamlessly hugging supraorbital bone!) ---
-        # Gives Sol his unmistakable warm expressive dark brow contour from sol.png seamlessly blended into the forehead!
-        for s in (-1.0, 1.0):
-            brow_rows = []
-            n_bl = 24
-            n_bc = 18
-            for il in range(n_bl):
-                t = il / float(n_bl - 1)  # 0 = inner glabella beside trunk root, 1 = outer lateral temporal brow
-                bx = s * (0.068 + 0.168 * t)
-                # Curves cleanly around the sculpted forehead contour so it embeds deeply into the skull!
-                by = -0.268 + 0.104 * (t ** 1.85) - 0.016 * sin(t * pi)
-                bz = 1.050 + 0.028 * sin(t * pi * 0.90) - 0.016 * (t ** 2.2) - NECK_Z
-                env = sin(t * pi) ** 0.65
-                r_z = 0.011 + 0.016 * env
-                r_y = 0.018 + 0.018 * env
-                t_next = min(1.0, t + 0.02)
-                nx_b = s * (0.068 + 0.168 * t_next)
-                ny_b = -0.268 + 0.104 * (t_next ** 1.85) - 0.016 * sin(t_next * pi)
-                nz_b = 1.050 + 0.028 * sin(t_next * pi * 0.90) - 0.016 * (t_next ** 2.2) - NECK_Z
-                tang = Vector((nx_b - bx, ny_b - by, nz_b - bz))
-                if tang.length < 1e-6:
-                    tang = Vector((s, 0.0, 0.0))
-                tang.normalize()
-                up = Vector((0.0, 0.18, 1.0)).normalized()
-                up = (up - tang * up.dot(tang)).normalized()
-                fwd = tang.cross(up).normalized()
-                if fwd.y > 0:
-                    fwd = -fwd
-                row = []
-                for jc in range(n_bc):
-                    ang = tau * jc / n_bc
-                    wrink = 1.0 + 0.04 * sin(t * 18.0 + ang * 2.0) * env
-                    q = Vector((bx, by, bz)) + fwd * (r_y * wrink * cos(ang)) + up * (r_z * wrink * sin(ang))
-                    row.append((q.x, q.y, q.z))
-                brow_rows.append(row)
-            self.rings(brow_rows, T_BROW, smooth=True, cap_bottom=True, cap_top=True)
-
-        # --- C. Sculpted Warm Hooded Upper & Lower Eyelid Folds (calm, soulful, wise gaze!) ---
+        # Deep shadowed orbital backing cups behind eyeballs (zero light leaks during blinks!)
         for s in (-1.0, 1.0):
             ex, ey, ez = s * EYE_X, EYE_Y, EYE_Z - NECK_Z
-            # Recessed deep orbital backing behind eyeball (zero gap during blinks!)
-            self.orb((ex, ey + 0.020, ez), (EYE_R * 1.18, EYE_R * 0.78, EYE_R * 1.14), T_BROW, segs=22, rings_n=12)
-
-            # Skin-colored (T_HIDE!) attentive hooded upper eyelid draping warmly over top ~12% of iris + soft wrinkled lower lid pouch!
-            for lid_sign, z_off, thick, tile_lid in [
-                ( 1.0,  0.0305, 0.0160, T_HIDE),   # Attentive, kindly hooded upper elephant eyelid
-                (-1.0, -0.0335, 0.0140, T_HIDE),   # Soft wrinkled lower eyelid pouch
-            ]:
-                lid_pts = []
-                for k in range(15):
-                    u = (k / 14.0) * 2.0 - 1.0  # -1 = inner corner, +1 = outer corner
-                    lx = ex + s * (EYE_R * 1.16) * u
-                    arc = max(0.0, 1.0 - 0.86 * u * u) ** 0.65
-                    ly = ey - EYE_R * 0.95 * arc + 0.016 * (u * u)
-                    lz = ez + z_off * arc + lid_sign * 0.004 * (1.0 - u * u) - 0.004 * u
-                    lid_pts.append((lx, ly, lz))
-                self.tube(lid_pts, thick * 0.56, tile_lid, thick * 0.56, segs=12, rx_scale=1.15, ry_scale=0.88)
-                mid_lid = lid_pts[2:-2]
-                mid_lid_shifted = [(p[0], p[1] - 0.005, p[2] + lid_sign * 0.0085) for p in mid_lid]
-                self.tube(mid_lid_shifted, thick * 0.85, tile_lid, thick * 0.85, segs=12, rx_scale=1.08, ry_scale=0.76)
-
-            # Delicate thin dark lash-line margin tucked right at upper lid edge
-            lash_pts = []
-            for k in range(13):
-                u = (k / 12.0) * 2.0 - 1.0
-                lx = ex + s * (EYE_R * 1.04) * u
-                arc = max(0.0, 1.0 - 0.88 * u * u) ** 0.65
-                ly = ey - EYE_R * 1.00 * arc + 0.014 * (u * u)
-                lz = ez + 0.0225 * arc - 0.003 * u
-                lash_pts.append((lx, ly, lz))
-            self.tube(lash_pts, 0.0040, T_BROW, 0.0036, segs=10)
+            self.orb((ex, ey + 0.016, ez), (EYE_R * 1.15, EYE_R * 0.80, EYE_R * 1.12), T_BROW, segs=20, rings_n=12)
 
         # --- D. Seamless Sculpted Trunk-Root Bridge Transition Collar (recedes horizontally into nasal bridge!) ---
         rest_trunk = trunk_surface("C1", 0.0, rings=65, sides=24) - np.array([0.0, 0.0, NECK_Z])
@@ -907,10 +1137,11 @@ class SolBuilder:
             # Resample smoothly with Catmull-Rom / cubic-like interpolation into 36 rings!
             ts_ctrl = np.linspace(0.0, 1.0, len(tusk_ctrl))
             xs_c, ys_c, zs_c, rs_c = zip(*tusk_ctrl)
-            n_tr = 36
+            # Asymmetric tusks matching sol_nano.png:
+            # -X (viewer left): full curved tusk to tip; +X (viewer right): chipped/broken blunted ivory tip at t=0.84!
+            n_tr = 31 if s > 0 else 36
             n_ts = 28
-            ts = np.linspace(0.0, 1.0, n_tr)
-            # Smooth quadratic-interpolated spline via np.poly1d / Savitzky-smooth blending
+            ts = np.linspace(0.0, 0.84 if s > 0 else 1.0, n_tr)
             px_s = np.poly1d(np.polyfit(ts_ctrl, xs_c, 3))(ts)
             py_s = np.poly1d(np.polyfit(ts_ctrl, ys_c, 3))(ts)
             pz_s = np.poly1d(np.polyfit(ts_ctrl, zs_c, 3))(ts)
@@ -930,16 +1161,38 @@ class SolBuilder:
                 row = []
                 for j in range(n_ts):
                     a = tau * j / n_ts
-                    # Subtle realistic oval ivory cross-section + micro longitudinal fluting
                     flute = 1.0 + 0.018 * cos(5.0 * a) * (1.0 - 0.7 * ts[i])
-                    q = p + right * (rr * 0.94 * flute * cos(a)) + up * (rr * 1.06 * flute * sin(a))
+                    chip = (1.0 - 0.24 * max(0.0, cos(a * 2.0 + 0.7))) if (s > 0 and i == n_tr - 1) else 1.0
+                    dz_chip = (0.008 * sin(a * 3.0)) if (s > 0 and i == n_tr - 1) else 0.0
+                    q = p + right * (rr * 0.94 * flute * chip * cos(a)) + up * (rr * 1.06 * flute * chip * sin(a)) + tang * dz_chip
                     row.append((q.x, q.y, q.z))
-                    if i >= 6:  # outside lip sheath -> track for trunk clearance check!
+                    if i >= 6:
                         self.tusk_points.append((q.x, q.y, q.z + NECK_Z))
                 tusk_rows.append(row)
-            self.rings(tusk_rows, T_IVORY, smooth=True, cap_bottom=True, cap_top=True)
+            # Custom tusk UV mapping: u wraps seamlessly around circumference (480px BR ivory core),
+            # v runs from amber-stained root socket (0.0) to worn pale-ivory tip (ts[-1]), with pale dentin tip cap!
+            verts_tk = [pt for row in tusk_rows for pt in row]
+            m_tk = len(tusk_rows) - 1
+            faces_tk, uvs_tk = [], []
+            for r_i in range(m_tk):
+                v0_t = float(ts[r_i])
+                v1_t = float(ts[r_i + 1])
+                for j_i in range(n_ts):
+                    jn_i = (j_i + 1) % n_ts
+                    u0_t = j_i / float(n_ts)
+                    u1_t = (j_i + 1) / float(n_ts)
+                    a_i, b_i = r_i * n_ts + j_i, r_i * n_ts + jn_i
+                    c_i, d_i = (r_i + 1) * n_ts + jn_i, (r_i + 1) * n_ts + j_i
+                    faces_tk.append((a_i, b_i, c_i, d_i))
+                    uvs_tk.extend([(u0_t, v0_t), (u1_t, v0_t), (u1_t, v1_t), (u0_t, v1_t)])
+            bot_tk = list(reversed(range(n_ts)))
+            faces_tk.append(tuple(bot_tk))
+            uvs_tk.extend([(0.5 + 0.25 * cos(tau * j_i / n_ts), 0.08 + 0.05 * sin(tau * j_i / n_ts)) for j_i in bot_tk])
+            top_tk = list(range(m_tk * n_ts, (m_tk + 1) * n_ts))
+            faces_tk.append(tuple(top_tk))
+            uvs_tk.extend([(0.5 + 0.20 * cos(tau * j_i / n_ts), 0.90 + 0.06 * sin(tau * j_i / n_ts)) for j_i in range(n_ts)])
+            self._add(verts_tk, faces_tk, uvs_tk, T_IVORY, smooth=True, recalc=True, pad=PAD_UV)
 
-            # Seamless Skin-Colored (T_HIDE!) Fleshy Upper-Lip Tusk Pouch flowing organically out of the cheek!
             sheath_rows = []
             for k in range(10):
                 u = k / 9.0
@@ -949,8 +1202,7 @@ class SolBuilder:
                 right = Vector((1.0, 0.0, 0.0))
                 right = (right - tang * right.dot(tang)).normalized()
                 up = tang.cross(right).normalized()
-                # Broadly flared into the malar cheek at top (u=0), hugging tusk snugly at lip edge (u=1)
-                r_sh = float(pr_s[idx_s]) + 0.007 + 0.044 * ((1.0 - u) ** 1.45) + 0.003 * sin(u * pi)
+                r_sh = float(pr_s[idx_s]) + 0.007 + 0.040 * ((1.0 - u) ** 1.45) + 0.003 * sin(u * pi)
                 row = []
                 for j in range(24):
                     a = tau * j / 24
@@ -958,45 +1210,35 @@ class SolBuilder:
                     q = p + right * (r_sh * fold * cos(a)) + up * (r_sh * 1.06 * fold * sin(a))
                     row.append((q.x, q.y, q.z))
                 sheath_rows.append(row)
-            self.rings(sheath_rows, T_HIDE, smooth=True, cap_bottom=True, cap_top=True)
-            # Subtle thin recessed dark gum-margin ring right where ivory exits the lip pouch
+            self.rings(sheath_rows, T_BROW, smooth=True, cap_bottom=True, cap_top=True)
             p_gum = spine_pts[8]
             t_gum = (spine_pts[9] - spine_pts[7]).normalized()
             self.torus((p_gum.x, p_gum.y, p_gum.z), (t_gum.x, t_gum.y, t_gum.z),
-                       float(pr_s[8]) + 0.003, 0.0055, T_BROW, segs=24, tube_segs=10)
+                       float(pr_s[8]) + 0.003, 0.0050, T_BROW, segs=24, tube_segs=10)
 
-            # Sol's Iconic Hammered-Brass Band Ring around his Right Tusk (+X / viewer's right matching sol.png!)
+            # FreeCAD 26.3 Wide Hammered-Brass Tusk Repair Ferrule around Right Tusk (+X, matching sol_nano.png!)
             if s > 0:
-                idx_mid = 20  # t ~ 0.57, z_world ~ 0.70m (matches sol.png!)
+                idx_mid = 19
                 p_ring = spine_pts[idx_mid]
                 tang_r = (spine_pts[idx_mid + 1] - spine_pts[idx_mid - 1]).normalized()
-                r_tusk_mid = float(pr_s[idx_mid])
-                # Sculpted beveled hammered-brass band sleeve + upper & lower raised bead rims!
                 right_r = Vector((1.0, 0.0, 0.0))
                 right_r = (right_r - tang_r * right_r.dot(tang_r)).normalized()
                 up_r = tang_r.cross(right_r).normalized()
-                ring_prof = [
-                    (-0.014, r_tusk_mid + 0.001),
-                    (-0.011, r_tusk_mid + 0.0075),
-                    (-0.006, r_tusk_mid + 0.0055),
-                    ( 0.000, r_tusk_mid + 0.0068),
-                    ( 0.006, r_tusk_mid + 0.0055),
-                    ( 0.011, r_tusk_mid + 0.0075),
-                    ( 0.014, r_tusk_mid + 0.001),
-                ]
-                band_rows = []
-                for dz_r, rad_b in ring_prof:
-                    c_r = p_ring + tang_r * dz_r
-                    row = []
-                    for j in range(32):
-                        a = tau * j / 32
-                        q = c_r + right_r * (rad_b * 0.96 * cos(a)) + up_r * (rad_b * 1.07 * sin(a))
-                        row.append((q.x, q.y, q.z))
-                    band_rows.append(row)
-                self.rings(band_rows, T_BRASS, smooth=True, cap_bottom=True, cap_top=True)
-                # Micro-rivet clasp seam on outer side of brass tusk band
-                rivet_p = p_ring + right_r * (r_tusk_mid + 0.008)
-                self.orb((rivet_p.x, rivet_p.y, rivet_p.z), (0.0045, 0.0045, 0.0045), T_BRASS, segs=10, rings_n=6)
+                rot_m = Matrix((
+                    (right_r.x, up_r.x, tang_r.x),
+                    (right_r.y, up_r.y, tang_r.y),
+                    (right_r.z, up_r.z, tang_r.z),
+                ))
+                ferrule_scale = (float(pr_s[idx_mid]) / 0.0285, float(pr_s[idx_mid]) * 1.06 / 0.0285, 1.35)
+                self.add_cad_obj(
+                    "principal_sol_tusk_ferrule.obj",
+                    pos=(p_ring.x, p_ring.y, p_ring.z),
+                    rot_euler=rot_m,
+                    scale=ferrule_scale,
+                    tile=T_BRASS,
+                    smooth=True,
+                    track_tusk_z_offset=NECK_Z,
+                )
 
     # =========================================================================
     # 3. EYES: Soulful Wet Amber-Gold Elephantine Eyes (Eye0, Eye1)
@@ -1046,6 +1288,49 @@ class SolBuilder:
 
             self._add(verts, faces, uvs, T_EYE, smooth=True, recalc=True, mat_idx=1, pad=0.018)
 
+            # Concentric Wrinkled Pachyderm Eyelids (UpperLid0/1 & LowerLid0/1, local to eye center (0,0,0)!)
+            # Keeps sol/Head at 0 blend shapes while giving Sol lifelike wrinkled eyelid blinks & weary squints!
+            self.group(f"UpperLid{side_idx}", origin=(0.0, 0.0, 0.0))
+            ul_o, ul_i = [], []
+            for ir in range(9):
+                v = ir / 8.0
+                phi = 0.22 + 1.25 * v  # +12.6 deg rest margin hooding upper cornea!
+                ro, ri = [], []
+                for ic in range(21):
+                    u = (ic / 20.0) * 2.0 - 1.0
+                    az = u * (0.54 * pi)
+                    wrink = 0.0022 * sin(v * pi * 4.0)
+                    phi_eff = phi + 0.05 * (1.0 - u * u) * (1.0 - v) - 0.04 * s * u * (1.0 - v)
+                    r_out = EYE_R * (1.16 + 0.05 * sin(v * pi)) + wrink
+                    r_in = EYE_R * 1.04
+                    cp, sp = cos(phi_eff), sin(phi_eff)
+                    ro.append((r_out * cp * sin(az), -r_out * cp * cos(az), r_out * sp))
+                    ri.append((r_in * cp * sin(az), -r_in * cp * cos(az), r_in * sp))
+                ul_o.append(ro)
+                ul_i.append(ri)
+            self.sheet(ul_o, ul_i, T_BROW, T_COAT)
+            self.tube(ul_o[0], 0.0034, T_BROW, 0.0034, segs=8)
+
+            self.group(f"LowerLid{side_idx}", origin=(0.0, 0.0, 0.0))
+            ll_o, ll_i = [], []
+            for ir in range(7):
+                v = ir / 6.0
+                phi = -(0.34 + 0.95 * v)
+                ro, ri = [], []
+                for ic in range(21):
+                    u = (ic / 20.0) * 2.0 - 1.0
+                    az = u * (0.52 * pi)
+                    phi_eff = phi - 0.04 * (1.0 - u * u) * (1.0 - v)
+                    r_out = EYE_R * (1.15 + 0.04 * sin(v * pi))
+                    r_in = EYE_R * 1.04
+                    cp, sp = cos(phi_eff), sin(phi_eff)
+                    ro.append((r_out * cp * sin(az), -r_out * cp * cos(az), r_out * sp))
+                    ri.append((r_in * cp * sin(az), -r_in * cp * cos(az), r_in * sp))
+                ll_o.append(ro)
+                ll_i.append(ri)
+            self.sheet(ll_o, ll_i, T_BROW, T_COAT)
+            self.tube(ll_o[0], 0.0028, T_BROW, 0.0028, segs=8)
+
     # =========================================================================
     # 4. EARS: Broad Weathered Elephantine Pinnae w/ Rolled Cartilaginous Rims,
     #          3D Sculpted Branching Vascular Veins & Seamless Root Collars
@@ -1069,39 +1354,35 @@ class SolBuilder:
                 f_row, b_row, uv_row = [], [], []
                 for iv in range(n_v):
                     v = iv / float(n_v - 1)  # 0 = bottom ear lobe, 1 = top ear crest
-                    # Organic elephant ear outline profile matching sol.png's iconic broad scalloped silhouette:
-                    # Top crest rises proudly to +0.325m, bottom lobe tapers cleanly to -0.295m, outer reach ~0.365m!
-                    v_centered = v * 2.0 - 1.0  # -1 .. +1
-                    # Outer vertical span widens smoothly from root (0.15m) out to broad pinna (0.31m)
-                    z_top = 0.165 + 0.165 * sin(u * pi * 0.62) ** 0.72
-                    z_bot = -0.145 - 0.155 * sin(u * pi * 0.56) ** 0.85
-                    # Organic subtle upper ear fold arch & lower lobe sweep
+                    v_centered = v * 2.0 - 1.0
+                    # Lower ear lobe strictly z_world >= 0.728 m (>= 0.705 m audit target!) -> >140 mm above mantle!
+                    z_top = 0.168 + 0.165 * sin(u * pi * 0.62) ** 0.72
+                    z_bot = -0.135 - 0.098 * sin(u * pi * 0.56) ** 0.85
                     z_span = z_bot + (z_top - z_bot) * v
 
-                    # Lateral reach shaped like a real African/forest elephant ear (broad upper-mid flap, graceful lower taper)
-                    # Subtle asymmetric weathering notch along outer margin!
+                    # Jagged battle-nicked outer scalloped notches matching sol_nano.png!
                     notch = (
-                        -0.014 * _gauss(v, 0.34 if s > 0 else 0.72, 0.042)
-                        - 0.009 * _gauss(v, 0.68 if s > 0 else 0.28, 0.036)
-                    ) * (u ** 2.5)
+                        -0.028 * _gauss(v, 0.24 if s > 0 else 0.30, 0.032)
+                        -0.034 * _gauss(v, 0.44 if s > 0 else 0.50, 0.030)
+                        -0.024 * _gauss(v, 0.64 if s > 0 else 0.72, 0.028)
+                    ) * (u ** 2.6)
                     lobe_shape = (
-                        0.68 + 0.32 * sin(v * pi) ** 0.55
-                        + 0.10 * _gauss(v, 0.74, 0.24)
-                        - 0.16 * ((1.0 - v) ** 2.2)
+                        0.68 + 0.34 * sin(v * pi) ** 0.55
+                        + 0.12 * _gauss(v, 0.76, 0.24)
+                        - 0.14 * ((1.0 - v) ** 2.2)
                     )
-                    max_reach = (0.358 * lobe_shape + notch)
-                    # Start slightly embedded inside head (-0.042m) so ear NEVER detaches during flapping!
-                    x_local = s * (-0.042 + (max_reach + 0.042) * (u ** 0.92))
+                    max_reach = (0.352 * lobe_shape + notch)
+                    x_local = s * (-0.035 + (max_reach + 0.035) * (u ** 0.92))
 
-                    # Natural forward cup (gentle organic S-dish curving slightly toward viewer, then curling softly at edge)
+                    # Forward-cupped attentive pinna dish (-Y) keeping >= 45 mm clearance from Hood & Cloak!
                     cup_y = (
-                        0.018 * (1.0 - u)
-                        - 0.072 * sin(u * pi * 0.78) * (0.65 + 0.35 * sin(v * pi))
-                        + 0.024 * (u ** 3.0) * _gauss(v, 0.85, 0.28)  # subtle rolled top helix curl back
-                        + 0.018 * (v_centered ** 2) * u
+                        -0.012 * (1.0 - u)
+                        - 0.082 * sin(u * pi * 0.78) * (0.65 + 0.35 * sin(v * pi))
+                        + 0.018 * (u ** 3.0) * _gauss(v, 0.85, 0.28)
+                        + 0.014 * (v_centered ** 2) * u
                     )
 
-                    # 3D Sculpted Branching Vascular Vein Ridges on the inner (front) face (aligning with Tile 3 veins!)
+                    # 60%-thinned vascular vein relief (0.0026 m instead of 0.0068 m per Clara's audit!)
                     du_v = u - 0.02
                     dv_v = v - 0.52
                     rad_v = sqrt(du_v * du_v + dv_v * dv_v + 1e-6)
@@ -1109,10 +1390,10 @@ class SolBuilder:
                     vein_h = 0.0
                     for k, b_ang in enumerate((-0.92, -0.58, -0.26, 0.02, 0.30, 0.62, 0.96)):
                         wig = 0.055 * sin(rad_v * 11.0 + k * 1.9)
-                        w_ang = (0.022 + 0.012 * (1.0 - min(rad_v, 1.0))) / max(rad_v + 0.18, 0.18)
-                        vein_h = max(vein_h, exp(-(((ang_v - (b_ang + wig)) / max(w_ang, 0.016)) ** 2)))
+                        w_ang = (0.020 + 0.010 * (1.0 - min(rad_v, 1.0))) / max(rad_v + 0.18, 0.18)
+                        vein_h = max(vein_h, exp(-(((ang_v - (b_ang + wig)) / max(w_ang, 0.015)) ** 2)))
                     vein_env = _smoothstep(0.08, 0.20, rad_v) * _smoothstep(0.94, 0.78, u) * sin(v * pi) ** 0.35
-                    vein_relief = 0.0068 * vein_h * vein_env
+                    vein_relief = 0.0008 * vein_h * vein_env
 
                     # Organic cartilaginous helical rim roll thickening along outer margin (u > 0.84) & top/bottom edges
                     rim_u = _smoothstep(0.76, 1.0, u)
@@ -1175,9 +1456,86 @@ class SolBuilder:
                 uvs_e.extend([uv_grid[ir + 1][0], uv_grid[ir][0], uv_grid[ir][0], uv_grid[ir + 1][0]])
 
             self._add(verts_e, faces_e, uvs_e, T_EAR, smooth=True, recalc=True)
+            self.orb((-s * 0.005, -0.015, 0.010), (0.052, 0.054, 0.125), T_BROW, segs=20, rings_n=12)
 
-            # Soft thickened fleshy ear-root concha bolster blending ear seamlessly into the temporal side of Head
-            self.orb((-s * 0.005, -0.015, 0.005), (0.056, 0.058, 0.145), T_HIDE, segs=20, rings_n=12)
+    # =========================================================================
+    # 4B. TWO FULL ARTICULATED VETERAN ARMS (Arm0/1 -> Forearm0/1 -> Hand0/1)
+    # =========================================================================
+    def build_arms(self):
+        arm_specs = [
+            # i=0 (+X right): holds FreeCAD stamped freight manifest tally slate
+            (0, +1.0, (0.445, 0.030, 0.405), (0.548, -0.055, 0.245), (0.472, -0.285, 0.382)),
+            # i=1 (-X left): poised veteran hand gesturing naturally above counter
+            (1, -1.0, (-0.445, 0.030, 0.405), (-0.558, -0.045, 0.238), (-0.462, -0.275, 0.358)),
+        ]
+        for idx, side, sh_t, el_t, wr_t in arm_specs:
+            sh, el, wr = Vector(sh_t), Vector(el_t), Vector(wr_t)
+
+            # Arm{idx}: heavy nomad cloak/coat upper sleeve
+            self.group(f"Arm{idx}", origin=sh_t)
+            u_dir = (el - sh).normalized()
+            self.tube(
+                [tuple(sh - u_dir * 0.025), tuple(sh), tuple(sh.lerp(el, 0.52)), tuple(sh.lerp(el, 0.88)), tuple(el)],
+                [0.068, 0.070, 0.064, 0.058, 0.052],
+                T_COAT, 0.052, segs=22,
+            )
+            self.torus(tuple(sh.lerp(el, 0.44)), tuple(u_dir), 0.066, 0.007, T_LEATHER, segs=22, tube_segs=8)
+
+            # Forearm{idx}: rolled heavy wool cuff + leather wrist guard + wrinkled ash-charcoal forearm
+            self.group(f"Forearm{idx}", origin=el_t)
+            f_dir = (wr - el).normalized()
+            cuff_p = el.lerp(wr, 0.22)
+            self.torus(tuple(cuff_p), tuple(f_dir), 0.056, 0.012, T_COLLAR, segs=22, tube_segs=10)
+            self.tube(
+                [tuple(el), tuple(el.lerp(wr, 0.35)), tuple(el.lerp(wr, 0.72)), tuple(wr)],
+                [0.050, 0.052, 0.044, 0.038],
+                T_BROW, 0.038, segs=20,
+            )
+            self.torus(tuple(el.lerp(wr, 0.82)), tuple(f_dir), 0.043, 0.0065, T_LEATHER, segs=20, tube_segs=8)
+            self.torus(tuple(el.lerp(wr, 0.88)), tuple(f_dir), 0.042, 0.0045, T_BRASS, segs=20, tube_segs=8)
+
+            # Hand{idx}: broad wrinkled 4-fingered pachyderm veteran hand + keratin nails
+            self.group(f"Hand{idx}", origin=wr_t)
+            ha = wr + Vector((-side * 0.008, -0.022, 0.052))
+            hx, hy, hz = ha.x, ha.y, ha.z
+            self.orb((hx, hy, hz), (0.042, 0.030, 0.046), T_BROW, segs=20, rings_n=12, rot_euler=(0.15, side * 0.14, 0.0))
+
+            for f_i, fz_off in enumerate((0.028, 0.010, -0.008, -0.026)):
+                fz = hz + fz_off
+                if idx == 0:
+                    f_pts = [
+                        (hx + side * 0.028, hy + 0.004, fz),
+                        (hx + side * 0.024, hy - 0.018, fz + 0.002),
+                        (hx - side * 0.008, hy - 0.024, fz),
+                        (hx - side * 0.022, hy - 0.012, fz - 0.002),
+                    ]
+                else:
+                    f_pts = [
+                        (hx + side * 0.028, hy + 0.004, fz),
+                        (hx + side * 0.018, hy - 0.024, fz + 0.004),
+                        (hx - side * 0.010, hy - 0.032, fz + 0.006),
+                        (hx - side * 0.028, hy - 0.024, fz + 0.004),
+                    ]
+                self.tube(f_pts, 0.0115, T_BROW, 0.0082, segs=12)
+                self.orb(f_pts[-1], (0.0065, 0.0055, 0.0065), T_IVORY, segs=10, rings_n=6)
+
+            t_pts = [
+                (hx - side * 0.024, hy + 0.006, hz - 0.012),
+                (hx - side * 0.034, hy - 0.016, hz + 0.012),
+                (hx - side * 0.014, hy - 0.026, hz + 0.030),
+            ]
+            self.tube(t_pts, 0.0135, T_BROW, 0.0098, segs=12)
+            self.orb(t_pts[-1], (0.007, 0.006, 0.007), T_IVORY, segs=10, rings_n=6)
+
+            if idx == 0:
+                self.add_cad_obj(
+                    "principal_sol_tally_tag.obj",
+                    pos=(hx - side * 0.010, hy - 0.016, hz + 0.018),
+                    rot_euler=(0.24, -0.22, -0.28),
+                    scale=0.92,
+                    tile=T_LEDGER,
+                    smooth=False,
+                )
 
     # =========================================================================
     # 5. LIVE 44-POSE ANIMATED TRUNK (from trunk_motion.py, child of Head!)
@@ -1247,10 +1605,10 @@ class SolBuilder:
             u1 = (j + 1) / float(sides)
             # Match quad corner order (a=(i,j), b=(i,j+1), c=(i+1,j+1), d=(i+1,j)) or reversed
             corner_uvs = [
-                _atlas_uv(T_TRUNK, u0, v0, pad=0.022),
-                _atlas_uv(T_TRUNK, u1, v0, pad=0.022),
-                _atlas_uv(T_TRUNK, u1, v1, pad=0.022),
-                _atlas_uv(T_TRUNK, u0, v1, pad=0.022),
+                _atlas_uv(T_TRUNK, u0, v0, pad=PAD_UV),
+                _atlas_uv(T_TRUNK, u1, v0, pad=PAD_UV),
+                _atlas_uv(T_TRUNK, u1, v1, pad=PAD_UV),
+                _atlas_uv(T_TRUNK, u0, v1, pad=PAD_UV),
             ]
             if dot_sum < 0.0:
                 corner_uvs = list(reversed(corner_uvs))
@@ -1349,36 +1707,106 @@ class SolBuilder:
 
     def save(self):
         mats = make_sol_materials()
-        bpy.context.scene["credit"] = "Team 2A — Forge Meridian (Priya Nair)"
+        bpy.context.scene["credit"] = "Elena Vance — Character Sculptor, Cloth & Rigging Specialist"
 
-        # Place Body & Head directly at scene root so Godot imports sol/Body and sol/Head
-        # (matching BOTH sunday_actor.gd AND test_sunday_booth.gd's actor.get_node("sol/Head/Trunk")!)
         total_tris = 0
         body_obj, t = self._build_group_object("Body", None, (0.0, 0.0, 0.0), mats)
         total_tris += t
+        cloak_obj, t = self._build_group_object("Cloak", None, (0.0, 0.0, 0.0), mats)
+        total_tris += t
+        _attach_sol_cloth_keys(cloak_obj, is_hood=False)
+
+        hood_obj, t = self._build_group_object("Hood", None, (0.0, 0.0, NECK_Z), mats)
+        total_tris += t
+        _attach_sol_cloth_keys(hood_obj, is_hood=True)
+
         head_obj, t = self._build_group_object("Head", None, (0.0, 0.0, NECK_Z), mats)
         total_tris += t
 
-        # Trunk (child of Head, pivot (0, 0, 0) local = (0, 0, 0.62) world)
         trunk_obj = self.build_trunk_object(head_obj, mats)
         total_tris += len(trunk_obj.data.polygons) * 2
 
-        # Eyes (children of Head, pivoted at eyeball centers!)
         for idx, s in enumerate((-1.0, 1.0)):
-            _, t = self._build_group_object(
-                f"Eye{idx}", head_obj, (s * EYE_X, EYE_Y, EYE_Z - NECK_Z), mats
-            )
+            epos = (s * EYE_X, EYE_Y, EYE_Z - NECK_Z)
+            _, t = self._build_group_object(f"Eye{idx}", head_obj, epos, mats)
+            total_tris += t
+            _, t = self._build_group_object(f"UpperLid{idx}", head_obj, epos, mats)
+            total_tris += t
+            _, t = self._build_group_object(f"LowerLid{idx}", head_obj, epos, mats)
             total_tris += t
 
-        # Ears (children of Head, pivoted at ear roots!)
+        ear_objs = []
         for idx, s in enumerate((-1.0, 1.0)):
-            _, t = self._build_group_object(
+            e_obj, t = self._build_group_object(
                 f"Ear{idx}", head_obj, (s * EAR_ROOT_X, EAR_ROOT_Y, EAR_ROOT_Z - NECK_Z), mats
             )
+            _attach_sol_ear_keys(e_obj, s)
+            ear_objs.append((idx, s, e_obj))
+            total_tris += t
+
+        arm_specs_loc = [
+            (0, (0.445, 0.030, 0.405), (0.548, -0.055, 0.245), (0.472, -0.285, 0.382)),
+            (1, (-0.445, 0.030, 0.405), (-0.558, -0.045, 0.238), (-0.462, -0.275, 0.358)),
+        ]
+        for idx, sh_p, el_p, wr_p in arm_specs_loc:
+            a_obj, t = self._build_group_object(f"Arm{idx}", None, sh_p, mats)
+            total_tris += t
+            f_obj, t = self._build_group_object(f"Forearm{idx}", a_obj, tuple(Vector(el_p) - Vector(sh_p)), mats)
+            total_tris += t
+            _, t = self._build_group_object(f"Hand{idx}", f_obj, tuple(Vector(wr_p) - Vector(el_p)), mats)
             total_tris += t
 
         assert head_obj.data.shape_keys is None, "Head (and tusks) must have 0 shape keys!"
         assert trunk_obj.data.shape_keys is not None and len(trunk_obj.data.shape_keys.key_blocks) == 44
+
+        # Automated 3D Ear-to-Hood/Cloak/Body Clearance Audit across forward-biased flap range [-0.04 .. +0.28 rad]!
+        bpy.context.view_layer.update()
+        garment_pts = []
+        for g_obj in (hood_obj, cloak_obj, body_obj):
+            mw = g_obj.matrix_world
+            garment_pts.extend((mw @ v.co) for v in g_obj.data.vertices)
+        g_arr = np.asarray([(p.x, p.y, p.z) for p in garment_pts[::2]], dtype=np.float64)
+
+        min_ear_mm = 1e9
+        for idx, s, e_obj in ear_objs:
+            piv_w = np.array([s * EAR_ROOT_X, EAR_ROOT_Y, EAR_ROOT_Z], dtype=np.float64)
+            # Check outward exposed ear pinna outside skull root bolster (s * v.co.x > 0.015 m)
+            loc_pts = np.asarray([(v.co.x, v.co.y, v.co.z) for v in e_obj.data.vertices if s * v.co.x > 0.015][::2], dtype=np.float64)
+            for flap_rad in (-0.04, 0.0, 0.14, 0.28):
+                # Rotate around vertical Z axis in Blender (+flap_rad flares forward toward -Y)
+                ang = (-s) * flap_rad
+                ca, sa = cos(ang), sin(ang)
+                rx = loc_pts[:, 0] * ca - loc_pts[:, 1] * sa
+                ry = loc_pts[:, 0] * sa + loc_pts[:, 1] * ca
+                w_pts = piv_w + np.column_stack((rx, ry, loc_pts[:, 2]))
+                dists = np.sqrt(((w_pts[:, None, :] - g_arr[None, :, :]) ** 2).sum(axis=2))
+                min_ear_mm = min(min_ear_mm, float(dists.min()) * 1000.0)
+        print(f"SOL_EAR_CLEARANCE_MM={min_ear_mm:.1f}", flush=True)
+        assert min_ear_mm >= 50.0, f"Sol ear clearance {min_ear_mm:.1f}mm < 50.0mm!"
+
+        # Automated 3D Rear Occiput & Crown Hood Coverage Audit!
+        hood_mw = hood_obj.matrix_world
+        hood_w = np.asarray([(hood_mw @ v.co)[:] for v in hood_obj.data.vertices], dtype=np.float64)
+        sk_arr = np.asarray(self.skull_verts_world, dtype=np.float64)
+        # Check every rear occiput & top crown skull vertex (y > 0.14 & z > 0.65, OR crown z > 1.24 & y > -0.10) is strictly inside Hood!
+        rear_crown_sk = sk_arr[((sk_arr[:, 1] > 0.14) & (sk_arr[:, 2] > 0.65)) | ((sk_arr[:, 2] > 1.24) & (sk_arr[:, 1] > -0.10))]
+        c_chk = np.column_stack((np.zeros(len(rear_crown_sk)), np.full(len(rear_crown_sk), -0.008), np.clip(rear_crown_sk[:, 2], 0.64, 0.96)))
+        r_sk_rc = np.linalg.norm(rear_crown_sk - c_chk, axis=1)
+        u_rc = (rear_crown_sk - c_chk) / np.maximum(r_sk_rc[:, None], 1e-6)
+        c_hood_all = np.column_stack((np.zeros(len(hood_w)), np.full(len(hood_w), -0.008), np.clip(hood_w[:, 2], 0.64, 0.96)))
+        r_hood_all = np.linalg.norm(hood_w - c_hood_all, axis=1)
+        u_hood_all = (hood_w - c_hood_all) / np.maximum(r_hood_all[:, None], 1e-6)
+        dots = u_rc @ u_hood_all.T
+        min_outer_margin_mm = 1e9
+        for i_rc in range(len(rear_crown_sk)):
+            near_mask = dots[i_rc] > 0.985
+            if np.any(near_mask):
+                max_rh = float(r_hood_all[near_mask].max())
+                min_outer_margin_mm = min(min_outer_margin_mm, (max_rh - float(r_sk_rc[i_rc])) * 1000.0)
+            else:
+                min_outer_margin_mm = -999.0
+        print(f"SOL_HOOD_OUTER_MARGIN_MM={min_outer_margin_mm:.1f}", flush=True)
+        assert min_outer_margin_mm >= 40.0, f"Sol hood outer skull margin {min_outer_margin_mm:.1f}mm < 40.0mm!"
 
         out_dir = Path("exports")
         out_dir.mkdir(exist_ok=True)
@@ -1403,8 +1831,10 @@ def main():
     builder = SolBuilder()
     builder.build_body()
     builder.build_head()
+    builder.build_cloak_and_hood()
     builder.build_eyes()
     builder.build_ears()
+    builder.build_arms()
     builder.save()
 
 

@@ -6,14 +6,21 @@ const AUTOMATION := ["--smoke-test", "--benchmark", "--mission-test", "--campaig
 func _ready() -> void:
 	_launch.call_deferred()
 
+func _has_review_arg(args: PackedStringArray) -> bool:
+	for flag in args:
+		if flag.begins_with("--review-"):
+			return true
+	return false
+
 func _launch() -> void:
 	var args := OS.get_cmdline_user_args()
 	var scene := "res://opening.tscn"
 	if "--voice-editor" in args:
 		scene = "res://voice_editor.tscn"
-	elif DisplayServer.get_name() == "headless" or AUTOMATION.any(func(flag: String) -> bool: return flag in args):
+	elif DisplayServer.get_name() == "headless" or AUTOMATION.any(func(flag: String) -> bool: return flag in args) \
+			or _has_review_arg(args):
 		scene = "res://main.tscn"
-	elif SundayCinema.enabled():
+	elif SundayCinema.enabled() or SundayCinema.default_intro_enabled():
 		var config := ConfigFile.new()
 		if FileAccess.file_exists("user://settings.cfg"):
 			config.load("user://settings.cfg")
