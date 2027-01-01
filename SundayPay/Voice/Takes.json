@@ -7,10 +7,10 @@
     "spoken": "Direct hit! Starboard nacelle breached, reactor scrammed!",
     "subtitle": "Direct hit! Starboard nacelle breached, reactor scrammed!",
     "direction": "Urgent cockpit breach alarm as plasma shears the starboard nacelle; no levity.",
-    "seconds": 3.7107,
+    "seconds": 3.5402,
     "reel_in": 0,
-    "peak_db": -4.33,
-    "sha256": "635c81812cf119b569b124ef360a38019a80994b8bb74727cb4b7a8c04023c26"
+    "peak_db": -3.98,
+    "sha256": "47d7d5ef01bcde1b241d44d382f6acd22482f5aef8620f2fb6c486ed63e70d67"
   },
   {
     "number": 2,
@@ -20,10 +20,10 @@
     "spoken": "Zero credits left. Guess I'm reporting to the cantina sink.",
     "subtitle": "Zero credits left. Guess I'm reporting to the cantina sink.",
     "direction": "Keep looking at the crippled Rook through the glass. Turn both pockets inside out.",
-    "seconds": 3.6177,
-    "reel_in": 4.1908,
-    "peak_db": -3.69,
-    "sha256": "af65c88025f3a38a61df9faf4091ecb46321c9b6710f7b8bb405614f76146071"
+    "seconds": 3.2572,
+    "reel_in": 4.0202,
+    "peak_db": -3.63,
+    "sha256": "ac53ed467788548f1f112cf83a5d288b8483bf603020f98c5c55d81b2abc7f57"
   },
   {
     "number": 3,
@@ -33,10 +33,10 @@
     "spoken": "Eat fast. Even the potatoes are on call.",
     "subtitle": "Eat fast. Even the potatoes are on call.",
     "direction": "Matter-of-fact. Catch the fork in a lower hand without looking at it.",
-    "seconds": 2.5968,
-    "reel_in": 8.2885,
-    "peak_db": -4.47,
-    "sha256": "c402e796c3bdc65865c133e6bc6d02440c0292120c781af322d92bfd810aa3bf"
+    "seconds": 2.587,
+    "reel_in": 7.7574,
+    "peak_db": -4.21,
+    "sha256": "428491bc8758fa3c1ee8c29a82d5d4b4af8f2463fe262690d9a5ad5ca427440f"
   },
   {
     "number": 4,
@@ -46,10 +46,10 @@
     "spoken": "What if nobody orders anything?",
     "subtitle": "What if nobody orders anything?",
     "direction": "Amused, hand still on the hatch. He thinks this is a tip.",
-    "seconds": 1.8113,
-    "reel_in": 11.3653,
-    "peak_db": -3.42,
-    "sha256": "756165006e48fce2003625b9c356237308255ea2324b7416438371ef52c8a636"
+    "seconds": 1.7656,
+    "reel_in": 10.8244,
+    "peak_db": -3.32,
+    "sha256": "c1faf305d137903968c9aa1332d89986ae4592991ee065f8594ae83588d2032d"
   },
   {
     "number": 5,
@@ -59,10 +59,10 @@
     "spoken": "Then I got exactly what I paid for.",
     "subtitle": "Then I got exactly what I paid for.",
     "direction": "Close his fingers over the coin. Let the smile go.",
-    "seconds": 2.2443,
-    "reel_in": 13.6566,
-    "peak_db": -5.18,
-    "sha256": "38547ffd438ba763dff820516347599b0dbfd50376939894b8e6a55bf0740982"
+    "seconds": 2.1202,
+    "reel_in": 13.07,
+    "peak_db": -4.88,
+    "sha256": "91dbe8458276681609e0d50a24cfea9a884c84cb69bd419b485e811545374bf1"
   },
   {
     "number": 6,
@@ -72,10 +72,10 @@
     "spoken": "Same ship. Same owner. Considerably less rattling.",
     "subtitle": "Same ship. Same owner. Considerably less rattling.",
     "direction": "On clearance. Blink the repaired engine symbol twice.",
-    "seconds": 2.9719,
-    "reel_in": 16.3808,
-    "peak_db": -3.92,
-    "sha256": "3fc270f4bf8c540c9f6f2f06de23499ddee33724d0f5dd41c9025e813520d897"
+    "seconds": 2.9258,
+    "reel_in": 15.6702,
+    "peak_db": -3.38,
+    "sha256": "728956bc2fffa53582b89360e37a0c0ef026836b77d6d293e839ebde8f18b019"
   },
   {
     "number": 7,
@@ -85,10 +85,10 @@
     "spoken": "We doubled our money. Shall I tell the fuel tank?",
     "subtitle": "We doubled our money. Shall I tell the fuel tank?",
     "direction": "Ship computer. Brightly on the first sentence. A fuel gauge blinks in the pause.",
-    "seconds": 2.6818,
-    "reel_in": 20.2328,
-    "peak_db": -5.05,
-    "sha256": "912b6e681519b4a2a1a00f3b53f211ba969bc7b7ea30fb98348851a721bd44af"
+    "seconds": 3.6234,
+    "reel_in": 19.476,
+    "peak_db": -2.23,
+    "sha256": "79c6d1bd6c4ecb2b0781a4b1cd144a5bc5150117b003d7c6d8fed103bd685e73"
   },
   {
     "number": 8,
@@ -98,10 +98,10 @@
     "spoken": "Well, you've grown another inch without consulting me.",
     "subtitle": "Well, you've grown another inch without consulting me.",
     "direction": "To the sapling, tenderly. One finger marks its height on the glass.",
-    "seconds": 2.9058,
-    "reel_in": 23.3945,
-    "peak_db": -5.11,
-    "sha256": "2bd98f65329564ec7c4affe093c62a9fe08f24116a8a0434274be41f06c7e440"
+    "seconds": 2.957,
+    "reel_in": 23.5793,
+    "peak_db": -4.47,
+    "sha256": "ab1229cc36876936841252b54a410ecaab3e8371eb7a93a34136c112775c7160"
   },
   {
     "number": 9,
@@ -111,10 +111,10 @@
     "spoken": "They let us deliver the medicine. Then they waited for you to turn around.",
     "subtitle": "They let us deliver the medicine. Then they waited for you to turn around.",
     "direction": "Slide the recorder across the table. Quiet anger, not a sales pitch.",
-    "seconds": 3.9801,
-    "reel_in": 27.1803,
-    "peak_db": -3.51,
-    "sha256": "6c5ca50974c26cf5444b8fd72fef1c76a01b45a14589230bc7c88f9cb78ab117"
+    "seconds": 3.6698,
+    "reel_in": 27.4163,
+    "peak_db": -2.77,
+    "sha256": "ffda32d23b943b487aed21aa995bebab022d4f1b320ba69f7dcc0a72a7ca3a09"
   },
   {
     "number": 10,
@@ -124,10 +124,10 @@
     "spoken": "Astra Union, Cadet Mercer. This time when somebody calls for an escort, we answer.",
     "subtitle": "Astra Union, Cadet Mercer. This time when somebody calls for an escort, we answer.",
     "direction": "First Union enlistment confirmed. Warm pride. Highlight the escort board.",
-    "seconds": 5.2055,
-    "reel_in": 31.6404,
-    "peak_db": -3.44,
-    "sha256": "3ff0a4040b2f37882e3dc04ff27d07b1de56f1513dc65ccf0a113516b8c299f2"
+    "seconds": 5.1925,
+    "reel_in": 31.5661,
+    "peak_db": -2.42,
+    "sha256": "b420eefe94bacdb8b4cda3162c902d6cbbf4635e1b717ef54ab0de05ad17067d"
   },
   {
     "number": 11,
@@ -137,10 +137,10 @@
     "spoken": "Union drill, Kit. Cover her turn. I'll keep the pod in sight.",
     "subtitle": "Union drill, Kit. Cover her turn. I'll keep the pod in sight.",
     "direction": "Mission 24 after the escort lesson. Mark Jo's exposed flank.",
-    "seconds": 3.3624,
-    "reel_in": 37.3258,
-    "peak_db": -4.33,
-    "sha256": "5d1e61dba7b085e01a2440c3c571c61413ab706907976ef6cd9ae729f7e02211"
+    "seconds": 4.6571,
+    "reel_in": 37.2386,
+    "peak_db": -3.72,
+    "sha256": "f7f37f069500fd04094db6c9e1860714bad7a5fe37dc8ca6bb19388aa66770b2"
   },
   {
     "number": 12,
@@ -150,10 +150,10 @@
     "spoken": "Vanguard Command, Cadet Mercer. They've given us permission to be nosy. In uniform.",
     "subtitle": "Vanguard Command, Cadet Mercer. They've given us permission to be nosy. In uniform.",
     "direction": "First Vanguard enlistment confirmed. Dry amusement. Light the camera icon.",
-    "seconds": 6.1152,
-    "reel_in": 41.1683,
-    "peak_db": -3.3,
-    "sha256": "502eb94b444a5152e0cd747e504538c77abaa8e8577bf9c4d0b7d7239ac60bbe"
+    "seconds": 5.7975,
+    "reel_in": 42.3757,
+    "peak_db": -2.5,
+    "sha256": "c829104a8ffffb4b68d7b5dd99511eb145d2f2b948027cd085447f125e21ce02"
   },
   {
     "number": 13,
@@ -163,10 +163,10 @@
     "spoken": "There's the turn from our photograph. Raiders coming up behind the cutter.",
     "subtitle": "There's the turn from our photograph. Raiders coming up behind the cutter.",
     "direction": "Mission 24 after recon. Trace the inbound flight path.",
-    "seconds": 4.2583,
-    "reel_in": 47.7635,
-    "peak_db": -4.64,
-    "sha256": "e432545f90a83edf62cd0d246eb98cc802254ea90f19c13b307f9cdcc937b2e5"
+    "seconds": 4.4021,
+    "reel_in": 48.6532,
+    "peak_db": -5.03,
+    "sha256": "343ddac650e6e9c1c3683634f4f8b7f8fe2ce1fbdc41ce94a983a0ebf9c0fd76"
   },
   {
     "number": 14,
@@ -176,10 +176,10 @@
     "spoken": "Your old rank's back. They kept the paperwork warm.",
     "subtitle": "Your old rank's back. They kept the paperwork warm.",
     "direction": "On reenlistment. Restore the correct insignia and rank; no cadet greeting.",
-    "seconds": 2.8835,
-    "reel_in": 52.5018,
-    "peak_db": -3.75,
-    "sha256": "313d5c4bb8dbef36d5f5742646a2d6c68551e41fe19c795d6c3382d6a93ab050"
+    "seconds": 3.4773,
+    "reel_in": 53.5353,
+    "peak_db": -4.13,
+    "sha256": "10b9964ce117a475bbc8e501eb17a128c21b469cc396127be111c4666858fda2"
   },
   {
     "number": 15,
@@ -189,10 +189,10 @@
     "spoken": "There. That's the first time we've been in the same square.",
     "subtitle": "There. That's the first time we've been in the same square.",
     "direction": "Quick and precise. Slide two wedding rings along the chart until they touch.",
-    "seconds": 2.5772,
-    "reel_in": 56.2653,
-    "peak_db": -4.17,
-    "sha256": "98c756f55881cd0fe0fd9f60afd366e0dcf1c574646c90869dfd22bdb7dfa8af"
+    "seconds": 3.0847,
+    "reel_in": 57.8926,
+    "peak_db": -2.83,
+    "sha256": "0eda5364384fac9d9033cc93f0f84f08d348abae84bb81fb62ff59a90c4fcade"
   },
   {
     "number": 16,
@@ -202,10 +202,10 @@
     "spoken": "A ticket tells you who rode, Nell. My punch tells you when the train ran.",
     "subtitle": "A ticket tells you who rode, Nell. My punch tells you when the train ran.",
     "direction": "Turn the brass token over. A tick of the optics; a gentle correction.",
-    "seconds": 4.3526,
-    "reel_in": 59.3225,
-    "peak_db": -3.43,
-    "sha256": "1e86e402bfb364b643319806881646c420e9c674d3ad852df4b14ed4d4bf7a57"
+    "seconds": 4.1778,
+    "reel_in": 61.4573,
+    "peak_db": -3.6,
+    "sha256": "f3ac8acfd517e67777e7b1aa7451ebb8ed138961f474e261ec02f68d22dd61eb"
   },
   {
     "number": 17,
@@ -215,10 +215,10 @@
     "spoken": "Local time, six fourteen. According to payroll, we were never shot at.",
     "subtitle": "Local time, six fourteen. According to payroll, we were never shot at.",
     "direction": "After docking, not during the ambush. A second clock appears.",
-    "seconds": 4.1896,
-    "reel_in": 64.155,
-    "peak_db": -4.94,
-    "sha256": "cac0bcdb1c5d5094dbede703a7ae720d411280e96e2b1a78935df5b5430f2b8d"
+    "seconds": 4.5045,
+    "reel_in": 66.1151,
+    "peak_db": -3.59,
+    "sha256": "43bdbe54151c19d6172b4486b134d0bba728ff3d957d3286ac85244ef2c1d808"
   },
   {
     "number": 18,
@@ -228,10 +228,10 @@
     "spoken": "Relics prohibited ahead. The word vintage has failed us before.",
     "subtitle": "Relics prohibited ahead. The word vintage has failed us before.",
     "direction": "Optional detour with relics. Mark the prohibited stop before the joke.",
-    "seconds": 3.7248,
-    "reel_in": 68.8247,
-    "peak_db": -3.88,
-    "sha256": "4365d133517378745549a21b8ca268e14115b3ffcf58e68da0e982b3dfaea777"
+    "seconds": 4.3837,
+    "reel_in": 71.0996,
+    "peak_db": -4.18,
+    "sha256": "31472001903142adb55896182513357c943ed1f7baf097e676417c5ee20183fa"
   },
   {
     "number": 19,
@@ -241,10 +241,10 @@
     "spoken": "Go somewhere nice, sweetheart. Tell me what you had.",
     "subtitle": "Go somewhere nice, sweetheart. Tell me what you had.",
     "direction": "Into the phone. Put on a brave smile, then swallow before the last sentence.",
-    "seconds": 3.7118,
-    "reel_in": 73.0295,
-    "peak_db": -4.28,
-    "sha256": "7e96bc03ac80e1eadfa29dac67ce50485352547c90fb245ae5975c0e43cde638"
+    "seconds": 3.5961,
+    "reel_in": 75.9633,
+    "peak_db": -4.16,
+    "sha256": "5864ebc578421e08d4d9c52a3692ae522c5a422d0fb157e4e7f0edad6250d75a"
   },
   {
     "number": 20,
@@ -254,10 +254,10 @@
     "spoken": "My mother owned everything in that cockpit except the ship.",
     "subtitle": "My mother owned everything in that cockpit except the ship.",
     "direction": "Fighting a blush. Smooth the feathers down with both palms.",
-    "seconds": 3.9922,
-    "reel_in": 77.6213,
-    "peak_db": -4.74,
-    "sha256": "7b1259e31e51dcfa0218748d23bd08f98f4a3b050cd3e03f5ec9ffe3485c32e1"
+    "seconds": 3.8769,
+    "reel_in": 80.4394,
+    "peak_db": -4.61,
+    "sha256": "6eb264d60894ad90cdba80211fda6ef142915194c3e3f344484b5d42abc20849"
   },
   {
     "number": 21,
@@ -267,10 +267,10 @@
     "spoken": "What did we charge him for Tuesday?",
     "subtitle": "What did we charge him for Tuesday?",
     "direction": "Pin one claw to the blank day between receipts. Almost a whisper.",
-    "seconds": 2.23,
-    "reel_in": 82.0935,
-    "peak_db": -4.6,
-    "sha256": "fe1ca057f6a2e76590761439a6a1b4be6077b6fa1921fbe053cc38fc08565c29"
+    "seconds": 2.2656,
+    "reel_in": 84.7963,
+    "peak_db": -5.57,
+    "sha256": "96e6b58fe9ed699f77919c997f1c4b98bed5e0317e72c2bb0d44e87a6986c384"
   },
   {
     "number": 22,
@@ -280,10 +280,10 @@
     "spoken": "You didn't bring me anything Tuesday.",
     "subtitle": "You didn't bring me anything Tuesday.",
     "direction": "Genuinely puzzled. Straighten the cuff of the yellow coat.",
-    "seconds": 2.2737,
-    "reel_in": 84.8035,
-    "peak_db": -3.89,
-    "sha256": "58d960f8e20e3f11a397ac0833b2f22eacf4dccde78db359016f13f3ff424f9b"
+    "seconds": 2.2158,
+    "reel_in": 87.5419,
+    "peak_db": -3.01,
+    "sha256": "07c6fbff64e8991b14c88a0dbb051837be590783a3295e275f15f54c11c72478"
   },
   {
     "number": 23,
@@ -293,10 +293,10 @@
     "spoken": "I've put us down for six departures at noon. Would you like to be late in alphabetical order?",
     "subtitle": "I've put us down for six departures at noon. Would you like to be late in alphabetical order?",
     "direction": "After Gant leaves. Six pins on the chart, one ship icon. Perfectly level.",
-    "seconds": 5.8769,
-    "reel_in": 87.5571,
-    "peak_db": -3.46,
-    "sha256": "236aa962083cf328dc08790dbd0c419a9f47caba7d2e5951669746fc0097944e"
+    "seconds": 5.6973,
+    "reel_in": 90.2377,
+    "peak_db": -2.47,
+    "sha256": "98aec091de2464af2af6fd95d39e5970ac1504cd3908db8a336e9b284c8d24c8"
   },
   {
     "number": 24,
@@ -306,10 +306,10 @@
     "spoken": "I've been coming to dinner in my replacement.",
     "subtitle": "I've been coming to dinner in my replacement.",
     "direction": "Almost a laugh. Tap the little boat, not the figures.",
-    "seconds": 2.8077,
-    "reel_in": 94.314,
-    "peak_db": -4.15,
-    "sha256": "304125c4d4cfe822cf02d11c1a10aed50247d5ea40c2194e8adb17955a4bcf45"
+    "seconds": 2.6189,
+    "reel_in": 96.815,
+    "peak_db": -4.45,
+    "sha256": "78564963ac4542c0d82c1b8210b3611e3b6ad0f1a4cc3e6c782c5a0e42c574f0"
   },
   {
     "number": 25,
@@ -319,10 +319,10 @@
     "spoken": "Shields down. Break away.",
     "subtitle": "Shields down. Break away.",
     "direction": "If shields fail. All levity gone. Flash the shield gauge once.",
-    "seconds": 1.907,
-    "reel_in": 97.6017,
-    "peak_db": -5.2,
-    "sha256": "9b5a6ee4881380edaf2302d9e5a44c88382fed3e420c2d234aa60dde2a668558"
+    "seconds": 2.2944,
+    "reel_in": 99.914,
+    "peak_db": -6.07,
+    "sha256": "0860df2403e553b7ba08a4e108a5a7f4d39df5e8f7763f131ee8e2da1bdb8761"
   },
   {
     "number": 26,
@@ -332,10 +332,10 @@
     "spoken": "Stay under my wing, Jo. I'll draw them off!",
     "subtitle": "Stay under my wing, Jo. I'll draw them off!",
     "direction": "Straining to keep the nose up. The last word cuts out in static.",
-    "seconds": 2.9806,
-    "reel_in": 100.3887,
-    "peak_db": -3.81,
-    "sha256": "52e8f103848a3c7cd09c5c98076d9e6307c1657feffa604fde31dbf62d859e65"
+    "seconds": 3.0556,
+    "reel_in": 103.0884,
+    "peak_db": -4.5,
+    "sha256": "8f19103154b42b7fef08e4a44e0612905d673a9e62291e0766aa928152996c0a"
   },
   {
     "number": 27,
@@ -345,10 +345,10 @@
     "spoken": "One survivor. One tonne. Kit, who's making the pickup?",
     "subtitle": "One survivor. One tonne. Kit, who's making the pickup?",
     "direction": "Steady. Mark the pod and the gunship separately. No banter.",
-    "seconds": 4.5709,
-    "reel_in": 103.8493,
-    "peak_db": -5.31,
-    "sha256": "45144776844cb5fb494c6090376feb26524ccb70d8cdd3ce4f0a8c0c306a6ef9"
+    "seconds": 4.2648,
+    "reel_in": 106.624,
+    "peak_db": -4.18,
+    "sha256": "7a172c71aa8480790e2e5953ccf712e21533261fbf415adeebfe080e5491900d"
   },
   {
     "number": 28,
@@ -358,10 +358,10 @@
     "spoken": "I've got their eyes. Come back on my left!",
     "subtitle": "I've got their eyes. Come back on my left!",
     "direction": "If Kit takes the pod. Hard bank, jaw set. Trust the player.",
-    "seconds": 2.7908,
-    "reel_in": 108.9002,
-    "peak_db": -3.82,
-    "sha256": "58222d2af90fc4cf2c2295baeb52525bf3d8824865974b4b8102c766f00b0afa"
+    "seconds": 2.8646,
+    "reel_in": 111.3688,
+    "peak_db": -3.86,
+    "sha256": "f7ecb0dd07762135b8ae2e755343fb09f1214d317b98b96c0f0272208fe72958"
   },
   {
     "number": 29,
@@ -371,10 +371,10 @@
     "spoken": "Cargo secure. Harlan, quit kicking the soup tins.",
     "subtitle": "Cargo secure. Harlan, quit kicking the soup tins.",
     "direction": "If Jo takes the pod. First brisk, then startled by who she has caught.",
-    "seconds": 3.4515,
-    "reel_in": 112.1711,
-    "peak_db": -3.49,
-    "sha256": "ad4a7b8efa827c935255021e06c01fcb1bbf1aee41d2a4df326f4c2babb13987"
+    "seconds": 3.5758,
+    "reel_in": 114.7134,
+    "peak_db": -3.97,
+    "sha256": "7bbee40f256308edfedfd645e88584d7f1dcbf4af106edaf10119bead6126c67"
   },
   {
     "number": 30,
@@ -384,10 +384,10 @@
     "spoken": "What do I owe you?",
     "subtitle": "What do I owe you?",
     "direction": "Embarrassed, barely above a breath. Cannot meet Jo's eyes.",
-    "seconds": 1.6405,
-    "reel_in": 116.1025,
-    "peak_db": -4.43,
-    "sha256": "4493031ccd4d8c0d1fae9d9c5cf0ee309a8dfd311601bff067ff3dc83c4bf5de"
+    "seconds": 1.3008,
+    "reel_in": 118.7692,
+    "peak_db": -4.62,
+    "sha256": "993719d3bb37fb33711402e6c8a4fe0c9a7b377eea56a457ef5e2b4f66780715"
   },
   {
     "number": 31,
@@ -397,10 +397,10 @@
     "spoken": "Nothing, Harlan. They paid us to be ready.",
     "subtitle": "Nothing, Harlan. They paid us to be ready.",
     "direction": "No victory grin. Tuck the blanket around his feet.",
-    "seconds": 3.3312,
-    "reel_in": 118.223,
-    "peak_db": -3.42,
-    "sha256": "60f7957aa8e0df2a6eefca8e786067fb33299127f457395a99a6cbbdfee8be24"
+    "seconds": 2.835,
+    "reel_in": 120.55,
+    "peak_db": -4.0,
+    "sha256": "37a728bb0a822fc6ebf1aca7e011f9d237e7cf4c08132b27ff3f1596e558d88b"
   },
   {
     "number": 32,
@@ -410,10 +410,10 @@
     "spoken": "Captain. We appear to be making a living.",
     "subtitle": "Captain. We appear to be making a living.",
     "direction": "Small, almost private. Let the engine noise die before speaking.",
-    "seconds": 3.4294,
-    "reel_in": 122.4342,
-    "peak_db": -4.49,
-    "sha256": "2f92a5dfd039ac479a0c0f6fbbf68d7fd0b71406baef80f96ca563ec89909bc2"
+    "seconds": 3.2491,
+    "reel_in": 124.265,
+    "peak_db": -3.51,
+    "sha256": "7298af73d2bf6f54e05bde42706aabe6472a9a2f5a62148a862b73ad8f1c5c04"
   },
   {
     "number": 33,
@@ -423,10 +423,10 @@
     "spoken": "Finish it. They've got this.",
     "subtitle": "Finish it. They've got this.",
     "direction": "Very quietly. Nudge Jo's plate back towards her.",
-    "seconds": 2.1745,
-    "reel_in": 126.3436,
-    "peak_db": -3.91,
-    "sha256": "cb4352c5aa36a02d6033a5482b1f4f7a34972afe8231a65eed0b3769f0bfa9f0"
+    "seconds": 1.9715,
+    "reel_in": 127.9941,
+    "peak_db": -3.74,
+    "sha256": "e99872b68c0e2f2dcb2663102540928dd22fe0d74513aed7a29e0b005c6d955c"
   },
   {
     "number": 34,
@@ -436,10 +436,10 @@
     "spoken": "Still hot.",
     "subtitle": "Still hot.",
     "direction": "A mouthful of pie. The little nick in her fin lifts when she smiles.",
-    "seconds": 1.0186,
-    "reel_in": 128.9981,
-    "peak_db": -5.17,
-    "sha256": "78819e8fbfb097418a6bc3b846737abbe688abfd9bb6e9e5cf58d084b8806a2d"
+    "seconds": 0.9613,
+    "reel_in": 130.4456,
+    "peak_db": -5.91,
+    "sha256": "5fc5cbf27f56456b5eee6d7a966480488384368f3c0eeab34fcb2730651adb17"
   },
   {
     "number": 35,
@@ -449,10 +449,10 @@
     "spoken": "I've got the oven for nine minutes. Make me a baker.",
     "subtitle": "I've got the oven for nine minutes. Make me a baker.",
     "direction": "01   /   The Ladle   /   Shout over the pour. Flour on one cheek.",
-    "seconds": 2.9881,
-    "reel_in": 130.8967,
-    "peak_db": -4.95,
-    "sha256": "b719ba0cdb9c3f2c053e454e665f3ca84afa775b0b788ffccb96d97ed6d76ef8"
+    "seconds": 3.1339,
+    "reel_in": 132.2869,
+    "peak_db": -4.58,
+    "sha256": "8c58586111b59ef9d0d71fbf5b44e11d08e7d8b1dd6cb96489452071b2a0d7fb"
   },
   {
     "number": 36,
@@ -462,10 +462,10 @@
     "spoken": "See the blue flash? That's our freezer. Aim a little higher.",
     "subtitle": "See the blue flash? That's our freezer. Aim a little higher.",
     "direction": "02   /   Blue Hour   /   Steady, teeth chattering. Throw the switch.",
-    "seconds": 3.1731,
-    "reel_in": 134.3648,
-    "peak_db": -4.58,
-    "sha256": "0655df51d54632aae1158a15d0ff08eb7419b5786a8490832ad3b55fa94a5936"
+    "seconds": 4.5093,
+    "reel_in": 135.9008,
+    "peak_db": -3.36,
+    "sha256": "6bf6c54960f47338dfce861245a8068005b082c9a319c8848089e085dababc14"
   },
   {
     "number": 37,
@@ -475,10 +475,10 @@
     "spoken": "There. The most expensive darkness in the city.",
     "subtitle": "There. The most expensive darkness in the city.",
     "direction": "03   /   Night Line   /   Quick grin. Snap the last neon tube off.",
-    "seconds": 2.6362,
-    "reel_in": 138.0179,
-    "peak_db": -4.47,
-    "sha256": "7ea22da622113ab5c45f4ba3e87f65dc419000201c64e9ed0cb8230e528d41f6"
+    "seconds": 3.0331,
+    "reel_in": 140.8901,
+    "peak_db": -3.82,
+    "sha256": "0bfa21421334afd04e3bad045397ef7e2ce49ae1a42ce7c016d5c12ebf8d9848"
   },
   {
     "number": 38,
@@ -488,10 +488,10 @@
     "spoken": "Leave me to starboard. That grass hides a whole pier.",
     "subtitle": "Leave me to starboard. That grass hides a whole pier.",
     "direction": "04   /   The Reed Bed   /   Whistle through two fingers, then point left.",
-    "seconds": 3.3115,
-    "reel_in": 141.1342,
-    "peak_db": -3.37,
-    "sha256": "fa622a22f75efa259c0011cbc2cddbf9ea6d64df6e7b85adf2a1f2bb69e8a82f"
+    "seconds": 3.0929,
+    "reel_in": 144.4032,
+    "peak_db": -4.21,
+    "sha256": "d9e2f17f04a7647f8775e0a36fa49005dad52cdf97ef959f658c75efbfa25520"
   },
   {
     "number": 39,
@@ -501,10 +501,10 @@
     "spoken": "I can hold this gate. I can't hold the ocean.",
     "subtitle": "I can hold this gate. I can't hold the ocean.",
     "direction": "05   /   Lee Shore   /   Under strain at the wheel. Short breaths.",
-    "seconds": 2.7159,
-    "reel_in": 144.9256,
-    "peak_db": -3.99,
-    "sha256": "0816dfea74b3de87a6f6389ceea5854c5700d12b9facaa1ef748187aca2ff3b8"
+    "seconds": 3.3821,
+    "reel_in": 147.9761,
+    "peak_db": -3.22,
+    "sha256": "85510d9a10b94bbb5277f0af9f4ef2ceec25f4bf0a9dbd6a74c37dafdd402e40"
   },
   {
     "number": 40,
@@ -514,10 +514,10 @@
     "spoken": "First shade in a week. Pull up a chair, pilot.",
     "subtitle": "First shade in a week. Pull up a chair, pilot.",
     "direction": "06   /   Sun Dial   /   Squint into the dust. Let relief break through.",
-    "seconds": 2.6421,
-    "reel_in": 148.1215,
-    "peak_db": -3.88,
-    "sha256": "ec162280e5b3da0c1ac4c816b4efbe0db5dd0013478989ce1f66f47d445ee653"
+    "seconds": 2.5155,
+    "reel_in": 151.8382,
+    "peak_db": -3.6,
+    "sha256": "23cded8153060b437dcddc0e65c37c7f24579301ac66e4c7f854ea23a5803a6e"
   },
   {
     "number": 41,
@@ -527,10 +527,10 @@
     "spoken": "The furnace takes a breath between pours. Fly then.",
     "subtitle": "The furnace takes a breath between pours. Fly then.",
     "direction": "07   /   The Ladle   /   Low, as if selling a secret. Lift one finger.",
-    "seconds": 3.3515,
-    "reel_in": 151.6436,
-    "peak_db": -3.65,
-    "sha256": "06ec381dde40078e9e88a701e2cbc87c7a37a3394c26a31fb0906e0476dbbb03"
+    "seconds": 3.8014,
+    "reel_in": 155.2338,
+    "peak_db": -3.8,
+    "sha256": "697239350a870769cc5dbc43b121399b8a8442654932f6d4650fca03f3d17d3f"
   },
   {
     "number": 42,
@@ -540,10 +540,10 @@
     "spoken": "Sha veer, nok tal. Suun kai, vela nor.",
     "subtitle": "That horizon's a wall. Stay with the wing light.",
     "direction": "08   /   Blue Hour   /   Muffled and intimate. No smile.",
-    "seconds": 3.6147,
-    "reel_in": 155.4751,
-    "peak_db": -2.92,
-    "sha256": "5892d70352a1de1f0f85046d603a32a4f0501c1cfa77ff037c00ffeeb219c6f1"
+    "seconds": 3.4353,
+    "reel_in": 159.5152,
+    "peak_db": -3.49,
+    "sha256": "26beed2dbe3c6dc0263c0587dc9047affa4c72641deca926b3eb1f52161095e8"
   },
   {
     "number": 43,
@@ -553,10 +553,10 @@
     "spoken": "Their clock starts when the shooting stops. Convenient.",
     "subtitle": "Their clock starts when the shooting stops. Convenient.",
     "direction": "09   /   Night Line   /   Look at the stopped dial. Acidly polite.",
-    "seconds": 3.0114,
-    "reel_in": 159.5698,
-    "peak_db": -3.59,
-    "sha256": "a4a0d5d1e036517462f95ae4e22757477fb7b538768505f31e054e12ed7bc849"
+    "seconds": 3.0263,
+    "reel_in": 163.4305,
+    "peak_db": -2.64,
+    "sha256": "51bad27a90ad82892b32dab4878f0a83392182bacd02ffd08492a66e3a7da838"
   },
   {
     "number": 44,
@@ -566,10 +566,10 @@
     "spoken": "Ii, shika. Ko vel. Ii! Shika.",
     "subtitle": "When I blink, you turn. That was a blink.",
     "direction": "10   /   The Reed Bed   /   A dry whisper. Only the eyes move.",
-    "seconds": 3.569,
-    "reel_in": 163.0612,
-    "peak_db": -3.6,
-    "sha256": "efca92decb58e93046c93313baea1a535ad1664bcb67da9547903f1432885cf1"
+    "seconds": 3.1328,
+    "reel_in": 166.9368,
+    "peak_db": -3.17,
+    "sha256": "18cd1f29fdd308175091b925b752d3378293c9b1bdc93e16dc5acd5da0d0eb4e"
   },
   {
     "number": 45,
@@ -579,10 +579,10 @@
     "spoken": "Doh rum vey. Konna sa, loh maru.",
     "subtitle": "Down in the trough. Let the wave take the spotlight.",
     "direction": "11   /   Lee Shore   /   Rock with the deck. Drop the voice with the swell.",
-    "seconds": 3.1018,
-    "reel_in": 167.1103,
-    "peak_db": -3.95,
-    "sha256": "96fbf4a7b029186be7fd9f0c8544fc8bff0751a010d4816d84c25bc5ad3958cf"
+    "seconds": 2.9283,
+    "reel_in": 170.5495,
+    "peak_db": -3.63,
+    "sha256": "4f8fd1e1ab06afde23eb5123706838a6911103c6f8c26829fe06590ac48ae2be"
   },
   {
     "number": 46,
@@ -592,10 +592,10 @@
     "spoken": "Reh tal, sahri en. Saal nuri, saal.",
     "subtitle": "The moving lights are mine. Follow the ones that stay still.",
     "direction": "12   /   Sun Dial   /   A small tilt under the hood. Deliberate.",
-    "seconds": 3.3884,
-    "reel_in": 170.6921,
-    "peak_db": -2.9,
-    "sha256": "bba6a265461c0ea25b7e14817779386e2ef68b3bed09b2905de4dff597bf2f22"
+    "seconds": 3.21,
+    "reel_in": 173.9579,
+    "peak_db": -3.54,
+    "sha256": "8ed3ff2cd0bedcc0ccca0829211b4552d2b5476cd53ba38d124a81614a59b57c"
   },
   {
     "number": 47,
@@ -605,10 +605,10 @@
     "spoken": "Older than our sun, and it still knows what a tonne is.",
     "subtitle": "Older than our sun, and it still knows what a tonne is.",
     "direction": "13   /   The Ladle   /   Tip a glass weight into the light. Admiring.",
-    "seconds": 3.686,
-    "reel_in": 174.9605,
-    "peak_db": -4.77,
-    "sha256": "ca4171ae30010b8f3d873f0bfc2a5eb88dd249174a590bbf0fcc5530d545bb2b"
+    "seconds": 3.6392,
+    "reel_in": 178.0478,
+    "peak_db": -5.31,
+    "sha256": "607ffab581bf1a059d3fb5b87d051e6013052a9a2647a4f88196bccc12570567"
   },
   {
     "number": 48,
@@ -618,10 +618,10 @@
     "spoken": "Cheap gearbox. Expensive sky between here and there.",
     "subtitle": "Cheap gearbox. Expensive sky between here and there.",
     "direction": "14   /   Blue Hour   /   Tap the fuel column. Neighbourly warning.",
-    "seconds": 3.717,
-    "reel_in": 179.1265,
-    "peak_db": -3.33,
-    "sha256": "41d3ac3a6138b3d290c0808e4304ed13a6e5c40c787ef0868c222f9e7fe00109"
+    "seconds": 3.835,
+    "reel_in": 182.167,
+    "peak_db": -3.48,
+    "sha256": "391aea37651498c653b584d803304ed2e6f76d7879c649dd0ca346478d73e860"
   },
   {
     "number": 49,
@@ -631,10 +631,10 @@
     "spoken": "They loved your first tonne. They're less fond of your third.",
     "subtitle": "They loved your first tonne. They're less fond of your third.",
     "direction": "15   /   Night Line   /   Watch the bid fall. Soft chuckle.",
-    "seconds": 2.6582,
-    "reel_in": 183.3235,
-    "peak_db": -5.44,
-    "sha256": "6d0f751b7425683532dd84889e55bfcdcbe85963f72f85a590e5dc49dafd37e9"
+    "seconds": 3.0655,
+    "reel_in": 186.482,
+    "peak_db": -5.21,
+    "sha256": "ca2beb6e4a5b0dfd8946ab96605bc93c92c5a23d8329f16ebad58c7cc8b63da6"
   },
   {
     "number": 50,
@@ -644,10 +644,10 @@
     "spoken": "Three on one tank, Kit. That's where the profit lives.",
     "subtitle": "Three on one tank, Kit. That's where the profit lives.",
     "direction": "16   /   The Reed Bed   /   Curl the trunk around three grains. Satisfied.",
-    "seconds": 3.1487,
-    "reel_in": 186.4617,
-    "peak_db": -2.88,
-    "sha256": "c59806b7aee8242586e12316dacdc60e7142647e829cf8cd8a0a55be0e2a5b3f"
+    "seconds": 3.269,
+    "reel_in": 190.0276,
+    "peak_db": -2.55,
+    "sha256": "21d8e5e71376756d6490ac23ecfb0fc96a69808ced33818f052570e75bc674c8"
   },
   {
     "number": 51,
@@ -657,10 +657,10 @@
     "spoken": "Before you spend that profit, come look at this seam.",
     "subtitle": "Before you spend that profit, come look at this seam.",
     "direction": "17   /   Lee Shore   /   Scrape salt from the cowling. A rueful sigh.",
-    "seconds": 2.9162,
-    "reel_in": 190.0904,
-    "peak_db": -4.05,
-    "sha256": "968b5e4fd2842d7887f71fa0adaf03797d8dfd782d1d74b27c7214e7a99b5766"
+    "seconds": 2.7356,
+    "reel_in": 193.7766,
+    "peak_db": -3.73,
+    "sha256": "6450d2466e6185232f52b9e3a7dc97ead15bdb42f5486432c9642beee24a233a"
   },
   {
     "number": 52,
@@ -670,10 +670,10 @@
     "spoken": "Who flew it? Put that name on the paper.",
     "subtitle": "Who flew it? Put that name on the paper.",
     "direction": "18   /   Sun Dial   /   Trap the slip under one finger. Crisp.",
-    "seconds": 2.1318,
-    "reel_in": 193.4865,
-    "peak_db": -3.35,
-    "sha256": "159b8b2a8249c43f089cbc67914c31db2fd05de6c69c5d0f1645e3eb5abb91ba"
+    "seconds": 2.4536,
+    "reel_in": 196.9922,
+    "peak_db": -2.73,
+    "sha256": "c098905c3a87d09717d1bd5b4e93389b937f63dc6f5a890de154c18043c80090"
   },
   {
     "number": 53,
@@ -683,10 +683,10 @@
     "spoken": "Battery first. We'll cross in the gap between pours.",
     "subtitle": "Battery first. We'll cross in the gap between pours.",
     "direction": "19   /   The Ladle   /   Brace at the ward door. Controlled urgency.",
-    "seconds": 3.0505,
-    "reel_in": 196.4984,
-    "peak_db": -3.6,
-    "sha256": "e66d8b6f5afe359f4046796820364524ccf6d359bb703f0d1cef6c29a797b553"
+    "seconds": 3.5171,
+    "reel_in": 200.3258,
+    "peak_db": -3.98,
+    "sha256": "259cde038732f698092d51523888987583aac66f9c11c52d17eb814662cd2a99"
   },
   {
     "number": 54,
@@ -696,10 +696,10 @@
     "spoken": "First wing's chasing you. Turn back. Here comes the second.",
     "subtitle": "First wing's chasing you. Turn back. Here comes the second.",
     "direction": "20   /   Blue Hour   /   Hands on the coupling. Sharp on the turn.",
-    "seconds": 3.4541,
-    "reel_in": 200.0289,
-    "peak_db": -3.97,
-    "sha256": "e562edc1e644770d0ee0e150e6b025b0a174d8e9c42266be6595c61d0b2e7ee1"
+    "seconds": 3.7894,
+    "reel_in": 204.3229,
+    "peak_db": -3.27,
+    "sha256": "e4d7ad97664513fbe5777880be7adc6e3f3861ac7ac83f4d9d49d09d88409c1a"
   },
   {
     "number": 55,
@@ -709,10 +709,10 @@
     "spoken": "Three windows. Two. One. Hold fire for the baker.",
     "subtitle": "Three windows. Two. One. Hold fire for the baker.",
     "direction": "21   /   Night Line   /   Touch each switch. Let the count dictate pace.",
-    "seconds": 2.487,
-    "reel_in": 203.963,
-    "peak_db": -3.06,
-    "sha256": "4b4c84b70b0d8e487f1a4f207ef55f034d950b69330b753c98f4de83c2aa6bac"
+    "seconds": 4.5055,
+    "reel_in": 208.5923,
+    "peak_db": -3.0,
+    "sha256": "04f1b1e334c960993c599cf8a613d0841e6f2ab32e7d812b84c2fc50438bee7c"
   },
   {
     "number": 56,
@@ -722,10 +722,10 @@
     "spoken": "Two engines. One's under the canopy. Take the cut.",
     "subtitle": "Two engines. One's under the canopy. Take the cut.",
     "direction": "22   /   The Reed Bed   /   Swivel both ears apart. Hush, then snap.",
-    "seconds": 2.9876,
-    "reel_in": 206.93,
-    "peak_db": -3.85,
-    "sha256": "03d5c5286370a4817058124b28308999d45cdc24655640291bc9c88a6882e998"
+    "seconds": 3.9179,
+    "reel_in": 213.5778,
+    "peak_db": -3.33,
+    "sha256": "906421b9012715d2b1ed6ca68fa96aa4dc987cbbceac39eeb4f7c6546cd9b85d"
   },
   {
     "number": 57,
@@ -735,10 +735,10 @@
     "spoken": "Missiles high. We'll stay low. Meet us behind the swell.",
     "subtitle": "Missiles high. We'll stay low. Meet us behind the swell.",
     "direction": "23   /   Lee Shore   /   Signal the deck crew. Firm, unhurried.",
-    "seconds": 3.0479,
-    "reel_in": 210.3976,
-    "peak_db": -4.91,
-    "sha256": "38df84ac19f2c000b0c7a7426741dfa92fd5893062aa3ece57b4f7428fc65a5c"
+    "seconds": 3.2785,
+    "reel_in": 217.9757,
+    "peak_db": -5.17,
+    "sha256": "53ef6765b41f024d653d5f534af0c314ae536b14a5d527f7f611a5d95d9562e4"
   },
   {
     "number": 58,
@@ -748,10 +748,10 @@
     "spoken": "I've got water for ten more strokes. Clear that strip.",
     "subtitle": "I've got water for ten more strokes. Clear that strip.",
     "direction": "24   /   Sun Dial   /   Pump handle in both hands. Speak between strokes.",
-    "seconds": 3.3158,
-    "reel_in": 213.9255,
-    "peak_db": -4.29,
-    "sha256": "2de5cc73dce1119fae8fa7bda763aecdbce0419cb366ec3205e0b59f0174f199"
+    "seconds": 3.4207,
+    "reel_in": 221.7341,
+    "peak_db": -2.99,
+    "sha256": "30afa348bc2007ff222dd22bcc4b0bbdba9ab143d2fff0eaff3075130e55f9ee"
   },
   {
     "number": 59,
@@ -761,10 +761,10 @@
     "spoken": "Astra's got us on a tow. Sixty credits for the repair. We've got... nothing.",
     "subtitle": "Astra's got us on a tow. Sixty credits for the repair. We've got... nothing.",
     "direction": "Try to find a less embarrassing word. Fail.",
-    "seconds": 6.254,
-    "reel_in": 218.1212,
-    "peak_db": -3.33,
-    "sha256": "06276e7b95d2310894aaa855f15647e5416ca5f355da7678b875381e5a07d2fc"
+    "seconds": 6.1801,
+    "reel_in": 226.0348,
+    "peak_db": -2.68,
+    "sha256": "fe85bc6212f6b1f392cc91715295385b22021fbb7fc284ef6e30dc7b27d4379d"
   },
   {
     "number": 60,
@@ -774,10 +774,10 @@
     "spoken": "Six kitchens. Six crews. I'd like to see them eat one meal while it's hot.",
     "subtitle": "Six kitchens. Six crews. I'd like to see them eat one meal while it's hot.",
     "direction": "Ask for a small favour with an enormous price.",
-    "seconds": 5.187,
-    "reel_in": 224.8553,
-    "peak_db": -4.07,
-    "sha256": "ec887ddcad6ccfd59536ade7e6711dd9ab4717c34032cd4df5c6970d9d08304e"
+    "seconds": 4.8285,
+    "reel_in": 232.6949,
+    "peak_db": -3.52,
+    "sha256": "9b17638ad2f0a68c72e25ca65c19f6e7112c9dcd739f324e6ee6afc7004f6173"
   },
   {
     "number": 61,
@@ -787,10 +787,10 @@
     "spoken": "Cover their freight and you've got a deal. Just keep your receipts.",
     "subtitle": "Cover their freight and you've got a deal. Just keep your receipts.",
     "direction": "Friendly. The last sentence is the one that matters.",
-    "seconds": 4.2245,
-    "reel_in": 230.5223,
-    "peak_db": -3.23,
-    "sha256": "2b564dfb6977afc3a2d17f292e0201e5d5252b1115b7901f59d3d26ec534b764"
+    "seconds": 4.0163,
+    "reel_in": 238.0034,
+    "peak_db": -2.5,
+    "sha256": "a3694aa48a2cc932eccfd067a00d1635d09264d282a0d3a997e5e52cdc76e2b3"
   },
   {
     "number": 62,
@@ -800,10 +800,10 @@
     "spoken": "Rill, that's your orchard money.",
     "subtitle": "Rill, that's your orchard money.",
     "direction": "A private objection, close to her ear.",
-    "seconds": 1.7,
-    "reel_in": 235.2267,
-    "peak_db": -4.33,
-    "sha256": "45424f148ad8e6d7479f39c639e19ddaf8930704bcecbe15d77c782d8a8dd1e6"
+    "seconds": 1.5817,
+    "reel_in": 242.4997,
+    "peak_db": -4.44,
+    "sha256": "5118b2cdc28e8b1f28131703af85ebdd4af31f5c5dfc89564d6d1d8b8975acd6"
   },
   {
     "number": 63,
@@ -813,10 +813,10 @@
     "spoken": "Book all six kitchens. Every Sunday. For a year.",
     "subtitle": "Book all six kitchens. Every Sunday. For a year.",
     "direction": "Decision made; don't look at the tree.",
-    "seconds": 3.8844,
-    "reel_in": 237.4067,
-    "peak_db": -4.44,
-    "sha256": "889b92f02a223618a15fcadcf5f8c3a6282fda183d71dc0cc249cc5a09e2d5f6"
+    "seconds": 3.5678,
+    "reel_in": 244.5614,
+    "peak_db": -4.86,
+    "sha256": "b3eaf71aa5faaac23bc9a8c8f47fa6f43a9e33e920979d2c2840f10fd0921e17"
   },
   {
     "number": 64,
@@ -826,10 +826,10 @@
     "spoken": "Six kitchen boats. Every one comes back empty.",
     "subtitle": "Six kitchen boats. Every one comes back empty.",
     "direction": "Count the returns aloud, astonished.",
-    "seconds": 2.7989,
-    "reel_in": 241.7711,
-    "peak_db": -3.81,
-    "sha256": "2f4b81360d08ec84f36f6661f70f648c66bc4b5a6b42a7423ae6a077fa336601"
+    "seconds": 3.0492,
+    "reel_in": 248.6091,
+    "peak_db": -3.09,
+    "sha256": "1564ddae61b09bbae13ee5235b5c8a00a6fd4f00a95511d99f10e973736c36db"
   },
   {
     "number": 65,
@@ -839,10 +839,10 @@
     "spoken": "I punched the time she came in. And the time she left. What's in between, Nell?",
     "subtitle": "I punched the time she came in. And the time she left. What's in between, Nell?",
     "direction": "Patience of an old conductor.",
-    "seconds": 4.9573,
-    "reel_in": 245.05,
-    "peak_db": -3.87,
-    "sha256": "c9611866b5fb5b809a84c18268d0dea408371054205c89a22c2fc5ca71095ca6"
+    "seconds": 4.5028,
+    "reel_in": 252.1383,
+    "peak_db": -3.78,
+    "sha256": "040175b09c98c0e0539147ce7293d88f2897ef31f1e7b42cad3a6ab793047663"
   },
   {
     "number": 66,
@@ -852,10 +852,10 @@
     "spoken": "Four hours. A pilot standing by. And not a penny on the books.",
     "subtitle": "Four hours. A pilot standing by. And not a penny on the books.",
     "direction": "Chilled by the answer.",
-    "seconds": 5.1665,
-    "reel_in": 250.4872,
-    "peak_db": -4.13,
-    "sha256": "a391d3d46f1a3446bb366855a9f0f076e870c6910d9f4ecfa69145b1184bd352"
+    "seconds": 4.8486,
+    "reel_in": 257.1211,
+    "peak_db": -3.25,
+    "sha256": "faa376f1e18fba742d0a41e854de9a32c6318aee2753192a93e5cc268b15d4c6"
   },
   {
     "number": 67,
@@ -865,10 +865,10 @@
     "spoken": "You choose the cargo. You pay for the fuel. Whatever's left belongs to you.",
     "subtitle": "You choose the cargo. You pay for the fuel. Whatever's left belongs to you.",
     "direction": "Makes freedom sound simple.",
-    "seconds": 4.7947,
-    "reel_in": 256.1337,
-    "peak_db": -5.03,
-    "sha256": "9e70e3d1c872f9fd6a0889518065df8c9c95b471368af46afc1d59d6b25e9bee"
+    "seconds": 5.7097,
+    "reel_in": 262.4498,
+    "peak_db": -3.78,
+    "sha256": "799a3427c9d5a2b8264f8f3e22c7f1de72b3f40772464d942d2f8b2b59fccf98"
   },
   {
     "number": 68,
@@ -878,10 +878,10 @@
     "spoken": "That's my registration. On all six.",
     "subtitle": "That's my registration. On all six.",
     "direction": "Start with pride; let it turn to dread.",
-    "seconds": 2.8054,
-    "reel_in": 261.4084,
-    "peak_db": -3.75,
-    "sha256": "08e2d2c39a38fcc8dc2b0ac8c92ba53e6b3343a1ed4e799b811e69fd7d716a89"
+    "seconds": 2.5439,
+    "reel_in": 268.6395,
+    "peak_db": -3.67,
+    "sha256": "f42f8da6b17816bcdd0d343185a0370f2ee14cc52246b0ea0adcbd3d8ff07030"
   },
   {
     "number": 69,
@@ -891,10 +891,10 @@
     "spoken": "The mines get the ships. The towns get a cheaper rate. And you get every call.",
     "subtitle": "The mines get the ships. The towns get a cheaper rate. And you get every call.",
     "direction": "He believes it.",
-    "seconds": 5.4143,
-    "reel_in": 264.6937,
-    "peak_db": -3.81,
-    "sha256": "9ba152d4c4985fc34c0b2261cc7b56784c47240b8b5c1da972205a0b676c5629"
+    "seconds": 5.122,
+    "reel_in": 271.6633,
+    "peak_db": -3.25,
+    "sha256": "13513a0401a78c2c2caa02b6107fa189bf3df13c4aaa239743fc8a97150b2321"
   },
   {
     "number": 70,
@@ -904,10 +904,10 @@
     "spoken": "Tell the mines they'll need another captain.",
     "subtitle": "Tell the mines they'll need another captain.",
     "direction": "Set the offer down; do not look back.",
-    "seconds": 2.3995,
-    "reel_in": 270.588,
-    "peak_db": -4.92,
-    "sha256": "c5753d788faba11e222890329849ac2ce9957537869b64582ca94df542cf89a2"
+    "seconds": 2.2795,
+    "reel_in": 277.2653,
+    "peak_db": -5.37,
+    "sha256": "940e65e905ba1e3934e4beb3604d271eafed1a8b19e83c4bd407cfcc7c10df89"
   },
   {
     "number": 71,
@@ -917,10 +917,10 @@
     "spoken": "Rill paid for the boats. Nell found the hours. Sol found the wages. I need a wingmate.",
     "subtitle": "Rill paid for the boats. Nell found the hours. Sol found the wages. I need a wingmate.",
     "direction": "Place a flight badge in Kit's palm.",
-    "seconds": 6.9867,
-    "reel_in": 273.4675,
-    "peak_db": -4.05,
-    "sha256": "2c204b197b860c763373c9b12071cbd2743d0aeeb4b72a0b67ce4093e29b44ee"
+    "seconds": 6.322,
+    "reel_in": 280.0249,
+    "peak_db": -3.41,
+    "sha256": "0df2477aa97ff16b5caf8991a1057410f411dd03cec7b8d7e6b423cb9953f407"
   },
   {
     "number": 72,
@@ -930,10 +930,10 @@
     "spoken": "All six routes in service. Relief captain, Kit Mercer.",
     "subtitle": "All six routes in service. Relief captain, Kit Mercer.",
     "direction": "No ceremony. Pride beats the punchline.",
-    "seconds": 4.4915,
-    "reel_in": 280.9342,
-    "peak_db": -4.92,
-    "sha256": "5b11e8bb25c20fe114551c9a8d8bef521c723f8cc091f77764bec8c92eb77128"
+    "seconds": 4.0451,
+    "reel_in": 286.8268,
+    "peak_db": -4.52,
+    "sha256": "35698965e72c6a1aac1d08f5b99b4f3b7938dec10a3d04bb771ef14b0cab78b2"
   },
   {
     "number": 73,
@@ -943,10 +943,10 @@
     "spoken": "Last train used to run empty, too. Until somebody missed it.",
     "subtitle": "Last train used to run empty, too. Until somebody missed it.",
     "direction": "Dry affection, brass token in hand.",
-    "seconds": 3.6816,
-    "reel_in": 285.9057,
-    "peak_db": -3.64,
-    "sha256": "90c7dae5112438c0f2c4c9c5ed5815873287251e55d8812a9bd9793e193669fd"
+    "seconds": 3.7416,
+    "reel_in": 291.352,
+    "peak_db": -3.38,
+    "sha256": "1da29a811342ee50ac4b7facbdf9178700cdd585892b469c8b7ab7d36107cdba"
   },
   {
     "number": 74,
@@ -956,10 +956,10 @@
     "spoken": "Read the line at the bottom, Kit. Fuel paid by the line.",
     "subtitle": "Read the line at the bottom, Kit. Fuel paid by the line.",
     "direction": "His voice catches very slightly.",
-    "seconds": 4.7762,
-    "reel_in": 290.0673,
-    "peak_db": -4.93,
-    "sha256": "10f39e084bee049b6c0c03ced34a25d94de5fc3b9d71617ab7ed193291130c43"
+    "seconds": 4.0033,
+    "reel_in": 295.5736,
+    "peak_db": -6.09,
+    "sha256": "e26831380b47ed26db7614ea2b913f61853da10c5442a1508167b4b99a10dbac"
   },
   {
     "number": 75,
@@ -969,10 +969,10 @@
     "spoken": "I kept the bay clear.",
     "subtitle": "I kept the bay clear.",
     "direction": "Quiet recognition. No boast.",
-    "seconds": 1.2963,
-    "reel_in": 295.3235,
-    "peak_db": -3.86,
-    "sha256": "f3dccda0107e99fcea6361f9dc1d25e7d2aa435e7011175623560c05fd70fd12"
+    "seconds": 1.244,
+    "reel_in": 300.0568,
+    "peak_db": -3.88,
+    "sha256": "2b036d106063bd94660af7b0a29b2021cdf3bfd053934b4decebef6a7a416021"
   },
   {
     "number": 76,
@@ -982,10 +982,10 @@
     "spoken": "He kept the flights. Left out every minute in between.",
     "subtitle": "He kept the flights. Left out every minute in between.",
     "direction": "Don't accuse him yet.",
-    "seconds": 3.265,
-    "reel_in": 297.0998,
-    "peak_db": -4.08,
-    "sha256": "87fb9ce39f0ab06763abaaabddd16834467a638a995e41bcc5c8dd7a409d4460"
+    "seconds": 3.7551,
+    "reel_in": 301.7808,
+    "peak_db": -3.38,
+    "sha256": "cc8dd3e8cd4e38a8728ad4cb7469acd7071e5d67a383f2fa9fb8e3bbf749b7ed"
   },
   {
     "number": 77,
@@ -995,10 +995,10 @@
     "spoken": "Grounded? Lucky for you, the sink doesn't ask for flight clearance.",
     "subtitle": "Grounded? Lucky for you, the sink doesn't ask for flight clearance.",
     "direction": "A conspiratorial welcome from the next booth.",
-    "seconds": 3.6974,
-    "reel_in": 300.8449,
-    "peak_db": -2.9,
-    "sha256": "ad32dff7cfd77ed022c45b0bb88b5f2e97e426535ed877ba36c40ab967cf9c6f"
+    "seconds": 3.9613,
+    "reel_in": 306.0159,
+    "peak_db": -2.86,
+    "sha256": "84914775c1112da2c7ae0de9ee6df0d81bcf7cf077840c16ae3319e62749391a"
   },
   {
     "number": 78,
@@ -1008,10 +1008,10 @@
     "spoken": "The deck chief has to sign off on that engine mount. Show her you can handle the crane.",
     "subtitle": "The deck chief has to sign off on that engine mount. Show her you can handle the crane.",
     "direction": "Spare, direct. Point to the bay.",
-    "seconds": 4.8831,
-    "reel_in": 305.0223,
-    "peak_db": -4.08,
-    "sha256": "f6924366ab7e5ed12d33cbeeb42132308040349d6bf70855a3aae6be84acdfe2"
+    "seconds": 4.6048,
+    "reel_in": 310.4572,
+    "peak_db": -3.09,
+    "sha256": "eda44b612f01b78b606d8b586ccee3325ce1049cb7866c9ba3f2ec8b539bb8ee"
   },
   {
     "number": 79,
@@ -1021,10 +1021,10 @@
     "spoken": "Your job card's signed. Get that mount repaired and you're clear to fly.",
     "subtitle": "Your job card's signed. Get that mount repaired and you're clear to fly.",
     "direction": "An earned smile. Indicate the service counter.",
-    "seconds": 4.0518,
-    "reel_in": 310.3854,
-    "peak_db": -4.51,
-    "sha256": "f382ba3a8215224014cbcf2d646d42da7877ebd264ab93d37b13a22d2859349e"
+    "seconds": 3.9287,
+    "reel_in": 315.542,
+    "peak_db": -4.56,
+    "sha256": "3d3e2f39ac3a31e7960d0cf38d549ecc9e5644a82ed7ce2f0cb1432215735289"
   },
   {
     "number": 80,
@@ -1034,10 +1034,10 @@
     "spoken": "Twelve points of hull work. Five credits a point. That'll be sixty.",
     "subtitle": "Twelve points of hull work. Five credits a point. That'll be sixty.",
     "direction": "Count the cost on your fingertips.",
-    "seconds": 4.2293,
-    "reel_in": 314.9171,
-    "peak_db": -4.0,
-    "sha256": "145239c7cef2c0239be049df14fe35e00c2b99cdb54954ac99fddb754158c206"
+    "seconds": 4.6297,
+    "reel_in": 319.9507,
+    "peak_db": -3.15,
+    "sha256": "537022fc3bf3a6c0149cb5ce9c54a046c9f97502a1e048be569983b662a81f06"
   },
   {
     "number": 81,
@@ -1047,10 +1047,10 @@
     "spoken": "Operation Windfall. Escort that medicine lighter in secret.",
     "subtitle": "Operation Windfall. Escort that medicine lighter in secret.",
     "direction": "A1.0a / Private channel. A field order, not a speech.",
-    "seconds": 3.6258,
-    "reel_in": 319.6264,
-    "peak_db": -3.42,
-    "sha256": "c033c81e01071b65472eb24c4745efbf84e45871e2c813edfffd980580654724"
+    "seconds": 3.5494,
+    "reel_in": 325.0603,
+    "peak_db": -2.11,
+    "sha256": "fea4dddf9f6a299e0381524625ce88c73cffefca6cd73d3a3530d86c4ddab525"
   },
   {
     "number": 82,
@@ -1060,10 +1060,10 @@
     "spoken": "The last six blight-resistant grafts. One to feed each world.",
     "subtitle": "The last six blight-resistant grafts. One to feed each world.",
     "direction": "A1.0b / Read the seal, then look up at the lighter.",
-    "seconds": 3.8019,
-    "reel_in": 323.7323,
-    "peak_db": -3.56,
-    "sha256": "5a256fcffc1274fb4670ddcb3efc029c443ea44bf9be7545570e721847102bd9"
+    "seconds": 3.6985,
+    "reel_in": 329.0897,
+    "peak_db": -2.54,
+    "sha256": "5ef51fc032e35b2f4bd5272071165fdc182e624924c01041d1cff99e2b9d0bf5"
   },
   {
     "number": 83,
@@ -1073,10 +1073,10 @@
     "spoken": "Top secret. Even the fruit needs clearance.",
     "subtitle": "Top secret. Even the fruit needs clearance.",
     "direction": "A1.0c / Dry Australian aside. Finish before contact.",
-    "seconds": 3.2974,
-    "reel_in": 328.0141,
-    "peak_db": -4.25,
-    "sha256": "5510f402ce979a1d4e6dba6ae86f9c62aae09c436afb1eb0b80c5b29c6764cda"
+    "seconds": 3.1626,
+    "reel_in": 333.2682,
+    "peak_db": -3.42,
+    "sha256": "453b5fa1e80ca5f2859f2981a7e9d7d4765dbce6325a1c8b9ae25a42e2d842bc"
   },
   {
     "number": 84,
@@ -1086,10 +1086,10 @@
     "spoken": "Raiders are after the grafts. Cover her!",
     "subtitle": "Raiders are after the grafts. Cover her!",
     "direction": "A1.1a / No humour now. Point Kit across the lighter's exposed side.",
-    "seconds": 2.3208,
-    "reel_in": 331.7915,
-    "peak_db": -4.16,
-    "sha256": "97910e361f229c826f6aca63a7557347c8b48c62cf074268690f2ecf4c659702"
+    "seconds": 2.2467,
+    "reel_in": 336.9108,
+    "peak_db": -3.44,
+    "sha256": "ab1b74f31ce4049affb9d03b26c9c10fba5d4144a75d39633ab9b9fb97bc1d82"
   },
   {
     "number": 85,
@@ -1099,10 +1099,10 @@
     "spoken": "I cooked for the Navy. Now I tend Kharon's orchard.",
     "subtitle": "I cooked for the Navy. Now I tend Kharon's orchard.",
     "direction": "A2.1a / The orchard is her present responsibility, not a future dream.",
-    "seconds": 3.2653,
-    "reel_in": 334.5923,
-    "peak_db": -3.47,
-    "sha256": "cd4c08a63d82327cd11f3fcac8ce2a3d3bb7b58028df2f24c878d04b218fc955"
+    "seconds": 3.2092,
+    "reel_in": 339.6375,
+    "peak_db": -3.19,
+    "sha256": "6c0ef93f7edb35941d1007e14b36af2061b5390cf2f054f9c424c608803fc3a7"
   },
   {
     "number": 86,
@@ -1112,10 +1112,10 @@
     "spoken": "Kit, smuggle Firearms to Kharon.",
     "subtitle": "Kit, smuggle Firearms to Kharon.",
     "direction": "A2.2a / A private request. Name the restricted cargo and destination plainly.",
-    "seconds": 2.1804,
-    "reel_in": 338.3376,
-    "peak_db": -4.6,
-    "sha256": "97641db06867fd1e0dd7b033a3cb064165367e7ae23106ddba28dded3352d429"
+    "seconds": 2.5236,
+    "reel_in": 343.3267,
+    "peak_db": -4.78,
+    "sha256": "72a3cf9a12a61875e71a405902928b322b38b0224bca9138a4d63b2ef09c41ac"
   },
   {
     "number": 87,
@@ -1125,10 +1125,10 @@
     "spoken": "Defend my graft nursery before the raiders return.",
     "subtitle": "Defend my graft nursery before the raiders return.",
     "direction": "A2.2b / Meet his eyes. Hold the word nursery.",
-    "seconds": 3.124,
-    "reel_in": 340.998,
-    "peak_db": -4.52,
-    "sha256": "0dc9fecdca2e43e9174cddd55a416b6f5dda12af3ee08e3f755a953832ce2477"
+    "seconds": 3.0732,
+    "reel_in": 346.3303,
+    "peak_db": -4.03,
+    "sha256": "3f0202fc5390c884c494c15062ff1253a423e10a25cad5410b1435d23d47ca29"
   },
   {
     "number": 88,
@@ -1138,10 +1138,10 @@
     "spoken": "Separate run. Six kitchens send supper. We pay the crews flying back.",
     "subtitle": "Separate run. Six kitchens send supper. We pay the crews flying back.",
     "direction": "A2.3 / The kitchens feed the pilots; the freight watch pays them. A separate job.",
-    "seconds": 4.453,
-    "reel_in": 344.602,
-    "peak_db": -4.4,
-    "sha256": "74b71dd7fa6b1824bd5f60106e9fb906fd55836267709dfd3d7f476e008d3759"
+    "seconds": 4.3832,
+    "reel_in": 349.8836,
+    "peak_db": -4.51,
+    "sha256": "7f5edb7478474c9a70824e1432ea2ca0c4df07a01705c57c3dee53bf1febeb49"
   },
   {
     "number": 89,
@@ -1151,10 +1151,10 @@
     "spoken": "Orchard duty? We're branching out.",
     "subtitle": "Orchard duty? We're branching out.",
     "direction": "A2.4a / A dry aside back at the quiet nursery, after the flight.",
-    "seconds": 2.8557,
-    "reel_in": 349.535,
-    "peak_db": -4.44,
-    "sha256": "75eb6e31f88329612e30f75c7fa67d977068a2ff505b3a90a083270da9876294"
+    "seconds": 2.7511,
+    "reel_in": 354.7467,
+    "peak_db": -3.56,
+    "sha256": "adb2ebfe21f01523d2cbc2224047c46d293d33de656ffd6bb0e616cb1862d1de"
   },
   {
     "number": 90,
@@ -1164,10 +1164,10 @@
     "spoken": "Even the clocks work shifts.",
     "subtitle": "Even the clocks work shifts.",
     "direction": "B1.4b / Two watches ticking out of step. Keep it affectionate.",
-    "seconds": 1.8702,
-    "reel_in": 352.8707,
-    "peak_db": -5.47,
-    "sha256": "b3eb22a83d8c165993dbc47b955700fb6f5e7e84b48e1f0b3289b40473a74bee"
+    "seconds": 1.8503,
+    "reel_in": 357.9779,
+    "peak_db": -5.27,
+    "sha256": "bed3ff3ae5dd76d83e38ca1d3063a72d70c43929f50ce06a203b09e2be8f24d4"
   },
   {
     "number": 91,
@@ -1177,10 +1177,10 @@
     "spoken": "One tonne? We're toast.",
     "subtitle": "One tonne? We're toast.",
     "direction": "C1.4a / The losing Grain example, not a real sale. Let the penny drop.",
-    "seconds": 2.3918,
-    "reel_in": 355.2209,
-    "peak_db": -5.32,
-    "sha256": "fe6b9a013f8b806e446fd2feba6356b3d278d16f698c656f98366bf9842beb75"
+    "seconds": 2.2088,
+    "reel_in": 360.3082,
+    "peak_db": -4.72,
+    "sha256": "7c2df52224394d38d2b57231191aea08e9bd2a6715758e1197fed1ac1475dc70"
   },
   {
     "number": 92,
@@ -1190,10 +1190,10 @@
     "spoken": "A flying saucer. With matching cups.",
     "subtitle": "A flying saucer. With matching cups.",
     "direction": "D1.2a / Quiet recognition of the boat in the photograph. Yield to Jo.",
-    "seconds": 3.1165,
-    "reel_in": 358.0927,
-    "peak_db": -3.95,
-    "sha256": "d45dd0408823ced29516c4327fdaac6bc2a9dd1465d3048a70766d4024c105b9"
+    "seconds": 2.9694,
+    "reel_in": 362.9969,
+    "peak_db": -3.45,
+    "sha256": "d966eaf67a4c9763a52e6cdaf00b3030ed5001b57407c0439ad2a4ee2eedb0fd"
   },
   {
     "number": 93,
@@ -1203,10 +1203,10 @@
     "spoken": "We saved the orchard. All six grafts took.",
     "subtitle": "We saved the orchard. All six grafts took.",
     "direction": "D2.3b / Press the tin home. Relief, not a victory speech.",
-    "seconds": 2.8939,
-    "reel_in": 361.6892,
-    "peak_db": -4.34,
-    "sha256": "e439d68a4033fc92fb4c85e09b10c1b41f3fcffb74763cfe68d6ad811153610d"
+    "seconds": 2.6404,
+    "reel_in": 366.4463,
+    "peak_db": -3.8,
+    "sha256": "0f1c5e5cdd4192766ded5136f441bcf32f39846aabcf2e69165c1859472f642a"
   },
   {
     "number": 94,
@@ -1216,10 +1216,10 @@
     "spoken": "Transponder dark, Kit. Three years nursing this salvaged Rook since I refused a wipe.",
     "subtitle": "Transponder dark, Kit. Three years nursing this salvaged Rook since I refused a wipe.",
     "direction": "A1.0a / Quiet covert escort over Kharon rim; warm history under tactical discipline.",
-    "seconds": 5.3408,
-    "reel_in": 365.063,
-    "peak_db": -4.01,
-    "sha256": "27c1fe92c73df1284fe2757a7c0da9fec09d18ae8acb81535848a259de76e537"
+    "seconds": 5.243,
+    "reel_in": 369.5667,
+    "peak_db": -2.96,
+    "sha256": "a7455937d4784871959803e5fdcf0ece5ee8e7c0fda06f5ee2cd32d1e97c6b7c"
   },
   {
     "number": 95,
@@ -1229,10 +1229,10 @@
     "spoken": "Last fuel reserve, Penny, and six worlds need those grafts. Hold tight, two raiders hot!",
     "subtitle": "Last fuel reserve, Penny, and six worlds need those grafts. Hold tight, two raiders hot!",
     "direction": "A1.0b-c / Steady resolve shifting to sharp combat callout as raiders roll in.",
-    "seconds": 5.4645,
-    "reel_in": 370.8838,
-    "peak_db": -3.37,
-    "sha256": "864262bba83d77d93f255543fccc336014ebecff2728e5a124a56097e8997db7"
+    "seconds": 5.3228,
+    "reel_in": 375.2897,
+    "peak_db": -2.88,
+    "sha256": "42eb42502cfc7714e34d4e09790b6daebcd39041c270af7be31db294ac859a35"
   },
   {
     "number": 96,
@@ -1242,10 +1242,10 @@
     "spoken": "Did the graft lighter clear the jump?",
     "subtitle": "Did the graft lighter clear the jump?",
     "direction": "A1.1b / Breathless through cockpit smoke, checking the escort first.",
-    "seconds": 1.7823,
-    "reel_in": 376.8284,
-    "peak_db": -4.42,
-    "sha256": "1d9e5ed0d7f34360ecb229c15da699f8d60e3e2949f218d90ef2ad71f533d9d9"
+    "seconds": 1.7331,
+    "reel_in": 381.0925,
+    "peak_db": -4.36,
+    "sha256": "86408d82f25e6ef04b4c2ff7bb75594786724c582ca71826a5c207b6bc15d24d"
   },
   {
     "number": 97,
@@ -1255,10 +1255,10 @@
     "spoken": "Away clean. We took the salvo for her, now we're dead in space.",
     "subtitle": "Away clean. We took the salvo for her, now we're dead in space.",
     "direction": "A1.1c / Quiet relief for the lighter, sobering weight on the dead hull.",
-    "seconds": 3.8992,
-    "reel_in": 379.0907,
-    "peak_db": -4.46,
-    "sha256": "f4beb1d38157e285103567a6167a24dac05c2b7a0a2ed087eabf03925f904099"
+    "seconds": 3.2669,
+    "reel_in": 383.3055,
+    "peak_db": -3.53,
+    "sha256": "01076ed1984de98165a4e1543719e5f40a9818c6df7be4fdf24a4fddf88d75f3"
   },
   {
     "number": 98,
@@ -1268,10 +1268,10 @@
     "spoken": "Starboard mount's fused. An Astra harbor tug has us under magnetic tow to Astra Station.",
     "subtitle": "Starboard mount's fused. An Astra harbor tug has us under magnetic tow to Astra Station.",
     "direction": "A1.2a / Clear damage report as the tug locks its magnetic cable toward distant Astra.",
-    "seconds": 5.9241,
-    "reel_in": 383.4699,
-    "peak_db": -3.16,
-    "sha256": "a9bdc49246228a60dbab4328cc23a52352758b92d9272efaaecd509f525a08c4"
+    "seconds": 5.784,
+    "reel_in": 387.0524,
+    "peak_db": -3.0,
+    "sha256": "d4704a81005253837b9bcc21c6bedfb3e3af3607fd63d5edad140f5752a50907"
   },
   {
     "number": 99,
@@ -1281,10 +1281,10 @@
     "spoken": "And the tow fee?",
     "subtitle": "And the tow fee?",
     "direction": "A1.2b / Wry dread, already knowing what his balance looks like.",
-    "seconds": 1.0289,
-    "reel_in": 389.874,
-    "peak_db": -3.9,
-    "sha256": "e99fd27b2cb75ba2318729852d03c86c26cac78d10914d7b23f7357f192031a0"
+    "seconds": 1.0545,
+    "reel_in": 393.3164,
+    "peak_db": -4.88,
+    "sha256": "d2b30994186afe4f3379a65427a2310703d8509e14f4fd05d51ea3c024268ecd"
   },
   {
     "number": 100,
@@ -1294,22 +1294,22 @@
     "spoken": "Wiped out every credit in your account. Grounded at Berth Four, sixty short of a mount.",
     "subtitle": "Wiped out every credit in your account. Grounded at Berth Four, sixty short of a mount.",
     "direction": "A1.2b-c / Sympathetic precision as Astra's harbor ring looms.",
-    "seconds": 5.0287,
-    "reel_in": 391.3829,
-    "peak_db": -3.79,
-    "sha256": "5dd16ef6c0987e91fb9dca4c0d5f56b6db8c47412cd4c2167c41de06e7fc436f"
+    "seconds": 4.8505,
+    "reel_in": 394.8509,
+    "peak_db": -2.57,
+    "sha256": "7afe4ff02e892f4dfe0ae27ca2d47268ad056f9ee41ad89176fb18fc634cf8e9"
   },
   {
     "number": 101,
     "file": "Takes\\101_Penny.wav",
     "character": "Penny",
     "language": "English",
-    "spoken": "Washing dishes and bussing tables pays two a shift. Only four hundred soup bowls to clearance!",
-    "subtitle": "Washing dishes and bussing tables pays two a shift. Only four hundred soup bowls to clearance!",
+    "spoken": "Washing dishes and bussing tables pays two credits a plate. Only thirty soup bowls to clearance!",
+    "subtitle": "Washing dishes and bussing tables pays two credits a plate. Only thirty soup bowls to clearance!",
     "direction": "A1.3b-c / Deadpan shipboard AI comic relief over the cantina counter.",
-    "seconds": 5.2357,
-    "reel_in": 396.8915,
-    "peak_db": -3.39,
-    "sha256": "ca0751f0894abc0adb649da0f906503d73911f665fc00776ef86ddb8316ee613"
+    "seconds": 4.9123,
+    "reel_in": 400.1814,
+    "peak_db": -3.1,
+    "sha256": "fa0664e1397c76672a0118bf5fd21eac1869f86e9702c02136987276de874719"
   }
 ]

@@ -8,7 +8,7 @@ const SECONDS := {INTRO: 22, CLEARANCE: 11}
 const FILM_SECONDS := {"A1": 57, "A2": 21, "B1": 22, "B2": 23, "C1": 23, "C2": 24, "D1": 24, "D2": 35}
 const HULLS := ["rook", "hawk", "titan", "bastion", "emergency"]
 const FLIGHT_MARKER := "FlightCut_v2.txt"
-const FLIGHT_VERSION := "WIND_FALL_34_11"
+const FLIGHT_VERSION := "WIND_FALL_46_11"
 const BUNDLED_DIR := "res://assets/sunday/playback"
 var player := VideoStreamPlayer.new()
 var skip := Button.new()
@@ -16,8 +16,19 @@ var deadline := 0
 var warning := ""
 
 static func enabled() -> bool:
-	return "--sunday-pay" in OS.get_cmdline_user_args() and DisplayServer.get_name() != "headless" \
-		and not OS.has_feature("mobile") and not OS.has_feature("web")
+	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile") or OS.has_feature("web"):
+		return false
+	var args := OS.get_cmdline_user_args()
+	if "--sunday-pay" not in args:
+		var loop := Engine.get_main_loop()
+		if loop == null or loop.get_script() != null:
+			return false
+		for arg: String in args:
+			if arg.begins_with("--"):
+				return false
+	var dir := _directory()
+	return not dir.is_empty() and (FileAccess.file_exists(dir.path_join("Theater/A1.ogv"))
+		or FileAccess.file_exists(dir.path_join(INTRO)) or ResourceLoader.exists(dir.path_join(INTRO)))
 
 static func default_intro_enabled() -> bool:
 	var loop := Engine.get_main_loop()
@@ -54,15 +65,14 @@ static func _directory() -> String:
 	var env_dir := OS.get_environment("SUNDAY_PAY_CINEMA").strip_edges().replace("\\", "/")
 	if not env_dir.is_empty():
 		return env_dir
-	if "--sunday-pay" in OS.get_cmdline_user_args():
-		for candidate: String in [
-			OS.get_executable_path().get_base_dir().path_join("SundayPay/Playback"),
-			OS.get_executable_path().get_base_dir().path_join("../SundayPay/Playback"),
-			ProjectSettings.globalize_path("res://../SundayPay/Playback"),
-		]:
-			var clean: String = candidate.simplify_path().replace("\\", "/")
-			if FileAccess.file_exists(clean.path_join(INTRO)):
-				return clean
+	for candidate: String in [
+		OS.get_executable_path().get_base_dir().path_join("SundayPay/Playback"),
+		OS.get_executable_path().get_base_dir().path_join("../SundayPay/Playback"),
+		ProjectSettings.globalize_path("res://../SundayPay/Playback"),
+	]:
+		var clean: String = candidate.simplify_path().replace("\\", "/")
+		if FileAccess.file_exists(clean.path_join(INTRO)):
+			return clean
 	if FileAccess.file_exists(BUNDLED_DIR.path_join(INTRO)) or ResourceLoader.exists(BUNDLED_DIR.path_join(INTRO)):
 		return BUNDLED_DIR
 	return ""

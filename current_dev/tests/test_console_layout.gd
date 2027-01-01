@@ -71,6 +71,8 @@ func _run() -> void:
 	await _settle("sound settings")
 	var crowd := hud.menu.find_child("crowd_volume", true, false) as HSlider
 	_check(crowd != null and crowd.value == CantinaAudio.Crowd.DEFAULT_VOLUME, "Crowd slider matches the room mix")
+	hud.show_menu("extras", {})
+	await _settle("extras")
 	var state := CampaignState.new()
 	state.phase = "market"
 	hud.show_sector_map(state)

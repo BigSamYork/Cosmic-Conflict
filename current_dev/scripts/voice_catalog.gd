@@ -10,6 +10,7 @@ const LARK := "Lark / Australian English"
 const DESKTOP: String = "Microsoft Zira Desktop"
 const TURBO_GENERATOR: String = "res://assets/voice/render_chatterbox.py"
 const REPLACED_DEFAULTS := {
+	"damage_03": "Minor hull damage. This ship is leased, you know.",
 	"streaks_03": "Ten-kill streak! Four-times credit multiplier! Please survive long enough to spend them.",
 	"recovery_01": "Ejection sequence active! See you at Astra Market! Your upgrades will not be joining us.",
 	"recovery_06": "Autodocking complete. Welcome back to Astra Market. Repairs are free; counseling is extra.",

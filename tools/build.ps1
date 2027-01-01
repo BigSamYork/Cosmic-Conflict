@@ -143,7 +143,25 @@ try {
     }
     Invoke-Godot @('--headless', '--path', $project, '--export-release', 'Windows Desktop', (Join-Path $app 'CosmicConflict.exe'))
     Copy-Item -LiteralPath (Join-Path $root 'Docs\FLIGHT_LAB.md') -Destination $app
-    Copy-Item -LiteralPath (Join-Path $root "Docs\Cosmic_Conflict_Player_Manual_v$($config.manual_version).docx") -Destination $app
+    $manualName = "Cosmic_Conflict_Player_Manual_v$($config.manual_version).docx"
+    $manualPath = Join-Path $root "Docs\$manualName"
+    $manualDest = Join-Path $app $manualName
+    if (Test-Path -LiteralPath $manualPath) {
+        Copy-Item -LiteralPath $manualPath -Destination $manualDest
+    } else {
+        # Preserve intentional unstaged working-tree deletions while packaging the committed manual from HEAD.
+        $gitExe = if (Get-Command git -ErrorAction SilentlyContinue) { 'git' } else { Join-Path $root '.tools\git\cmd\git.exe' }
+        & $gitExe -C $root show "HEAD:Docs/$manualName" > $null 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "Manual Docs/$manualName missing from both working tree and HEAD." }
+        $bytes = [System.Diagnostics.Process]::Start((New-Object System.Diagnostics.ProcessStartInfo -Property @{
+            FileName = $gitExe; Arguments = "-C `"$root`" cat-file blob `"HEAD:Docs/$manualName`""; RedirectStandardOutput = $true; UseShellExecute = $false
+        }))
+        $ms = New-Object System.IO.MemoryStream
+        $bytes.StandardOutput.BaseStream.CopyTo($ms)
+        $bytes.WaitForExit()
+        if ($bytes.ExitCode -ne 0 -or $ms.Length -eq 0) { throw "Failed to read Docs/$manualName from HEAD." }
+        [IO.File]::WriteAllBytes($manualDest, $ms.ToArray())
+    }
     Copy-Item -LiteralPath (Join-Path $root 'Docs\LICENSES.txt') -Destination $app
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-voice-editor.cmd') -Destination (Join-Path $app 'VoiceEditor.cmd')
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'launch-sunday-pay.cmd') -Destination (Join-Path $app 'SundayPay.cmd')

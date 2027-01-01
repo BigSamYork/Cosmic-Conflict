@@ -297,8 +297,8 @@ func _linked_trade() -> void:
 	pilot = preload("res://tests/pilot_fixture.gd").docked()
 	var v := pilot.voyage
 	hud.reset_station()
-	hud.sunday_pay = "--sunday-pay" in OS.get_cmdline_user_args()
-	if hud.sunday_pay:
+	var use_rill := "--sunday-pay" in OS.get_cmdline_user_args()
+	if use_rill:
 		check(v.sunday_order(pilot, "retainer").is_empty() and v.trade(pilot, "grain", 1).is_empty(), "Start Rill's Caph run")
 	else:
 		check(v.accept(pilot, "delivery").is_empty(), "Start Mara's Caph run")

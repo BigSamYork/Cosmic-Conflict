@@ -102,7 +102,7 @@ func tour() -> void:
 	var tonnes := Voyage.capacity("rook")
 	while tonnes > 0 and start.voyage.quote(HOME, "grain", tonnes) > start.credits:
 		tonnes -= 1
-	if not check(tonnes > 0, "Crew sale leaves enough for the first load of grain"):
+	if not check(tonnes > 0, "Mount repair leaves enough for the first load of grain"):
 		return
 	order("trade", "grain", tonnes)
 	check(pilot().voyage.hold_used() == tonnes, "Load the small hold")
@@ -273,7 +273,7 @@ func return_trip() -> void:
 			repair()
 
 func earn_ship() -> bool:
-	if not check((pilot().ship == "rook" if sunday else pilot().ship.is_empty()) and not pilot().voyage.work.registered and pilot().credits == 0, "Start unknown"):
+	if not check(pilot().ship == "rook" and pilot().hull == 88 and pilot().voyage.work.grounded and not pilot().voyage.work.registered and pilot().credits == 0, "Start with grounded Rook"):
 		return false
 	for kind: String in Voyage.SHIFTS:
 		for n in 2:
@@ -285,7 +285,7 @@ func earn_ship() -> bool:
 	if not press("Inspect Rook Scout"):
 		return false
 	await process_frame
-	if not press("Repair Rook Scout    /    60 CR" if sunday else "Buy Rook Scout    /    60 CR"):
+	if not press("Repair Rook Scout    /    60 CR"):
 		return false
 	await process_frame
 	return true

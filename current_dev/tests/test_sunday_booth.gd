@@ -65,10 +65,13 @@ func voices(port: Port) -> void:
 	check(Booth.Takes.recording(16, "Sol", Booth.TOPICS[16][1]) == null, "Reject wrong actor")
 	check(Booth.Takes.recording(16, "Ilex-7", "Different caption") == null, "Reject wrong line")
 	var cinema := OS.get_environment("SUNDAY_PAY_CINEMA")
-	OS.set_environment("SUNDAY_PAY_CINEMA", "")
+	OS.set_environment("SUNDAY_PAY_CINEMA", "__none__")
 	press(booth, "Ask16")
 	check(audio.last_line.is_empty() and booth.caption.text.contains("missing or invalid"), "Explicit missing take; no substitute")
-	OS.set_environment("SUNDAY_PAY_CINEMA", cinema)
+	if cinema.is_empty():
+		OS.unset_environment("SUNDAY_PAY_CINEMA")
+	else:
+		OS.set_environment("SUNDAY_PAY_CINEMA", cinema)
 
 func portraits(booth: Booth, folder: String) -> void:
 	for key: String in Booth.CREW:
@@ -141,10 +144,14 @@ func run() -> void:
 	root.add_child(hud)
 	var p := CampaignState.new()
 	p.start_voyage(true)
+	hud.sunday_pay = false
+	hud.show_sector_map(p, "work")
+	check(hud.port_console.find_child("SundayCrew", true, false) == null, "Explicit sunday_pay=false hides booth")
+	hud.sunday_pay = true
 	hud.show_sector_map(p, "work")
 	var port: Port = hud.port_console
-	var active := "--sunday-pay" in options
-	check((port.find_child("SundayCrew", true, false) != null) == active, "Astra counter respects opt-in")
+	var active := hud.sunday_pay
+	check((port.find_child("SundayCrew", true, false) != null) == active, "Astra counter shows unified Sunday crew booth")
 	check(port.patrons.get_child_count() == 4, "Four counter contacts retained")
 	for i in 4:
 		check(port.find_child("Duty%d" % i, true, false) != null, "Retain shift %d" % i)

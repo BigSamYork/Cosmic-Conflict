@@ -38,7 +38,7 @@ func setup(room: Texture2D, low: bool, sector: String) -> void:
 	metal.set_shader_parameter("livery", SectorCatalog.ACCENTS[sector])
 	metal.set_shader_parameter("home", sector == "vespera")
 	_body()
-	if "--sunday-pay" in OS.get_cmdline_user_args():
+	if preload("res://scripts/cantina_flight_kit.gd").enabled():
 		_conductor()
 	else:
 		_head()

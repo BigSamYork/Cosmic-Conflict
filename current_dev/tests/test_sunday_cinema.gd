@@ -18,13 +18,14 @@ func check_markers() -> void:
 	if DirAccess.make_dir_absolute(directory) != OK:
 		check(false, "Cannot create private marker fixture")
 		return
+	check(Cinema.FLIGHT_VERSION == "WIND_FALL_46_11", "Flight Cut v2 constant matches 46+11 master")
 	var path := directory.path_join("FlightCut_v2.txt")
 	check(Cinema.seconds_for(directory, Cinema.INTRO) == 22, "Unmarked original pack")
-	for value in ["WIND_FALL_34_11", "\ufeffWIND_FALL_34_11\r\n", "WIND_FALL_46_11", "WIND_FALL_34_11-extra", "wind_fall_34_11", ""]:
+	for value in ["WIND_FALL_34_11", "\ufeffWIND_FALL_34_11\r\n", "WIND_FALL_46_11", "\ufeffWIND_FALL_46_11\r\n", "WIND_FALL_34_11-extra", "wind_fall_34_11", ""]:
 		var marker := FileAccess.open(path, FileAccess.WRITE)
 		marker.store_string(value)
 		marker.close()
-		var expected := 46 if value == "WIND_FALL_46_11" else (34 if value in ["WIND_FALL_34_11", "\ufeffWIND_FALL_34_11\r\n"] else 22)
+		var expected := 46 if value in ["WIND_FALL_46_11", "\ufeffWIND_FALL_46_11\r\n"] else (34 if value in ["WIND_FALL_34_11", "\ufeffWIND_FALL_34_11\r\n"] else 22)
 		check(Cinema.seconds_for(directory, Cinema.INTRO) == expected, "Local marker must match the full version")
 		check(Cinema.seconds_for(directory, Cinema.CLEARANCE) == 11, "Both packs keep the weld after payment")
 	DirAccess.remove_absolute(path)
@@ -66,9 +67,10 @@ func run() -> void:
 			expected_intro = arg.trim_prefix("--expect-intro-seconds=").to_int()
 			check(expected_intro in [22, 34, 46], "Expected 22, 34 or 46 seconds")
 	check(expected_intro == 0 or not fixtures.is_empty(), "Timed checks require --film-fixtures")
+	OS.unset_environment("SUNDAY_PAY_CINEMA")
+	check(not Cinema._directory().is_empty() and Cinema.seconds_for(Cinema._directory(), Cinema.INTRO) == 46, "Auto-discover WIND_FALL_46_11 playback")
 	OS.set_environment("SUNDAY_PAY_CINEMA", ProjectSettings.globalize_path("res://.godot/missing-sunday-cinema"))
-	if DisplayServer.get_name() == "headless" or "--sunday-pay" not in OS.get_cmdline_user_args():
-		check(not Cinema.enabled(), "Environment alone cannot enable films; headless skips them")
+	check(not Cinema.enabled(), "Missing cinema directory or headless mode disables films")
 	var missing := Cinema.new()
 	missing.play(host, Cinema.INTRO, true)
 	check(missing.warning.contains(Cinema.INTRO) and missing.skip.is_visible_in_tree(), "Missing opening warns and can be skipped immediately")

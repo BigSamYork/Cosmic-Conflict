@@ -59,7 +59,7 @@
       "lines": [
         {"id":"damage_01","event":"shields_empty","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Shields depleted. Initiating prayer protocols."},
         {"id":"damage_02","event":"shields_regen","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Shields recharging. Please refrain from getting hit for the next few seconds."},
-        {"id":"damage_03","event":"hull_damage","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Minor hull damage. This ship is leased, you know."},
+        {"id":"damage_03","event":"hull_damage","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Minor hull damage. We just finished paying off the last weld, you know."},
         {"id":"damage_04","event":"hull_critical","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Hull integrity critical. I would advise checking the resale value of our ejector seat."},
         {"id":"damage_05","event":"hull_damage","added":false,"chance_percent":100,"cooldown_seconds":0,"text":"Structural compromise detected. That sounded expensive."},
         {"id":"damage_06","event":"shields_empty","added":true,"chance_percent":100,"cooldown_seconds":0,"text":"Shields exhausted. The hull has reluctantly accepted responsibility."},

@@ -25,10 +25,10 @@ loading a game, not saving over a campaign.
 
 ## Your first flight
 
-**New Operation** starts at the counter in Astra Station. Nobody knows you
-yet. You have 0 CR, no ship and an offer to wash dishes. Choose **Start
-shift**. You can revisit any job you have unlocked for more pay. Only the
-newest job builds the next reference.
+**New Operation** starts at the counter in Astra Station with your salvaged
+Rook Scout (`88 / 100` hull) grounded at Berth 4, `0 CR`, `0` fuel, and an
+offer to wash dishes. Choose **Start shift**. You can revisit any job you
+have unlocked for more pay. Only the newest job builds the next reference.
 
 | Station reputation | New opportunity | Pay |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ newest job builds the next reference.
 | 6 | Bus tables | 1 CR to serve and 1 CR for a safe return |
 | 12 | Clean hallways | 3 CR per clean bay |
 | 18 | Work the hangar | 6 CR per secured load |
-| 24 | Inspect and buy a Rook Scout | Costs 60 CR once |
+| 24 | Inspect and repair your Rook Scout | 60 CR (12 hull pts × 5 CR) |
 
 Finish at least two of the three tasks on a shift to earn reputation.
 Each completed task earns one point and each strike cancels one point
@@ -44,9 +44,10 @@ from that shift. You keep your previous references. Two perfect shifts
 per job earn 78 CR and flight clearance. See [station work](#station-work)
 for controls. **Continue** keeps a returning pilot’s registration.
 
-Choose **Inspect Rook Scout** and then **Buy Rook Scout**. Your first ship
-comes with a gun, a short-range drive, 20 units of fuel and a four-tonne
-hold. Buy a deflector and autopilot separately.
+Choose **Inspect Rook Scout** and then **Repair Rook Scout / 60 CR**.
+Flight clearance restores `100 / 100` hull and supplies `20` units of fuel
+in your `42`-unit internal tank, with a twin-pulse gun, short-range drive,
+and four-tonne hold. Buy a deflector and autopilot separately.
 
 Once registered, use the station bar:
 
@@ -55,7 +56,7 @@ Once registered, use the station bar:
 | **Travel** | The **Star chart** and **Trade** share your selected destination. Selecting a system does not change your waypoint. Visit **Local planets** separately. Only **Jump to…** spends jump fuel. |
 | **Trade** | Buy, sell or refuel. **Compare bids** lists every system in jump range plus known systems farther away. Uncharted signals use their four-digit number. For unknown markets, **Avg.** shows average prices from known ports, not a local bid. |
 | **Ship** | Open **Service & fuel**, **Ships & fleet**, **Equipment** or **Weapons & ammo**. The hull and fuel readouts also open service. |
-| **Jobs** | Meet cantina clients or browse the bulletin board at ports without a bar. Contracts open their issuer. The Naval office, Station shifts and optional Sunday Pay have separate tabs. |
+| **Jobs** | Meet cantina clients or browse the bulletin board at ports without a bar. Contracts open their issuer. The Naval office, Station shifts and Sunday Pay have separate tabs. |
 | **Hangar** | The station bar stays in place, including hull and fuel shortcuts. Use the camera row below it to watch traffic and berth crews. **Crane shift** selects the job; the crane camera only changes the view. |
 | **Menu** | Open **Save / Load**, **Settings & controls** or **Pilot records**, or return to the main menu. |
 
@@ -64,20 +65,20 @@ screen. At a station root, **Esc** opens **Menu**. Browsing does not buy
 an item or launch your ship. After ejection, switch to a parked ship,
 buy a replacement or claim the free skiff if eligible.
 
-On Windows, choose **Cosmic Conflict - Sunday Pay** in the Start menu or
-run `SundayPay.cmd` beside `CosmicConflict.exe` to play the optional
-campaign. It saves separately. Kit already owns the Rook. Pay for
-the repair, then open **Jobs → Sunday Pay** at Astra Station and take
-Rill’s coin before buying Grain. Sell it at Caph’s first port to unlock
-the [six kitchen runs](SUNDAY_PAY_GAME_CHANGES.md#rills-six-kitchens).
+*Sunday Pay — Operation Windfall* (all four rounds / 24 missions) is playable
+directly in standard `CosmicConflict.exe`, or in a separate save slot
+(`user://sunday-pay.json`) via **Cosmic Conflict - Sunday Pay** in the Start
+menu or `SundayPay.cmd` beside `CosmicConflict.exe`. After repairing your Rook,
+open **Jobs → Sunday Pay** at Astra Station and take Rill’s `1 CR` coin before
+buying Grain. Sell it at Caph’s first port to unlock the
+[six kitchen runs](SUNDAY_PAY_GAME_CHANGES.md#rills-six-kitchens).
 After the sixth sale choose **Jobs → Sunday Pay → Start Round II** for
-[Nell’s timing runs](SUNDAY_PAY_GAME_CHANGES.md#nells-six-timing-runs).
-Both approaches count. Bring the assigned tonne back to the first port;
-Ilex-7 punches the ticket on docking. Selling the cargo is separate.
-The post-4.0.0 development branch continues with [Sol’s freight
-accounts](SUNDAY_PAY_GAME_CHANGES.md#sols-freight-accounts). Keep a named
-Round II save before trying the new ledger. Round III requires a legal
-purchase, a local flight and a matching sale, even if you lose credits.
+[Nell’s timing runs](SUNDAY_PAY_GAME_CHANGES.md#nells-six-timing-runs) (both
+approaches count; Ilex-7 punches the ticket on docking while selling the cargo
+is separate), **Start Round III** for
+[Sol’s freight accounts](SUNDAY_PAY_GAME_CHANGES.md#sols-freight-accounts) (a
+legal purchase, local flight and matching sale, even at a loss), and
+**Start Round IV** for [Jo’s Sunday Line](SUNDAY_PAY_GAME_CHANGES.md#jos-sunday-line).
 
 1. Open **Trade**. With 18 CR left from eight perfect shifts, buy
    one tonne of grain. Leave two tonnes of cargo space free if you take
@@ -442,8 +443,15 @@ During a ground sortie, a sound and an amber contact mark warn where a local haz
 
 Launching a rescue locks its lighting for the sortie. Seconds 00–14 of the current
 minute give twilight, 15–29 morning, 30–44 daylight, and 45–59 midnight.
-Vale and Lark comment on arrival. Astra Market sells a forward headlight for 200
-credits. Target text starts **off in missions** and **on in training**.
+In *Two Knocks Home* runs without an active *Sunday Pay* record, Vale and Lark
+comment on arrival. **Ship → Equipment** sells a forward headlight for 200 CR
+(Stage Two voyage hull and fitting prices are `600 / 4,200 / 37,500 / 95,000 CR`
+for Rook / Hawk / Titan / Bastion, `650 / 5,400 CR` Deflector, `1,900 / 18,500 CR`
+Primary, `1,450 / 14,750 CR` Hull plating, `1,150 / 10,400 CR` Cooling, `1,050 CR`
+Tractor, `900 / 3,800 / 5,100 CR` Concussion / Swarm / EMP, `700 CR` Flares,
+`1,250 CR` Autopilot, and `6,800 / 62,000 / 415,000 CR` Hyperdrives; legacy
+non-voyage tour prices in the historical sections below apply only to pre-voyage
+arcade runs). Target text starts **off in missions** and **on in training**.
 The hangar settings control mission labels. Use **Hide target text** in
 Pause to change the current mode; the game remembers the two choices separately.
 Clear it and enable **Brackets & ranges** to see distances. Hiding text
@@ -564,8 +572,9 @@ Choose **New Operation** to start at Astra, or **Continue**
 to resume a checkpoint. Starting a new operation asks before
 replacing an existing save.
 
-The [illustrated Word user manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx)
-describes the published 2.0.1 release. For the Stage Two career, controls
+The [illustrated Word user manual](Cosmic_Conflict_Player_Manual_v3.0.2.docx)
+covers the Stage Two release (with the earlier v2.0.1 rescue-tour layout
+preserved for historical reference). For the Stage Two career, controls
 and chart, start with [Your first flight](#your-first-flight) above.
 See “Read the cockpit” (page 7) for the clocks and “Choose Safe or Hazard”
 (page 12) for both fork previews. Each sector has a rescue page and an
@@ -1433,9 +1442,11 @@ same checkpoint. The separate `%APPDATA%\Cosmos Conflict\hall_of_fame.json`
 contains completed-tour records. Malformed saves or record-write failures are
 reported explicitly; a failed recording cannot discard the completed campaign.
 
-Backtick opens Developer testing. **Play Starting Sequence** plays the same
-*Two Knocks Home* prologue as startup. **Esc**, **Enter**, **Space** or **Skip**
-ends it. Completion and skipping both return to the title, not the interrupted
+Backtick opens Developer testing. **Play Starting Sequence** replays *The Long
+Tow* (`A1_in.ogv`) on desktop or the *Two Knocks Home* prologue on mobile, while
+**Extras** on the title screen offers both **Replay Opening: The Long Tow** and
+**Prologue: Two Knocks Home**. **Esc**, **Enter**, **Space** or **Skip**
+ends playback. Completion and skipping both return to the title, not the interrupted
 flight. Save first to keep progress since the last checkpoint. Replay alone
 does not mark a campaign assisted. Use **Play Ending Completion Sequence**
 for *Dawn Over Astra* instead.

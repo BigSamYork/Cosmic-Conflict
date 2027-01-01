@@ -1,8 +1,10 @@
 # Cosmic Conflict - Game Design and Development Outline
 
-**Reviewed:** 2026-12-17
+**Reviewed:** 2027-01-01
 
-**Current working build:** v2.0.1. See the [player guide](FLIGHT_LAB.md) and [illustrated manual](Cosmic_Conflict_Player_Manual_v2.0.1.docx) for hangar navigation, target text defaults and the Tempest's twin pontoons. Earlier release sections remain historical.
+**Current working build:** v4.14.0 (Stage Two + unified *Sunday Pay — Operation Windfall*, Save Schema **15**). See the [player guide](FLIGHT_LAB.md), [Stage Two notes](STAGE_TWO.md), [Sunday Pay guide](SUNDAY_PAY_GAME_CHANGES.md), and [illustrated manual](Cosmic_Conflict_Player_Manual_v3.0.2.docx).
+
+- **Unified v4.12.0+ Stage Two & *Operation Windfall* Baseline:** Every new operation starts at **Astra Station Berth 4** with **Kit Mercer’s** salvaged **Rook Scout** grounded at `88 / 100` hull (`0 CR`, `0` fuel), earning `24 REP` and `60 CR` across four station jobs (`2`, `2`, `3`, `6 CR` per task) for mount repair and flight clearance (`20` units of fuel in a `42`-unit internal tank). Stage Two spans a **4,096-system** galaxy with `StarVoyage` trading, cantina contracts, civilian/naval bulletin boards, planetary surface expeditions, asteroid mining, customs inspections, **50** 2K PBR cantina/hangar voyagers (**17** active per hangar), **101** *Sunday Pay* voice takes, eight hull-aware Flight Cut films (`WIND_FALL_46_11`: `46 s + 11 s = 57 s` *The Long Tow* opening), and all four chapters (**24 missions**) of *Operation Windfall* alongside the six *Two Knocks Home* evacuations (`1,000 CR` per rescue, `3,000 CR` on the sixth world = `8,000 CR` total). Stage Two (`StarVoyage`) replacement hull & fitting prices are `600 / 4,200 / 37,500 / 95,000 CR` (Rook / Hawk / Titan / Bastion), `650 / 5,400 CR` Deflector, `1,900 / 18,500 CR` Primary, `1,450 / 14,750 CR` Hull plating, `1,150 / 10,400 CR` Cooling, `1,050 CR` Tractor, `900 / 3,800 / 5,100 CR` Concussion / Swarm / EMP, `700 CR` Flares, `1,250 CR` Autopilot, and `6,800 / 62,000 / 415,000 CR` Hyperdrives. Sections below preserve the historical v1.0.25–v2.0.1 non-voyage tour specification (`300 / 900 / 2,400 / 3,600 CR` legacy `Astra Market` prices).
 
 **Scope:** Original, single-player, offline 3D space combat game (Windows x64 installer & portable ZIP, universal macOS app bundle, and Android touch build).
 
@@ -414,7 +416,7 @@ marked as remaining are not silently treated as delivered.
 | Cryo-Vex - DELIVERED loop, PARTIAL environmental concepts | Frozen river, glacial canyon, crystal spires, tracked vehicles, ice pylons, frost fissures and warned shootable falling ice; reflective walls remain planned | Glacier Bore-Mech with rotating drill / Cryo-Carrier Hydra with destructible drone bay and frost missiles |
 | Vespera-9 - DELIVERED loop | Neon city streets/towers, elevated decorative traffic, safe-center side laser gates, shootable shimmer cloaks and violet-edged belt | Mobile Overlord Defense Core with rotating machinery / swept-wing Stealth Dreadnought Nyx with EMP-reveal counterplay |
 | Xylo-Mire - DELIVERED loop | Twisted swamp forest, acid geysers, radar-only spores, decorative rovers, insectoid enemies and a living hive/egg fleet | Articulated Bio-Titan Goliath / segmented Hive Mother Leviathan with organic weak points and spitter batteries |
-| Thalassa Reach - DELIVERED loop | Animated storm ocean, moving cloud bands, offshore platforms/cranes, marine defense pylons, warned side-lane lightning and manta enemies | Tempest Walker / Storm Ark |
+| Thalassa Reach - DELIVERED loop | Animated storm ocean, moving cloud bands, offshore platforms/cranes, marine defense pylons, warned side-lane lightning and manta enemies | Tempest Gunship / Storm Ark |
 | Kharon Dunes - DELIVERED loop | Dunes, broken arches, engraved monoliths, warned collapsing side blocks, scarab enemies and amber debris belt | Sunforge Colossus / Obelisk Sovereign |
 
 Each added planet needs distinct scenery, enemies, ground/orbital bosses, a
@@ -705,9 +707,9 @@ never disposable validation fixtures.
 
 ### 6.2 Delivered developer controls
 
-**Play Starting Sequence** and title-screen **Replay Opening** load the same opening scene as startup. Both return to the title without writing a debug checkpoint. The ending sequence has its own button. Graphics shortcuts use a timed bottom-left label, independent of the mission-message channel.
+**Play Starting Sequence** replays *The Long Tow* (`A1_in.ogv`) on desktop or *Two Knocks Home* (`opening.tscn`) on mobile, while title-screen **Extras** offers both **Replay Opening: The Long Tow** and **Prologue: Two Knocks Home**. Both return to the title without writing a debug checkpoint. The ending sequence has its own button. Graphics shortcuts use a timed bottom-left label, independent of the mission-message channel.
 
-Backtick exposes +1,000/+10,000 credits, wallet reset, available hull/equipment
+Backtick exposes +1,000 credits, wallet reset, available hull/equipment
 controls, refill, god mode, zero heat, infinite secondary ordnance, one-hit
 exposed targets, explicit current-boss defeat, supported phase jumps and
 assisted test launches to all six sectors. Sector tests retain credits/equipment and

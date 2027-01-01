@@ -89,7 +89,7 @@ func grades() -> void:
 
 func validation() -> void:
 	var p := CampaignState.new()
-	p.start_voyage()
+	p.start_voyage(false)
 	var v := p.voyage
 	check(p.credits == 0 and p.ship == "" and v.fuel == 0 and v.work.title() == "Unknown", "Arrive on foot")
 	check(v.can_work(p,"dishes") and not v.can_work(p,"tables"), "Only kitchen work")
@@ -128,7 +128,7 @@ func validation() -> void:
 
 func grounded_validation() -> void:
 	var p := CampaignState.new()
-	p.start_voyage(true)
+	p.start_voyage()
 	var v := p.voyage
 	check(v.work.grounded and not v.work.registered and p.ship == "rook" and p.hull == 88 and p.credits == 0 and v.fuel == 0, "Own a grounded Rook at zero credits")
 	check(not v.jump_error(p, CampaignState.Atlas.HOME - 1).is_empty() and not v.trade(p, "grain", 1).is_empty() and not v.board.enlist(v, 0).is_empty(), "Grounding blocks flight, trade and enlistment")
@@ -160,8 +160,7 @@ func grounded_validation() -> void:
 
 func apprenticeship() -> bool:
 	var newcomer := read_slot()
-	var initial_ship := "rook" if sunday_pay else ""
-	check(newcomer.ship == initial_ship and newcomer.voyage.work.grounded == sunday_pay and newcomer.voyage.work.reputation == 0 and ui().page == "work", "First checkpoint")
+	check(newcomer.ship == "rook" and newcomer.hull == 88 and newcomer.voyage.work.grounded and newcomer.voyage.work.reputation == 0 and ui().page == "work", "First checkpoint")
 	for blocked in ["chart", "bbs", "exchange", "cantina", "navy", "services"]:
 		ui().open(blocked)
 		check(ui().page == "work", "Station duties before " + blocked)
@@ -171,7 +170,7 @@ func apprenticeship() -> bool:
 	game._port_order("jump", CampaignState.Atlas.HOME - 1, 0)
 	game._port_order("enlist", 0, 0)
 	game._port_order("buy", "emergency", 0)
-	check(pilot().ship == initial_ship and not pilot().voyage.ready(pilot()), "Bypassing disabled controls still requires registration")
+	check(pilot().ship == "rook" and not pilot().voyage.ready(pilot()), "Bypassing disabled controls still requires registration")
 	game._open_named_games()
 	game._save_named_game("Newcomer")
 	game._close_named_games()
@@ -239,7 +238,7 @@ func apprenticeship() -> bool:
 		await settle(kind + "-receipt")
 		saved = read_slot()
 		check(saved.voyage.work.grade() == index + 1 and saved.voyage.run.is_empty(), "Promote from " + kind)
-		if sunday_pay and kind == "hangar":
+		if kind == "hangar":
 			check(ui().sound.last_caption.contains("mount") and ui().sound.last_line in ["", "sunday_079"], "Repair briefing replaces sale dialogue")
 		else:
 			check(ui().sound.last_line.begins_with(Work.BRIEFINGS[index+1] + "_"), "Introduce next duty after reload")
@@ -248,15 +247,12 @@ func apprenticeship() -> bool:
 
 func clearance() -> void:
 	check(pilot().credits == 78 and not pilot().voyage.work.registered, "Signature alone spends nothing")
-	if sunday_pay:
-		game._port_order("buy", "rook", 0)
-		game._port_order("buy", "patch", 0)
-		check(pilot().ship == "rook" and pilot().hull == 88 and pilot().credits == 78, "Keep grounded hull until full repair")
-	else:
-		check(pilot().ship == "", "No hull before the crew sale")
+	game._port_order("buy", "rook", 0)
+	game._port_order("buy", "patch", 0)
+	check(pilot().ship == "rook" and pilot().hull == 88 and pilot().credits == 78, "Keep grounded hull until full repair")
 	click("Inspect Rook Scout")
 	await settle("inspect-rook")
-	click("Repair Rook Scout    /    60 CR" if sunday_pay else "Buy Rook Scout    /    60 CR")
+	click("Repair Rook Scout    /    60 CR")
 	if preload("res://scripts/sunday_cinema.gd").enabled():
 		var paid := read_slot()
 		check(paid.credits == 18 and paid.voyage.work.registered, "The repair is on disk before the film")
@@ -267,7 +263,7 @@ func clearance() -> void:
 	await settle("new-pilot")
 	var p := read_slot()
 	check(ui().page == "chart" and p.ship == "rook" and p.voyage.work.registered, "Open the galaxy on registration")
-	var receipt := {"repair":1} if sunday_pay else {"rook":1}
+	var receipt := {"repair":1}
 	check(p.credits == 18 and p.earned == 78 and p.spent == 60 and p.purchase_counts == receipt, "Pay the clearance charge once")
 	check(not p.voyage.work.grounded and not p.to_dict().voyage.work.has("grounded") and p.parked_ships.is_empty(), "Standard pilot record after clearance")
 	check(not p.purchase("repair").is_empty() and p.credits == 18, "No duplicate repair")
@@ -297,7 +293,7 @@ func clearance() -> void:
 		await sunday_navigation()
 	game._load_named_game("Newcomer")
 	await settle()
-	check(ui().page == "work" and pilot().credits == 0 and not pilot().voyage.work.registered and pilot().voyage.work.grounded == sunday_pay, "A named save owns its own credentials")
+	check(ui().page == "work" and pilot().credits == 0 and not pilot().voyage.work.registered and pilot().voyage.work.grounded, "A named save owns its own credentials")
 
 func sunday_navigation() -> void:
 	if not click("HANGAR"):

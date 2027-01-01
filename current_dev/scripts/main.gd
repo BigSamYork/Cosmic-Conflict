@@ -215,7 +215,7 @@ var hangar_look_offset := Vector2.ZERO
 var hangar_zoom_fov: float = 75.0
 var store := CampaignStore.new()
 var normal_save_path: String = "user://campaign.json"
-var sunday_pay := "--sunday-pay" in OS.get_cmdline_user_args()
+var sunday_pay := true
 var is_campaign: bool = false
 var choosing_new_operation: bool = false
 var boss: BossEncounter
@@ -340,6 +340,7 @@ func _ready() -> void:
 	hud.resume_requested.connect(resume_flight)
 	hud.title_requested.connect(show_title)
 	hud.opening_requested.connect(_play_starting_sequence)
+	hud.prologue_requested.connect(_play_two_knocks_prologue)
 	hud.quit_requested.connect(func() -> void: get_tree().quit())
 	hud.setting_changed.connect(_change_setting)
 	hud.mission_requested.connect(_request_new_campaign)
@@ -825,7 +826,7 @@ func show_title() -> void:
 				recovery.push_front({"label": "LOAD GAME", "action": _open_named_games})
 			hud.show_notice("CAMPAIGN SAVE NEEDS ATTENTION", store.message + "\nThe existing file has not been replaced.", recovery)
 			return
-	# The title camera can inspect the crew sale ship before registration.
+	# Frame the pilot's berthed hull (or grounded Rook) on the title screen.
 	var has_ship := hud.can_resume and not campaign.ship.is_empty()
 	_set_cockpit(campaign.ship if has_ship else "rook", campaign.primary_level if has_ship else 0)
 	station.set_docked_view(true, cockpit_skin, gun_level_displayed)
@@ -1572,7 +1573,13 @@ func _voice_event(event: String) -> bool:
 
 func _boarding_cue(id: String) -> void:
 	var line: Dictionary = computer_voice.boarding_lines[id]
-	hud.story_speaker = String(computer_voice.story_speakers[line.speaker]).to_upper()
+	var who := String(computer_voice.story_speakers[line.speaker]).to_upper()
+	if campaign != null and campaign.voyage.enabled:
+		if line.speaker == "lark":
+			who = "VANGUARD RELAY · LARK"
+		elif line.speaker == "vale":
+			who = "CAPT. VALE · VANGUARD"
+	hud.story_speaker = who
 	hud.story_caption = line.text
 	hud.story_seconds = maxf(4, line.text.length() / 13.0)
 	if not automated_session and automation.is_empty():
@@ -3381,6 +3388,8 @@ func _clear_stage(preserve_boss_radio := false) -> void:
 	line_escort = null
 	hud.friendly_aim = false
 	hud.story_seconds = 0
+	hud.story_speaker = ""
+	hud.story_caption = ""
 	victory_reply = ""
 	if not preserve_boss_radio:
 		computer_voice.end_boss_radio()
@@ -3745,9 +3754,7 @@ func _set_sky_planet_visibility(value: float) -> void:
 
 func _request_new_campaign() -> void:
 	if FileAccess.file_exists(normal_save_path):
-		var start := "Start at Astra with no ship and no credits. Work your way up from the galley to the hangar."
-		if sunday_pay:
-			start = "Start at Astra with your grounded Rook and no credits. Work up to the hangar and pay 60 CR for repairs."
+		var start := "Start at Astra Berth 4 with your grounded Rook and 0 CR. Work up from the galley to the hangar and pay 60 CR for repairs."
 		hud.show_notice("REPLACE SAVED OPERATION?", start + "\nYour automatic checkpoint will be replaced. Named saves remain available.", [
 			{"label": "START AT ASTRA", "action": _start_voyage},
 			{"label": "CANCEL", "action": show_title}])
@@ -3756,7 +3763,7 @@ func _request_new_campaign() -> void:
 
 func _start_voyage() -> void:
 	var next := CampaignState.new()
-	next.start_voyage(sunday_pay)
+	next.start_voyage(true)
 	computer_voice.stop_speech(true)
 	infinite_ammo = false
 	one_hit_kill = false
@@ -4783,7 +4790,7 @@ func _enter_phase(continuous: bool, local_port: StationHangar = null) -> void:
 			hud.story_speaker = "ILEX-7"
 			hud.story_caption = "They've started the public clock. Mine's been running since you left."
 			hud.story_seconds = 5.5
-	elif campaign.phase == "ground" and not continuous and automation.is_empty() and not automated_session:
+	elif campaign.phase == "ground" and not continuous and automation.is_empty() and not automated_session and not campaign.voyage.enabled:
 		computer_voice.say_arrival(campaign.sky_quarter, campaign.headlight)
 	elif campaign.phase == "ground" and campaign.sector in ["ignis", "vespera", "xylo"]:
 		_voice_event(campaign.sector + "_arrival")
@@ -5074,7 +5081,7 @@ func _begin_sequence(kind: String) -> void:
 	hud.fork_notice = ""
 	hud.release_fire_hint = false
 	credit_hoops.clear()
-	if kind == "planet_descent" and not campaign.flying_relief() and automation.is_empty() and not automated_session:
+	if kind == "planet_descent" and not campaign.flying_relief() and not campaign.voyage.enabled and automation.is_empty() and not automated_session:
 		computer_voice.say_arrival(campaign.sky_quarter, campaign.headlight)
 	_disarm_primary()
 	sequence = kind
@@ -5792,7 +5799,7 @@ func _show_campaign_result() -> void:
 		homecoming_clock = 0
 		homecoming_knocks = 0
 		var roll: String = computer_voice.boarding_lines["home_roll"].text
-		hud.show_notice("ASTRA / ARRIVALS", "LARK\n" + roll, [])
+		hud.show_notice("ASTRA / ARRIVALS", ("VANGUARD RELAY · LARK\n" if campaign.voyage.enabled else "LARK\n") + roll, [])
 		if not automated_session and automation.is_empty(): computer_voice.say_boarding("home_roll")
 		return
 	var tour_key := "%s:%d" % [campaign.operation_id, campaign.tour]
@@ -5993,6 +6000,10 @@ func _play_starting_sequence() -> void:
 			show_title()
 		await _play_sunday_cinema(SundayCinema.INTRO, false)
 		return
+	_play_two_knocks_prologue()
+
+func _play_two_knocks_prologue() -> void:
+	sound.stop_all()
 	var result := get_tree().change_scene_to_file("res://opening.tscn")
 	if result != OK:
 		push_error("Cannot replay opening: " + error_string(result))
@@ -6184,7 +6195,7 @@ func _parse_automation() -> void:
 			automation_tour = int(value)
 		elif argument == "--frost-damage-only":
 			automation_frost_damage_only = true
-	if sunday_pay and automation.is_empty() and normal_save_path == "user://campaign.json":
+	if "--sunday-pay" in OS.get_cmdline_user_args() and automation.is_empty() and normal_save_path == "user://campaign.json":
 		normal_save_path = "user://sunday-pay.json"
 	if not automation.is_empty():
 		automated_session = true

@@ -11,81 +11,81 @@
       "speaker": "vale",
       "event": "",
       "text_sha256": "422635c8ac6ee7d99070f9a0ea053b1060c603ecbdbd164e1c231db2407d2cab",
-      "audio_sha256": "1dc24c44de333e09f95e0fad1925bce0165c74e9bd02d93512aad5570e1dfe2f",
-      "seconds": 4.342,
-      "bytes": 208444
+      "audio_sha256": "f233c6e766836409213eea3d5be906721e27ff4a08631435a43d7b7a5e4c1366",
+      "seconds": 4.104,
+      "bytes": 197054
     },
     {
       "id": "twilight_lark",
       "speaker": "lark",
       "event": "",
       "text_sha256": "a85cd97a65bc127d0ba830144a6aaa7e6f36b92b2608cd7d87f9171db398bfb9",
-      "audio_sha256": "a60817bf483aba43889796150a7974f03f7ceaf03c1747ad12669fdc18da6c10",
-      "seconds": 3.987,
-      "bytes": 191404
+      "audio_sha256": "c02814f72082b3af75bab0f3bad9e4ecd21b3412e76308b68b804a612fe81d7e",
+      "seconds": 4.234,
+      "bytes": 203294
     },
     {
       "id": "morning_vale",
       "speaker": "vale",
       "event": "",
       "text_sha256": "a488613c8a12a637d724ee5ae136f704d442e0559b7f7d1d10f6123de68a018e",
-      "audio_sha256": "9684cf0e0faeec5afa8bc60f9c739ee7d6caa958f125ef5ad025496418245ea7",
-      "seconds": 2.505,
-      "bytes": 120294
+      "audio_sha256": "287c49413a4ff3ced1063ee3378a8a20de38cd9d165576ded131c45708cc7354",
+      "seconds": 2.504,
+      "bytes": 120222
     },
     {
       "id": "morning_lark",
       "speaker": "lark",
       "event": "",
       "text_sha256": "bace4d44b56eb03b1f71f80d99c571b532b2e89fb32e243c4535145a345e7fac",
-      "audio_sha256": "5f87078ae872f6f223695de2058ecc86c08b9683128a8ced798abedf1e5dcba0",
-      "seconds": 3.885,
-      "bytes": 186508
+      "audio_sha256": "426964dcd0c96dacd014c296544dc1c9be179103a7bb4461f7a3bb3c7b7ae46b",
+      "seconds": 4.141,
+      "bytes": 198806
     },
     {
       "id": "day_vale",
       "speaker": "vale",
       "event": "",
       "text_sha256": "2b737ff51a1a34221a93d968bb771f98dfabdb890673fb2e295929953e074992",
-      "audio_sha256": "75d3c79e47f3ce7d322a681a3c5804b7aa664b774c6351caf78d04d5e5aff3b9",
-      "seconds": 4.138,
-      "bytes": 198682
+      "audio_sha256": "1928b1889461f2c462d4063f739908316df9fca9f1924844c3e879d304fe1218",
+      "seconds": 4.357,
+      "bytes": 209176
     },
     {
       "id": "day_lark",
       "speaker": "lark",
       "event": "",
       "text_sha256": "c82811699585e1aa6eb36f8fbf6f5c2ead2aaad89732ef4822625ca9be3df967",
-      "audio_sha256": "b951a767346c29c9b884f30dd319ad15758e2e2478232b698d47b2d45093a4b1",
-      "seconds": 4.928,
-      "bytes": 236608
+      "audio_sha256": "e52e815fd35b76ff50e06c552aefc2be69106f37cdc643f6d27672f932310dab",
+      "seconds": 5.223,
+      "bytes": 250756
     },
     {
       "id": "midnight_vale",
       "speaker": "vale",
       "event": "",
       "text_sha256": "03edbec77d544fb08e6d1feaca38940712f7e028bc419adff416d3477e7ac87f",
-      "audio_sha256": "ff808a34959969c237fe763933f666fdf12b3cfd54960a33213b7891bb37420e",
-      "seconds": 4.103,
-      "bytes": 196972
+      "audio_sha256": "2797596c0843f657cd2510c9616faa57243bed687e9c9fb1c7a24ee371988b50",
+      "seconds": 4.324,
+      "bytes": 207578
     },
     {
       "id": "midnight_lark",
       "speaker": "lark",
       "event": "",
       "text_sha256": "ee55c599ad4e7c65d9d52e0e4520698e6df3d6976ccfda2aca1bd362083e9813",
-      "audio_sha256": "a77d3b6be563e392793db370d720d1174ce2f75ab9f1f85fb4d2eebd286d20c5",
-      "seconds": 5.672,
-      "bytes": 272300
+      "audio_sha256": "673f07f48e88238b7ec1ba8d2182c58c8dfeeb97da2004a874430f259c1731b1",
+      "seconds": 5.644,
+      "bytes": 270944
     },
     {
       "id": "midnight_fitted",
       "speaker": "lark",
       "event": "",
       "text_sha256": "364ee4e4aba95d949d4ae56db88f41436bd7f4cda9ed24b2640320acf6cb8160",
-      "audio_sha256": "97db1b5f0e7b6db53513313e5511d2c7a1e5baabb53904009117e45a130c18c1",
-      "seconds": 3.78,
-      "bytes": 181474
+      "audio_sha256": "377fc27ba9e1b176589f3549c7681f2ab00ec6a786a857ca3d6876bbfa70b6a5",
+      "seconds": 4.999,
+      "bytes": 239988
     }
   ]
 }

@@ -5,6 +5,7 @@ signal launch_requested
 signal resume_requested
 signal title_requested
 signal opening_requested
+signal prologue_requested
 signal quit_requested
 signal setting_changed(key: String, value: Variant)
 signal mission_requested
@@ -113,7 +114,7 @@ var station_history: Array[String] = []
 var station_focus := {}
 var back_action := Callable()
 var title_preview := ""
-var sunday_pay := false
+var sunday_pay := true
 var has_named_games := false
 var selected_slot := ""
 var save_draft := ""
@@ -412,7 +413,8 @@ func show_menu(next_mode: String, current_settings: Dictionary) -> void:
 	if mode == "extras":
 		_add_label(stack, "Extras", 32, WHITE)
 		_add_button(stack, "HALL OF FAME", func() -> void: hall_requested.emit()).grab_focus()
-		_add_button(stack, "REPLAY OPENING", func() -> void: opening_requested.emit())
+		_add_button(stack, "REPLAY OPENING: THE LONG TOW", func() -> void: opening_requested.emit())
+		_add_button(stack, "PROLOGUE: TWO KNOCKS HOME", func() -> void: prologue_requested.emit())
 		_add_button(stack, "CREDITS", show_menu.bind("credits", settings))
 		back_action = show_station_hangar.bind(null, hangar_cam_index)
 		_add_button(stack, "BACK", back_action)
@@ -727,7 +729,7 @@ func _local_tabs(tabs: HBoxContainer, state: CampaignState) -> void:
 			var key := _station_key(tabs, group[id], page == id, _trigger_station_tab.bind(id, state))
 			key.name = "Port_" + id
 			key.size_flags_horizontal = Control.SIZE_FILL
-			key.custom_minimum_size.x = 205
+			key.custom_minimum_size.x = 175 if group == PortConsole.JOBS and sunday_pay else 205
 	_add_label(tabs, "    %.1f LY    /    %s" % [v.jump_range(), PortConsole.Board.clock(v.board.elapsed)], 18, MUTED)
 	for child: Control in tabs.get_children():
 		if child is Label:
@@ -762,6 +764,7 @@ func _station_tabs(nav: HBoxContainer, state: CampaignState) -> void:
 			var beacon := _nav_key(nav, "DISTRESS SIGNAL", "distress", false)
 			beacon.theme_type_variation = &"CommandKey"
 			beacon.add_theme_color_override("font_color", Color("#ffca78"))
+			beacon.tooltip_text = "Fly escort on Vanguard Command's evacuation corridor (Capt. Tomas Vale & Lark)."
 		if ready:
 			_nav_key(nav, "Hull %d/%d" % [state.hull, state.hull_capacity()], "hull", false)
 			_nav_key(nav, "Fuel %d/%d" % [v.fuel, v.tank_capacity(state.ship)], "fuel", false)
@@ -875,7 +878,7 @@ func _build_station_header(stack: VBoxContainer, state: CampaignState, error: St
 	elif state.last_result == "relief":
 		note = state.voyage.sunday.instruction(state.voyage)
 	elif state.last_result == "completed":
-		note = "LARK    /    " + SectorCatalog.home_report(state.sector, state.home_manifest, state.vespera_boarding, state.xylo_reeds)
+		note = ("VANGUARD RELAY · LARK    /    " if state.voyage.enabled else "LARK    /    ") + SectorCatalog.home_report(state.sector, state.home_manifest, state.vespera_boarding, state.xylo_reeds)
 	var report := _add_label(arrival, note, 15, MUTED if error.is_empty() else Color("#ffac8f"))
 	report.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	report.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1192,7 +1195,7 @@ func _score_card(parent: HBoxContainer, state: CampaignState, tour: Dictionary) 
 	var damage := "%.1f hull damage    /    %d ejections" % [tour.hull_damage, tour.ejections] if state.tour_damage_complete else "Earlier hull damage was untracked. Survival scoring resumes next tour."
 	_add_stat_bar(column, "Survival", parts.survival, 250, damage)
 	_add_stat_bar(column, "Best streak", parts.streak, 150, "%d consecutive kills    /    Maximum points at 25" % tour.best_streak)
-	_add_label(column, "LARK    /    FLIGHT ASSESSMENT", 15, CYAN)
+	_add_label(column, ("PENNY" if state.voyage.enabled else "LARK") + "    /    FLIGHT ASSESSMENT", 15, CYAN)
 	var advice := _add_label(column, _pilot_coaching(tour, parts, state.tour_damage_complete), 17, WHITE)
 	advice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	advice.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1214,7 +1217,8 @@ func _evacuation_log(parent: HBoxContainer, state: CampaignState) -> void:
 		outcome = "Sunday Pay flight"
 	if state.last_result == "escort_lost":
 		outcome = "Convoy lost"
-	_add_label(column, "Last sortie    /    %s    /    %s" % [SectorCatalog.name_for(state.sector), outcome], 17, AMBER)
+	var last_place := "Astra Berth 04" if state.last_result == "new" and int(state.stats.get("sorties", 0)) == 0 else SectorCatalog.name_for(state.sector)
+	_add_label(column, "Last sortie    /    %s    /    %s" % [last_place, outcome], 17, AMBER)
 	_add_label(column, "%d shots    /    %d hits    /    %s accuracy" % [state.debrief.shots, state.debrief.hits, _figure(state.debrief, "accuracy")], 16, WHITE)
 	_add_label(column, "Streak %d    /    %d× multiplier    /    Enemy hull %.0f%%" % [state.combo_kills, state.combo_multiplier(), state.health_multiplier() * 100.0], 16, MUTED)
 	for sector: String in SectorCatalog.AVAILABLE:
@@ -1339,13 +1343,15 @@ func show_station_hangar(state: CampaignState, cam_index: int = 0) -> void:
 	if state == null:
 		_title_tabs(_row(stack, 5))
 		var info := _row(stack, 8)
-		var start := "Sunday Pay: repair your grounded Rook at Astra." if sunday_pay else "New operation: start on foot at Astra. Earn your first ship."
+		var sunday_cli := "--sunday-pay" in OS.get_cmdline_user_args()
+		var start := "Sunday Pay: repair your grounded Rook at Astra Berth 4." if sunday_cli else "New operation: repair your grounded Rook at Astra Berth 4."
 		var preview := _add_label(info, title_preview if can_resume else start, 17, CYAN)
 		preview.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		preview.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		if can_resume:
-			_add_label(info, start if sunday_pay else "New operation: earn your first ship at Astra.", 16, MUTED).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			var sub := "Sunday Pay: repair your grounded Rook at Astra." if sunday_cli else "New operation: repair your grounded Rook at Astra."
+			_add_label(info, sub, 16, MUTED).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		var cameras_key := _station_key(info, "HIDE CAMERAS" if title_cameras else "DECK CAMERAS", false, func() -> void:
 			title_cameras = not title_cameras
 			show_station_hangar(null, hangar_cam_index))
@@ -1436,6 +1442,7 @@ func show_sector_map(state: CampaignState = null, page := "chart") -> void:
 			_add_button(stack, "BACK", back_action).grab_focus()
 		return
 	port_console = PortConsole.new()
+	port_console.sunday_pay = sunday_pay
 	port_console.views = port_views
 	port_console.first_ship_tip = first_ship_tip
 	port_console.reduced_effects = settings.get("reduced_effects", false)
@@ -1524,7 +1531,8 @@ func show_campaign_result(record: Dictionary, actions: Array[Dictionary], final_
 		var lines := "Your sister knocked twice on the hangar wall. The second manifest answered. Tomas, if they can ask for help, do we go back?"
 		if not arrival.is_empty():
 			lines = arrival + "\n" + lines
-		var epilogue := _add_label(stack, "LARK    /    " + lines, 18, Console.ICE)
+		var relay := "VANGUARD RELAY · LARK    /    " if campaign != null and campaign.voyage.enabled else "LARK    /    "
+		var epilogue := _add_label(stack, relay + lines, 18, Console.ICE)
 		epilogue.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		epilogue.add_theme_constant_override("line_spacing", 4)
 	_record_statistics(stack, record)
@@ -2370,16 +2378,19 @@ func _draw_masthead() -> void:
 	draw_texture_rect(preload("res://icon.svg"), Rect2(44, 40, 58, 58), false)
 	_text(Vector2(114, 66), "COSMIC CONFLICT", 30)
 	_text(Vector2(114, 93), "ASTRA RESCUE COMMAND    /    %s" % ProjectSettings.get_setting("application/config/version"), 14, caption)
+	var at_station_menu := campaign == null and not flight.training
 	var id := campaign.sector if campaign != null and not flight.training else "ignis"
-	var system := SectorCatalog.name_for(id).to_upper()
+	var system := "ASTRA STATION" if at_station_menu else SectorCatalog.name_for(id).to_upper()
 	if campaign != null and not flight.training and not campaign.voyage.run.is_empty():
 		system = CampaignState.Atlas.name_for(campaign.voyage.system_id).to_upper()
+	var accent: Color = CYAN if at_station_menu else SectorCatalog.ACCENTS[id]
+	var subline := "STATION ARCHIVE  //  BERTH 04" if at_station_menu else ("RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK")
 	var pixels := 23
 	while pixels > 12 and _flight_width(system, pixels) > 253:
 		pixels -= 1
 	_masthead_backing(right - 326, right - 44)
-	_text(Vector2(right - 310, 65), system, pixels, SectorCatalog.ACCENTS[id])
-	_text(Vector2(right - 310, 92), "RESCUE BAND  /  SIGNAL COPIED" if not radio_caption.is_empty() else "LOCAL SIMULATION  //  NO UPLINK", 14, caption)
+	_text(Vector2(right - 310, 65), system, pixels, accent)
+	_text(Vector2(right - 310, 92), subline, 14, caption)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	draw_line(Vector2(44, 125), Vector2(size.x - 44, 125), Color("#33424c"), 1)
 

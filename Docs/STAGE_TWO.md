@@ -93,18 +93,24 @@ through an unidentified system leaves the star and its intel anonymous.
 
 ## Money and progression
 
-[StationWork](../current_dev/scripts/station_work.gd) starts a new
-operation on foot at Astra. The player has no ship, cargo space, fuel
-or credits. Each of the four posts needs six reputation points. The
-current post gives one point per completed task after the second task,
-less one per strike, capped at the next promotion. Previous jobs still
-pay. The four per-task rates are 2, 2, 3 and 6 CR. A tray pays half on
-delivery and half on return. Only the return counts toward promotion.
+[StationWork](../current_dev/scripts/station_work.gd) starts every new
+operation at Astra Berth 4 with Kit's grounded Rook Scout (`88 / 100`
+hull), zero fuel and zero credits. Each of the four posts needs six
+reputation points. The current post gives one point per completed task
+after the second task, less one per strike, capped at the next promotion.
+Previous jobs still pay. The four per-task rates are 2, 2, 3 and 6 CR. A
+tray pays half on delivery and half on return. Only the return counts
+toward promotion.
 
-Eight perfect shifts leave 78 CR. At 24 points, the crew sells one Rook
-for 60 CR with 20 units of fuel. The player must inspect and purchase it.
-The remaining 18 CR covers a tonne of grain. This one-time sale leaves
-normal hull prices unchanged. A registered pilot can still work at the
+Eight perfect shifts leave 78 CR. At 24 points, the deck chief signs off
+on a 60 CR engine-mount repair (`12` hull points × `5 CR`) that restores
+`100 / 100` hull and clears the Rook to fly with `20` units of fuel in its
+`42`-unit internal tank. The player must inspect the grounded Rook and
+pay for the repair. The remaining 18 CR covers a tonne of grain (or pairs
+with Rill's `1 CR` retainer coin under **Jobs → Sunday Pay**). Normal
+replacement hull prices remain unchanged, and `StationWork.restore()`
+retains legacy ungrounded worker validation solely for pre-unification
+Schema-15 save compatibility. A registered pilot can still work at the
 service entrance of a closed pub. Station references are independent of
 naval standing, warrants and system intel.
 
@@ -205,9 +211,10 @@ python tools/build_approach_voice.py verify
 ## Checkpoints
 
 Schema 14 added the voyage. Schema 15 adds `voyage.work` with the crew
-reference total and pilot registration. Earlier pilots are registered
-at 24 points, including pilots between ships after ejection. A new player
-without a ship cannot claim a recovery skiff. The default
+reference total, pilot registration and optional `grounded` Rook state
+(`88 / 100` hull before mount repair). Earlier pilots are registered
+at 24 points, including pilots between ships after ejection. Neither a
+grounded beginner nor a legacy ungrounded worker can claim a recovery skiff. The default
 directory is still `user://` under the project’s historical custom name,
 `Cosmos Conflict`. On Windows that is `%APPDATA%\Cosmos Conflict`.
 The main slot is `campaign.json`. Continuing an older campaign validates
@@ -466,7 +473,7 @@ godot --headless --path current_dev --fixed-fps 60 --quit-after 120000 --script 
 ```
 
 Require `VOYAGE_TOUR_FAILURES=0`. The test uses private save and
-Hall of Fame files. It completes eight shifts, buys the Rook, sells a
+Hall of Fame files. It completes eight shifts, repairs the grounded Rook, sells a
 tonne of grain at Caph, pays for upgrades from trade and completes all
 six rescues.
 Repeated hauls call the same trade, jump and refuel methods as the UI

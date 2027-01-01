@@ -37,8 +37,8 @@ func run() -> void:
 	root.add_child(audio)
 	if not audio.speaker:
 		audio.speaker = audio._make_speaker()
-	var opt_in := "--sunday-pay" in OS.get_cmdline_user_args()
-	if "--with-repair-takes" in OS.get_cmdline_user_args():
+	OS.unset_environment("SUNDAY_PAY_CINEMA")
+	if "--with-repair-takes" in OS.get_cmdline_user_args() or FileAccess.file_exists(ProjectSettings.globalize_path("res://../SundayPay/Voice/Takes.json")):
 		check_takes(false)
 	var voice := folder.path_join("Voice")
 	var takes := voice.path_join("Takes")
@@ -64,19 +64,19 @@ func run() -> void:
 		rows.append({"file": name, "number": 77 + i, "character": actor(id), "spoken": text, "subtitle": text,
 			"language": "English", "sha256": FileAccess.get_sha256(path)})
 	write_manifest(rows)
-	if opt_in:
-		check_takes(true)
-		audio.say_repair("dealer_0", "Nine Knives")
-		check(audio.last_line.is_empty(), "Never assign Mara's recording to another patron")
-		for bad in [{"character":"Old Fen"}, {"spoken":"Wrong line"}, {"subtitle":"Wrong caption"}, {"sha256":"0".repeat(64)}, {"file":"..\\079_Mara_Quill.wav"}]:
-			var changed := rows.duplicate(true)
-			changed[2].merge(bad, true)
-			write_manifest(changed)
-			audio.say_repair("dealer_0", "Mara Quill")
-			check(audio.last_line.is_empty() and audio.last_caption.contains("job card") and audio.last_mouth.is_empty(), "Caption only for " + str(bad))
-	else:
+	check_takes(true)
+	audio.say_repair("dealer_0", "Nine Knives")
+	check(audio.last_line.is_empty(), "Never assign Mara's recording to another patron")
+	for bad in [{"character":"Old Fen"}, {"spoken":"Wrong line"}, {"subtitle":"Wrong caption"}, {"sha256":"0".repeat(64)}, {"file":"..\\079_Mara_Quill.wav"}]:
+		var changed := rows.duplicate(true)
+		changed[2].merge(bad, true)
+		write_manifest(changed)
 		audio.say_repair("dealer_0", "Mara Quill")
-		check(audio.last_line.is_empty(), "Environment alone cannot load a replacement")
+		check(audio.last_line.is_empty() and audio.last_caption.contains("job card") and audio.last_mouth.is_empty(), "Caption only for " + str(bad))
+	OS.set_environment("SUNDAY_PAY_CINEMA", "__none__")
+	audio.say_repair("dealer_0", "Mara Quill")
+	check(audio.last_line.is_empty() and audio.last_mouth.is_empty(), "Explicit missing cinema path returns caption-only fallback")
+	OS.unset_environment("SUNDAY_PAY_CINEMA")
 	audio.say("dealer", 0)
 	check(audio.last_line == "dealer_0" and audio.last_caption == Audio.caption("dealer", 0), "Stock counter clip remains available")
 	audio.free()
