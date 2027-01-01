@@ -9,7 +9,7 @@ foreach ($file in @($engine, (Join-Path $project 'project.godot'), (Join-Path $m
         (Join-Path $media 'A1_out.ogv'), (Join-Path $PSScriptRoot 'Voice\Takes.json'))) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing preview file: $file" }
 }
-if ((Get-Content -LiteralPath (Join-Path $media 'FlightCut_v2.txt') -Raw).Trim() -cne 'WIND_FALL_34_11') {
+if ((Get-Content -LiteralPath (Join-Path $media 'FlightCut_v2.txt') -Raw).Trim() -cnotmatch '^WIND_FALL_(34|46)_11$') {
     throw 'Missing Windfall version marker.'
 }
 if ($Check) {

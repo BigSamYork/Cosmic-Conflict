@@ -154,8 +154,12 @@ func _stage(room: Texture2D) -> void:
 	env.ambient_light_color = Color("#d3dae7")
 	env.ambient_light_energy = .48
 	camera.environment = env
-	_light(Vector3(-1.3, 2.2, -1.7), Color("#ffdaa4"), 1.65)
-	_light(Vector3(1.2, 1.7, 1.2), Color("#7dd8ff"), 2.05)
+	var key_light := _light(Vector3(-1.3, 2.2, -1.7), Color("#ffdaa4"), 1.65)
+	if not reduced:
+		key_light.shadow_enabled = true
+		key_light.shadow_blur = 1.5
+		key_light.directional_shadow_max_distance = 6.0
+	_light(Vector3(1.2, 1.7, 1.2), Color("#7dd8ff"), 1.35)
 	_panel(room, Vector2(6.4, 2.65), Vector3(0, .85, 1.05), 0.)
 	_panel(room, Vector2(4.1, .38), Vector3(0, .195, -.66), Counter.TABLE / Counter.DIMENSIONS.y)
 
@@ -176,12 +180,13 @@ func _panel(room: Texture2D, size_3d: Vector2, at: Vector3, top: float) -> void:
 	wall.material_override = finish
 	stage.add_child(wall)
 
-func _light(at: Vector3, tint: Color, strength: float) -> void:
+func _light(at: Vector3, tint: Color, strength: float) -> DirectionalLight3D:
 	var light := DirectionalLight3D.new()
 	stage.add_child(light)
 	light.light_color = tint
 	light.light_energy = strength
 	light.look_at_from_position(at, Vector3(0, 1, 0))
+	return light
 
 func _select(key: String) -> void:
 	_stop()

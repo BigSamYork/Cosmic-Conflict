@@ -9,12 +9,13 @@ import sys
 import wave
 
 
-def encode(root, ffmpeg, code, hull, shots):
+def encode(root, ffmpeg, code, hull, shots, hull_root=None):
     source = root / "SolMotion"
+    hull_dir = hull_root or (root / "HullShots" if (root / "HullShots").is_dir() else root / "FlightCut" / "HullShots")
     target = root / "Playback" / "Theater" / hull / (code + ".ogv")
     target.parent.mkdir(exist_ok=True, parents=True)
     temp = target.with_suffix(".partial.ogv")
-    edition = source if code in ("C1", "C2") else root
+    edition = source if (code in ("C1", "C2") and (source / "Masters").is_dir()) else root
     master, = (edition / "Masters").glob(f"??_{code}_*.mp4")
     soundtrack = root / "Sound" / (code + ".wav")
     with wave.open(str(soundtrack), "rb") as wav:
@@ -36,7 +37,7 @@ def encode(root, ffmpeg, code, hull, shots):
         if code in ("C1", "C2"):
             a, b = (48, 144) if code == "C1" else (264, 336)
             assert end <= a or start >= b, "Hull insert would overwrite Sol"
-        clip = root / "HullShots" / shot["file"]
+        clip = hull_dir / shot["file"]
         if hashlib.sha256(clip.read_bytes()).hexdigest() != shot["sha256"]:
             raise ValueError(f"Wrong shot: {clip}")
         args += ["-threads", "1", "-i", str(clip)]
@@ -63,14 +64,15 @@ def encode(root, ffmpeg, code, hull, shots):
 
 
 def build(root, codes):
-    manifest = json.loads((root / "HullShots" / "manifest.json").read_text("utf8"))
+    hull_dir = root / "HullShots" if (root / "HullShots").is_dir() else root / "FlightCut" / "HullShots"
+    manifest = json.loads((hull_dir / "manifest.json").read_text("utf8"))
     assert (manifest["fps"], manifest["width"], manifest["height"]) == (24, 1920, 1080)
     ffmpeg = os.environ["SUNDAY_FFMPEG"]
     for code in codes:
         if code in ("A1", "A2", "B1"):
-            encode(root, ffmpeg, code, "", [])
+            encode(root, ffmpeg, code, "", [], hull_dir)
             continue
-        encode(root, ffmpeg, code, "rook", [])
+        encode(root, ffmpeg, code, "rook", [], hull_dir)
         copies = {}
         for hull, variants in manifest["variants"].items():
             shots = [s for s in manifest["shared"] + variants if s["sequence"] == code]
@@ -78,7 +80,7 @@ def build(root, codes):
                 raise ValueError((hull, code))
             key = tuple(s["sha256"] for s in shots)
             if key not in copies:
-                copies[key] = encode(root, ffmpeg, code, hull, shots)
+                copies[key] = encode(root, ffmpeg, code, hull, shots, hull_dir)
             else:
                 target = copies[key].parent.parent / hull / (code + ".ogv")
                 target.parent.mkdir(exist_ok=True)

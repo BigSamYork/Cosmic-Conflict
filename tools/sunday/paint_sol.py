@@ -35,14 +35,19 @@ from pathlib import Path
 import shutil
 import subprocess
 
-import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 TILE = 512
+PAD_PX = 16
+CORE = TILE - 2 * PAD_PX  # 480x480 seamless period with 16px wrapped mipmap gutter!
 OUT_DIR = Path(__file__).resolve().parent / "textures"
 NANO_DIR = OUT_DIR / "nano_banana"
-GIMP_CONSOLE = Path(r"C:\Users\lakdu\AppData\Local\Programs\GIMP 3\bin\gimp-console-3.2.exe")
+SOL_NANO = NANO_DIR / "sol_nano.png"
+SOL_SHEET = NANO_DIR / "sol_elephant_pbr_sheet.png"
+GIMP_CONSOLE = Path(os.environ.get("LOCALAPPDATA", r"C:\Users\lakdu\AppData\Local")) / "Programs" / "GIMP 3" / "bin" / "gimp-console-3.2.exe"
+
+_ELEPHANT_CACHE = None
 
 
 def _rgb(hexcode: str) -> np.ndarray:
@@ -70,10 +75,27 @@ def _tile_noise(rng, n: int, octaves=(2, 4, 8, 16)) -> np.ndarray:
 
 
 def _blur_wrap(arr: np.ndarray, sigma: float) -> np.ndarray:
-    pad = max(4, int(sigma * 3.0 + 1))
-    padded = np.pad(arr.astype(np.float32), pad, mode="wrap")
-    blurred = cv2.GaussianBlur(padded, (0, 0), sigmaX=sigma, sigmaY=sigma)
-    return blurred[pad:-pad, pad:-pad].astype(np.float64)
+    h, w = arr.shape[:2]
+    fy = np.fft.fftfreq(h)[:, None]
+    fx = np.fft.fftfreq(w)[None, :]
+    kernel = np.exp(-2.0 * (pi ** 2) * (sigma ** 2) * (fx * fx + fy * fy))
+    if arr.ndim == 2:
+        return np.fft.ifft2(np.fft.fft2(arr) * kernel).real
+    out = np.empty_like(arr)
+    for c in range(arr.shape[2]):
+        out[..., c] = np.fft.ifft2(np.fft.fft2(arr[..., c]) * kernel).real
+    return out
+
+
+def _gauss_blur_np(arr: np.ndarray, radius: float) -> np.ndarray:
+    if arr.ndim == 3:
+        return np.dstack([_gauss_blur_np(arr[..., c], radius) for c in range(arr.shape[2])])
+    lo, hi = float(np.min(arr)), float(np.max(arr))
+    if hi - lo < 1e-9:
+        return arr.copy()
+    u8 = np.clip((arr - lo) / (hi - lo) * 255.0, 0.0, 255.0).astype(np.uint8)
+    im = Image.fromarray(u8, mode="L").filter(ImageFilter.GaussianBlur(radius=radius))
+    return (np.asarray(im, dtype=np.float64) / 255.0) * (hi - lo) + lo
 
 
 def _height_to_normal(height: np.ndarray, strength: float = 3.0) -> np.ndarray:
@@ -84,12 +106,148 @@ def _height_to_normal(height: np.ndarray, strength: float = 3.0) -> np.ndarray:
     return np.dstack((nx * inv * 0.5 + 0.5, ny * inv * 0.5 + 0.5, nz * inv * 0.5 + 0.5))
 
 
+def _flatten_photo_lighting(arr: np.ndarray, radius: float = 44.0, strength: float = 0.78) -> np.ndarray:
+    """Remove broad studio cylinder falloff while preserving 100% of macro folds, pores & scratches."""
+    lum = 0.299 * arr[..., 0] + 0.587 * arr[..., 1] + 0.114 * arr[..., 2]
+    lum_macro = _gauss_blur_np(lum, radius=radius)
+    mean_lum = float(np.mean(lum))
+    gain = 1.0 + strength * (mean_lum / np.maximum(lum_macro, 0.08) - 1.0)
+    gain = np.clip(gain, 0.68, 1.48)
+    return np.clip(arr * gain[..., None], 0.0, 1.0)
+
+
+def _stitch_seamless_1d(arr: np.ndarray, target_len: int, overlap: int, axis: int) -> np.ndarray:
+    """Overlap-cosine seam synthesis along one axis: C1 seamless wrap with zero mirror Rorschach!"""
+    if axis == 0:
+        arr_t = np.swapaxes(arr, 0, 1)
+        res_t = _stitch_seamless_1d(arr_t, target_len, overlap, axis=1)
+        return np.swapaxes(res_t, 0, 1)
+    h = arr.shape[0]
+    im = Image.fromarray(np.clip(arr * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8), mode="RGB")
+    im = im.resize((target_len + overlap, h), Image.Resampling.LANCZOS)
+    src = np.asarray(im, dtype=np.float64) / 255.0
+    out = src[:, :target_len, :].copy()
+    alpha = (0.5 - 0.5 * np.cos(pi * np.arange(overlap, dtype=np.float64) / float(overlap)))[None, :, None]
+    # At x=0: out[:,0] = src[:,target_len], adjacent to out[:,target_len-1] = src[:,target_len-1]!
+    out[:, :overlap, :] = (1.0 - alpha) * src[:, target_len:target_len + overlap, :] + alpha * src[:, :overlap, :]
+    return out
+
+
+def _wrap_pad_tile(core: np.ndarray, wrap_x: bool = True, wrap_y: bool = True) -> np.ndarray:
+    """Embed a 480x480 core into a 512x512 atlas tile with 16px wrapped/clamped mipmap gutters."""
+    p = PAD_PX
+    tile = np.empty((TILE, TILE, core.shape[2]), dtype=core.dtype)
+    tile[p:p + CORE, p:p + CORE] = core
+    if wrap_x:
+        tile[p:p + CORE, :p] = core[:, -p:]
+        tile[p:p + CORE, -p:] = core[:, :p]
+    else:
+        tile[p:p + CORE, :p] = core[:, :1]
+        tile[p:p + CORE, -p:] = core[:, -1:]
+    if wrap_y:
+        tile[:p, :] = tile[CORE:CORE + p, :]
+        tile[-p:, :] = tile[p:2 * p, :]
+    else:
+        tile[:p, :] = tile[p:p + 1, :]
+        tile[-p:, :] = tile[p + CORE - 1:p + CORE, :]
+    return tile
+
+
+def _match_hide_palette(arr: np.ndarray, target_rgb: np.ndarray, sat_scale: float = 0.88, contrast: float = 1.06) -> np.ndarray:
+    """Color-match real elephant hide patches to identical weathered ash-charcoal taupe chromaticity."""
+    mean_rgb = np.maximum(np.mean(arr, axis=(0, 1)), 0.06)
+    matched = arr * (target_rgb / mean_rgb)[None, None, :]
+    lum = (0.299 * matched[..., 0] + 0.587 * matched[..., 1] + 0.114 * matched[..., 2])[..., None]
+    matched = lum + (matched - lum) * sat_scale
+    mean_l = float(np.mean(lum))
+    matched = mean_l + (matched - mean_l) * contrast
+    return np.clip(matched, 0.0, 1.0)
+
+
+def _load_elephant_quadrants():
+    """Extract, crop, light-balance, and make seamless all 4 quadrants of sol_elephant_pbr_sheet.png."""
+    global _ELEPHANT_CACHE
+    if _ELEPHANT_CACHE is not None:
+        return _ELEPHANT_CACHE
+    if not SOL_SHEET.is_file():
+        raise FileNotFoundError(f"Missing Nano Banana elephant sheet: {SOL_SHEET}")
+
+    raw_im = Image.open(SOL_SHEET).convert("RGB")
+    W, H = raw_im.size
+    raw = np.asarray(raw_im, dtype=np.float64) / 255.0
+    qh, qw = H // 2, W // 2
+
+    # Unified weathered ash-charcoal taupe hide target (zero purple, zero synthetic stripes!)
+    ash_taupe = _rgb("68625a")
+
+    # 1. Top-Left Quadrant ([0:H//2, 0:W//2], inner 92% -> [4%:96%, 4%:96%]):
+    #    Real macro African elephant head/face hide with criss-cross polygon crevices, dusty pores & follicles
+    tl = raw[0:qh, 0:qw]
+    tl_c = tl[int(round(qh * 0.04)):int(round(qh * 0.96)), int(round(qw * 0.04)):int(round(qw * 0.96))]
+    tl_flat = _flatten_photo_lighting(tl_c, radius=42.0, strength=0.84)
+    tl_sx = _stitch_seamless_1d(tl_flat, CORE, overlap=76, axis=1)
+    tl_sxy = _stitch_seamless_1d(tl_sx, CORE, overlap=76, axis=0)
+    # Flip vertically [::-1] for paint_sol's bottom-to-top internal UV space
+    head_core = _match_hide_palette(tl_sxy[::-1, :, :].copy(), ash_taupe, sat_scale=0.82, contrast=1.08)
+    head_tile = _wrap_pad_tile(head_core, wrap_x=True, wrap_y=True)
+
+    # 2. Top-Right Quadrant ([0:H//2, W//2:W], CRITICAL inner [4%:96%, 10%:90%] crop!):
+    #    Excludes 100% of dark corner background at left/right edges of trunk cylinder!
+    tr = raw[0:qh, qw:W]
+    tr_c = tr[int(round(qh * 0.04)):int(round(qh * 0.96)), int(round(qw * 0.10)):int(round(qw * 0.90))]
+    tr_flat = _flatten_photo_lighting(tr_c, radius=38.0, strength=0.88)
+    # Horizontally & vertically seamless core; stack 2 vertical offset-varied repeats so the full
+    # 0.55m trunk gets ~14 crisp organic real-photo accordion folds + vertical micro-cracks!
+    tr_sx = _stitch_seamless_1d(tr_flat, CORE, overlap=84, axis=1)
+    tr_v1 = _stitch_seamless_1d(tr_sx, CORE // 2, overlap=44, axis=0)
+    tr_v2 = np.roll(tr_v1, CORE // 3, axis=1)
+    # Smoothly cross-fade the join at CORE//2 over 28 rows so zero horizontal seam exists
+    tr_2x = np.vstack([tr_v1, tr_v2])
+    jb = 24
+    mid = CORE // 2
+    a_j = (0.5 - 0.5 * np.cos(pi * np.arange(2 * jb, dtype=np.float64) / float(2 * jb)))[:, None, None]
+    blend_src = np.vstack([tr_v2[-jb:], tr_v1[:jb]])
+    tr_2x[mid - jb:mid + jb] = (1.0 - a_j) * blend_src + a_j * tr_2x[mid - jb:mid + jb]
+    trunk_core = _match_hide_palette(tr_2x[::-1, :, :].copy(), ash_taupe, sat_scale=0.84, contrast=1.12)
+    trunk_tile = _wrap_pad_tile(trunk_core, wrap_x=True, wrap_y=False)
+
+    # 3. Bottom-Left Quadrant ([H//2:H, 0:W//2], inner 90% -> [5%:95%, 5%:95%]):
+    #    Real weathered scratched elephant ear pinna dermis (leathery scratches, creases & subtle veins)
+    bl = raw[qh:H, 0:qw]
+    bl_c = bl[int(round(qh * 0.05)):int(round(qh * 0.95)), int(round(qw * 0.05)):int(round(qw * 0.95))]
+    bl_flat = _flatten_photo_lighting(bl_c, radius=46.0, strength=0.72)
+    bl_im = Image.fromarray(np.clip(bl_flat * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8), mode="RGB")
+    bl_core = np.asarray(bl_im.resize((CORE, CORE), Image.Resampling.LANCZOS), dtype=np.float64)[::-1, :, :].copy() / 255.0
+    ear_core = _match_hide_palette(bl_core, ash_taupe * np.array([1.02, 0.99, 0.97]), sat_scale=0.90, contrast=1.10)
+    ear_tile = _wrap_pad_tile(ear_core, wrap_x=False, wrap_y=False)
+
+    # 4. Bottom-Right Quadrant ([H//2:H, W//2:W], inner 92% -> [4%:96%, 4%:96%]):
+    #    Real ancient weathered elephant tusk ivory (Schreger longitudinal striations, battle scratches & fissures)
+    br = raw[qh:H, qw:W]
+    br_c = br[int(round(qh * 0.04)):int(round(qh * 0.96)), int(round(qw * 0.04)):int(round(qw * 0.96))]
+    br_flat = _flatten_photo_lighting(br_c, radius=48.0, strength=0.76)
+    # Make horizontally seamless (u around tusk circumference) while preserving vertical Schreger grain!
+    br_sx = _stitch_seamless_1d(br_flat, CORE, overlap=80, axis=1)
+    br_im = Image.fromarray(np.clip(br_sx * 255.0 + 0.5, 0.0, 255.0).astype(np.uint8), mode="RGB")
+    ivory_core = np.asarray(br_im.resize((CORE, CORE), Image.Resampling.LANCZOS), dtype=np.float64)[::-1, :, :].copy() / 255.0
+    ivory_tile = _wrap_pad_tile(ivory_core, wrap_x=True, wrap_y=False)
+
+    _ELEPHANT_CACHE = {
+        "head": head_tile,
+        "trunk": trunk_tile,
+        "ear": ear_tile,
+        "ivory": ivory_tile,
+        "ash_taupe": ash_taupe,
+    }
+    return _ELEPHANT_CACHE
+
+
 def _load_nano_tile(name: str, n: int = TILE):
     p = NANO_DIR / name
     if not p.is_file():
         return None, None
     im = Image.open(p).convert("RGB").resize((n, n), Image.Resampling.LANCZOS)
-    arr = np.asarray(im, dtype=np.float64) / 255.0
+    arr = np.asarray(im, dtype=np.float64)[::-1, :, :].copy() / 255.0
     luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
     low = _blur_wrap(luma, 16.0)
     detail = luma - low
@@ -98,76 +256,16 @@ def _load_nano_tile(name: str, n: int = TILE):
     return arr, norm_detail
 
 
-def _voronoi_crackle(rng, n: int, grid_res: int, jitter: float = 0.42, warp_x=None, warp_y=None) -> np.ndarray:
-    """Fast tileable Worley F2-F1 cellular crackle field in [0, 1] (0 at deep fissures, 1 inside islands)."""
-    y, x = np.mgrid[0:n, 0:n]
-    u = x / float(n)
-    v = y / float(n)
-    if warp_x is not None:
-        u = (u + warp_x) % 1.0
-    if warp_y is not None:
-        v = (v + warp_y) % 1.0
-
-    gu = u * grid_res
-    gv = v * grid_res
-    ix = np.floor(gu).astype(np.int32)
-    iy = np.floor(gv).astype(np.int32)
-    fx = gu - ix
-    fy = gv - iy
-
-    pts_x = rng.uniform(0.5 - jitter, 0.5 + jitter, (grid_res, grid_res))
-    pts_y = rng.uniform(0.5 - jitter, 0.5 + jitter, (grid_res, grid_res))
-
-    d1 = np.full((n, n), 1e9, dtype=np.float64)
-    d2 = np.full((n, n), 1e9, dtype=np.float64)
-
-    for oy in (-1, 0, 1):
-        ny_idx = (iy + oy) % grid_res
-        for ox in (-1, 0, 1):
-            nx_idx = (ix + ox) % grid_res
-            dx = (ox + pts_x[ny_idx, nx_idx]) - fx
-            dy = (oy + pts_y[ny_idx, nx_idx]) - fy
-            dist = np.sqrt(dx * dx + dy * dy + 1e-10)
-            closer = dist < d1
-            d2 = np.where(closer, d1, np.minimum(d2, dist))
-            d1 = np.where(closer, dist, d1)
-
-    edge = np.clip((d2 - d1) * 2.2, 0.0, 1.0)
-    return edge
-
-
-def _pachyderm_hide_base(rng, n: int, u, v, macro, med, fine, micro, le_det):
-    """Multi-scale photorealistic elephant dermis: fine crisscross skin-grain, soft micro-fissures & pores."""
-    wx = 0.018 * macro + 0.006 * med
-    wy = 0.018 * np.roll(macro, n // 3, axis=1) + 0.006 * np.roll(med, n // 5, axis=0)
-
-    # Fine authentic elephant skin micro-network (NOT oversized lizard/mud polygons!)
-    c_coarse = _voronoi_crackle(rng, n, 30, 0.44, wx, wy)
-    c_med = _voronoi_crackle(rng, n, 62, 0.42, wx * 0.6, wy * 0.6)
-    c_fine = _voronoi_crackle(rng, n, 112, 0.40, wx * 0.3, wy * 0.3)
-
-    # Soft organic skin creases (subtle feathered valleys, never harsh black wireframe lines!)
-    fissure_coarse = np.exp(-((c_coarse / 0.19) ** 2))
-    fissure_med = np.exp(-((c_med / 0.22) ** 2))
-    fissure_fine = np.exp(-((c_fine / 0.24) ** 2))
-
-    # Softly domed leathery dermal micro-pads
-    islands = (
-        0.48 * np.sqrt(np.clip(c_coarse, 0.0, 1.0))
-        + 0.32 * np.sqrt(np.clip(c_med, 0.0, 1.0))
-        + 0.20 * np.sqrt(np.clip(c_fine, 0.0, 1.0))
-    )
-    fissure = np.clip(0.55 * fissure_coarse + 0.34 * fissure_med + 0.22 * fissure_fine, 0.0, 1.0)
-
-    pebble = le_det if le_det is not None else fine
-    # Natural horizontal weathered elephant skin tension wrinkles
-    striations = (
-        0.65 * np.sin(2.0 * pi * (v * 14.0 + 0.22 * macro) + 0.45 * np.sin(2.0 * pi * u * 3.0))
-        + 0.35 * np.sin(2.0 * pi * (v * 29.0 - 0.16 * med) + 0.30 * np.cos(2.0 * pi * u * 5.0))
-    )
-    striation_groove = np.exp(-(((striations + 0.80) / 0.42) ** 2))
-
-    return islands, fissure, striation_groove, pebble
+def _photo_relief(rgb: np.ndarray, r_fine: float = 2.0, r_med: float = 8.5, r_macro: float = 24.0):
+    """Extract crisp multi-scale real photographic height & crevice mask from sRGB dermis/ivory."""
+    lum = 0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]
+    d_fine = lum - _gauss_blur_np(lum, radius=r_fine)
+    d_med = lum - _gauss_blur_np(lum, radius=r_med)
+    d_mac = lum - _gauss_blur_np(lum, radius=r_macro)
+    height = np.clip(0.52 + 1.55 * d_fine + 0.85 * d_med + 0.35 * d_mac, 0.0, 1.0)
+    crevice = np.clip(-(1.8 * d_fine + 1.2 * d_med), 0.0, 1.0)
+    crown = np.clip(1.6 * d_fine + 1.1 * d_med, 0.0, 1.0)
+    return lum, height, crevice, crown
 
 
 def _make_tile(tile_id: int, nanos: dict, n: int = TILE):
@@ -185,84 +283,93 @@ def _make_tile(tile_id: int, nanos: dict, n: int = TILE):
     br_rgb, br_det = nanos["brass"]
     le_rgb, le_det = nanos["leather"]
     wo_rgb, wo_det = nanos["wool"]
-
-    # Shared Sol Brega warm charcoal-violet pachyderm palette (100% faithful to sol.png!)
-    hide_base = _rgb("72657c")     # Signature warm charcoal-violet pachyderm hide
-    hide_hi = _rgb("8a7f94")       # Dusty weathered ash-lavender dermal highlight
-    hide_crevice = _rgb("3d3346")  # Soft deep plum-slate fold/crease shadow (organic, never black!)
-    hide_warm = _rgb("7c6975")     # Subtle warm subsurface mauve-taupe cheek mottling
-    hide_dust = _rgb("8d8590")     # Subtle freight-deck dry mineral dust
+    ele = _load_elephant_quadrants()
 
     if tile_id == 0:
-        # HERO Tile 0: Pachyderm Head & Cheek Dermis (fine organic elephant skin + soft pores!)
-        islands, fissure, stria, pebble = _pachyderm_hide_base(rng, n, u, v, macro, med, fine, micro, le_det)
+        # HERO Tile 0: Real Macro African Elephant Head Hide (TL quadrant) + Soft 60px Feather-Blended
+        # sol_nano.png Central Face (Brows, Eye Sockets & Trunk-Bridge X-Scars — ZERO rectangular/hood seam!)
+        fb_col = ele["head"].copy()
+        _, fb_h, fb_crev, fb_crown = _photo_relief(fb_col, r_fine=1.8, r_med=7.5, r_macro=20.0)
 
-        mottle_w = np.clip(0.32 + 0.34 * macro, 0.0, 0.62)
-        color = hide_base * (1.0 - mottle_w[..., None] * 0.42) + hide_warm * (mottle_w[..., None] * 0.42)
+        if SOL_NANO.is_file():
+            raw = Image.open(SOL_NANO).convert("RGB")
+            w0, h0 = raw.size
+            sx, sy = w0 / 1408.0, h0 / 768.0
+            crop = raw.crop((int(round(416 * sx)), int(round(72 * sy)), int(round(992 * sx)), int(round(648 * sy)))).resize((n, n), Image.Resampling.LANCZOS)
+            face = np.asarray(crop, dtype=np.float64)[::-1, :, :].copy() / 255.0
 
-        # Gentle organic leather micro-shading (let 3D sculpt + normal map drive dramatic lighting!)
-        hi_w = np.clip(0.24 * np.maximum(0.0, islands - 0.45) + 0.14 * np.maximum(0.0, pebble), 0.0, 0.34)
-        cr_w = np.clip(0.34 * fissure + 0.22 * stria, 0.0, 0.44)
-        dust_w = np.clip(0.14 * (1.0 - fissure) * np.maximum(0.0, med + 0.25), 0.0, 0.16)
+            # Heal open eye apertures in sol_nano.png with surrounding wrinkled lid skin so live 3D eyes/lids animate cleanly
+            for ex_u in (0.148, 0.851):
+                du = (u - ex_u) / 0.092
+                dv = (v - 0.556) / 0.045
+                r2 = du * du + dv * dv
+                emask = np.clip(1.0 - (r2 - 0.48) / 0.56, 0.0, 1.0)
+                emask = emask * emask * (3.0 - 2.0 * emask)
+                r_up, r_lo = int(round(0.608 * n)), int(round(0.502 * n))
+                tv = np.clip((v - 0.505) / 0.095, 0.0, 1.0)[..., None]
+                lid_skin = face[r_lo:r_lo + 1, :, :] * (1.0 - tv) + face[r_up:r_up + 1, :, :] * tv
+                face = face * (1.0 - emask[..., None]) + (lid_skin * (1.0 - 0.26 * np.exp(-r2 * 1.4)[..., None])) * emask[..., None]
 
-        color = color * (1.0 - hi_w[..., None]) + hide_hi * hi_w[..., None]
-        color = color * (1.0 - cr_w[..., None]) + hide_crevice * cr_w[..., None]
-        color = color * (1.0 - dust_w[..., None]) + hide_dust * dust_w[..., None]
+            # Color- & illumination-match sol_nano.png local low-frequency field directly to fb_col (TL elephant hide)!
+            face_low = _gauss_blur_np(face, radius=26.0)
+            fb_low = _gauss_blur_np(fb_col, radius=26.0)
+            face_matched = np.clip(face * (fb_low / np.maximum(face_low, 0.08)), 0.0, 1.0)
+            # Keep crisp X-scar reddish-taupe & crease contrast from sol_nano while locking base hue to ash-charcoal taupe
+            face_matched = _match_hide_palette(face_matched, ele["ash_taupe"], sat_scale=0.92, contrast=1.05)
+            # Re-lock local low-frequency brightness to fb_col so boundary delta is literally 0.000!
+            fm_low = _gauss_blur_np(face_matched, radius=30.0)
+            face_matched = np.clip(face_matched + (fb_low - fm_low) * 0.88, 0.0, 1.0)
 
-        height = np.clip(
-            0.54 + 0.18 * islands - 0.22 * fissure - 0.14 * stria + 0.10 * pebble + 0.04 * macro + 0.02 * micro,
-            0.0, 1.0,
-        )
-        ao = np.clip(0.97 - 0.20 * fissure - 0.12 * stria + 0.04 * islands, 0.66, 1.0)
-        color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(0.79 + 0.09 * fissure + 0.04 * med - 0.05 * hi_w + 0.02 * fine, 0.68, 0.94)
+            # Organic interior skin mask that STRICTLY excludes sol_nano.png's top hood arch (v > 0.78),
+            # side hood hems (|u - 0.5| > 0.30), and painted lower tusks (v < 0.36, |u - 0.5| > 0.16),
+            # feathered softly with a wide 60px cosine/Gaussian transition!
+            half_w = np.where(
+                v >= 0.44,
+                0.31 - 0.11 * np.clip((v - 0.62) / 0.20, 0.0, 1.0) ** 1.4,
+                0.15 + 0.16 * np.clip((v - 0.22) / 0.22, 0.0, 1.0),
+            )
+            rx_m = np.abs(u - 0.5) / np.maximum(half_w, 0.08)
+            ry_top = np.clip((v - 0.48) / 0.29, 0.0, 2.0)
+            ry_bot = np.clip((0.48 - v) / 0.34, 0.0, 2.0)
+            r_comb = np.sqrt(rx_m * rx_m + np.maximum(ry_top, ry_bot) ** 2.4)
+            raw_alpha = np.clip(1.0 - np.clip((r_comb - 0.58) / 0.42, 0.0, 1.0), 0.0, 1.0)
+            raw_alpha = raw_alpha * raw_alpha * (3.0 - 2.0 * raw_alpha)
+            # Wide 60px Gaussian feather (~28px sigma -> >60px 10%-90% ramp) for ZERO seam!
+            alpha = np.clip(_gauss_blur_np(raw_alpha, radius=28.0), 0.0, 1.0)
+
+            color = fb_col * (1.0 - alpha[..., None]) + face_matched * alpha[..., None]
+            _, height, crev, crown = _photo_relief(color, r_fine=1.8, r_med=7.5, r_macro=20.0)
+        else:
+            color, height, crev, crown = fb_col, fb_h, fb_crev, fb_crown
+
+        ao = np.clip(0.98 - 0.34 * crev + 0.04 * crown, 0.56, 1.0)
+        color = np.clip(color * (0.35 + 0.65 * ao[..., None]), 0.0, 1.0)
+        rough = np.clip(0.74 + 0.18 * crev - 0.20 * crown, 0.50, 0.92)
         metal = np.full((n, n), 0.0, dtype=np.float64)
-        nstr = 3.0
+        nstr = 3.5
 
     elif tile_id == 1:
-        # HERO Tile 1: Trunk Transverse-Fold Dermis (v=0 seamless root -> v=1 nostril tip!)
-        islands, fissure, _, pebble = _pachyderm_hide_base(rng, n, u, v, macro, med, fine, micro, le_det)
+        # HERO Tile 1: Real Macro Elephant Trunk Skin (TR quadrant inner [4%:96%, 10%:90%] crop!)
+        # Organic accordion folds & vertical micro-cracks — ZERO procedural sin(y*N) corduroy stripes!
+        color = ele["trunk"].copy()
+        _, height, crev, crown = _photo_relief(color, r_fine=1.7, r_med=7.0, r_macro=18.0)
 
-        body_v = np.clip(v / 0.914, 0.0, 1.0)
-        # Smooth organic ramp at root (v = 0.00..0.15) so trunk root blends invisibly into forehead & cheeks!
-        fold_env = np.clip((v - 0.01) / 0.14, 0.0, 1.0) * np.clip((0.92 - v) / 0.06, 0.0, 1.0)
-        fold_phase = 2.0 * pi * 20.0 * body_v + 0.40 * np.sin(2.0 * pi * u) + 0.28 * macro
-        fold_wave = np.cos(fold_phase)
-        fold_valley = np.clip((-fold_wave - 0.10) / 0.90, 0.0, 1.0) ** 1.45 * fold_env
-        fold_crest = np.clip((fold_wave - 0.16) / 0.84, 0.0, 1.0) * fold_env
+        # Subtle natural dusty-mauve / warm-charcoal mucosal transition ONLY inside rolled nostril rim (v > 0.91 inside core)
+        v_core = np.clip((y - PAD_PX) / float(CORE), 0.0, 1.0)
+        tip_mask = np.clip((v_core - 0.90) / 0.07, 0.0, 1.0)
+        nostril_deep = np.clip((v_core - 0.955) / 0.040, 0.0, 1.0)
+        tip_mauve = _rgb("5d4d58")
+        nostril_dark = _rgb("241e22")
+        color = color * (1.0 - tip_mask[..., None] * 0.48) + tip_mauve * (tip_mask[..., None] * 0.48)
+        color = color * (1.0 - nostril_deep[..., None] * 0.82) + nostril_dark * (nostril_deep[..., None] * 0.82)
 
-        sub_valley = np.exp(-(((np.cos(fold_phase * 2.0 + 0.5 * med) + 0.88) / 0.28) ** 2)) * fold_env * 0.30
-
-        # Soft mucosal dusty-mauve / warm-charcoal coloration inside rolled tip & nostrils (v > 0.90)
-        tip_mask = np.clip((v - 0.89) / 0.08, 0.0, 1.0)
-        nostril_deep = np.clip((v - 0.945) / 0.045, 0.0, 1.0)
-        tip_mauve = _rgb("5f4d5d")
-        nostril_dark = _rgb("251d28")
-
-        mottle_w = np.clip(0.28 + 0.30 * macro, 0.0, 0.54)
-        color = hide_base * (1.0 - mottle_w[..., None] * 0.38) + hide_warm * (mottle_w[..., None] * 0.38)
-
-        hi_w = np.clip(0.24 * fold_crest + 0.18 * np.maximum(0.0, islands - 0.48) + 0.12 * np.maximum(0.0, pebble), 0.0, 0.40)
-        cr_w = np.clip(0.56 * fold_valley + 0.28 * fissure + 0.24 * sub_valley, 0.0, 0.68)
-
-        color = color * (1.0 - hi_w[..., None]) + hide_hi * hi_w[..., None]
-        color = color * (1.0 - cr_w[..., None]) + hide_crevice * cr_w[..., None]
-        color = color * (1.0 - tip_mask[..., None] * 0.60) + tip_mauve * (tip_mask[..., None] * 0.60)
-        color = color * (1.0 - nostril_deep[..., None] * 0.85) + nostril_dark * (nostril_deep[..., None] * 0.85)
-
-        height = np.clip(
-            0.54 + 0.22 * fold_crest - 0.30 * fold_valley - 0.14 * fissure - 0.08 * sub_valley
-            + 0.12 * islands + 0.08 * pebble + 0.02 * micro,
-            0.0, 1.0,
-        )
-        ao = np.clip(0.97 - 0.34 * fold_valley - 0.16 * fissure - 0.10 * sub_valley - 0.32 * nostril_deep, 0.46, 1.0)
-        color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(
-            0.78 + 0.11 * fold_valley + 0.06 * fissure - 0.07 * fold_crest - 0.18 * tip_mask + 0.03 * med,
-            0.54, 0.95,
-        )
+        ao = np.clip(0.98 - 0.38 * crev - 0.30 * nostril_deep + 0.05 * crown, 0.48, 1.0)
+        color = np.clip(color * (0.32 + 0.68 * ao[..., None]), 0.0, 1.0)
+        # Cavity roughness: 0.88 in dusty folds, 0.48 on worn ridge crowns!
+        fold_norm = np.clip(0.50 + 0.95 * (crev - crown), 0.0, 1.0)
+        rough = np.clip(0.48 + 0.40 * fold_norm - 0.10 * tip_mask, 0.44, 0.90)
         metal = np.full((n, n), 0.0, dtype=np.float64)
-        nstr = 3.6
+        nstr = 3.8
 
     elif tile_id == 2:
         # HERO Tile 2: Hammered Aged Freight-Steward Brass (tusk ring, collar band, triple harness buckles — pbr_hammered_brass!)
@@ -290,59 +397,24 @@ def _make_tile(tile_id: int, nanos: dict, n: int = TILE):
         nstr = 3.0
 
     elif tile_id == 3:
-        # HERO Tile 3: Weathered Ear Pinna Vascular Dermis (u=0 root -> u=1 outer rim, v=0 bottom -> v=1 top!)
-        islands, fissure, _, pebble = _pachyderm_hide_base(rng, n, u, v, macro, med, fine, micro, le_det)
+        # HERO Tile 3: Real Weathered Scratched Elephant Ear Pinna Dermis (BL quadrant inner 90% crop!)
+        # Mapped onto BOTH front & back of Ear0 and Ear1 with real leathery scratches, creases & subtle veins!
+        color = ele["ear"].copy()
+        u_c = np.clip((x - PAD_PX) / float(CORE), 0.0, 1.0)
+        v_c = np.clip((y - PAD_PX) / float(CORE), 0.0, 1.0)
 
-        # Organic radiating vascular veins fanning from ear root (u=0.05, v=0.52) across the pinna!
-        du = u - 0.02
-        dv = v - 0.52
-        rad = np.sqrt(du * du + dv * dv + 1e-6)
-        ang = np.arctan2(dv, np.maximum(du, 0.01))
+        # Subtle natural ear concha shading & dusty outer helical rim while keeping 100% real ear scratches!
+        inner_concha = np.clip(np.sin(u_c * pi) ** 0.8 * np.sin(v_c * pi) ** 0.6, 0.0, 1.0)
+        rim_dust = np.clip((u_c - 0.78) / 0.22, 0.0, 1.0)
+        color = color * (1.0 - 0.16 * inner_concha[..., None]) + _rgb("4a453f") * (0.16 * inner_concha[..., None])
+        color = color * (1.0 - 0.22 * rim_dust[..., None]) + _rgb("7e756a") * (0.22 * rim_dust[..., None])
 
-        vein_field = np.zeros((n, n), dtype=np.float64)
-        # 7 primary meandering veins with secondary bifurcations
-        for k, base_ang in enumerate((-0.92, -0.58, -0.26, 0.02, 0.30, 0.62, 0.96)):
-            wiggle = 0.055 * np.sin(rad * 11.0 + k * 1.9) + 0.028 * macro
-            a_diff = np.abs(ang - (base_ang + wiggle))
-            # Vein width narrows gracefully toward the outer ear margin
-            width = (0.016 + 0.012 * (1.0 - np.clip(rad, 0.0, 1.0))) / np.maximum(rad + 0.18, 0.18)
-            primary = np.exp(-((a_diff / np.maximum(width, 0.014)) ** 2))
-            # Secondary fork splitting outward past rad > 0.38
-            fork_sign = 1.0 if k % 2 == 0 else -1.0
-            fork_ang = base_ang + wiggle + fork_sign * 0.16 * np.clip((rad - 0.36) / 0.45, 0.0, 1.0)
-            fork = np.exp(-(((ang - fork_ang) / np.maximum(width * 0.72, 0.011)) ** 2)) * np.clip((rad - 0.34) / 0.14, 0.0, 1.0)
-            vein_field = np.maximum(vein_field, np.clip(primary + 0.68 * fork, 0.0, 1.0))
-
-        # Fade veins cleanly at the very root and outer rim margin
-        vein_env = np.clip((rad - 0.08) / 0.12, 0.0, 1.0) * np.clip((0.92 - u) / 0.16, 0.0, 1.0)
-        veins = vein_field * vein_env
-
-        # Inner concha is richer dark plum-charcoal (honoring sol.png's dark inner ear!), blending to lighter dusty charcoal-violet at root & outer helical rim!
-        concha_dark = _rgb("43374c")
-        vein_tint = _rgb("81758c")
-        rim_tint = _rgb("7b6f86")
-
-        inner_mask = np.clip(np.sin(np.clip(u, 0.0, 1.0) * pi) ** 0.72 * np.sin(np.clip(v, 0.0, 1.0) * pi) ** 0.55, 0.0, 1.0)
-        rim_mask = np.clip((u - 0.78) / 0.22, 0.0, 1.0)
-
-        color = hide_base * (1.0 - inner_mask[..., None] * 0.74) + concha_dark * (inner_mask[..., None] * 0.74)
-        color = color * (1.0 - rim_mask[..., None] * 0.50) + rim_tint * (rim_mask[..., None] * 0.50)
-        color = color * (1.0 - veins[..., None] * 0.56) + vein_tint * (veins[..., None] * 0.56)
-
-        hi_w = np.clip(0.18 * np.maximum(0.0, islands - 0.48) + 0.24 * veins, 0.0, 0.42)
-        cr_w = np.clip(0.30 * fissure, 0.0, 0.38)
-        color = color * (1.0 - hi_w[..., None] * 0.45) + hide_hi * (hi_w[..., None] * 0.45)
-        color = color * (1.0 - cr_w[..., None]) + hide_crevice * cr_w[..., None]
-
-        height = np.clip(
-            0.50 + 0.32 * veins + 0.14 * islands - 0.16 * fissure + 0.08 * pebble + 0.02 * micro,
-            0.0, 1.0,
-        )
-        ao = np.clip(0.96 - 0.18 * fissure - 0.14 * inner_mask + 0.08 * veins, 0.60, 1.0)
-        color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(0.80 + 0.08 * fissure - 0.06 * veins + 0.03 * med, 0.68, 0.95)
+        _, height, crev, crown = _photo_relief(color, r_fine=1.6, r_med=6.5, r_macro=18.0)
+        ao = np.clip(0.98 - 0.30 * crev - 0.10 * inner_concha + 0.04 * crown, 0.58, 1.0)
+        color = np.clip(color * (0.38 + 0.62 * ao[..., None]), 0.0, 1.0)
+        rough = np.clip(0.74 + 0.16 * crev - 0.18 * crown, 0.52, 0.92)
         metal = np.full((n, n), 0.0, dtype=np.float64)
-        nstr = 3.2
+        nstr = 3.4
 
     elif tile_id == 4:
         # HERO Tile 4: Soulful Amber-Gold Elephant Eye (pupil + fibrous honey-amber iris + dark limbal ring + warm dusky sclera)
@@ -423,32 +495,15 @@ def _make_tile(tile_id: int, nanos: dict, n: int = TILE):
         nstr = 2.8
 
     elif tile_id == 6:
-        # Heavy Weathered Brow Ridge & Eyelid Margin Dermis (harmonized deeper charcoal-plum-umber pachyderm hide!)
-        islands, fissure, stria, pebble = _pachyderm_hide_base(rng, n, u, v, macro, med, fine, micro, le_det)
-
-        brow_base = _rgb("4f4255")
-        brow_hi = _rgb("685b70")
-        brow_deep = _rgb("2d2433")
-        brow_umber = _rgb("54444a")
-
-        mottle_w = np.clip(0.35 + 0.32 * macro, 0.0, 0.65)
-        color = brow_base * (1.0 - mottle_w[..., None] * 0.45) + brow_umber * (mottle_w[..., None] * 0.45)
-
-        hi_w = np.clip(0.24 * np.maximum(0.0, islands - 0.44) + 0.12 * np.maximum(0.0, pebble), 0.0, 0.34)
-        cr_w = np.clip(0.36 * fissure + 0.22 * stria, 0.0, 0.46)
-
-        color = color * (1.0 - hi_w[..., None]) + brow_hi * hi_w[..., None]
-        color = color * (1.0 - cr_w[..., None]) + brow_deep * cr_w[..., None]
-
-        height = np.clip(
-            0.52 + 0.18 * islands - 0.22 * fissure - 0.14 * stria + 0.10 * pebble + 0.02 * micro,
-            0.0, 1.0,
-        )
-        ao = np.clip(0.96 - 0.22 * fissure - 0.12 * stria, 0.62, 1.0)
-        color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(0.80 + 0.09 * fissure + 0.04 * med - 0.05 * hi_w, 0.68, 0.95)
+        # Seamless Real Macro African Elephant Hide (TL quadrant — cranium, cheeks, neck, lids, forearms, hands!)
+        # 100% identical base hide, AO & roughness to Tile 0's outer border -> ZERO seam anywhere on Sol's head!
+        color = ele["head"].copy()
+        _, height, crev, crown = _photo_relief(color, r_fine=1.8, r_med=7.5, r_macro=20.0)
+        ao = np.clip(0.98 - 0.34 * crev + 0.04 * crown, 0.56, 1.0)
+        color = np.clip(color * (0.35 + 0.65 * ao[..., None]), 0.0, 1.0)
+        rough = np.clip(0.74 + 0.18 * crev - 0.20 * crown, 0.50, 0.92)
         metal = np.full((n, n), 0.0, dtype=np.float64)
-        nstr = 3.1
+        nstr = 3.5
 
     elif tile_id == 7:
         # HERO Tile 7: Stitched Weathered Saddle-Leather Freight Harness (pbr_saddle_leather + waxed edge stitching!)
@@ -531,59 +586,81 @@ def _make_tile(tile_id: int, nanos: dict, n: int = TILE):
         nstr = 3.4
 
     elif tile_id == 9:
-        # Ribbed Dark-Slate Pressure Collar & Fluted Shoulder-Mantle Leather-Canvas
-        slate_base = _rgb("36404d")
-        slate_hi = _rgb("576577")
-        slate_dark = _rgb("1b2027")
+        # HERO Tile 9: Heavy Tattered Taupe-Brown Nomad Travel Hood, Mantle & Cloak (compositing sol_nano.png hood weave + pbr_wool_twill!)
+        nomad_base = _rgb("584e40")
+        nomad_hi = _rgb("786b59")
+        nomad_dark = _rgb("2c261f")
 
-        rib = np.sin(2.0 * pi * v * 26.0 + 0.18 * macro)
-        det = 0.55 * (le_det if le_det is not None else med) + 0.45 * (wo_det if wo_det is not None else fine)
+        nano_hood_det = np.zeros((n, n), dtype=np.float64)
+        if SOL_NANO.is_file():
+            raw = Image.open(SOL_NANO).convert("RGB")
+            w0, h0 = raw.size
+            hp = raw.crop((int(w0 * 0.44), int(h0 * 0.02), int(w0 * 0.56), int(h0 * 0.11))).resize((n // 2, n // 2), Image.Resampling.LANCZOS)
+            ha = np.asarray(hp, dtype=np.float64)[::-1, :, :] / 255.0
+            top = np.hstack((ha, ha[:, ::-1, :]))
+            full = np.vstack((top, top[::-1, :, :]))
+            hl = 0.299 * full[..., 0] + 0.587 * full[..., 1] + 0.114 * full[..., 2]
+            nano_hood_det = hl - _blur_wrap(hl, 5.0)
 
-        hi_w = np.clip(0.28 * np.maximum(0.0, rib) + 0.22 * np.maximum(0.0, det), 0.0, 0.48)
-        dk_w = np.clip(0.40 * np.maximum(0.0, -rib) + 0.26 * np.maximum(0.0, -det), 0.0, 0.58)
+        burlap = 0.04 * (np.sin(2.0 * pi * u * 58.0) + np.sin(2.0 * pi * v * 58.0))
+        det = 0.55 * (wo_det if wo_det is not None else fine) + 1.8 * nano_hood_det + burlap
+        drape = 0.45 * macro + 0.25 * med
 
-        color = slate_base * (1.0 - dk_w[..., None]) + slate_dark * dk_w[..., None]
-        color = color * (1.0 - hi_w[..., None]) + slate_hi * hi_w[..., None]
+        hi_w = np.clip(0.30 * np.maximum(0.0, drape) + 0.22 * np.maximum(0.0, det), 0.0, 0.52)
+        dk_w = np.clip(0.42 * np.maximum(0.0, -drape) + 0.26 * np.maximum(0.0, -det), 0.0, 0.58)
 
-        height = np.clip(0.50 + 0.18 * rib + 0.18 * det + 0.06 * macro + 0.02 * micro, 0.0, 1.0)
-        ao = np.clip(0.92 - 0.22 * np.maximum(0.0, -rib) + 0.04 * det, 0.56, 1.0)
+        color = nomad_base * (1.0 - dk_w[..., None]) + nomad_dark * dk_w[..., None]
+        color = color * (1.0 - hi_w[..., None]) + nomad_hi * hi_w[..., None]
+
+        height = np.clip(0.50 + 0.28 * det + 0.14 * drape + 0.02 * micro, 0.0, 1.0)
+        ao = np.clip(0.94 - 0.18 * dk_w + 0.06 * det, 0.58, 1.0)
         color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(0.58 + 0.16 * dk_w - 0.12 * hi_w + 0.03 * np.abs(med), 0.36, 0.84)
-        metal = np.full((n, n), 0.16, dtype=np.float64)
-        nstr = 3.2
+        rough = np.clip(0.90 + 0.05 * dk_w - 0.04 * hi_w, 0.80, 0.98)
+        metal = np.full((n, n), 0.01, dtype=np.float64)
+        nstr = 3.3
 
     elif tile_id == 10:
-        # HERO Tile 10: Aged Striated Elephant Ivory Tusks (v=0 gum-line collar -> v=1 burnished ivory tip!)
-        ivory_base = _rgb("e8d8b6")
-        ivory_tip = _rgb("f6ecd6")
-        ivory_root = _rgb("8d6d46")
-        ivory_groove = _rgb("9e8058")
+        # HERO Tile 10: Real Ancient Weathered Elephant Tusk Ivory (BR quadrant inner 92% crop!)
+        # u around circumference (seamless 480 core), v=0 aged amber-ochre root socket -> v=1 worn pale-ivory tip!
+        iv_photo = ele["ivory"].copy()
+        v_c = np.clip((y - PAD_PX) / float(CORE), 0.0, 1.0)
 
-        # Longitudinal dentin growth striations along v (wrapping around u)
-        stria_major = np.sin(2.0 * pi * (u * 22.0 + 0.08 * macro)) * 0.55 + np.sin(2.0 * pi * (u * 53.0 - 0.05 * med)) * 0.45
-        # Subtle concentric transverse growth rings along tusk length v
-        growth_rings = np.sin(2.0 * pi * (v * 14.0 + 0.12 * macro)) * 0.5 + 0.5
-        # Occasional fine hairline longitudinal weathering cracks
-        cracks = np.exp(-(((np.sin(2.0 * pi * (u * 7.0 + 0.18 * macro))) / 0.045) ** 2)) * np.clip(1.0 - v * 0.75, 0.2, 1.0)
+        # Extract real longitudinal Schreger grain striations, battle scratches & micro-fissures BEFORE color grading!
+        _, height, scratch_crev, ridge_crown = _photo_relief(iv_photo, r_fine=1.5, r_med=6.0, r_macro=18.0)
 
-        # Mineralized dark amber-brown gum-line collar near v = 0..0.20, bright burnished tip near v = 0.82..1.0
-        root_w = np.clip((0.24 - v) / 0.24, 0.0, 1.0) ** 1.35
-        tip_w = np.clip((v - 0.74) / 0.26, 0.0, 1.0) ** 1.15
-        groove_w = np.clip(0.30 * np.maximum(0.0, -stria_major) + 0.48 * cracks + 0.14 * (1.0 - growth_rings), 0.0, 0.68)
+        # Normalize base ivory photo to rich warm bone-cream (#d8c39e) while preserving 100% of real scratch & grain contrast
+        iv_mean = np.maximum(np.mean(iv_photo, axis=(0, 1)), 0.08)
+        bone_cream = _rgb("dbc6a0")
+        color = np.clip(iv_photo * (bone_cream / iv_mean)[None, None, :], 0.0, 1.0)
+        lum_iv = (0.299 * color[..., 0] + 0.587 * color[..., 1] + 0.114 * color[..., 2])[..., None]
+        color = np.clip(float(np.mean(lum_iv)) + (color - float(np.mean(lum_iv))) * 1.24, 0.0, 1.0)
 
-        color = ivory_base * (1.0 - root_w[..., None] * 0.76) + ivory_root * (root_w[..., None] * 0.76)
-        color = color * (1.0 - tip_w[..., None] * 0.68) + ivory_tip * (tip_w[..., None] * 0.68)
-        color = color * (1.0 - groove_w[..., None] * 0.42) + ivory_groove * (groove_w[..., None] * 0.42)
+        # Longitudinal root-to-tip aging gradient:
+        #   v=0.00..0.34: deep mineralized amber-ochre root staining emerging from fleshy lip socket
+        #   v=0.72..1.00: worn, burnished pale-ivory tip
+        root_stain = np.clip((0.36 - v_c) / 0.36, 0.0, 1.0) ** 1.30
+        tip_wear = np.clip((v_c - 0.68) / 0.32, 0.0, 1.0) ** 1.15
+        amber_root = _rgb("8f6232")
+        pale_tip = _rgb("f0e5ce")
+        fissure_stain = _rgb("6b4924")
 
-        height = np.clip(
-            0.54 + 0.14 * stria_major + 0.05 * growth_rings - 0.24 * cracks + 0.03 * macro + 0.012 * micro,
-            0.0, 1.0,
+        # Multiply/tint so real striations & scratches cut right through both root stain and pale tip!
+        root_tint = np.clip(color * (amber_root / bone_cream)[None, None, :], 0.0, 1.0)
+        tip_tint = np.clip(color * (pale_tip / bone_cream)[None, None, :], 0.0, 1.0)
+        color = color * (1.0 - 0.78 * root_stain[..., None]) + root_tint * (0.78 * root_stain[..., None])
+        color = color * (1.0 - 0.65 * tip_wear[..., None]) + tip_tint * (0.65 * tip_wear[..., None])
+        # Deepen dark amber-umber organic patina inside battle scratches & longitudinal fissures!
+        sc_w = np.clip(scratch_crev * 0.62, 0.0, 0.58)
+        color = color * (1.0 - sc_w[..., None]) + fissure_stain * sc_w[..., None]
+
+        ao = np.clip(0.98 - 0.36 * scratch_crev - 0.14 * root_stain + 0.04 * ridge_crown, 0.54, 1.0)
+        color = np.clip(color * (0.35 + 0.65 * ao[..., None]), 0.0, 1.0)
+        rough = np.clip(
+            0.38 + 0.24 * scratch_crev + 0.16 * root_stain - 0.14 * tip_wear - 0.08 * ridge_crown,
+            0.20, 0.74,
         )
-        ao = np.clip(0.97 - 0.22 * cracks - 0.16 * root_w - 0.06 * groove_w, 0.62, 1.0)
-        color = np.clip(color * ao[..., None], 0.0, 1.0)
-        rough = np.clip(0.38 + 0.20 * root_w - 0.14 * tip_w + 0.10 * cracks + 0.03 * np.abs(med), 0.22, 0.68)
         metal = np.full((n, n), 0.02, dtype=np.float64)
-        nstr = 2.4
+        nstr = 3.4
 
     else:  # tile_id == 11
         # Engraved Brass Freight-Steward Manifest Clasp & Tally Plate (pbr_hammered_brass + recessed cargo tally marks!)

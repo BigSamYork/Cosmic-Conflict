@@ -84,6 +84,7 @@ var launch_portal: LaunchPortal
 var humanoid_robot: Node3D
 var humanoid_arm: Node3D
 var humanoid_crew: HumanoidCrew
+var hangar_voyagers: HangarVoyagers
 # Stbd bay 3 (across from the humanoid pad, the farthest bay crane 1 can reach) holds the supply crate.
 var supply_slip: Node3D
 var supply_crate: SupplyCrate
@@ -290,6 +291,9 @@ func _ready() -> void:
 	_build_floor_oil_pools()
 	_build_flight_traffic()
 	_build_berth_repair_crew()
+	hangar_voyagers = HangarVoyagers.new()
+	hangar_voyagers.setup(self)
+	add_child(hangar_voyagers)
 	add_child(berth_light)
 	apply_graphics_quality(graphics_quality)
 	advance(0.0)
@@ -376,6 +380,8 @@ func apply_graphics_quality(level: int) -> void:
 		berth_repair_drone["task"].visible = high and is_berth_repair_welding()
 	if humanoid_crew != null:
 		humanoid_crew.apply_quality(graphics_quality, reduced_effects)
+	if hangar_voyagers != null:
+		hangar_voyagers.apply_quality(graphics_quality, reduced_effects)
 	for i in range(hangar_lights.size()):
 		var lamp := hangar_lights[i]
 		if high_accent_lights.has(lamp):
@@ -1650,6 +1656,8 @@ func advance(delta: float) -> void:
 		humanoid_crew.advance_to(repair_session_age, reduced_effects)
 	elif humanoid_arm != null:
 		humanoid_arm.rotation = Vector3(-0.052 + sin(age * 1.8) * 0.04, sin(age * 0.72) * 0.16, 0.0)
+	if hangar_voyagers != null:
+		hangar_voyagers.advance(delta, age, reduced_effects)
 	if graphics_quality >= 2:
 		_update_oil_and_reflections()
 		for b_i in range(runway_beacons.size()):
